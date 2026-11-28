@@ -19,6 +19,8 @@ import {
   jouerTour,
   nouvellePartie,
 } from "../cerveau/index.js";
+import { creerConstruction } from "./construction.js";
+import { lanceurReel } from "../mains/unity/outils.js";
 
 const ICI = path.dirname(fileURLToPath(import.meta.url));
 const RACINE = path.resolve(ICI, "..");
@@ -36,6 +38,8 @@ interface Options {
   client: ClientClaude | null;
   reglages: Reglages;
   dossierParties: string;
+  /** Les « mains » Unity (absentes dans certains tests). */
+  construction?: ReturnType<typeof creerConstruction>;
 }
 
 function vuePartie(p: Partie) {
@@ -64,7 +68,7 @@ async function lireCorps(req: IncomingMessage): Promise<Record<string, unknown>>
 const ID_VALIDE = /^[a-f0-9-]{36}$/;
 
 export function creerServeur(options: Options): Server {
-  const { client, reglages, dossierParties } = options;
+  const { client, reglages, dossierParties, construction } = options;
   const occupees = new Set<string>();
 
   const fichierPartie = (id: string) => path.join(dossierParties, `${id}.json`);
@@ -144,6 +148,32 @@ export function creerServeur(options: Options): Server {
       });
       return res.end(ficheEnMarkdown(p));
     }
+    if (morceaux[2] === "construction") {
+      if (!construction) return envoyerJson(res, 404, { erreur: "La construction n'est pas disponible." });
+      if (morceaux.length === 3 && methode === "GET") return envoyerJson(res, 200, await construction.etat(p.id));
+      if (morceaux.length === 3 && methode === "POST") {
+        const corps = await lireCorps(req);
+        const etape = Number(corps.etape);
+        if (!Number.isInteger(etape) || etape < 1) throw new ErreurNavigx("Numéro d'étape invalide.");
+        return envoyerJson(res, 200, await construction.demarrer(p, etape));
+      }
+      if (morceaux[3] === "message" && methode === "POST") {
+        const corps = await lireCorps(req);
+        const texte = typeof corps.texte === "string" ? corps.texte : "";
+        if (texte.length > 4000) throw new ErreurNavigx("Message trop long (4000 caractères maximum).");
+        return envoyerJson(res, 200, await construction.message(p.id, texte));
+      }
+      if (morceaux[3] === "continuer" && methode === "POST") return envoyerJson(res, 200, await construction.continuer(p.id));
+      if (morceaux[3] === "arreter" && methode === "POST") return envoyerJson(res, 200, await construction.arreter(p.id));
+      if (morceaux[3] === "captures" && methode === "GET") {
+        const png = await construction.capture(p.id, morceaux[4] ?? "");
+        if (!png) return envoyerJson(res, 404, { erreur: "Introuvable." });
+        res.writeHead(200, { "content-type": "image/png" });
+        return res.end(png);
+      }
+      return envoyerJson(res, 404, { erreur: "Introuvable." });
+    }
+
     if (morceaux[2] === "plan.json" && methode === "GET") {
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
@@ -209,11 +239,24 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     effort: (process.env.NAVIGX_EFFORT?.trim() as Reglages["effort"]) || REGLAGES_PAR_DEFAUT.effort,
   };
   const port = Number(process.env.NAVIGX_PORT) || 5317;
-  const serveur = creerServeur({
-    client: cle ? new Anthropic({ apiKey: cle }) : null,
+  const client = cle ? new Anthropic({ apiKey: cle }) : null;
+  const dossierParties = path.join(RACINE, "parties");
+  const accueil = process.env.USERPROFILE || process.env.HOME || RACINE;
+  // L'outil Unity s'installe ici sous Windows ; sinon on compte sur le PATH.
+  const unityInstalle = () => {
+    const local = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Unity", "bin", "unity.exe") : "";
+    return local && existsSync(local) ? local : "unity";
+  };
+  const construction = creerConstruction({
+    client,
     reglages,
-    dossierParties: path.join(RACINE, "parties"),
+    dossierParties,
+    dossierJeux: process.env.NAVIGX_DOSSIER_JEUX?.trim() || path.join(accueil, "navigx-jeux"),
+    executableUnity: process.env.NAVIGX_UNITY?.trim() || unityInstalle(),
+    versionEditeur: process.env.NAVIGX_UNITY_VERSION?.trim() || "6000.5.10f1",
+    lanceur: lanceurReel,
   });
+  const serveur = creerServeur({ client, reglages, dossierParties, construction });
   serveur.listen(port, "127.0.0.1", () => {
     console.log(`Navigx est prêt : http://localhost:${port}`);
     console.log(`Modèle : ${reglages.modele} (effort ${reglages.effort})`);

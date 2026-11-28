@@ -31,6 +31,15 @@ const TEXTES = {
     cout: (u, m) => `Coût IA de cette partie : ${u.cout_usd.toFixed(2)} $ US · ${u.tours} tours · ${m}`,
     erreur_reseau: "Navigx ne répond pas. La fenêtre noire de Navigx est-elle encore ouverte ?",
     pas_de_cle: "Il manque la clé API : ferme Navigx et relance Lancer-Navigx.bat pour l'entrer.",
+    mode_plan: "Planifier", mode_construction: "Construire",
+    c_explication: "Navigx peut construire ton jeu dans Unity, une étape du plan à la fois. Unity 6 doit être installé sur ton ordinateur. Chaque étape a un plafond de 5 $ US : rendu là, Navigx te demande avant de continuer.",
+    c_pas_de_plan: "Ton plan n'a pas encore d'étapes. Finis-le dans « Planifier » d'abord.",
+    c_construire: "Construire cette étape",
+    c_statut: { en_cours: "Navigx construit…", plafond: "Plafond atteint", attente_ado: "À toi de jouer", erreur: "Problème", arrete: "Arrêté" },
+    c_depense: (c, p) => `Dépensé : ${c.toFixed(2)} $ US sur ${p.toFixed(2)} $`,
+    c_arreter: "Arrêter", c_continuer: "Continuer (+5 $)",
+    c_placeholder: "Dis à Navigx ce que tu as vu en jouant…",
+    c_autre_etape: "Choisir une autre étape",
   },
   en: {
     etapes: { idee: "The idea", fun: "The fun", moments: "Highlights", contenu: "Content", plan: "The plan", fini: "Done!" },
@@ -61,6 +70,15 @@ const TEXTES = {
     cout: (u, m) => `AI cost of this game: US$${u.cout_usd.toFixed(2)} · ${u.tours} turns · ${m}`,
     erreur_reseau: "Navigx is not answering. Is Navigx's black window still open?",
     pas_de_cle: "The API key is missing: close Navigx and run Lancer-Navigx.bat again to enter it.",
+    mode_plan: "Plan", mode_construction: "Build",
+    c_explication: "Navigx can build your game in Unity, one plan step at a time. Unity 6 must be installed on your computer. Each step has a US$5 cap: when it is reached, Navigx asks you before going on.",
+    c_pas_de_plan: "Your plan has no steps yet. Finish it in “Plan” first.",
+    c_construire: "Build this step",
+    c_statut: { en_cours: "Navigx is building…", plafond: "Cap reached", attente_ado: "Your turn to play", erreur: "Problem", arrete: "Stopped" },
+    c_depense: (c, p) => `Spent: US$${c.toFixed(2)} of US$${p.toFixed(2)}`,
+    c_arreter: "Stop", c_continuer: "Continue (+$5)",
+    c_placeholder: "Tell Navigx what you saw while playing…",
+    c_autre_etape: "Pick another step",
   },
 };
 const ORDRE = ["idee", "fun", "moments", "contenu", "plan", "fini"];
@@ -96,6 +114,7 @@ async function api(chemin, options = {}) {
 
 async function afficherAccueil() {
   partie = null;
+  arreterSuivi();
   history.replaceState(null, "", "/");
   $("atelier").hidden = true;
   $("accueil").hidden = false;
@@ -152,6 +171,9 @@ function montrerAtelier(p) {
   $("accueil").hidden = true;
   $("atelier").hidden = false;
   $("atelier").dataset.vue = "jasette";
+  chantier = null;
+  choixEtape = false;
+  choisirMode("plan");
   dessinerTout();
   $("texte").focus();
 }
@@ -176,6 +198,13 @@ function appliquerLangue() {
   $("envoyer").textContent = x.envoyer;
   $("dl-md").textContent = x.plan_md;
   $("dl-json").textContent = x.fichier_json;
+  $("t-mode-plan").textContent = x.mode_plan;
+  $("t-mode-construction").textContent = x.mode_construction;
+  $("t-chantier-explication").textContent = x.c_explication;
+  $("chantier-arreter").textContent = x.c_arreter;
+  $("chantier-continuer").textContent = x.c_continuer;
+  $("texte-chantier").placeholder = x.c_placeholder;
+  $("envoyer-chantier").textContent = x.envoyer;
 }
 
 function dessinerEtapes() {
@@ -308,6 +337,138 @@ function montrerErreur(id, message) {
   p.hidden = false;
 }
 
+
+/* ---------- Construire : Navigx bâtit le jeu dans Unity ---------- */
+
+let chantier = null;
+let suivi = null;
+let choixEtape = false;
+
+function arreterSuivi() {
+  clearTimeout(suivi);
+  suivi = null;
+}
+
+function choisirMode(mode) {
+  document.querySelectorAll(".mode").forEach((b) => b.classList.toggle("actif", b.dataset.mode === mode));
+  $("vue-plan").hidden = mode !== "plan";
+  $("vue-construction").hidden = mode !== "construction";
+  if (mode === "construction") chargerChantier();
+  else arreterSuivi();
+}
+
+async function chargerChantier() {
+  if (!partie) return;
+  arreterSuivi();
+  const id = partie.id;
+  try {
+    const ch = await api(`parties/${id}/construction`);
+    if (partie?.id !== id) return;
+    chantier = ch;
+  } catch (e) {
+    montrerErreur("erreur-chantier", e.message);
+  }
+  dessinerChantier();
+  // Pendant que Navigx construit, on regarde son progrès toutes les 2 secondes.
+  if (chantier?.statut === "en_cours" && !$("vue-construction").hidden) {
+    suivi = setTimeout(chargerChantier, 2000);
+  }
+}
+
+function dessinerChantier() {
+  const x = t();
+  const vide = !chantier || choixEtape;
+  $("chantier-vide").hidden = !vide;
+  $("chantier").hidden = vide;
+  if (vide) {
+    const liste = $("liste-etapes");
+    liste.innerHTML = "";
+    const etapes = [...(partie.fiche.plan ?? [])].sort((a, b) => a.numero - b.numero);
+    if (!etapes.length) liste.innerHTML = `<p>${echapper(x.c_pas_de_plan)}</p>`;
+    for (const e of etapes) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.innerHTML = `<strong>${e.numero}. ${echapper(e.titre)}</strong><small>${echapper(e.objectif)}</small><small>→ ${echapper(x.c_construire)}</small>`;
+      b.onclick = () => actionChantier("", { etape: e.numero }, b);
+      liste.append(b);
+    }
+    return;
+  }
+
+  const ch = chantier;
+  $("chantier-statut").textContent = x.c_statut[ch.statut] ?? ch.statut;
+  $("chantier-depense").textContent = x.c_depense(ch.cout_usd, ch.plafond_usd);
+  const occupeCh = ch.statut === "en_cours";
+  $("chantier-arreter").hidden = !occupeCh;
+  $("chantier-continuer").hidden = ch.statut !== "plafond";
+  $("envoyer-chantier").disabled = occupeCh;
+  $("texte-chantier").disabled = occupeCh;
+
+  const fil = $("fil-chantier");
+  const enBas = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 80;
+  fil.innerHTML = "";
+  for (const l of ch.journal) {
+    const div = document.createElement("div");
+    if (l.type === "claude" || l.type === "fini") {
+      div.className = l.type === "fini" ? "bulle navigx fini" : "bulle navigx";
+      div.innerHTML = formater(l.texte);
+    } else if (l.type === "image") {
+      div.className = "bulle navigx";
+      const img = document.createElement("img");
+      img.src = l.texte;
+      img.alt = "";
+      img.className = "capture";
+      div.append(img);
+    } else if (l.type === "info" && l.texte.startsWith("Toi : ")) {
+      div.className = "bulle ado";
+      div.textContent = l.texte.slice(6);
+    } else {
+      div.className = l.type === "outil" ? "ligne-outil" : l.type === "erreur" ? "ligne-erreur" : "ligne-info";
+      div.textContent = l.texte;
+    }
+    fil.append(div);
+  }
+  if (occupeCh) {
+    const div = document.createElement("div");
+    div.className = "bulle navigx reflechit";
+    div.textContent = x.c_statut.en_cours.replace("…", "");
+    fil.append(div);
+  } else {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "bouton-secondaire autre-etape";
+    b.textContent = x.c_autre_etape;
+    b.onclick = () => {
+      choixEtape = true;
+      dessinerChantier();
+    };
+    fil.append(b);
+  }
+  if (enBas) fil.scrollTop = fil.scrollHeight;
+}
+
+async function actionChantier(chemin, corps, bouton) {
+  if (bouton) bouton.disabled = true;
+  $("erreur-chantier").hidden = true;
+  try {
+    chantier = await api(`parties/${partie.id}/construction${chemin}`, { method: "POST", body: JSON.stringify(corps ?? {}) });
+    choixEtape = false;
+    return true;
+  } catch (e) {
+    montrerErreur("erreur-chantier", e.message);
+    return false;
+  } finally {
+    if (bouton) bouton.disabled = false;
+    chargerChantier();
+  }
+}
+
+async function envoyerChantier() {
+  const texte = $("texte-chantier").value.trim();
+  if (!texte || !partie) return;
+  if (await actionChantier("/message", { texte }, $("envoyer-chantier"))) $("texte-chantier").value = "";
+}
+
 /* ---------- Branchements ---------- */
 
 $("logo").onclick = afficherAccueil;
@@ -320,6 +481,24 @@ $("texte").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {
     e.preventDefault();
     envoyer($("texte").value);
+  }
+});
+document.querySelectorAll(".mode").forEach((b) => {
+  b.onclick = () => {
+    choixEtape = false;
+    choisirMode(b.dataset.mode);
+  };
+});
+$("chantier-arreter").onclick = () => actionChantier("/arreter", null, $("chantier-arreter"));
+$("chantier-continuer").onclick = () => actionChantier("/continuer", null, $("chantier-continuer"));
+$("saisie-chantier").onsubmit = (e) => {
+  e.preventDefault();
+  envoyerChantier();
+};
+$("texte-chantier").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    envoyerChantier();
   }
 });
 document.querySelectorAll(".onglet").forEach((b) => {

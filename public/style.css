@@ -131,6 +131,34 @@ button, textarea { font: inherit; color: inherit; }
 }
 .saisie textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
 
+/* Modes Planifier / Construire */
+.modes { display: flex; gap: 6px; margin-bottom: 10px; }
+.mode {
+  border: 1px solid var(--bordure); background: var(--surface); padding: 6px 14px;
+  border-radius: 99px; cursor: pointer; font-weight: 600;
+}
+.mode.actif { background: var(--accent); color: var(--accent-texte); border-color: var(--accent); }
+.vue-plan, .vue-construction { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.chantier { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.chantier-vide p { color: var(--texte-doux); line-height: 1.5; }
+.liste-etapes { display: grid; gap: 8px; }
+.liste-etapes button {
+  text-align: left; border: 1px solid var(--bordure); background: var(--surface); border-radius: 12px;
+  padding: 10px 14px; cursor: pointer;
+}
+.liste-etapes button:hover { border-color: var(--accent); }
+.liste-etapes small { display: block; color: var(--texte-doux); }
+.chantier-barre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--bordure); margin-bottom: 8px; }
+.statut { font-weight: 700; }
+.depense { color: var(--texte-doux); font-size: 0.9rem; flex: 1; }
+.bouton-principal.petit { padding: 6px 12px; }
+.ligne-outil { font-size: 0.8rem; color: var(--texte-doux); font-family: ui-monospace, Consolas, monospace; padding-left: 4px; overflow-wrap: anywhere; }
+.ligne-info { font-size: 0.85rem; color: var(--texte-doux); text-align: center; font-style: italic; }
+.ligne-erreur { font-size: 0.9rem; color: #c0392b; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bulle.fini { border: 2px solid var(--vert); }
+.capture { max-width: 100%; border-radius: 8px; display: block; }
+.autre-etape { align-self: center; cursor: pointer; }
+
 /* Fiche */
 .fiche { border-left: 1px solid var(--bordure); background: var(--surface); overflow-y: auto; padding: 16px 20px; }
 .fiche-entete { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }

@@ -1,0 +1,244 @@
+// Un « chantier » : Claude construit une étape du plan dans Unity, avec ses outils,
+// jusqu'à ce que l'étape marche, que le plafond de dépense soit atteint, ou que l'ado arrête.
+import type {
+  BetaContentBlockParam,
+  BetaMessageParam,
+  BetaToolResultBlockParam,
+} from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import type { ClientClaude, Partie, Reglages } from "../../cerveau/index.js";
+import { type Usage, ajouterUsage, usageVide } from "../../cerveau/cout.js";
+import { CONSIGNES_CONSTRUCTEUR } from "./consignes.js";
+import { type Contexte, Entrees, ErreurOutil, type NomOutil, OUTILS, executerOutil } from "./outils.js";
+
+export const PLAFOND_PAR_DEFAUT_USD = 5;
+const MAX_APPELS_PAR_ELAN = 120;
+
+export type Statut = "en_cours" | "plafond" | "attente_ado" | "erreur" | "arrete";
+
+export interface LigneJournal {
+  quand: string;
+  type: "info" | "claude" | "outil" | "erreur" | "fini" | "image";
+  texte: string;
+}
+
+export interface Chantier {
+  version: 1;
+  partie_id: string;
+  etape: number;
+  racine: string;
+  statut: Statut;
+  plafond_usd: number;
+  usage: Usage;
+  journal: LigneJournal[];
+  /** Historique exact envoyé à l'API : on ne fait qu'y ajouter. */
+  historique: BetaMessageParam[];
+  /** Si Claude a appelé etape_terminee, la réponse de l'ado ira à cet appel. */
+  attente_outil_id: string | null;
+  resultat: { resume: string; a_tester: string } | null;
+}
+
+export function nouveauChantier(partie: Partie, etape: number, racine: string): Chantier {
+  const plan = partie.fiche.plan ?? [];
+  const cible = plan.find((e) => e.numero === etape);
+  if (!cible) throw new ErreurOutil(`L'étape ${etape} n'existe pas dans le plan.`);
+  const depart =
+    `Voici le plan du jeu (format Navigx), puis l'étape à construire maintenant.\n\n` +
+    `<plan>\n${JSON.stringify(partie.fiche, null, 2)}\n</plan>\n\n` +
+    `Étape à construire : ${cible.numero}. ${cible.titre}\nObjectif : ${cible.objectif}\nComment l'ado testera : ${cible.comment_tester}\n\n` +
+    `Le projet Unity est ici : ${racine}\nL'éditeur Unity 6 est ouvert sur ce projet. Commence.`;
+  return {
+    version: 1,
+    partie_id: partie.id,
+    etape,
+    racine,
+    statut: "en_cours",
+    plafond_usd: PLAFOND_PAR_DEFAUT_USD,
+    usage: usageVide(),
+    journal: [{ quand: new Date().toISOString(), type: "info", texte: `Début de l'étape ${cible.numero} : ${cible.titre}` }],
+    historique: [{ role: "user", content: depart }],
+    attente_outil_id: null,
+    resultat: null,
+  };
+}
+
+function noter(ch: Chantier, type: LigneJournal["type"], texte: string) {
+  ch.journal.push({ quand: new Date().toISOString(), type, texte });
+}
+
+function resumeOutil(nom: string, entree: Record<string, unknown>): string {
+  switch (nom) {
+    case "ecrire_fichier": return `Écrit ${String(entree.chemin)}`;
+    case "lire_fichier": return `Lit ${String(entree.chemin)}`;
+    case "lister_fichiers": return `Regarde le dossier ${String(entree.dossier)}`;
+    case "unity": return `Unity : ${(entree.arguments as string[] | undefined)?.join(" ").slice(0, 120) ?? ""}`;
+    case "chercher_commandes": return `Cherche les commandes Unity « ${String(entree.mot)} »`;
+    case "voir_le_jeu": return "Regarde le jeu";
+    case "attendre": return `Attend ${String(entree.secondes)} s`;
+    default: return nom;
+  }
+}
+
+/** L'ado répond : après une étape terminée, une question de Claude ou un arrêt. */
+export function ajouterMessageAdo(ch: Chantier, texte: string) {
+  const message = texte.trim();
+  if (!message) throw new ErreurOutil("Le message est vide.");
+  if (ch.statut === "en_cours") throw new ErreurOutil("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
+  const contenu: BetaContentBlockParam[] = [];
+  // Chaque appel d'outil resté sans réponse doit en recevoir une avant de continuer.
+  const dernierAssistant = ch.historique.at(-1);
+  const enAttente =
+    dernierAssistant?.role === "assistant" && Array.isArray(dernierAssistant.content)
+      ? (dernierAssistant.content as BetaContentBlockParam[]).filter((b) => b.type === "tool_use").map((b) => (b as { id: string }).id)
+      : [];
+  for (const id of enAttente) {
+    if (id === ch.attente_outil_id) {
+      contenu.push({ type: "tool_result", tool_use_id: id, content: `Retour de l'ado après avoir joué : ${message}` });
+    } else {
+      contenu.push({ type: "tool_result", tool_use_id: id, is_error: true, content: "Interrompu avant d'être exécuté." });
+    }
+  }
+  if (!enAttente.includes(ch.attente_outil_id ?? "")) contenu.push({ type: "text", text: message });
+  ch.attente_outil_id = null;
+  // Si le dernier message est déjà de l'utilisateur (ex. chantier arrêté pendant des outils), on y ajoute.
+  const dernier = ch.historique.at(-1);
+  if (dernier?.role === "user" && Array.isArray(dernier.content)) {
+    (dernier.content as BetaContentBlockParam[]).push(...contenu);
+  } else {
+    ch.historique.push({ role: "user", content: contenu });
+  }
+  ch.resultat = null;
+  ch.statut = "en_cours";
+  noter(ch, "info", `Toi : ${message}`);
+}
+
+export function augmenterPlafond(ch: Chantier, montant = PLAFOND_PAR_DEFAUT_USD) {
+  if (ch.statut !== "plafond") throw new ErreurOutil("Le plafond n'est pas atteint.");
+  ch.plafond_usd = ch.usage.cout_usd + montant;
+  ch.statut = "en_cours";
+  noter(ch, "info", `Plafond monté à ${ch.plafond_usd.toFixed(2)} $ US.`);
+}
+
+const AVEC_REPLI = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"]);
+
+/**
+ * Fait travailler Claude jusqu'à ce qu'il ait besoin de l'ado, atteigne le plafond, ou soit arrêté.
+ * `sauver` est appelé après chaque action, pour que la page voie le progrès en direct.
+ */
+export async function avancer(
+  client: ClientClaude,
+  ch: Chantier,
+  ctx: Contexte,
+  reglages: Reglages,
+  sauver: () => Promise<void>,
+  doitArreter: () => boolean,
+  /** Garde une capture pour que l'ado la voie ; renvoie son adresse dans la page. */
+  garderImage?: (png: Buffer) => Promise<string>,
+): Promise<void> {
+  const repli = AVEC_REPLI.has(reglages.modele)
+    ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+    : {};
+
+  for (let appels = 0; appels < MAX_APPELS_PAR_ELAN; appels++) {
+    if (doitArreter()) {
+      ch.statut = "arrete";
+      noter(ch, "info", "Arrêté à ta demande. Écris un message pour repartir.");
+      return sauver();
+    }
+    if (ch.usage.cout_usd >= ch.plafond_usd) {
+      ch.statut = "plafond";
+      noter(ch, "info", `Plafond de ${ch.plafond_usd.toFixed(2)} $ US atteint. Navigx attend ta permission pour continuer.`);
+      return sauver();
+    }
+
+    const reponse = await client.beta.messages.create({
+      model: reglages.modele,
+      max_tokens: 16000,
+      ...repli,
+      cache_control: { type: "ephemeral" },
+      system: [{ type: "text", text: CONSIGNES_CONSTRUCTEUR, cache_control: { type: "ephemeral" } }],
+      tools: OUTILS,
+      output_config: { effort: reglages.effort },
+      messages: ch.historique,
+    });
+    ch.usage = ajouterUsage(ch.usage, reglages.modele, reponse.usage);
+    ch.historique.push({ role: "assistant", content: reponse.content as BetaContentBlockParam[] });
+
+    for (const bloc of reponse.content) {
+      if (bloc.type === "text" && bloc.text.trim()) noter(ch, "claude", bloc.text.trim());
+    }
+
+    if (reponse.stop_reason === "refusal") {
+      ch.statut = "erreur";
+      noter(ch, "erreur", "Claude a refusé de continuer. Reformule ta demande.");
+      return sauver();
+    }
+
+    const appelsOutils = reponse.content.filter((b) => b.type === "tool_use");
+    if (appelsOutils.length === 0) {
+      // Claude parle à l'ado (question ou explication) : on attend sa réponse.
+      ch.statut = "attente_ado";
+      return sauver();
+    }
+
+    const resultats: BetaToolResultBlockParam[] = [];
+    let termine: { id: string; resume: string; a_tester: string } | null = null;
+    for (const appel of appelsOutils) {
+      const nom = appel.name as NomOutil;
+      const entree = (appel.input ?? {}) as Record<string, unknown>;
+      if (reponse.stop_reason === "max_tokens") {
+        resultats.push({ type: "tool_result", tool_use_id: appel.id, is_error: true, content: "Ta réponse a été coupée (trop longue). Écris des fichiers plus courts et recommence." });
+        continue;
+      }
+      if (nom === "etape_terminee") {
+        const ok = Entrees.etape_terminee.safeParse(entree);
+        if (ok.success) {
+          termine = { id: appel.id, ...ok.data };
+          continue;
+        }
+      }
+      if (!(nom in Entrees) || nom === "etape_terminee") {
+        resultats.push({ type: "tool_result", tool_use_id: appel.id, is_error: true, content: `Outil inconnu ou mal rempli : ${nom}` });
+        continue;
+      }
+      noter(ch, "outil", resumeOutil(nom, entree));
+      try {
+        const r = await executerOutil(ctx, nom, entree);
+        if (r.imagePng) {
+          resultats.push({
+            type: "tool_result",
+            tool_use_id: appel.id,
+            content: [
+              { type: "text", text: r.texte },
+              { type: "image", source: { type: "base64", media_type: "image/png", data: r.imagePng.toString("base64") } },
+            ],
+          });
+          if (garderImage) noter(ch, "image", await garderImage(r.imagePng));
+        } else {
+          resultats.push({ type: "tool_result", tool_use_id: appel.id, content: r.texte });
+        }
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        resultats.push({ type: "tool_result", tool_use_id: appel.id, is_error: true, content: message });
+      }
+      await sauver();
+    }
+
+    if (termine) {
+      if (resultats.length === 0) {
+        // Étape finie : on attend que l'ado joue. Sa réponse ira à cet appel.
+        ch.attente_outil_id = termine.id;
+        ch.resultat = { resume: termine.resume, a_tester: termine.a_tester };
+        ch.statut = "attente_ado";
+        noter(ch, "fini", `${termine.resume}\n\nÀ essayer : ${termine.a_tester}`);
+        return sauver();
+      }
+      // Claude a déclaré fini en même temps que d'autres actions : on lui demande de revérifier.
+      resultats.push({ type: "tool_result", tool_use_id: termine.id, is_error: true, content: "Vérifie d'abord le résultat de tes autres actions, puis rappelle etape_terminee." });
+    }
+    ch.historique.push({ role: "user", content: resultats });
+    await sauver();
+  }
+  ch.statut = "attente_ado";
+  noter(ch, "info", "Navigx a fait beaucoup d'actions d'affilée et prend une pause. Écris « continue » pour repartir.");
+  return sauver();
+}

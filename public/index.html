@@ -38,6 +38,13 @@
     </div>
 
     <section class="jasette" id="jasette" aria-live="polite">
+      <div class="modes" role="tablist">
+        <button type="button" class="mode actif" data-mode="plan" id="t-mode-plan">Planifier</button>
+        <button type="button" class="mode" data-mode="construction" id="t-mode-construction">Construire</button>
+      </div>
+
+      <!-- Mode « Planifier » : la jasette -->
+      <div class="vue-plan" id="vue-plan">
       <div class="fil" id="fil"></div>
       <div class="choix" id="choix"></div>
       <form class="saisie" id="saisie">
@@ -45,6 +52,29 @@
         <button class="bouton-principal" id="envoyer" type="submit">Envoyer</button>
       </form>
       <p class="erreur" id="erreur" hidden></p>
+      </div>
+
+      <!-- Mode « Construire » : Navigx bâtit le jeu dans Unity -->
+      <div class="vue-construction" id="vue-construction" hidden>
+        <div class="chantier-vide" id="chantier-vide">
+          <p id="t-chantier-explication">Navigx peut construire ton jeu dans Unity, une étape du plan à la fois. Unity 6 doit être installé sur ton ordinateur.</p>
+          <div class="liste-etapes" id="liste-etapes"></div>
+        </div>
+        <div class="chantier" id="chantier" hidden>
+          <div class="chantier-barre">
+            <span class="statut" id="chantier-statut"></span>
+            <span class="depense" id="chantier-depense"></span>
+            <button type="button" class="bouton-secondaire" id="chantier-arreter" hidden>Arrêter</button>
+            <button type="button" class="bouton-principal petit" id="chantier-continuer" hidden>Continuer (+5 $)</button>
+          </div>
+          <div class="fil" id="fil-chantier"></div>
+          <form class="saisie" id="saisie-chantier">
+            <textarea id="texte-chantier" rows="2" maxlength="4000" placeholder="Dis à Navigx ce que tu as vu en jouant…"></textarea>
+            <button class="bouton-principal" id="envoyer-chantier" type="submit">Envoyer</button>
+          </form>
+        </div>
+        <p class="erreur" id="erreur-chantier" hidden></p>
+      </div>
     </section>
 
     <aside class="fiche" id="fiche">

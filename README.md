@@ -48,11 +48,27 @@ NAVIGX_MODELE=claude-sonnet-5-5
 Modèles possibles : `claude-opus-5-5` (par défaut, le meilleur), `claude-sonnet-5-5` (environ 2 fois moins cher),
 `claude-haiku-5-5` (environ 20 fois moins cher, à tester).
 
+## Construire le jeu dans Unity (mode « Construire »)
+
+Une fois le plan fait, l'onglet **Construire** fait bâtir le jeu par Navigx, une étape du plan à la fois :
+
+1. Navigx crée le projet Unity dans `C:\Users\<toi>\navigx-jeux\<NomDuJeu>` (Unity 6000.5.10f1, modèle URP) et ouvre
+   l'éditeur. La première ouverture prend plusieurs minutes.
+2. Claude écrit les scripts C# dans `Assets/`, recompile, lance le mode jeu, lit la console et regarde une capture
+   du jeu. Tu vois chaque action en direct dans la page.
+3. Quand l'étape marche, Navigx te dit quoi essayer. Tu joues dans Unity, puis tu lui dis ce que tu as vu.
+
+Garde-fous : un plafond de **5 $ US par étape** (Navigx demande avant d'aller plus loin), un bouton **Arrêter**, et
+Navigx ne peut écrire que dans `Assets/` du projet. Il faut l'outil en ligne de commande de Unity (Unity CLI) et
+l'éditeur 6000.5.10f1 installés.
+
 ## Comment c'est bâti
 
 - **`cerveau/`** : tout ce qui ne dépend d'aucun moteur de jeu. Les consignes de Navigx (`consignes.ts`), la forme de
   la fiche (`fiche.ts`), un échange avec Claude (`tour.ts`), le calcul du coût (`cout.ts`) et l'export du plan
   (`export.ts`). C'est ce morceau qui servira aussi pour Unity, puis Godot.
+- **`mains/unity/`** : les « mains » pour Unity. Les outils de Claude (`outils.ts`), ses consignes de constructeur
+  (`consignes.ts`), la boucle de construction (`chantier.ts`) et la création du projet (`projet.ts`).
 - **`serveur/`** : un petit serveur local qui sert la page et branche le cerveau.
 - **`public/`** : la page que l'ado voit.
 - **`tests/`** : des vérifications automatiques, avec un faux Claude (elles ne coûtent rien).

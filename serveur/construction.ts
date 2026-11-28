@@ -1,0 +1,172 @@
+// Branche les « mains » Unity au serveur : lance un chantier en arrière-plan,
+// le sauvegarde après chaque action, et laisse la page le suivre en direct.
+import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { type ClientClaude, ErreurNavigx, type Partie, type Reglages } from "../cerveau/index.js";
+import {
+  type Chantier,
+  ajouterMessageAdo,
+  augmenterPlafond,
+  avancer,
+  nouveauChantier,
+} from "../mains/unity/chantier.js";
+import { type Lanceur, ErreurOutil } from "../mains/unity/outils.js";
+import { preparerProjet } from "../mains/unity/projet.js";
+
+export interface OptionsConstruction {
+  client: ClientClaude | null;
+  reglages: Reglages;
+  dossierParties: string;
+  dossierJeux: string;
+  executableUnity: string;
+  versionEditeur: string;
+  lanceur: Lanceur;
+}
+
+export function vueChantier(ch: Chantier | null) {
+  if (!ch) return null;
+  return {
+    etape: ch.etape,
+    statut: ch.statut,
+    racine: ch.racine,
+    cout_usd: ch.usage.cout_usd,
+    plafond_usd: ch.plafond_usd,
+    journal: ch.journal.slice(-200),
+    resultat: ch.resultat,
+  };
+}
+
+export function creerConstruction(o: OptionsConstruction) {
+  const actifs = new Map<string, { arret: boolean }>();
+  const fichier = (id: string) => path.join(o.dossierParties, `${id}.chantier.json`);
+
+  async function charger(id: string): Promise<Chantier | null> {
+    try {
+      const ch = JSON.parse(await readFile(fichier(id), "utf8")) as Chantier;
+      // Un chantier « en cours » sans travail actif vient d'un arrêt de Navigx : on le marque arrêté.
+      if (ch.statut === "en_cours" && !actifs.has(id)) ch.statut = "arrete";
+      return ch;
+    } catch {
+      return null;
+    }
+  }
+
+  async function sauver(ch: Chantier) {
+    await mkdir(o.dossierParties, { recursive: true });
+    await writeFile(fichier(ch.partie_id), JSON.stringify(ch), "utf8");
+  }
+
+  function lancerTravail(ch: Chantier, preparer: Partie | null) {
+    if (!o.client) throw new ErreurNavigx("Il manque la clé API. Relance Lancer-Navigx.bat pour l'entrer.");
+    const client = o.client;
+    const controle = { arret: false };
+    actifs.set(ch.partie_id, controle);
+    const noter = async (texte: string) => {
+      ch.journal.push({ quand: new Date().toISOString(), type: "info", texte });
+      await sauver(ch);
+    };
+    (async () => {
+      try {
+        if (preparer) {
+          ch.racine = await preparerProjet(
+            { lanceur: o.lanceur, executableUnity: o.executableUnity, dossierJeux: o.dossierJeux, versionEditeur: o.versionEditeur, noter },
+            preparer.fiche.concept?.titre,
+          );
+          // Claude reçoit le vrai chemin du projet dans son premier message.
+          const premier = ch.historique[0];
+          if (premier && typeof premier.content === "string") {
+            premier.content = premier.content.replace("{{RACINE}}", ch.racine);
+          }
+        }
+        await avancer(
+          client,
+          ch,
+          { racine: ch.racine, executableUnity: o.executableUnity, lanceur: o.lanceur },
+          o.reglages,
+          () => sauver(ch),
+          () => controle.arret,
+          async (png) => {
+            const dossier = path.join(o.dossierParties, "captures", ch.partie_id);
+            await mkdir(dossier, { recursive: true });
+            const n = (await readdir(dossier)).length + 1;
+            await writeFile(path.join(dossier, `${n}.png`), png);
+            return `/api/parties/${ch.partie_id}/construction/captures/${n}.png`;
+          },
+        );
+      } catch (e) {
+        ch.statut = "erreur";
+        const message = e instanceof Error ? e.message : String(e);
+        console.error("Chantier :", e);
+        ch.journal.push({ quand: new Date().toISOString(), type: "erreur", texte: `Problème : ${message}` });
+        await sauver(ch).catch(() => {});
+      } finally {
+        actifs.delete(ch.partie_id);
+      }
+    })();
+  }
+
+  return {
+    async etat(id: string) {
+      return vueChantier(await charger(id));
+    },
+
+    async demarrer(partie: Partie, etape: number) {
+      if (actifs.has(partie.id)) throw new ErreurNavigx("Navigx construit déjà. Attends ou arrête-le.");
+      const ancien = await charger(partie.id);
+      if (ancien && ancien.etape === etape && ancien.statut !== "erreur") {
+        throw new ErreurNavigx("Cette étape est déjà commencée : écris à Navigx dans la construction pour continuer.");
+      }
+      let ch: Chantier;
+      try {
+        ch = nouveauChantier(partie, etape, "{{RACINE}}");
+      } catch (e) {
+        if (e instanceof ErreurOutil) throw new ErreurNavigx(e.message);
+        throw e;
+      }
+      await sauver(ch);
+      lancerTravail(ch, partie);
+      return vueChantier(ch);
+    },
+
+    async message(id: string, texte: string) {
+      const ch = await charger(id);
+      if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
+      if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
+      if (ch.racine === "{{RACINE}}") throw new ErreurNavigx("Le projet Unity n'a pas été créé. Recommence la construction.");
+      try {
+        ajouterMessageAdo(ch, texte);
+      } catch (e) {
+        if (e instanceof ErreurOutil) throw new ErreurNavigx(e.message);
+        throw e;
+      }
+      await sauver(ch);
+      lancerTravail(ch, null);
+      return vueChantier(ch);
+    },
+
+    async continuer(id: string) {
+      const ch = await charger(id);
+      if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
+      try {
+        augmenterPlafond(ch);
+      } catch (e) {
+        if (e instanceof ErreurOutil) throw new ErreurNavigx(e.message);
+        throw e;
+      }
+      await sauver(ch);
+      lancerTravail(ch, null);
+      return vueChantier(ch);
+    },
+
+    async capture(id: string, nom: string): Promise<Buffer | null> {
+      if (!/^\d{1,5}\.png$/.test(nom)) return null;
+      return readFile(path.join(o.dossierParties, "captures", id, nom)).catch(() => null);
+    },
+
+    async arreter(id: string) {
+      const actif = actifs.get(id);
+      if (actif) actif.arret = true;
+      return vueChantier(await charger(id));
+    },
+  };
+}
