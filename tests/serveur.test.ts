@@ -9,7 +9,7 @@ import { REGLAGES_PAR_DEFAUT, ficheVide } from "../cerveau/index.js";
 import { fauxClient, reponse } from "./aides.js";
 
 async function demarrer(client: any) {
-  const dossier = await mkdtemp(path.join(tmpdir(), "berko-"));
+  const dossier = await mkdtemp(path.join(tmpdir(), "navigx-"));
   const serveur = creerServeur({ client, reglages: REGLAGES_PAR_DEFAUT, dossierParties: dossier });
   await new Promise<void>((ok) => serveur.listen(0, "127.0.0.1", ok));
   const base = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}`;
@@ -31,7 +31,7 @@ test("une partie complète passe par le serveur", async () => {
   try {
     const page = await fetch(`${s.base}/`);
     assert.equal(page.status, 200);
-    assert.match(await page.text(), /Berko/);
+    assert.match(await page.text(), /Navigx/);
 
     const etat = await (await fetch(`${s.base}/api/etat`)).json();
     assert.equal(etat.cle_ok, true);
@@ -52,9 +52,9 @@ test("une partie complète passe par le serveur", async () => {
     assert.equal(liste.length, 1);
 
     const plan = await fetch(`${s.base}/api/parties/${partie.id}/plan.md`);
-    assert.match(plan.headers.get("content-disposition") ?? "", /plan-berko\.md/);
+    assert.match(plan.headers.get("content-disposition") ?? "", /plan-navigx\.md/);
     const json = await (await fetch(`${s.base}/api/parties/${partie.id}/plan.json`)).json();
-    assert.equal(json.format, "berko-plan");
+    assert.equal(json.format, "navigx-plan");
 
     const vide = await fetch(`${s.base}/api/parties/${partie.id}/message`, { method: "POST", body: "{}" });
     assert.equal(vide.status, 400);
@@ -63,7 +63,7 @@ test("une partie complète passe par le serveur", async () => {
   }
 });
 
-test("sans clé API, Berko le dit clairement", async () => {
+test("sans clé API, Navigx le dit clairement", async () => {
   const s = await demarrer(null);
   try {
     const r = await fetch(`${s.base}/api/parties`, { method: "POST" });

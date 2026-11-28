@@ -1,15 +1,15 @@
-// Un « tour » : l'ado écrit, Berko répond et met la fiche à jour.
+// Un « tour » : l'ado écrit, Navigx répond et met la fiche à jour.
 import type Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { CONSIGNES } from "./consignes.js";
-import { type Etape, type Fiche, ReponseBerko, VERSION_FICHE, ficheVide, fusionnerFiche } from "./fiche.js";
+import { type Etape, type Fiche, ReponseNavigx, VERSION_FICHE, ficheVide, fusionnerFiche } from "./fiche.js";
 import { type Usage, ajouterUsage, usageVide } from "./cout.js";
 
 export const MESSAGE_DEBUT = "[début]";
 
 export interface LigneAffichee {
-  de: "ado" | "berko";
+  de: "ado" | "navigx";
   texte: string;
   choix?: string[];
 }
@@ -53,7 +53,7 @@ export function nouvellePartie(id: string, modele: string): Partie {
 
 const AVEC_REPLI = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"]);
 
-export class ErreurBerko extends Error {}
+export class ErreurNavigx extends Error {}
 
 /** Le strict minimum dont on a besoin du client Anthropic (pratique pour les tests). */
 export type ClientClaude = Pick<Anthropic, "beta">;
@@ -67,9 +67,9 @@ export async function jouerTour(
   partie: Partie,
   texteAdo: string,
   reglages: Reglages = REGLAGES_PAR_DEFAUT,
-): Promise<ReponseBerko> {
+): Promise<ReponseNavigx> {
   const texte = texteAdo.trim();
-  if (!texte) throw new ErreurBerko("Le message est vide.");
+  if (!texte) throw new ErreurNavigx("Le message est vide.");
 
   const messageAdo: BetaMessageParam = { role: "user", content: texte };
   const historique = [...partie.historique, messageAdo];
@@ -87,19 +87,19 @@ export async function jouerTour(
     // Met en cache tout l'historique d'un tour à l'autre : beaucoup moins cher.
     cache_control: { type: "ephemeral" },
     system: [{ type: "text", text: CONSIGNES, cache_control: { type: "ephemeral" } }],
-    output_config: { effort: reglages.effort, format: betaZodOutputFormat(ReponseBerko) },
+    output_config: { effort: reglages.effort, format: betaZodOutputFormat(ReponseNavigx) },
     messages: historique,
   });
 
   if (reponse.stop_reason === "refusal") {
-    throw new ErreurBerko("Berko ne peut pas répondre à ça. Essaie de reformuler ton idée autrement.");
+    throw new ErreurNavigx("Navigx ne peut pas répondre à ça. Essaie de reformuler ton idée autrement.");
   }
   if (reponse.stop_reason === "max_tokens") {
-    throw new ErreurBerko("La réponse de Berko était trop longue et a été coupée. Réessaie.");
+    throw new ErreurNavigx("La réponse de Navigx était trop longue et a été coupée. Réessaie.");
   }
   const sortie = reponse.parsed_output;
   if (!sortie) {
-    throw new ErreurBerko("Berko a mal formé sa réponse. Réessaie.");
+    throw new ErreurNavigx("Navigx a mal formé sa réponse. Réessaie.");
   }
 
   // On garde les blocs de la réponse tels quels (y compris la réflexion de Claude) :
@@ -113,7 +113,7 @@ export async function jouerTour(
   partie.etape = sortie.etape;
   partie.langue = sortie.langue;
   if (texte !== MESSAGE_DEBUT) partie.affichage.push({ de: "ado", texte });
-  partie.affichage.push({ de: "berko", texte: sortie.message, choix: sortie.choix.slice(0, 4) });
+  partie.affichage.push({ de: "navigx", texte: sortie.message, choix: sortie.choix.slice(0, 4) });
   partie.usage = ajouterUsage(partie.usage, reglages.modele, reponse.usage);
   return sortie;
 }

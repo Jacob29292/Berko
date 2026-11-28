@@ -1,4 +1,4 @@
-// La « fiche du jeu » : tout ce que Berko sait du jeu de l'ado.
+// La « fiche du jeu » : tout ce que Navigx sait du jeu de l'ado.
 // Ce fichier ne connaît ni Unity ni Godot : c'est le cerveau, pas les mains.
 import { z } from "zod";
 
@@ -61,8 +61,8 @@ export const Fiche = z.object({
 export type Fiche = z.infer<typeof Fiche>;
 
 /** Ce que Claude renvoie à chaque tour. */
-export const ReponseBerko = z.object({
-  message: z.string().describe("Ce que Berko dit à l'ado. Court, chaleureux, une seule question."),
+export const ReponseNavigx = z.object({
+  message: z.string().describe("Ce que Navigx dit à l'ado. Court, chaleureux, une seule question."),
   choix: z
     .array(z.string())
     .describe("0 à 4 réponses toutes faites que l'ado peut cliquer. Vide si la question est ouverte."),
@@ -72,7 +72,7 @@ export const ReponseBerko = z.object({
     "Seulement les sections qui changent, au complet. Mettre null pour une section qui ne change pas.",
   ),
 });
-export type ReponseBerko = z.infer<typeof ReponseBerko>;
+export type ReponseNavigx = z.infer<typeof ReponseNavigx>;
 
 export function ficheVide(): Fiche {
   return { concept: null, boucle: null, goofy: null, contenu: null, plan: null, alertes: null };

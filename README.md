@@ -1,13 +1,13 @@
-# Berko
+# Navigx
 
-Berko aide un ado qui ne sait pas programmer à faire un vrai jeu 3D vendu sur Steam, avec l'IA.
+Navigx aide un ado qui ne sait pas programmer à faire un vrai jeu 3D vendu sur Steam, avec l'IA.
 
-Ce premier prototype est **l'assistant de planification** : avant de construire quoi que ce soit, Berko jase avec l'ado
+Ce premier prototype est **l'assistant de planification** : avant de construire quoi que ce soit, Navigx jase avec l'ado
 et transforme son idée en plan de jeu. Pour l'instant, il se spécialise dans les jeux coop « goofy » entre amis.
 
 ## Ce que l'ado voit
 
-Une page avec la jasette à gauche et la **fiche de son jeu** à droite, qui se remplit en direct. Berko pose une
+Une page avec la jasette à gauche et la **fiche de son jeu** à droite, qui se remplit en direct. Navigx pose une
 question à la fois, souvent avec des choix cliquables, en 5 étapes :
 
 1. **L'idée** : le jeu en une phrase, le nombre d'amis, l'ambiance (plateforme fixée : PC sur Steam).
@@ -17,13 +17,13 @@ question à la fois, souvent avec des choix cliquables, en 5 étapes :
 5. **Le plan** : les étapes de production, chacune testable en jouant, pour sortir en 4 à 6 mois à 10 h/semaine.
 
 À la fin, l'ado télécharge :
-- `plan-berko.md` : son plan, lisible ;
-- `berko-plan.json` : le même plan en données, que la future partie Unity de Berko lira.
+- `plan-navigx.md` : son plan, lisible ;
+- `navigx-plan.json` : le même plan en données, que la future partie Unity de Navigx lira.
 
-Berko applique les leçons du journal de fabrication de SOFT 17 (taille réaliste, petit prototype en cubes d'abord,
+Navigx applique les leçons du journal de fabrication de SOFT 17 (taille réaliste, petit prototype en cubes d'abord,
 coop en ligne testée tôt sur deux PC, licences, rien de copié d'un jeu connu…).
 
-## Lancer Berko sur ton PC (Windows)
+## Lancer Navigx sur ton PC (Windows)
 
 À faire une seule fois :
 - [ ] Installer **Node.js** (version LTS) : https://nodejs.org
@@ -31,10 +31,10 @@ coop en ligne testée tôt sur deux PC, licences, rien de copié d'un jeu connu�
       forfait Claude : mets du crédit et une limite de dépense mensuelle.
 
 Ensuite, à chaque fois :
-- [ ] Double-clique sur **`Lancer-Berko.bat`**. La première fois, il installe ce qu'il faut et te demande ta clé.
+- [ ] Double-clique sur **`Lancer-Navigx.bat`**. La première fois, il installe ce qu'il faut et te demande ta clé.
 - [ ] La page s'ouvre toute seule sur http://localhost:5317. Pour arrêter, ferme la fenêtre noire.
 
-Les parties sont gardées dans le dossier `parties/` : on peut fermer Berko et reprendre plus tard.
+Les parties sont gardées dans le dossier `parties/` : on peut fermer Navigx et reprendre plus tard.
 
 ## Combien ça coûte
 
@@ -42,7 +42,7 @@ Le bas de la fiche affiche le coût IA de la partie en cours. Estimation : envir
 Claude Opus 5.5 (une vingtaine d'échanges). Pour comparer, change de modèle dans le fichier `.env` :
 
 ```
-BERKO_MODELE=claude-sonnet-5-5
+NAVIGX_MODELE=claude-sonnet-5-5
 ```
 
 Modèles possibles : `claude-opus-5-5` (par défaut, le meilleur), `claude-sonnet-5-5` (environ 2 fois moins cher),
@@ -50,7 +50,7 @@ Modèles possibles : `claude-opus-5-5` (par défaut, le meilleur), `claude-sonne
 
 ## Comment c'est bâti
 
-- **`cerveau/`** : tout ce qui ne dépend d'aucun moteur de jeu. Les consignes de Berko (`consignes.ts`), la forme de
+- **`cerveau/`** : tout ce qui ne dépend d'aucun moteur de jeu. Les consignes de Navigx (`consignes.ts`), la forme de
   la fiche (`fiche.ts`), un échange avec Claude (`tour.ts`), le calcul du coût (`cout.ts`) et l'export du plan
   (`export.ts`). C'est ce morceau qui servira aussi pour Unity, puis Godot.
 - **`serveur/`** : un petit serveur local qui sert la page et branche le cerveau.
@@ -62,5 +62,5 @@ Commandes utiles (dans un terminal, dans ce dossier) :
 ```
 npm test          # lance les vérifications
 npm run verifier  # vérifie qu'il n'y a pas d'erreur de type dans le code
-npm start         # lance Berko sans le .bat
+npm start         # lance Navigx sans le .bat
 ```

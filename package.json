@@ -1,7 +1,7 @@
 {
-  "name": "berko",
+  "name": "navigx",
   "version": "0.1.0",
-  "description": "Berko : l’assistant IA qui aide un ado à planifier son jeu 3D coop",
+  "description": "Navigx : l’assistant IA qui aide un ado à planifier son jeu 3D coop",
   "scripts": {
     "start": "tsx serveur/serveur.ts",
     "test": "tsx --test tests/*.test.ts",

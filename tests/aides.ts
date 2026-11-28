@@ -1,7 +1,7 @@
 // Outils partagés par les tests : un faux Claude qui ne coûte rien.
-import { type ClientClaude, type ReponseBerko, ficheVide } from "../cerveau/index.js";
+import { type ClientClaude, type ReponseNavigx, ficheVide } from "../cerveau/index.js";
 
-export function reponse(partielle: Partial<ReponseBerko> = {}): ReponseBerko {
+export function reponse(partielle: Partial<ReponseNavigx> = {}): ReponseNavigx {
   return {
     message: "Salut ! Raconte-moi ton idée.",
     choix: ["J'ai déjà mon idée"],
@@ -13,7 +13,7 @@ export function reponse(partielle: Partial<ReponseBerko> = {}): ReponseBerko {
 }
 
 /** Un faux Claude : renvoie les réponses prévues, dans l'ordre, et note les requêtes. */
-export function fauxClient(reponses: ReponseBerko[], stop: string = "end_turn") {
+export function fauxClient(reponses: ReponseNavigx[], stop: string = "end_turn") {
   const requetes: any[] = [];
   const client = {
     beta: {

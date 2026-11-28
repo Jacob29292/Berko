@@ -1,4 +1,4 @@
-// Le cerveau de Berko : tout ce qui ne dépend d'aucun moteur de jeu.
+// Le cerveau de Navigx : tout ce qui ne dépend d'aucun moteur de jeu.
 export * from "./fiche.js";
 export * from "./tour.js";
 export * from "./cout.js";

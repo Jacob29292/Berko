@@ -1,11 +1,11 @@
-// La page de Berko. Aucune clé ni appel à l'IA ici : tout passe par le petit serveur local.
+// La page de Navigx. Aucune clé ni appel à l'IA ici : tout passe par le petit serveur local.
 "use strict";
 
 const TEXTES = {
   fr: {
     etapes: { idee: "L'idée", fun: "Le fun", goofy: "Le goofy", contenu: "Le contenu", plan: "Le plan", fini: "Fini !" },
-    titre: "Planifie ton jeu coop avec Berko",
-    sous_titre: "Raconte ton idée, même floue. Berko t'aide à en faire un vrai plan : le concept, ce qui est fun, ce qui part en vrille, la liste de contenu et les étapes pour le construire.",
+    titre: "Planifie ton jeu coop avec Navigx",
+    sous_titre: "Raconte ton idée, même floue. Navigx t'aide à en faire un vrai plan : le concept, ce qui est fun, ce qui part en vrille, la liste de contenu et les étapes pour le construire.",
     nouveau: "Commencer un nouveau jeu",
     reprendre: "Reprendre un jeu",
     sans_titre: "Jeu sans titre",
@@ -13,10 +13,10 @@ const TEXTES = {
     onglet_fiche: "Ma fiche",
     placeholder: "Écris ta réponse…",
     envoyer: "Envoyer",
-    reflechit: "Berko réfléchit",
+    reflechit: "Navigx réfléchit",
     mon_jeu: "Mon jeu",
     plan_md: "Plan (.md)",
-    fichier_json: "Fichier Berko (.json)",
+    fichier_json: "Fichier Navigx (.json)",
     vide: "Pas encore décidé.",
     s_concept: "Le concept", s_boucle: "La boucle de jeu", s_goofy: "Le côté goofy",
     s_contenu: "Le contenu", s_plan: "Le plan", s_alertes: "À surveiller",
@@ -29,13 +29,13 @@ const TEXTES = {
     total: (n) => `Total : ${n} semaine${n > 1 ? "s" : ""} sur environ 26 (6 mois à 10 h/semaine)`,
     tester: "Test",
     cout: (u, m) => `Coût IA de cette partie : ${u.cout_usd.toFixed(2)} $ US · ${u.tours} tours · ${m}`,
-    erreur_reseau: "Berko ne répond pas. La fenêtre noire de Berko est-elle encore ouverte ?",
-    pas_de_cle: "Il manque la clé API : ferme Berko et relance Lancer-Berko.bat pour l'entrer.",
+    erreur_reseau: "Navigx ne répond pas. La fenêtre noire de Navigx est-elle encore ouverte ?",
+    pas_de_cle: "Il manque la clé API : ferme Navigx et relance Lancer-Navigx.bat pour l'entrer.",
   },
   en: {
     etapes: { idee: "The idea", fun: "The fun", goofy: "The goofy", contenu: "Content", plan: "The plan", fini: "Done!" },
-    titre: "Plan your co-op game with Berko",
-    sous_titre: "Tell your idea, even a vague one. Berko helps you turn it into a real plan: the concept, the fun, the chaos, the content list and the steps to build it.",
+    titre: "Plan your co-op game with Navigx",
+    sous_titre: "Tell your idea, even a vague one. Navigx helps you turn it into a real plan: the concept, the fun, the chaos, the content list and the steps to build it.",
     nouveau: "Start a new game",
     reprendre: "Continue a game",
     sans_titre: "Untitled game",
@@ -43,10 +43,10 @@ const TEXTES = {
     onglet_fiche: "My sheet",
     placeholder: "Type your answer…",
     envoyer: "Send",
-    reflechit: "Berko is thinking",
+    reflechit: "Navigx is thinking",
     mon_jeu: "My game",
     plan_md: "Plan (.md)",
-    fichier_json: "Berko file (.json)",
+    fichier_json: "Navigx file (.json)",
     vide: "Not decided yet.",
     s_concept: "The concept", s_boucle: "The game loop", s_goofy: "The goofy side",
     s_contenu: "Content", s_plan: "The plan", s_alertes: "Watch out",
@@ -59,8 +59,8 @@ const TEXTES = {
     total: (n) => `Total: ${n} week${n > 1 ? "s" : ""} out of about 26 (6 months at 10 h/week)`,
     tester: "Test",
     cout: (u, m) => `AI cost of this game: US$${u.cout_usd.toFixed(2)} · ${u.tours} turns · ${m}`,
-    erreur_reseau: "Berko is not answering. Is Berko's black window still open?",
-    pas_de_cle: "The API key is missing: close Berko and run Lancer-Berko.bat again to enter it.",
+    erreur_reseau: "Navigx is not answering. Is Navigx's black window still open?",
+    pas_de_cle: "The API key is missing: close Navigx and run Lancer-Navigx.bat again to enter it.",
   },
 };
 const ORDRE = ["idee", "fun", "goofy", "contenu", "plan", "fini"];
@@ -203,7 +203,7 @@ function dessinerFil() {
   }
   if (occupe) {
     const div = document.createElement("div");
-    div.className = "bulle berko reflechit";
+    div.className = "bulle navigx reflechit";
     div.textContent = t().reflechit;
     fil.append(div);
   }
@@ -212,7 +212,7 @@ function dessinerFil() {
   const choix = $("choix");
   choix.innerHTML = "";
   const derniere = partie.affichage.at(-1);
-  if (!occupe && derniere?.de === "berko") {
+  if (!occupe && derniere?.de === "navigx") {
     for (const c of derniere.choix ?? []) {
       const b = document.createElement("button");
       b.type = "button";

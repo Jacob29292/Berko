@@ -1,12 +1,12 @@
 // Transforme la fiche en documents : un plan lisible (Markdown) et un fichier
-// de données (JSON) que la future partie Unity (ou Godot) de Berko lira.
+// de données (JSON) que la future partie Unity (ou Godot) de Navigx lira.
 // Aucun appel à l'IA ici : c'est gratuit.
 import type { Partie } from "./tour.js";
 
 const TEXTES = {
   fr: {
     plan_de: "Plan de jeu",
-    fait_avec: "Fait avec Berko le",
+    fait_avec: "Fait avec Navigx le",
     concept: "Le concept",
     pitch: "En une phrase",
     joueurs: "Joueurs",
@@ -38,7 +38,7 @@ const TEXTES = {
   },
   en: {
     plan_de: "Game plan",
-    fait_avec: "Made with Berko on",
+    fait_avec: "Made with Navigx on",
     concept: "The concept",
     pitch: "In one sentence",
     joueurs: "Players",
@@ -134,7 +134,7 @@ export function ficheEnMarkdown(partie: Partie): string {
 export function ficheEnJson(partie: Partie): string {
   return JSON.stringify(
     {
-      format: "berko-plan",
+      format: "navigx-plan",
       version: partie.version,
       cree_le: partie.cree_le,
       langue: partie.langue,

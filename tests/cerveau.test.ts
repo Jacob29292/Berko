@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fauxClient, reponse } from "./aides.js";
 import {
-  ErreurBerko,
+  ErreurNavigx,
   MESSAGE_DEBUT,
   ficheEnJson,
   ficheEnMarkdown,
@@ -69,7 +69,7 @@ test("un tour ajoute à l'historique sans rien modifier, et compte le coût", as
 test("un refus ne change pas la partie", async () => {
   const { client } = fauxClient([reponse()], "refusal");
   const partie = nouvellePartie("test", "claude-opus-5-5");
-  await assert.rejects(jouerTour(client, partie, "allo"), ErreurBerko);
+  await assert.rejects(jouerTour(client, partie, "allo"), ErreurNavigx);
   assert.equal(partie.historique.length, 0);
   assert.equal(partie.usage.tours, 0);
 });
@@ -99,6 +99,6 @@ test("le plan lisible contient toutes les sections et le total des semaines", ()
   assert.match(ficheEnMarkdown(partie), /# Game plan : Pêche Panique/);
 
   const json = JSON.parse(ficheEnJson(partie));
-  assert.equal(json.format, "berko-plan");
+  assert.equal(json.format, "navigx-plan");
   assert.equal(json.fiche.plan.length, 2);
 });

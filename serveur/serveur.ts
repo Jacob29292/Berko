@@ -1,4 +1,4 @@
-// Petit serveur local : sert la page de Berko et parle à Claude.
+// Petit serveur local : sert la page de Navigx et parle à Claude.
 // Le cerveau (dossier cerveau/) fait le vrai travail ; ici, on ne fait que brancher.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 import {
   type ClientClaude,
-  ErreurBerko,
+  ErreurNavigx,
   MESSAGE_DEBUT,
   type Partie,
   REGLAGES_PAR_DEFAUT,
@@ -50,13 +50,13 @@ async function lireCorps(req: IncomingMessage): Promise<Record<string, unknown>>
   let corps = "";
   for await (const morceau of req) {
     corps += morceau;
-    if (corps.length > 20_000) throw new ErreurBerko("Message trop long.");
+    if (corps.length > 20_000) throw new ErreurNavigx("Message trop long.");
   }
   if (!corps) return {};
   try {
     return JSON.parse(corps);
   } catch {
-    throw new ErreurBerko("Requête mal formée.");
+    throw new ErreurNavigx("Requête mal formée.");
   }
 }
 
@@ -83,8 +83,8 @@ export function creerServeur(options: Options): Server {
   }
 
   async function tour(p: Partie, texte: string) {
-    if (!client) throw new ErreurBerko("Il manque la clé API. Relance Lancer-Berko.bat pour l'entrer.");
-    if (occupees.has(p.id)) throw new ErreurBerko("Berko réfléchit encore à ton dernier message.");
+    if (!client) throw new ErreurNavigx("Il manque la clé API. Relance Lancer-Navigx.bat pour l'entrer.");
+    if (occupees.has(p.id)) throw new ErreurNavigx("Navigx réfléchit encore à ton dernier message.");
     occupees.add(p.id);
     try {
       await jouerTour(client, p, texte, reglages);
@@ -130,8 +130,8 @@ export function creerServeur(options: Options): Server {
     if (morceaux[2] === "message" && methode === "POST") {
       const corps = await lireCorps(req);
       const texte = typeof corps.texte === "string" ? corps.texte : "";
-      if (!texte.trim()) throw new ErreurBerko("Le message est vide.");
-      if (texte.length > 4000) throw new ErreurBerko("Message trop long (4000 caractères maximum).");
+      if (!texte.trim()) throw new ErreurNavigx("Le message est vide.");
+      if (texte.length > 4000) throw new ErreurNavigx("Message trop long (4000 caractères maximum).");
       await tour(p, texte);
       return envoyerJson(res, 200, vuePartie(p));
     }
@@ -139,14 +139,14 @@ export function creerServeur(options: Options): Server {
     if (morceaux[2] === "plan.md" && methode === "GET") {
       res.writeHead(200, {
         "content-type": "text/markdown; charset=utf-8",
-        "content-disposition": `attachment; filename="plan-berko.md"`,
+        "content-disposition": `attachment; filename="plan-navigx.md"`,
       });
       return res.end(ficheEnMarkdown(p));
     }
     if (morceaux[2] === "plan.json" && methode === "GET") {
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
-        "content-disposition": `attachment; filename="berko-plan.json"`,
+        "content-disposition": `attachment; filename="navigx-plan.json"`,
       });
       return res.end(ficheEnJson(p));
     }
@@ -175,7 +175,7 @@ export function creerServeur(options: Options): Server {
         await fichierStatique(res, url.pathname);
       }
     } catch (e) {
-      if (e instanceof ErreurBerko) return envoyerJson(res, 400, { erreur: e.message });
+      if (e instanceof ErreurNavigx) return envoyerJson(res, 400, { erreur: e.message });
       if (e instanceof Anthropic.AuthenticationError) {
         return envoyerJson(res, 500, { erreur: "La clé API est refusée. Vérifie-la dans le fichier .env." });
       }
@@ -190,7 +190,7 @@ export function creerServeur(options: Options): Server {
         return envoyerJson(res, 502, { erreur: "Claude a eu un problème. Réessaie dans un instant." });
       }
       console.error(e);
-      envoyerJson(res, 500, { erreur: "Erreur inattendue. Regarde la fenêtre noire de Berko pour les détails." });
+      envoyerJson(res, 500, { erreur: "Erreur inattendue. Regarde la fenêtre noire de Navigx pour les détails." });
     }
   });
 }
@@ -204,19 +204,19 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   }
   const cle = process.env.ANTHROPIC_API_KEY?.trim();
   const reglages: Reglages = {
-    modele: process.env.BERKO_MODELE?.trim() || REGLAGES_PAR_DEFAUT.modele,
-    effort: (process.env.BERKO_EFFORT?.trim() as Reglages["effort"]) || REGLAGES_PAR_DEFAUT.effort,
+    modele: process.env.NAVIGX_MODELE?.trim() || REGLAGES_PAR_DEFAUT.modele,
+    effort: (process.env.NAVIGX_EFFORT?.trim() as Reglages["effort"]) || REGLAGES_PAR_DEFAUT.effort,
   };
-  const port = Number(process.env.BERKO_PORT) || 5317;
+  const port = Number(process.env.NAVIGX_PORT) || 5317;
   const serveur = creerServeur({
     client: cle ? new Anthropic({ apiKey: cle }) : null,
     reglages,
     dossierParties: path.join(RACINE, "parties"),
   });
   serveur.listen(port, "127.0.0.1", () => {
-    console.log(`Berko est prêt : http://localhost:${port}`);
+    console.log(`Navigx est prêt : http://localhost:${port}`);
     console.log(`Modèle : ${reglages.modele} (effort ${reglages.effort})`);
     if (!cle) console.log("ATTENTION : pas de clé API. Ajoute ANTHROPIC_API_KEY dans le fichier .env.");
-    console.log("Pour arrêter Berko, ferme cette fenêtre.");
+    console.log("Pour arrêter Navigx, ferme cette fenêtre.");
   });
 }
