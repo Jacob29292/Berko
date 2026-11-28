@@ -4,7 +4,7 @@ import { z } from "zod";
 
 export const VERSION_FICHE = 1;
 
-export const ETAPES = ["idee", "fun", "goofy", "contenu", "plan", "fini"] as const;
+export const ETAPES = ["idee", "fun", "moments", "contenu", "plan", "fini"] as const;
 export type Etape = (typeof ETAPES)[number];
 
 export const Concept = z.object({
@@ -20,14 +20,14 @@ export const Concept = z.object({
 export const Boucle = z.object({
   trente_secondes: z.string().describe("Ce que le joueur fait sans arrêt, seconde après seconde"),
   cinq_minutes: z.string().describe("Le petit objectif qu'on atteint en quelques minutes"),
-  une_soiree: z.string().describe("Ce qui fait jouer une soirée complète entre amis"),
+  une_soiree: z.string().describe("Ce qui fait jouer une soirée complète"),
   pourquoi_on_rejoue: z.string().describe("Ce qui change d'une partie à l'autre"),
 });
 
-export const Goofy = z.object({
-  sources_de_chaos: z.array(z.string()).describe("Ce qui part en vrille : physique, objets, règles"),
-  moments_droles: z.array(z.string()).describe("Des moments qu'on raconte à ses amis après"),
-  interactions_entre_amis: z.array(z.string()).describe("Aider, nuire, se trahir, se sauver"),
+export const Moments = z.object({
+  surprises: z.array(z.string()).describe("Ce qui surprend le joueur ou part en vrille"),
+  moments_forts: z.array(z.string()).describe("Des moments qu'on raconte à ses amis après avoir joué"),
+  interactions: z.array(z.string()).describe("Comment le joueur agit avec les autres joueurs, les personnages ou le monde"),
 });
 
 export const ElementContenu = z.object({
@@ -53,7 +53,7 @@ export const Alerte = z.object({
 export const Fiche = z.object({
   concept: Concept.nullable(),
   boucle: Boucle.nullable(),
-  goofy: Goofy.nullable(),
+  moments: Moments.nullable(),
   contenu: z.array(ElementContenu).nullable(),
   plan: z.array(EtapeProduction).nullable(),
   alertes: z.array(Alerte).nullable(),
@@ -75,7 +75,7 @@ export const ReponseNavigx = z.object({
 export type ReponseNavigx = z.infer<typeof ReponseNavigx>;
 
 export function ficheVide(): Fiche {
-  return { concept: null, boucle: null, goofy: null, contenu: null, plan: null, alertes: null };
+  return { concept: null, boucle: null, moments: null, contenu: null, plan: null, alertes: null };
 }
 
 /** Applique une mise à jour : chaque section non nulle remplace l'ancienne au complet. */

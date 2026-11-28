@@ -3,16 +3,16 @@
 Navigx aide un ado qui ne sait pas programmer à faire un vrai jeu 3D vendu sur Steam, avec l'IA.
 
 Ce premier prototype est **l'assistant de planification** : avant de construire quoi que ce soit, Navigx jase avec l'ado
-et transforme son idée en plan de jeu. Pour l'instant, il se spécialise dans les jeux coop « goofy » entre amis.
+et transforme son idée en plan de jeu, peu importe le genre. S'il n'a pas d'idée, Navigx l'aide à en trouver une.
 
 ## Ce que l'ado voit
 
 Une page avec la jasette à gauche et la **fiche de son jeu** à droite, qui se remplit en direct. Navigx pose une
 question à la fois, souvent avec des choix cliquables, en 5 étapes :
 
-1. **L'idée** : le jeu en une phrase, le nombre d'amis, l'ambiance (plateforme fixée : PC sur Steam).
+1. **L'idée** : le genre, le jeu en une phrase, solo ou multijoueur, l'ambiance (plateforme fixée : PC sur Steam).
 2. **Le fun** : ce qu'on fait toutes les 30 secondes, toutes les 5 minutes, pendant une soirée.
-3. **Le goofy** : ce qui part en vrille, les moments drôles, comment les amis s'aident ou se nuisent.
+3. **Les moments forts** : les surprises, les moments qu'on raconte après avoir joué, les interactions avec les autres et le monde.
 4. **Le contenu** : tout ce qu'il faut construire, classé « essentiel », « plus tard » ou « coupé ».
 5. **Le plan** : les étapes de production, chacune testable en jouant, pour sortir en 4 à 6 mois à 10 h/semaine.
 
@@ -21,7 +21,7 @@ question à la fois, souvent avec des choix cliquables, en 5 étapes :
 - `navigx-plan.json` : le même plan en données, que la future partie Unity de Navigx lira.
 
 Navigx applique les leçons du journal de fabrication de SOFT 17 (taille réaliste, petit prototype en cubes d'abord,
-coop en ligne testée tôt sur deux PC, licences, rien de copié d'un jeu connu…).
+multijoueur en ligne testé tôt sur deux PC, licences, rien de copié d'un jeu connu…).
 
 ## Lancer Navigx sur ton PC (Windows)
 

@@ -19,10 +19,10 @@ const TEXTES = {
     m5: "Toutes les 5 minutes",
     soiree: "Pendant une soirée",
     rejoue: "Pourquoi on rejoue",
-    goofy: "Le côté goofy",
-    chaos: "Ce qui part en vrille",
-    droles: "Moments drôles",
-    amis: "Entre amis",
+    moments: "Les moments forts",
+    surprises: "Ce qui surprend",
+    forts: "Les moments qu'on raconte",
+    interactions: "Avec les autres et le monde",
     contenu: "Le contenu",
     essentiel: "Essentiel",
     plus_tard: "Plus tard",
@@ -51,10 +51,10 @@ const TEXTES = {
     m5: "Every 5 minutes",
     soiree: "Over an evening",
     rejoue: "Why people replay",
-    goofy: "The goofy side",
-    chaos: "What goes wrong",
-    droles: "Funny moments",
-    amis: "Between friends",
+    moments: "Highlights",
+    surprises: "Surprises",
+    forts: "Moments people retell",
+    interactions: "With others and the world",
     contenu: "Content",
     essentiel: "Essential",
     plus_tard: "Later",
@@ -95,12 +95,12 @@ export function ficheEnMarkdown(partie: Partie): string {
     l.push(`- **${t.s30}** : ${b.trente_secondes}`, `- **${t.m5}** : ${b.cinq_minutes}`, `- **${t.soiree}** : ${b.une_soiree}`, `- **${t.rejoue}** : ${b.pourquoi_on_rejoue}`, "");
   } else l.push(t.vide, "");
 
-  l.push(`## ${t.goofy}`, "");
-  if (f.goofy) {
-    const g = f.goofy;
-    if (g.sources_de_chaos.length) l.push(`**${t.chaos}**`, liste(g.sources_de_chaos), "");
-    if (g.moments_droles.length) l.push(`**${t.droles}**`, liste(g.moments_droles), "");
-    if (g.interactions_entre_amis.length) l.push(`**${t.amis}**`, liste(g.interactions_entre_amis), "");
+  l.push(`## ${t.moments}`, "");
+  if (f.moments) {
+    const m = f.moments;
+    if (m.surprises.length) l.push(`**${t.surprises}**`, liste(m.surprises), "");
+    if (m.moments_forts.length) l.push(`**${t.forts}**`, liste(m.moments_forts), "");
+    if (m.interactions.length) l.push(`**${t.interactions}**`, liste(m.interactions), "");
   } else l.push(t.vide, "");
 
   l.push(`## ${t.contenu}`, "");

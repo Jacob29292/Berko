@@ -3,9 +3,9 @@
 
 const TEXTES = {
   fr: {
-    etapes: { idee: "L'idée", fun: "Le fun", goofy: "Le goofy", contenu: "Le contenu", plan: "Le plan", fini: "Fini !" },
-    titre: "Planifie ton jeu coop avec Navigx",
-    sous_titre: "Raconte ton idée, même floue. Navigx t'aide à en faire un vrai plan : le concept, ce qui est fun, ce qui part en vrille, la liste de contenu et les étapes pour le construire.",
+    etapes: { idee: "L'idée", fun: "Le fun", moments: "Les moments forts", contenu: "Le contenu", plan: "Le plan", fini: "Fini !" },
+    titre: "Planifie ton jeu avec Navigx",
+    sous_titre: "Raconte ton idée, même floue. Navigx t'aide à en faire un vrai plan : le concept, ce qui est fun, les moments forts, la liste de contenu et les étapes pour le construire.",
     nouveau: "Commencer un nouveau jeu",
     reprendre: "Reprendre un jeu",
     sans_titre: "Jeu sans titre",
@@ -18,12 +18,12 @@ const TEXTES = {
     plan_md: "Plan (.md)",
     fichier_json: "Fichier Navigx (.json)",
     vide: "Pas encore décidé.",
-    s_concept: "Le concept", s_boucle: "La boucle de jeu", s_goofy: "Le côté goofy",
+    s_concept: "Le concept", s_boucle: "La boucle de jeu", s_moments: "Les moments forts",
     s_contenu: "Le contenu", s_plan: "Le plan", s_alertes: "À surveiller",
     pitch: "En une phrase", joueurs: "Joueurs", plateforme: "Plateforme", ambiance: "Ambiance",
     genres: "Jeux qui inspirent le genre", unique: "Ce qui le rend unique",
     s30: "Toutes les 30 secondes", m5: "Toutes les 5 minutes", soiree: "Pendant une soirée", rejoue: "Pourquoi on rejoue",
-    chaos: "Ce qui part en vrille", droles: "Moments drôles", amis: "Entre amis",
+    surprises: "Ce qui surprend", forts: "Les moments qu'on raconte", interactions: "Avec les autres et le monde",
     essentiel: "essentiel", plus_tard: "plus tard", coupe: "coupé",
     semaines: (n) => `${n} semaine${n > 1 ? "s" : ""}`,
     total: (n) => `Total : ${n} semaine${n > 1 ? "s" : ""} sur environ 26 (6 mois à 10 h/semaine)`,
@@ -33,9 +33,9 @@ const TEXTES = {
     pas_de_cle: "Il manque la clé API : ferme Navigx et relance Lancer-Navigx.bat pour l'entrer.",
   },
   en: {
-    etapes: { idee: "The idea", fun: "The fun", goofy: "The goofy", contenu: "Content", plan: "The plan", fini: "Done!" },
-    titre: "Plan your co-op game with Navigx",
-    sous_titre: "Tell your idea, even a vague one. Navigx helps you turn it into a real plan: the concept, the fun, the chaos, the content list and the steps to build it.",
+    etapes: { idee: "The idea", fun: "The fun", moments: "Highlights", contenu: "Content", plan: "The plan", fini: "Done!" },
+    titre: "Plan your game with Navigx",
+    sous_titre: "Tell your idea, even a vague one. Navigx helps you turn it into a real plan: the concept, the fun, the highlights, the content list and the steps to build it.",
     nouveau: "Start a new game",
     reprendre: "Continue a game",
     sans_titre: "Untitled game",
@@ -48,12 +48,12 @@ const TEXTES = {
     plan_md: "Plan (.md)",
     fichier_json: "Navigx file (.json)",
     vide: "Not decided yet.",
-    s_concept: "The concept", s_boucle: "The game loop", s_goofy: "The goofy side",
+    s_concept: "The concept", s_boucle: "The game loop", s_moments: "Highlights",
     s_contenu: "Content", s_plan: "The plan", s_alertes: "Watch out",
     pitch: "In one sentence", joueurs: "Players", plateforme: "Platform", ambiance: "Mood",
     genres: "Games that inspire the genre", unique: "What makes it unique",
     s30: "Every 30 seconds", m5: "Every 5 minutes", soiree: "Over an evening", rejoue: "Why people replay",
-    chaos: "What goes wrong", droles: "Funny moments", amis: "Between friends",
+    surprises: "Surprises", forts: "Moments people retell", interactions: "With others and the world",
     essentiel: "essential", plus_tard: "later", coupe: "cut",
     semaines: (n) => `${n} week${n > 1 ? "s" : ""}`,
     total: (n) => `Total: ${n} week${n > 1 ? "s" : ""} out of about 26 (6 months at 10 h/week)`,
@@ -63,7 +63,7 @@ const TEXTES = {
     pas_de_cle: "The API key is missing: close Navigx and run Lancer-Navigx.bat again to enter it.",
   },
 };
-const ORDRE = ["idee", "fun", "goofy", "contenu", "plan", "fini"];
+const ORDRE = ["idee", "fun", "moments", "contenu", "plan", "fini"];
 const SEMAINES_VISEES = 26;
 
 const $ = (id) => document.getElementById(id);
@@ -245,7 +245,7 @@ function dessinerFiche() {
   html += section(x.s_boucle, f.boucle && champs([
     [x.s30, f.boucle.trente_secondes], [x.m5, f.boucle.cinq_minutes], [x.soiree, f.boucle.une_soiree], [x.rejoue, f.boucle.pourquoi_on_rejoue],
   ]));
-  html += section(x.s_goofy, f.goofy && `<dl>${puces(x.chaos, f.goofy.sources_de_chaos)}${puces(x.droles, f.goofy.moments_droles)}${puces(x.amis, f.goofy.interactions_entre_amis)}</dl>`);
+  html += section(x.s_moments, f.moments && `<dl>${puces(x.surprises, f.moments.surprises)}${puces(x.forts, f.moments.moments_forts)}${puces(x.interactions, f.moments.interactions)}</dl>`);
 
   let contenu = "";
   if (f.contenu?.length) {
