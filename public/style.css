@@ -1,41 +1,45 @@
 :root {
-  --fond: #fff8ef;
+  /* Couleurs du logo Navigx : bleu marine et gris charbon */
+  --fond: #f4f6fa;
   --surface: #ffffff;
-  --surface-2: #fff1de;
-  --texte: #2b2118;
-  --texte-doux: #76685b;
-  --accent: #ff6b2c;
-  --accent-fonce: #d94f12;
+  --surface-2: #e8edf6;
+  --texte: #14213d;
+  --texte-doux: #5d6779;
+  --accent: #0b2149;
+  --accent-fonce: #1d3a73;
   --accent-texte: #ffffff;
+  --accent-titre: #0b2149;
   --vert: #2f9e6a;
-  --jaune: #f5b301;
-  --bordure: #eadccb;
+  --bordure: #dbe1ec;
   --alerte-fond: #fff4d6;
   --alerte-bord: #f0c24b;
-  --bulle-ado: #2b2118;
-  --bulle-ado-texte: #fff8ef;
-  --ombre: 0 2px 10px rgb(60 30 0 / 0.08);
+  --bulle-ado: #0b2149;
+  --bulle-ado-texte: #ffffff;
+  --ombre: 0 2px 10px rgb(11 33 73 / 0.08);
   --rayon: 16px;
+  --logo-filtre: none;
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fond: #1b1612;
-    --surface: #26201b;
-    --surface-2: #322921;
-    --texte: #f5ece2;
-    --texte-doux: #b3a596;
-    --accent: #ff7a3d;
-    --accent-fonce: #ff9a66;
-    --accent-texte: #1b1612;
-    --bordure: #3e342b;
+    --fond: #0d1424;
+    --surface: #152036;
+    --surface-2: #1e2c47;
+    --texte: #eef2fa;
+    --texte-doux: #a3aec2;
+    --accent: #9db8ff;
+    --accent-fonce: #c2d3ff;
+    --accent-texte: #0b1730;
+    --accent-titre: #9db8ff;
+    --bordure: #2a3a5a;
     --alerte-fond: #3a2f17;
     --alerte-bord: #a07c1e;
-    --bulle-ado: #f5ece2;
-    --bulle-ado-texte: #1b1612;
-    --ombre: 0 2px 10px rgb(0 0 0 / 0.3);
+    --bulle-ado: #9db8ff;
+    --bulle-ado-texte: #0b1730;
+    --ombre: 0 2px 10px rgb(0 0 0 / 0.35);
+    --logo-filtre: brightness(0) invert(1);
     color-scheme: dark;
   }
 }
@@ -55,10 +59,8 @@ button, textarea { font: inherit; color: inherit; }
   display: flex; align-items: center; gap: 8px; border: 0; background: none; cursor: pointer;
   font-weight: 800; font-size: 1.3rem; padding: 0;
 }
-.logo-boule {
-  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
-  background: var(--accent); color: var(--accent-texte); transform: rotate(-8deg);
-}
+.logo img { display: block; height: 40px; width: auto; filter: var(--logo-filtre); }
+.accueil-badge { display: block; width: 72px; height: 72px; margin-bottom: 12px; }
 .etapes { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
 .etapes li {
   font-size: 0.85rem; padding: 4px 10px; border-radius: 99px;
@@ -135,7 +137,7 @@ button, textarea { font: inherit; color: inherit; }
 .fiche-entete h2 { margin: 0; font-size: 1.3rem; }
 .telecharger { display: flex; gap: 8px; flex-wrap: wrap; }
 .section-fiche { border-top: 1px solid var(--bordure); padding: 12px 0; }
-.section-fiche h3 { margin: 0 0 8px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-fonce); }
+.section-fiche h3 { margin: 0 0 8px; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-titre); }
 .section-fiche.vide h3 { color: var(--texte-doux); }
 .section-fiche.vide p { color: var(--texte-doux); font-style: italic; margin: 0; }
 .section-fiche dl { margin: 0; display: grid; gap: 6px; }
