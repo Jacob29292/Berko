@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Berko</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="entete">
+    <button class="logo" id="logo" type="button" title="Accueil">
+      <span class="logo-boule" aria-hidden="true">B</span> Berko
+    </button>
+    <ol class="etapes" id="etapes" aria-label="Étapes"></ol>
+  </header>
+
+  <!-- Accueil : nouveau jeu ou reprendre -->
+  <main class="accueil" id="accueil">
+    <div class="accueil-carte">
+      <h1 id="t-titre">Planifie ton jeu coop avec Berko</h1>
+      <p id="t-sous-titre">Raconte ton idée, même floue. Berko t'aide à en faire un vrai plan : le concept, ce qui est fun, ce qui part en vrille, la liste de contenu et les étapes pour le construire.</p>
+      <button class="bouton-principal" id="nouveau" type="button">Commencer un nouveau jeu</button>
+      <p class="erreur" id="erreur-accueil" hidden></p>
+      <section id="anciennes" hidden>
+        <h2 id="t-reprendre">Reprendre un jeu</h2>
+        <ul class="liste-parties" id="liste-parties"></ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- La partie en cours -->
+  <main class="atelier" id="atelier" hidden>
+    <div class="onglets" role="tablist">
+      <button type="button" role="tab" class="onglet actif" data-vue="jasette" id="t-onglet-jasette">Jasette</button>
+      <button type="button" role="tab" class="onglet" data-vue="fiche" id="t-onglet-fiche">Ma fiche</button>
+    </div>
+
+    <section class="jasette" id="jasette" aria-live="polite">
+      <div class="fil" id="fil"></div>
+      <div class="choix" id="choix"></div>
+      <form class="saisie" id="saisie">
+        <textarea id="texte" rows="2" maxlength="4000" placeholder="Écris ta réponse…"></textarea>
+        <button class="bouton-principal" id="envoyer" type="submit">Envoyer</button>
+      </form>
+      <p class="erreur" id="erreur" hidden></p>
+    </section>
+
+    <aside class="fiche" id="fiche">
+      <div class="fiche-entete">
+        <h2 id="fiche-titre">Mon jeu</h2>
+        <div class="telecharger">
+          <a class="bouton-secondaire" id="dl-md" download>Plan (.md)</a>
+          <a class="bouton-secondaire" id="dl-json" download>Fichier Berko (.json)</a>
+        </div>
+      </div>
+      <div id="fiche-contenu"></div>
+      <p class="cout" id="cout"></p>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+// Un « tour » : l'ado écrit, Berko répond et met la fiche à jour.
+import type Anthropic from "@anthropic-ai/sdk";
+import type { BetaContentBlockParam, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { CONSIGNES } from "./consignes.js";
+import { type Etape, type Fiche, ReponseBerko, VERSION_FICHE, ficheVide, fusionnerFiche } from "./fiche.js";
+import { type Usage, ajouterUsage, usageVide } from "./cout.js";
+
+export const MESSAGE_DEBUT = "[début]";
+
+export interface LigneAffichee {
+  de: "ado" | "berko";
+  texte: string;
+  choix?: string[];
+}
+
+export interface Partie {
+  version: number;
+  id: string;
+  cree_le: string;
+  modele: string;
+  etape: Etape;
+  langue: "fr" | "en";
+  fiche: Fiche;
+  /** L'historique exact envoyé à l'API. On ne fait qu'y ajouter, jamais modifier. */
+  historique: BetaMessageParam[];
+  /** Ce que l'ado voit dans la jasette. */
+  affichage: LigneAffichee[];
+  usage: Usage;
+}
+
+export interface Reglages {
+  modele: string;
+  effort: "low" | "medium" | "high" | "xhigh" | "max";
+}
+
+export const REGLAGES_PAR_DEFAUT: Reglages = { modele: "claude-opus-5-5", effort: "medium" };
+
+export function nouvellePartie(id: string, modele: string): Partie {
+  return {
+    version: VERSION_FICHE,
+    id,
+    cree_le: new Date().toISOString(),
+    modele,
+    etape: "idee",
+    langue: "fr",
+    fiche: ficheVide(),
+    historique: [],
+    affichage: [],
+    usage: usageVide(),
+  };
+}
+
+const AVEC_REPLI = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"]);
+
+export class ErreurBerko extends Error {}
+
+/** Le strict minimum dont on a besoin du client Anthropic (pratique pour les tests). */
+export type ClientClaude = Pick<Anthropic, "beta">;
+
+/**
+ * Envoie le message de l'ado à Claude et applique la réponse à la partie.
+ * La partie n'est modifiée que si tout a marché.
+ */
+export async function jouerTour(
+  client: ClientClaude,
+  partie: Partie,
+  texteAdo: string,
+  reglages: Reglages = REGLAGES_PAR_DEFAUT,
+): Promise<ReponseBerko> {
+  const texte = texteAdo.trim();
+  if (!texte) throw new ErreurBerko("Le message est vide.");
+
+  const messageAdo: BetaMessageParam = { role: "user", content: texte };
+  const historique = [...partie.historique, messageAdo];
+
+  // Si un filtre de sécurité refuse par erreur, l'API réessaie toute seule avec un autre modèle.
+  // (Haiku n'offre pas ce repli.)
+  const repli = AVEC_REPLI.has(reglages.modele)
+    ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
+    : {};
+
+  const reponse = await client.beta.messages.parse({
+    model: reglages.modele,
+    max_tokens: 16000,
+    ...repli,
+    // Met en cache tout l'historique d'un tour à l'autre : beaucoup moins cher.
+    cache_control: { type: "ephemeral" },
+    system: [{ type: "text", text: CONSIGNES, cache_control: { type: "ephemeral" } }],
+    output_config: { effort: reglages.effort, format: betaZodOutputFormat(ReponseBerko) },
+    messages: historique,
+  });
+
+  if (reponse.stop_reason === "refusal") {
+    throw new ErreurBerko("Berko ne peut pas répondre à ça. Essaie de reformuler ton idée autrement.");
+  }
+  if (reponse.stop_reason === "max_tokens") {
+    throw new ErreurBerko("La réponse de Berko était trop longue et a été coupée. Réessaie.");
+  }
+  const sortie = reponse.parsed_output;
+  if (!sortie) {
+    throw new ErreurBerko("Berko a mal formé sa réponse. Réessaie.");
+  }
+
+  // On garde les blocs de la réponse tels quels (y compris la réflexion de Claude) :
+  // l'API exige qu'on les renvoie sans les modifier aux tours suivants.
+  const blocs = reponse.content.map((bloc) =>
+    bloc.type === "text" ? ({ type: "text", text: bloc.text } as const) : bloc,
+  ) as BetaContentBlockParam[];
+
+  partie.historique = [...historique, { role: "assistant", content: blocs }];
+  partie.fiche = fusionnerFiche(partie.fiche, sortie.mise_a_jour);
+  partie.etape = sortie.etape;
+  partie.langue = sortie.langue;
+  if (texte !== MESSAGE_DEBUT) partie.affichage.push({ de: "ado", texte });
+  partie.affichage.push({ de: "berko", texte: sortie.message, choix: sortie.choix.slice(0, 4) });
+  partie.usage = ajouterUsage(partie.usage, reglages.modele, reponse.usage);
+  return sortie;
+}
