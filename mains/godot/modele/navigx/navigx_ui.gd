@@ -36,6 +36,8 @@ var _objectif: Control; var _objectif_texte: Label
 var _aide: Control; var _aide_touche: Label; var _aide_action: Label; var _aide_cle: Control
 var _ecran_pause: Control
 var _icones := {}
+var _notifs: Array[Control] = []
+var _reprise := false
 
 
 func _ready() -> void:
@@ -430,6 +432,7 @@ func annonce(t: String, couleur_hex: String = "") -> void:
 	if not illustre:
 		l.label_settings.outline_size = 14
 		l.label_settings.outline_color = Color(fond, 1).lerp(Color.BLACK, 0.5)
+	_tenir_en_largeur(l, 0.9)
 	l.set_anchors_and_offsets_preset(Control.PRESET_CENTER, Control.PRESET_MODE_MINSIZE)
 	l.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	l.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -449,7 +452,17 @@ func annonce(t: String, couleur_hex: String = "") -> void:
 
 
 func notifier(t: String, icone: String = "") -> void:
+	# Jamais plus de 2 messages à la fois, et pas deux fois le même : sinon l'écran devient du bruit.
+	_notifs = _notifs.filter(func(n): return is_instance_valid(n))
+	for n in _notifs:
+		if n.get_meta("texte", "") == t:
+			return
+	while _notifs.size() >= 2:
+		var vieux: Control = _notifs.pop_front()
+		vieux.queue_free()
 	var p := _panneau(_droite, 30, fond_clair, Vector4(12, 8, 26, 8))
+	p.set_meta("texte", t)
+	_notifs.append(p)
 	var r := _rangee(p)
 	_pastille(r, icone if icone != "" else "etoile", 46, accent2)
 	_texte(r, t, false, 26, texte)
@@ -458,6 +471,40 @@ func notifier(t: String, icone: String = "") -> void:
 	tw.tween_interval(2.8)
 	tw.tween_property(p, "modulate:a", 0.0, 0.4)
 	tw.tween_callback(p.queue_free)
+
+
+## Rapetisse un texte d'une ligne pour qu'il tienne dans la fraction voulue de la largeur de l'écran.
+func _tenir_en_largeur(l: Label, fraction: float) -> void:
+	var s := l.label_settings
+	if s == null or s.font == null:
+		return
+	var maxi := get_viewport().get_visible_rect().size.x * fraction
+	var voulue := s.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.font_size).x + s.outline_size * 2
+	if voulue > maxi:
+		var avant := s.font_size
+		s.font_size = maxi(16, floori(s.font_size * maxi / voulue))
+		s.outline_size = roundi(s.outline_size * float(s.font_size) / avant)
+
+
+## Un texte qui passe à la ligne s'il est plus large que la fraction voulue de l'écran.
+func _passer_a_la_ligne(l: Label, fraction: float) -> void:
+	var s := l.label_settings
+	if s == null or s.font == null:
+		return
+	var maxi := get_viewport().get_visible_rect().size.x * fraction
+	if s.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, s.font_size).x > maxi:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size.x = maxi
+
+
+## Attend que toutes les touches et la souris soient relâchées (au plus 0,6 s), puis 2 images de plus.
+## Sinon le clic sur « Jouer » ou la touche Espace sert aussi d'action dans le jeu (ex. lancer le filet).
+func _attendre_relache() -> void:
+	var t0 := Time.get_ticks_msec()
+	while Input.is_anything_pressed() and Time.get_ticks_msec() - t0 < 600:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 # ---------------------------------------------------------------- Les écrans (titre, pause, fin)
@@ -552,6 +599,7 @@ func ecran_titre(titre: String, sous_titre: String, jouer: Callable) -> void:
 	if not illustre:
 		t.label_settings.outline_size = 16
 		t.label_settings.outline_color = accent.lerp(Color.BLACK, 0.45)
+	_tenir_en_largeur(t, 0.86)
 	t.resized.connect(func(): t.pivot_offset = t.size / 2.0)
 	t.scale = Vector2.ONE * 0.5
 	create_tween().tween_property(t, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -560,21 +608,26 @@ func ecran_titre(titre: String, sous_titre: String, jouer: Callable) -> void:
 	flotte.tween_property(t, "rotation", deg_to_rad(-1.2), 1.2).set_trans(Tween.TRANS_SINE)
 	if sous_titre != "":
 		var s := _texte(pile, sous_titre, false, 36, texte_doux, HORIZONTAL_ALIGNMENT_CENTER)
+		_passer_a_la_ligne(s, 0.8)
 		s.modulate.a = 0.0
 		create_tween().tween_property(s, "modulate:a", 1.0, 0.5).set_delay(0.3)
 	var espace := Control.new()
 	espace.custom_minimum_size = Vector2(0, 30)
 	pile.add_child(espace)
 	var lancer := func():
-		if not _titre:
+		if not _titre or _reprise:
 			return
-		_titre = false
+		_reprise = true
 		_action_titre = Callable()
-		flotte.kill()
+		e.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var tw := create_tween().set_parallel()
 		tw.tween_property(e, "modulate:a", 0.0, 0.3)
 		tw.tween_property(_hud, "modulate:a", 1.0, 0.3)
 		tw.chain().tween_callback(e.queue_free)
+		await _attendre_relache()
+		flotte.kill()
+		_reprise = false
+		_titre = false
 		_fermer_menu()
 		if jouer.is_valid():
 			jouer.call()
@@ -603,17 +656,22 @@ func pause(ouverte: bool) -> void:
 		_texte(v, "Pause", true, 84, texte, HORIZONTAL_ALIGNMENT_CENTER)
 		var b := _bouton(v, "Reprendre", true, func(): pause(false), 0.05)
 		if _recommencer.is_valid():
-			_bouton(v, "Recommencer", false, func(): pause(false); _recommencer.call(), 0.1)
+			_bouton(v, "Recommencer", false, func(): await pause(false); _recommencer.call(), 0.1)
 		if _peut_quitter():
 			_bouton(v, "Quitter", false, func(): get_tree().quit(), 0.15)
 		p.scale = Vector2.ONE * 0.8
 		create_tween().tween_property(p, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		b.grab_focus.call_deferred()
 	else:
-		_pause = false
+		if _reprise:
+			return
 		if _ecran_pause != null:
 			_ecran_pause.queue_free()
 			_ecran_pause = null
+		_reprise = true
+		await _attendre_relache()
+		_reprise = false
+		_pause = false
 		_fermer_menu()
 
 
@@ -632,6 +690,7 @@ func ecran_fin(titre: String, lignes: Array, rejouer: Callable = Callable()) -> 
 	if not illustre:
 		t.label_settings.outline_size = 14
 		t.label_settings.outline_color = Color(fond, 1).lerp(Color.BLACK, 0.5)
+	_tenir_en_largeur(t, 0.86)
 	t.resized.connect(func(): t.pivot_offset = t.size / 2.0)
 	t.scale = Vector2.ONE * 0.3
 	create_tween().tween_property(t, "scale", Vector2.ONE, 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -653,8 +712,13 @@ func ecran_fin(titre: String, lignes: Array, rejouer: Callable = Callable()) -> 
 	var b: Button
 	if action.is_valid():
 		b = _bouton(pile, "Rejouer", true, func():
-			_fin = false
+			if _reprise:
+				return
+			_reprise = true
 			e.queue_free()
+			await _attendre_relache()
+			_reprise = false
+			_fin = false
 			_fermer_menu()
 			action.call(), delai)
 	if _peut_quitter():
