@@ -66,6 +66,9 @@
             <span class="depense" id="chantier-depense"></span>
             <button type="button" class="bouton-secondaire" id="chantier-arreter" hidden>Arrêter</button>
             <button type="button" class="bouton-principal petit" id="chantier-continuer" hidden>Continuer (+5 $)</button>
+            <span class="etat-web" id="etat-web"></span>
+            <button type="button" class="bouton-secondaire" id="web-fabriquer" hidden>Refaire la version web</button>
+            <button type="button" class="bouton-principal petit" id="web-jouer" hidden>▶ Jouer</button>
           </div>
           <div class="fil" id="fil-chantier"></div>
           <form class="saisie" id="saisie-chantier">
@@ -89,6 +92,16 @@
       <p class="cout" id="cout"></p>
     </aside>
   </main>
+
+  <!-- Le jeu, en version web, par-dessus la page -->
+  <div class="ecran-jeu" id="ecran-jeu" hidden>
+    <div class="ecran-jeu-barre">
+      <span id="t-jeu-aide">Clique dans le jeu pour jouer. Échap libère la souris.</span>
+      <button type="button" class="bouton-secondaire" id="jeu-plein-ecran">Plein écran</button>
+      <button type="button" class="bouton-principal petit" id="jeu-fermer">Fermer le jeu</button>
+    </div>
+    <iframe id="cadre-jeu" title="Le jeu" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+  </div>
 
   <script src="app.js"></script>
 </body>

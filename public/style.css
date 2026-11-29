@@ -158,6 +158,13 @@ button, textarea { font: inherit; color: inherit; }
 .bulle.fini { border: 2px solid var(--vert); }
 .capture { max-width: 100%; border-radius: 8px; display: block; }
 .autre-etape { align-self: center; cursor: pointer; }
+.etat-web { color: var(--texte-doux); font-size: 0.85rem; }
+.ecran-jeu { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; }
+.ecran-jeu-barre {
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--surface); color: var(--texte);
+}
+.ecran-jeu-barre span { flex: 1; font-size: 0.9rem; color: var(--texte-doux); }
+.ecran-jeu iframe { flex: 1; width: 100%; border: 0; background: #000; }
 
 /* Fiche */
 .fiche { border-left: 1px solid var(--bordure); background: var(--surface); overflow-y: auto; padding: 16px 20px; }

@@ -12,6 +12,7 @@ import {
 } from "../mains/unity/chantier.js";
 import { type Lanceur, ErreurOutil } from "../mains/unity/outils.js";
 import { preparerProjet } from "../mains/unity/projet.js";
+import { demanderVersionWeb, etatVersionWeb, fichierJeu } from "../mains/unity/web.js";
 
 export interface OptionsConstruction {
   client: ClientClaude | null;
@@ -58,6 +59,22 @@ export function creerConstruction(o: OptionsConstruction) {
     await writeFile(fichier(ch.partie_id), JSON.stringify(ch), "utf8");
   }
 
+  async function lancerVersionWeb(ch: Chantier) {
+    const nouveauScript = await demanderVersionWeb(ch.racine);
+    // Un nouveau script doit être compilé par Unity avant de pouvoir agir.
+    if (nouveauScript) {
+      await o.lanceur.lancer(o.executableUnity, ["recompile", "--project-path", ch.racine, "--json"], { cwd: ch.racine, delaiMs: 180_000 });
+    }
+    ch.journal.push({ quand: new Date().toISOString(), type: "info", texte: "Unity fabrique la version web pour que tu joues ici. Ça prend quelques minutes." });
+    await sauver(ch);
+  }
+
+  async function webOccupe(ch: Chantier) {
+    if (ch.racine === "{{RACINE}}") return false;
+    const w = await etatVersionWeb(ch.racine);
+    return w.etat === "demandee" || w.etat === "en_cours";
+  }
+
   function lancerTravail(ch: Chantier, preparer: Partie | null) {
     if (!o.client) throw new ErreurNavigx("Il manque la clé API. Relance Lancer-Navigx.bat pour l'entrer.");
     const client = o.client;
@@ -95,6 +112,8 @@ export function creerConstruction(o: OptionsConstruction) {
             return `/api/parties/${ch.partie_id}/construction/captures/${n}.png`;
           },
         );
+        // Étape finie : on fabrique tout de suite la version web pour que l'ado joue dans la page.
+        if (ch.statut === "attente_ado" && ch.resultat) await lancerVersionWeb(ch);
       } catch (e) {
         ch.statut = "erreur";
         const message = e instanceof Error ? e.message : String(e);
@@ -134,6 +153,7 @@ export function creerConstruction(o: OptionsConstruction) {
       const ch = await charger(id);
       if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
       if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
+      if (await webOccupe(ch)) throw new ErreurNavigx("Unity fabrique la version web. Attends qu'elle soit prête (quelques minutes).");
       if (ch.racine === "{{RACINE}}") throw new ErreurNavigx("Le projet Unity n'a pas été créé. Recommence la construction.");
       try {
         ajouterMessageAdo(ch, texte);
@@ -158,6 +178,27 @@ export function creerConstruction(o: OptionsConstruction) {
       await sauver(ch);
       lancerTravail(ch, null);
       return vueChantier(ch);
+    },
+
+    async web(id: string) {
+      const ch = await charger(id);
+      if (!ch || ch.racine === "{{RACINE}}") return { etat: "aucune", message: "", jouable: false, quand: null };
+      return etatVersionWeb(ch.racine);
+    },
+
+    async fabriquerWeb(id: string) {
+      const ch = await charger(id);
+      if (!ch || ch.racine === "{{RACINE}}") throw new ErreurNavigx("Construis d'abord une étape du jeu.");
+      if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. La version web se fera quand il aura fini.");
+      if (await webOccupe(ch)) return etatVersionWeb(ch.racine);
+      await lancerVersionWeb(ch);
+      return etatVersionWeb(ch.racine);
+    },
+
+    async fichierJeu(id: string, relatif: string) {
+      const ch = await charger(id);
+      if (!ch || ch.racine === "{{RACINE}}") return null;
+      return fichierJeu(ch.racine, relatif);
     },
 
     async capture(id: string, nom: string): Promise<Buffer | null> {

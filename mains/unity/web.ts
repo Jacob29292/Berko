@@ -1,0 +1,170 @@
+// La version web du jeu : Unity la fabrique pour que l'ado joue directement dans la page de Navigx.
+// Navigx dépose un petit script d'éditeur dans le projet. Ce script surveille un fichier « demande »
+// et lance la fabrication dans l'éditeur déjà ouvert (pas besoin de fermer Unity), puis écrit son état
+// dans un fichier que Navigx lit. Comme ça, une fabrication de plusieurs minutes ne bloque rien.
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+export const DOSSIER_WEB = path.join("Builds", "NavigxWeb");
+const SCRIPT = path.join("Assets", "Navigx", "Editor", "NavigxWeb.cs");
+const DEMANDE = path.join("Temp", "navigx-web-demande");
+const ETAT = path.join("Temp", "navigx-web-etat.json");
+
+export const SCRIPT_EDITEUR = `// Ajouté par Navigx : fabrique la version web du jeu pour y jouer dans la page de Navigx.
+// Ne pas modifier : Navigx le remplace au besoin.
+using System;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace Navigx
+{
+    [InitializeOnLoad]
+    public static class NavigxWeb
+    {
+        const string Demande = "Temp/navigx-web-demande";
+        const string Etat = "Temp/navigx-web-etat.json";
+        const string Sortie = "Builds/NavigxWeb";
+        static double prochain;
+        static bool enCours;
+
+        [Serializable]
+        class EtatWeb { public string etat; public string message; public string quand; }
+
+        static NavigxWeb()
+        {
+            EditorApplication.update += Verifier;
+        }
+
+        static void Ecrire(string etat, string message)
+        {
+            Directory.CreateDirectory("Temp");
+            File.WriteAllText(Etat, JsonUtility.ToJson(new EtatWeb { etat = etat, message = message, quand = DateTime.UtcNow.ToString("o") }));
+        }
+
+        static void Verifier()
+        {
+            if (enCours || EditorApplication.timeSinceStartup < prochain) return;
+            prochain = EditorApplication.timeSinceStartup + 1;
+            if (!File.Exists(Demande)) return;
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+            if (EditorApplication.isPlaying) { EditorApplication.isPlaying = false; return; }
+            File.Delete(Demande);
+            enCours = true;
+            Ecrire("en_cours", "Unity fabrique la version web du jeu.");
+            EditorApplication.delayCall += Fabriquer;
+        }
+
+        public static void Fabriquer()
+        {
+            try
+            {
+                if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.WebGL, BuildTarget.WebGL))
+                {
+                    Ecrire("module_manquant", "Le module Web de Unity n'est pas installé pour cette version de l'éditeur.");
+                    return;
+                }
+                var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
+                if (scenes.Length == 0)
+                {
+                    var active = EditorSceneManager.GetActiveScene().path;
+                    scenes = !string.IsNullOrEmpty(active)
+                        ? new[] { active }
+                        : AssetDatabase.FindAssets("t:Scene", new[] { "Assets" }).Select(AssetDatabase.GUIDToAssetPath).Take(1).ToArray();
+                }
+                if (scenes.Length == 0)
+                {
+                    Ecrire("erreur", "Aucune scène à mettre dans le jeu.");
+                    return;
+                }
+                // Pas de compression : le petit serveur de Navigx sert les fichiers tels quels.
+                PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+                var options = new BuildPlayerOptions { scenes = scenes, locationPathName = Sortie, target = BuildTarget.WebGL, options = BuildOptions.None };
+                var rapport = BuildPipeline.BuildPlayer(options);
+                if (rapport.summary.result == BuildResult.Succeeded)
+                    Ecrire("pret", "Version web prête en " + Math.Round(rapport.summary.totalTime.TotalSeconds) + " s.");
+                else
+                    Ecrire("erreur", "La fabrication a échoué (" + rapport.summary.result + ", " + rapport.summary.totalErrors + " erreur(s)). Regarde la console de Unity.");
+            }
+            catch (Exception e)
+            {
+                Ecrire("erreur", e.Message);
+            }
+            finally
+            {
+                enCours = false;
+            }
+        }
+    }
+}
+`;
+
+export type EtatWeb = "aucune" | "demandee" | "en_cours" | "pret" | "erreur" | "module_manquant";
+
+export interface VueWeb {
+  etat: EtatWeb;
+  message: string;
+  /** Une version jouable existe (peut-être plus ancienne que la dernière demande). */
+  jouable: boolean;
+  quand: string | null;
+}
+
+/** Dépose le script d'éditeur (seulement s'il a changé, pour ne pas forcer une recompilation). */
+export async function installerScript(racine: string): Promise<boolean> {
+  const fichier = path.join(racine, SCRIPT);
+  const actuel = await readFile(fichier, "utf8").catch(() => null);
+  if (actuel === SCRIPT_EDITEUR) return false;
+  await mkdir(path.dirname(fichier), { recursive: true });
+  await writeFile(fichier, SCRIPT_EDITEUR, "utf8");
+  return true;
+}
+
+/** Demande une nouvelle version web. L'éditeur la fabrique dès qu'il est libre. */
+export async function demanderVersionWeb(racine: string): Promise<boolean> {
+  const nouveauScript = await installerScript(racine);
+  await mkdir(path.join(racine, "Temp"), { recursive: true });
+  await writeFile(path.join(racine, DEMANDE), new Date().toISOString(), "utf8");
+  await writeFile(
+    path.join(racine, ETAT),
+    JSON.stringify({ etat: "demandee", message: "En attente de Unity.", quand: new Date().toISOString() }),
+    "utf8",
+  );
+  return nouveauScript;
+}
+
+export async function etatVersionWeb(racine: string): Promise<VueWeb> {
+  const jouable = await stat(path.join(racine, DOSSIER_WEB, "index.html")).then(() => true, () => false);
+  try {
+    const e = JSON.parse(await readFile(path.join(racine, ETAT), "utf8")) as { etat: EtatWeb; message: string; quand: string };
+    return { etat: e.etat, message: e.message ?? "", quand: e.quand ?? null, jouable };
+  } catch {
+    return { etat: jouable ? "pret" : "aucune", message: "", quand: null, jouable };
+  }
+}
+
+const TYPES_JEU: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".wasm": "application/wasm",
+  ".data": "application/octet-stream",
+  ".json": "application/json; charset=utf-8",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".svg": "image/svg+xml",
+};
+
+/** Un fichier de la version web, sans pouvoir sortir de son dossier. */
+export async function fichierJeu(racine: string, relatif: string): Promise<{ type: string; contenu: Buffer } | null> {
+  const base = path.resolve(racine, DOSSIER_WEB);
+  const normal = decodeURIComponent(relatif || "index.html").replace(/\\/g, "/");
+  const complet = path.resolve(base, normal);
+  if (!complet.startsWith(base + path.sep)) return null;
+  const type = TYPES_JEU[path.extname(complet).toLowerCase()];
+  if (!type) return null;
+  const contenu = await readFile(complet).catch(() => null);
+  return contenu ? { type, contenu } : null;
+}

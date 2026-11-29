@@ -168,3 +168,32 @@ test("une nouvelle demande après une étape finie a son propre budget", () => {
   assert.equal(ch.debut_demande_usd, 1.34);
   assert.equal(ch.plafond_usd, 6.34);
 });
+
+test("la version web : demande, état et fichiers servis sans sortir du dossier", async () => {
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const { demanderVersionWeb, etatVersionWeb, fichierJeu, SCRIPT_EDITEUR } = await import("../mains/unity/web.js");
+  const racine = await mkdtemp(path.join(tmpdir(), "navigx-web-"));
+  try {
+    assert.equal((await etatVersionWeb(racine)).etat, "aucune");
+    assert.equal(await demanderVersionWeb(racine), true, "le script d'éditeur est déposé la première fois");
+    assert.equal(await readFile(path.join(racine, "Assets/Navigx/Editor/NavigxWeb.cs"), "utf8"), SCRIPT_EDITEUR);
+    assert.equal(await demanderVersionWeb(racine), false, "pas de nouvelle recompilation si rien n'a changé");
+    assert.equal((await etatVersionWeb(racine)).etat, "demandee");
+
+    // Unity a fini : il écrit l'état et les fichiers du jeu.
+    await mkdir(path.join(racine, "Builds/NavigxWeb/Build"), { recursive: true });
+    await writeFile(path.join(racine, "Builds/NavigxWeb/index.html"), "<html>jeu</html>");
+    await writeFile(path.join(racine, "Builds/NavigxWeb/Build/jeu.wasm"), "wasm");
+    await writeFile(path.join(racine, "Temp/navigx-web-etat.json"), JSON.stringify({ etat: "pret", message: "ok", quand: "x" }));
+    const etat = await etatVersionWeb(racine);
+    assert.equal(etat.etat, "pret");
+    assert.equal(etat.jouable, true);
+
+    assert.equal((await fichierJeu(racine, ""))?.type, "text/html; charset=utf-8");
+    assert.equal((await fichierJeu(racine, "Build/jeu.wasm"))?.type, "application/wasm");
+    assert.equal(await fichierJeu(racine, "../../Assets/Navigx/Editor/NavigxWeb.cs"), null);
+    assert.equal(await fichierJeu(racine, "..%2F..%2FTemp%2Fnavigx-web-etat.json"), null);
+  } finally {
+    await rm(racine, { recursive: true, force: true });
+  }
+});

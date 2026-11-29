@@ -62,6 +62,13 @@ Garde-fous : un plafond de **5 $ US par étape** (Navigx demande avant d'aller p
 Navigx ne peut écrire que dans `Assets/` du projet. Il faut l'outil en ligne de commande de Unity (Unity CLI) et
 l'éditeur 6000.5.10f1 installés.
 
+### Jouer directement dans Navigx
+
+Après chaque étape finie, Navigx demande à Unity de fabriquer une **version web** du jeu (dans
+`<projet>\Builds\NavigxWeb`). Le bouton **▶ Jouer** l'ouvre dans la page : l'ado n'a jamais à toucher Unity.
+Ça prend quelques minutes à chaque fois, ça ne coûte rien en IA, et il faut le module **Web Build Support** de
+Unity 6000.5.10f1. La version vendue sur Steam reste une version Windows à part.
+
 ### Les vrais modèles 3D : la bibliothèque Navigx
 
 Navigx ne télécharge rien d'Internet pendant la construction. Il pige seulement dans la **bibliothèque Navigx**

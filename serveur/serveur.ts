@@ -165,6 +165,14 @@ export function creerServeur(options: Options): Server {
       }
       if (morceaux[3] === "continuer" && methode === "POST") return envoyerJson(res, 200, await construction.continuer(p.id));
       if (morceaux[3] === "arreter" && methode === "POST") return envoyerJson(res, 200, await construction.arreter(p.id));
+      if (morceaux[3] === "web" && methode === "GET") return envoyerJson(res, 200, await construction.web(p.id));
+      if (morceaux[3] === "web" && methode === "POST") return envoyerJson(res, 200, await construction.fabriquerWeb(p.id));
+      if (morceaux[3] === "jeu" && methode === "GET") {
+        const f = await construction.fichierJeu(p.id, morceaux.slice(4).join("/"));
+        if (!f) return envoyerJson(res, 404, { erreur: "Introuvable." });
+        res.writeHead(200, { "content-type": f.type, "cache-control": "no-store" });
+        return res.end(f.contenu);
+      }
       if (morceaux[3] === "captures" && methode === "GET") {
         const png = await construction.capture(p.id, morceaux[4] ?? "");
         if (!png) return envoyerJson(res, 404, { erreur: "Introuvable." });

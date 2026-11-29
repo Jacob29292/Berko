@@ -40,6 +40,9 @@ const TEXTES = {
     c_arreter: "Arrêter", c_continuer: "Continuer (+5 $)",
     c_placeholder: "Dis à Navigx ce que tu as vu en jouant…",
     c_autre_etape: "Choisir une autre étape",
+    w_etat: { demandee: "Version web : en attente de Unity…", en_cours: "Version web : Unity la fabrique (quelques minutes)…", erreur: "Version web : problème.", module_manquant: "Version web : il manque le module Web de Unity." },
+    w_refaire: "Refaire la version web", w_faire: "Fabriquer la version web", w_jouer: "▶ Jouer",
+    w_aide: "Clique dans le jeu pour jouer. Échap libère la souris.", w_plein: "Plein écran", w_fermer: "Fermer le jeu",
   },
   en: {
     etapes: { idee: "The idea", fun: "The fun", moments: "Highlights", contenu: "Content", plan: "The plan", fini: "Done!" },
@@ -79,6 +82,9 @@ const TEXTES = {
     c_arreter: "Stop", c_continuer: "Continue (+$5)",
     c_placeholder: "Tell Navigx what you saw while playing…",
     c_autre_etape: "Pick another step",
+    w_etat: { demandee: "Web version: waiting for Unity…", en_cours: "Web version: Unity is building it (a few minutes)…", erreur: "Web version: problem.", module_manquant: "Web version: Unity's Web module is missing." },
+    w_refaire: "Rebuild the web version", w_faire: "Build the web version", w_jouer: "▶ Play",
+    w_aide: "Click in the game to play. Esc frees the mouse.", w_plein: "Full screen", w_fermer: "Close the game",
   },
 };
 const ORDRE = ["idee", "fun", "moments", "contenu", "plan", "fini"];
@@ -172,6 +178,7 @@ function montrerAtelier(p) {
   $("atelier").hidden = false;
   $("atelier").dataset.vue = "jasette";
   chantier = null;
+  web = null;
   choixEtape = false;
   choisirMode("plan");
   dessinerTout();
@@ -205,6 +212,10 @@ function appliquerLangue() {
   $("chantier-continuer").textContent = x.c_continuer;
   $("texte-chantier").placeholder = x.c_placeholder;
   $("envoyer-chantier").textContent = x.envoyer;
+  $("t-jeu-aide").textContent = x.w_aide;
+  $("jeu-plein-ecran").textContent = x.w_plein;
+  $("jeu-fermer").textContent = x.w_fermer;
+  $("web-jouer").textContent = x.w_jouer;
 }
 
 function dessinerEtapes() {
@@ -341,6 +352,7 @@ function montrerErreur(id, message) {
 /* ---------- Construire : Navigx bâtit le jeu dans Unity ---------- */
 
 let chantier = null;
+let web = null;
 let suivi = null;
 let choixEtape = false;
 
@@ -365,12 +377,14 @@ async function chargerChantier() {
     const ch = await api(`parties/${id}/construction`);
     if (partie?.id !== id) return;
     chantier = ch;
+    web = ch ? await api(`parties/${id}/construction/web`) : null;
   } catch (e) {
     montrerErreur("erreur-chantier", e.message);
   }
   dessinerChantier();
-  // Pendant que Navigx construit, on regarde son progrès toutes les 2 secondes.
-  if (chantier?.statut === "en_cours" && !$("vue-construction").hidden) {
+  // Pendant que Navigx construit ou que Unity fabrique la version web, on suit toutes les 2 secondes.
+  const webOccupe = web?.etat === "demandee" || web?.etat === "en_cours";
+  if ((chantier?.statut === "en_cours" || webOccupe) && !$("vue-construction").hidden) {
     suivi = setTimeout(chargerChantier, 2000);
   }
 }
@@ -403,6 +417,8 @@ function dessinerChantier() {
   $("chantier-continuer").hidden = ch.statut !== "plafond";
   $("envoyer-chantier").disabled = occupeCh;
   $("texte-chantier").disabled = occupeCh;
+
+  dessinerWeb(occupeCh);
 
   const fil = $("fil-chantier");
   const enBas = fil.scrollHeight - fil.scrollTop - fil.clientHeight < 80;
@@ -445,6 +461,30 @@ function dessinerChantier() {
     fil.append(b);
   }
   if (enBas) fil.scrollTop = fil.scrollHeight;
+}
+
+function dessinerWeb(occupeCh) {
+  const x = t();
+  const w = web ?? { etat: "aucune", jouable: false, message: "" };
+  const occupeWeb = w.etat === "demandee" || w.etat === "en_cours";
+  let texte = x.w_etat[w.etat] ?? "";
+  if (w.etat === "erreur" && w.message) texte = `${texte} ${w.message}`;
+  $("etat-web").textContent = texte;
+  $("web-jouer").hidden = !w.jouable || occupeWeb;
+  $("web-fabriquer").hidden = occupeCh || occupeWeb;
+  $("web-fabriquer").textContent = w.jouable ? x.w_refaire : x.w_faire;
+}
+
+function ouvrirJeu() {
+  if (!partie) return;
+  $("cadre-jeu").src = `/api/parties/${partie.id}/construction/jeu/index.html?v=${Date.now()}`;
+  $("ecran-jeu").hidden = false;
+  $("cadre-jeu").focus();
+}
+
+function fermerJeu() {
+  $("ecran-jeu").hidden = true;
+  $("cadre-jeu").src = "about:blank"; // arrête le jeu et libère la mémoire
 }
 
 async function actionChantier(chemin, corps, bouton) {
@@ -491,6 +531,22 @@ document.querySelectorAll(".mode").forEach((b) => {
 });
 $("chantier-arreter").onclick = () => actionChantier("/arreter", null, $("chantier-arreter"));
 $("chantier-continuer").onclick = () => actionChantier("/continuer", null, $("chantier-continuer"));
+$("web-jouer").onclick = ouvrirJeu;
+$("jeu-fermer").onclick = fermerJeu;
+$("jeu-plein-ecran").onclick = () => $("cadre-jeu").requestFullscreen?.();
+$("web-fabriquer").onclick = async () => {
+  const b = $("web-fabriquer");
+  b.disabled = true;
+  $("erreur-chantier").hidden = true;
+  try {
+    web = await api(`parties/${partie.id}/construction/web`, { method: "POST", body: "{}" });
+  } catch (e) {
+    montrerErreur("erreur-chantier", e.message);
+  } finally {
+    b.disabled = false;
+    chargerChantier();
+  }
+};
 $("saisie-chantier").onsubmit = (e) => {
   e.preventDefault();
   envoyerChantier();
