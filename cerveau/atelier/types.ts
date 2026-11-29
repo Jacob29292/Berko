@@ -1,0 +1,50 @@
+// L'atelier d'assets : image de concept → modèle 3D → squelette (rig) → animations.
+// Ce dossier ne connaît ni Unity ni Godot : il produit des fichiers .png et .glb
+// que les « mains » d'un moteur importent ensuite.
+// C'est Navigx qui détient les comptes des services (18+), jamais le client.
+
+/** Une petite fonction fetch qu'on peut remplacer dans les tests. */
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+export interface Resultat {
+  /** URL où télécharger le fichier produit (ou data: URL pour une image). */
+  url: string;
+  /** Nom du service, ex. « openai », « meshy », « trellis ». */
+  service: string;
+  /** Modèle exact utilisé, ex. « gpt-image-1.5 », « meshy-7.1 ». */
+  modele: string;
+  /** Coût de cet appel, en dollars US. */
+  cout_usd: number;
+  /** true si le coût est une estimation (prix pas confirmé par la réponse du service). */
+  cout_estime: boolean;
+  /** Identifiant de la tâche chez le service (pour enchaîner rig → animation). */
+  tache?: string;
+}
+
+export interface ServiceImage {
+  nom: string;
+  image(demande: string): Promise<Resultat>;
+}
+
+export interface Service3D {
+  nom: string;
+  /** Transforme une image de concept en modèle 3D texturé (.glb). */
+  modele3d(image: string): Promise<Resultat>;
+}
+
+export interface ServiceRig {
+  nom: string;
+  /** Ajoute un squelette à un personnage. Renvoie le .glb « riggé ». */
+  rig(modele: Resultat, hauteur_m: number): Promise<Resultat>;
+}
+
+export interface ServiceAnimation {
+  nom: string;
+  /** Une animation (marcher, courir…) sur un personnage déjà riggé. */
+  animer(rig: Resultat, action: string): Promise<Resultat>;
+}
+
+export class ErreurAtelier extends Error {}
+
+/** Attend sans bloquer (remplaçable dans les tests). */
+export const attendre = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
