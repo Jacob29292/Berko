@@ -170,7 +170,7 @@ export function creerServeur(options: Options): Server {
       if (morceaux[3] === "jeu" && methode === "GET") {
         const f = await construction.fichierJeu(p.id, morceaux.slice(4).join("/"));
         if (!f) return envoyerJson(res, 404, { erreur: "Introuvable." });
-        res.writeHead(200, { "content-type": f.type, "cache-control": "no-store" });
+        res.writeHead(200, { "content-type": f.type, "cache-control": "no-store", "content-length": f.contenu.length });
         return res.end(f.contenu);
       }
       if (morceaux[3] === "captures" && methode === "GET") {
