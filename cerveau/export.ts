@@ -23,6 +23,10 @@ const TEXTES = {
     surprises: "Ce qui surprend",
     forts: "Les moments qu'on raconte",
     interactions: "Avec les autres et le monde",
+    style: "Le style visuel",
+    rendus: { realiste: "réaliste", doux: "doux", toon: "toon (ombres en aplats)", plat: "couleurs plates", retro: "rétro" } as Record<string, string>,
+    eclairages: { matin: "matin", jour: "plein jour", soir: "soir", nuit: "nuit", interieur: "intérieur" } as Record<string, string>,
+    s_rendu: "Rendu", s_eclairage: "Éclairage", s_palette: "Palette", s_contour: "Contour", oui: "oui", non: "non",
     contenu: "Le contenu",
     essentiel: "Essentiel",
     plus_tard: "Plus tard",
@@ -55,6 +59,10 @@ const TEXTES = {
     surprises: "Surprises",
     forts: "Moments people retell",
     interactions: "With others and the world",
+    style: "Visual style",
+    rendus: { realiste: "realistic", doux: "soft", toon: "toon (flat shadows)", plat: "flat colors", retro: "retro" } as Record<string, string>,
+    eclairages: { matin: "morning", jour: "daylight", soir: "evening", nuit: "night", interieur: "indoor" } as Record<string, string>,
+    s_rendu: "Rendering", s_eclairage: "Lighting", s_palette: "Palette", s_contour: "Outline", oui: "yes", non: "no",
     contenu: "Content",
     essentiel: "Essential",
     plus_tard: "Later",
@@ -101,6 +109,18 @@ export function ficheEnMarkdown(partie: Partie): string {
     if (m.surprises.length) l.push(`**${t.surprises}**`, liste(m.surprises), "");
     if (m.moments_forts.length) l.push(`**${t.forts}**`, liste(m.moments_forts), "");
     if (m.interactions.length) l.push(`**${t.interactions}**`, liste(m.interactions), "");
+  } else l.push(t.vide, "");
+
+  l.push(`## ${t.style}`, "");
+  if (f.style) {
+    const s = f.style;
+    l.push(
+      `**${s.direction}** : ${s.description}`, "",
+      `- **${t.s_rendu}** : ${t.rendus[s.rendu] ?? s.rendu}`,
+      `- **${t.s_eclairage}** : ${t.eclairages[s.eclairage] ?? s.eclairage}`,
+      `- **${t.s_palette}** : ${s.palette.join(", ")}`,
+      `- **${t.s_contour}** : ${s.contour ? t.oui : t.non}`, "",
+    );
   } else l.push(t.vide, "");
 
   l.push(`## ${t.contenu}`, "");

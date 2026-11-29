@@ -7,6 +7,7 @@ import { z } from "zod";
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { chercherModeles, importerModele } from "./bibliotheque.js";
 import { deposerScriptCarte, ecrireCarte } from "./carte.js";
+import { deposerStyle, verifierStyle } from "./style.js";
 
 /** Lance un programme. Séparé pour pouvoir le remplacer dans les tests. */
 export interface Lanceur {
@@ -66,6 +67,7 @@ export const Entrees = {
   chercher_modeles: z.object({ mot: z.string() }),
   importer_modele: z.object({ source: z.string(), destination: z.string() }),
   ecrire_carte: z.object({ nom: z.string(), carte_json: z.string() }),
+  ecrire_style: z.object({ style_json: z.string() }),
   voir_modele: z.object({ ressource: z.string() }),
   vue_de_haut: z.object({}),
   voir_le_jeu: z.object({}),
@@ -142,6 +144,20 @@ export const OUTILS: BetaToolUnion[] = [
         destination: { type: "string", description: "Dossier du projet qui commence par Assets/" },
       },
       required: ["source", "destination"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    name: "ecrire_style",
+    description:
+      "Change le style visuel (la DA) de tout le jeu, seulement si l'ado le demande. Navigx le vérifie, puis l'applique tout seul à tous les modèles, à la lumière, au ciel, au brouillard et aux effets de caméra. " +
+      "Format : {\"direction\": \"Nom court\", \"description\": \"phrase\", \"rendu\": \"realiste|doux|toon|plat|retro\", \"palette\": [\"#RRGGBB\", …] (3 à 8, de la plus foncée à la plus claire de préférence), " +
+      "\"eclairage\": \"matin|jour|soir|nuit|interieur\", \"contour\": true|false, \"unifier\": 0 à 1 (à quel point les couleurs des modèles sont ramenées vers la palette)}.",
+    input_schema: {
+      type: "object",
+      properties: { style_json: { type: "string", description: "Le style complet, en JSON." } },
+      required: ["style_json"],
       additionalProperties: false,
     },
     strict: true,
@@ -348,6 +364,19 @@ async function executerOutilTexte(ctx: Contexte, nom: Exclude<NomOutil, "etape_t
     case "ecrire_carte": {
       const { nom, carte_json } = Entrees.ecrire_carte.parse(entree);
       return ecrireCarte(ctx.racine, nom, carte_json);
+    }
+    case "ecrire_style": {
+      const { style_json } = Entrees.ecrire_style.parse(entree);
+      let brut: unknown;
+      try {
+        brut = JSON.parse(style_json);
+      } catch {
+        throw new ErreurOutil("style_json n'est pas du JSON valide.");
+      }
+      const style = verifierStyle(brut);
+      const nouveauCode = await deposerStyle(ctx.racine, style);
+      return `Style « ${style.direction} » enregistré (${style.rendu}, ${style.eclairage}, ${style.palette.length} couleurs).` +
+        (nouveauCode ? " Le code du style vient d'être ajouté ou mis à jour : lance [\"recompile\"] avant de tester." : " Il s'applique au prochain lancement du jeu.");
     }
     case "voir_modele": {
       const { ressource } = Entrees.voir_modele.parse(entree);

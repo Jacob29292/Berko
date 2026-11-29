@@ -24,6 +24,9 @@ const TEXTES = {
     genres: "Jeux qui inspirent le genre", unique: "Ce qui le rend unique",
     s30: "Toutes les 30 secondes", m5: "Toutes les 5 minutes", soiree: "Pendant une soirée", rejoue: "Pourquoi on rejoue",
     surprises: "Ce qui surprend", forts: "Les moments qu'on raconte", interactions: "Avec les autres et le monde",
+    s_style: "Le style visuel", rendu: "Rendu", eclairage: "Éclairage", contour: "Contour",
+    rendus: { realiste: "réaliste", doux: "doux", toon: "toon (ombres en aplats)", plat: "couleurs plates", retro: "rétro" },
+    eclairages: { matin: "matin", jour: "plein jour", soir: "soir", nuit: "nuit", interieur: "intérieur" },
     essentiel: "essentiel", plus_tard: "plus tard", coupe: "coupé",
     semaines: (n) => `${n} semaine${n > 1 ? "s" : ""}`,
     total: (n) => `Total : ${n} semaine${n > 1 ? "s" : ""} sur environ 26 (6 mois à 10 h/semaine)`,
@@ -66,6 +69,9 @@ const TEXTES = {
     genres: "Games that inspire the genre", unique: "What makes it unique",
     s30: "Every 30 seconds", m5: "Every 5 minutes", soiree: "Over an evening", rejoue: "Why people replay",
     surprises: "Surprises", forts: "Moments people retell", interactions: "With others and the world",
+    s_style: "Visual style", rendu: "Rendering", eclairage: "Lighting", contour: "Outline",
+    rendus: { realiste: "realistic", doux: "soft", toon: "toon (flat shadows)", plat: "flat colors", retro: "retro" },
+    eclairages: { matin: "morning", jour: "daylight", soir: "evening", nuit: "night", interieur: "indoor" },
     essentiel: "essential", plus_tard: "later", coupe: "cut",
     semaines: (n) => `${n} week${n > 1 ? "s" : ""}`,
     total: (n) => `Total: ${n} week${n > 1 ? "s" : ""} out of about 26 (6 months at 10 h/week)`,
@@ -286,6 +292,16 @@ function dessinerFiche() {
     [x.s30, f.boucle.trente_secondes], [x.m5, f.boucle.cinq_minutes], [x.soiree, f.boucle.une_soiree], [x.rejoue, f.boucle.pourquoi_on_rejoue],
   ]));
   html += section(x.s_moments, f.moments && `<dl>${puces(x.surprises, f.moments.surprises)}${puces(x.forts, f.moments.moments_forts)}${puces(x.interactions, f.moments.interactions)}</dl>`);
+
+  let style = "";
+  if (f.style) {
+    const s = f.style;
+    const couleurs = (s.palette ?? []).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c));
+    style = `<p><strong>${echapper(s.direction)}</strong> : ${echapper(s.description)}</p>` +
+      `<div class="palette">${couleurs.map((c) => `<span style="background:${c}" title="${c}"></span>`).join("")}</div>` +
+      champs([[x.rendu, x.rendus[s.rendu] ?? s.rendu], [x.eclairage, x.eclairages[s.eclairage] ?? s.eclairage]]);
+  }
+  html += section(x.s_style, style);
 
   let contenu = "";
   if (f.contenu?.length) {

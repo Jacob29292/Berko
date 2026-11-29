@@ -7,6 +7,7 @@ import type {
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import type { ClientClaude, Partie, Reglages } from "../../cerveau/index.js";
 import { type Usage, ajouterUsage, usageVide } from "../../cerveau/cout.js";
+import type { Style } from "../../cerveau/fiche.js";
 import { CONSIGNES_CONSTRUCTEUR } from "./consignes.js";
 import { type Contexte, Entrees, ErreurOutil, type NomOutil, OUTILS, executerOutil } from "./outils.js";
 
@@ -37,6 +38,9 @@ export interface Chantier {
   resultat: { resume: string; a_tester: string } | null;
   /** Coût total au début de la demande en cours : chaque demande a son propre plafond. */
   debut_demande_usd?: number;
+  /** Style de la fiche (la DA choisie par l'ado), et la dernière version déposée dans le projet. */
+  style?: Style | null;
+  style_depose?: string | null;
 }
 
 export function nouveauChantier(partie: Partie, etape: number, racine: string): Chantier {
@@ -61,6 +65,8 @@ export function nouveauChantier(partie: Partie, etape: number, racine: string): 
     attente_outil_id: null,
     resultat: null,
     debut_demande_usd: 0,
+    style: partie.fiche.style ?? null,
+    style_depose: null,
   };
 }
 
@@ -78,6 +84,7 @@ function resumeOutil(nom: string, entree: Record<string, unknown>): string {
     case "chercher_modeles": return `Cherche dans la bibliothèque « ${String(entree.mot)} »`;
     case "importer_modele": return `Ajoute ${String(entree.source)}`;
     case "ecrire_carte": return `Dessine la carte « ${String(entree.nom)} »`;
+    case "ecrire_style": return "Change le style visuel du jeu";
     case "voir_modele": return `Regarde le modèle ${String(entree.ressource)} de tous les côtés`;
     case "vue_de_haut": return "Regarde la carte vue du ciel";
     case "voir_le_jeu": return "Regarde le jeu";

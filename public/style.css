@@ -182,6 +182,8 @@ button, textarea { font: inherit; color: inherit; }
 .pastille { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 99px; background: var(--surface-2); margin-right: 4px; }
 .pastille.essentiel { background: color-mix(in srgb, var(--vert) 20%, transparent); color: var(--vert); }
 .pastille.coupe { text-decoration: line-through; }
+.palette { display: flex; gap: 4px; margin: 6px 0 10px; }
+.palette span { flex: 1; height: 28px; border-radius: 6px; border: 1px solid var(--bordure); }
 .etape-plan { background: var(--fond); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
 .etape-plan strong { display: block; }
 .etape-plan small { color: var(--texte-doux); display: block; margin-top: 4px; }

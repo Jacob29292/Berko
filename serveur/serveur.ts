@@ -161,7 +161,7 @@ export function creerServeur(options: Options): Server {
         const corps = await lireCorps(req);
         const texte = typeof corps.texte === "string" ? corps.texte : "";
         if (texte.length > 4000) throw new ErreurNavigx("Message trop long (4000 caractères maximum).");
-        return envoyerJson(res, 200, await construction.message(p.id, texte));
+        return envoyerJson(res, 200, await construction.message(p.id, texte, p.fiche.style));
       }
       if (morceaux[3] === "continuer" && methode === "POST") return envoyerJson(res, 200, await construction.continuer(p.id));
       if (morceaux[3] === "arreter" && methode === "POST") return envoyerJson(res, 200, await construction.arreter(p.id));

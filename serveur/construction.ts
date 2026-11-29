@@ -13,6 +13,8 @@ import {
 import { type Lanceur, ErreurOutil } from "../mains/unity/outils.js";
 import { preparerProjet } from "../mains/unity/projet.js";
 import { demanderVersionWeb, etatVersionWeb, fichierJeu } from "../mains/unity/web.js";
+import { deposerStyle, verifierStyle } from "../mains/unity/style.js";
+import type { Style } from "../cerveau/fiche.js";
 
 export interface OptionsConstruction {
   client: ClientClaude | null;
@@ -75,6 +77,26 @@ export function creerConstruction(o: OptionsConstruction) {
     return w.etat === "demandee" || w.etat === "en_cours";
   }
 
+  /** Dépose le style de la fiche s'il a changé depuis la dernière fois (sans écraser un style changé pendant la construction). */
+  async function appliquerStyleFiche(ch: Chantier) {
+    if (!ch.style || ch.racine === "{{RACINE}}") return;
+    const texte = JSON.stringify(ch.style);
+    if (texte === ch.style_depose) return;
+    let style: Style;
+    try {
+      style = verifierStyle(ch.style);
+    } catch {
+      return; // Style incomplet dans la fiche : Claude pourra en écrire un avec ecrire_style.
+    }
+    const nouveauCode = await deposerStyle(ch.racine, style);
+    if (nouveauCode) {
+      await o.lanceur.lancer(o.executableUnity, ["recompile", "--project-path", ch.racine, "--json"], { cwd: ch.racine, delaiMs: 180_000 });
+    }
+    ch.style_depose = texte;
+    ch.journal.push({ quand: new Date().toISOString(), type: "info", texte: `Style visuel appliqué : ${style.direction}.` });
+    await sauver(ch);
+  }
+
   function lancerTravail(ch: Chantier, preparer: Partie | null) {
     if (!o.client) throw new ErreurNavigx("Il manque la clé API. Relance Lancer-Navigx.bat pour l'entrer.");
     const client = o.client;
@@ -97,6 +119,7 @@ export function creerConstruction(o: OptionsConstruction) {
             premier.content = premier.content.replace("{{RACINE}}", ch.racine);
           }
         }
+        await appliquerStyleFiche(ch);
         await avancer(
           client,
           ch,
@@ -149,12 +172,13 @@ export function creerConstruction(o: OptionsConstruction) {
       return vueChantier(ch);
     },
 
-    async message(id: string, texte: string) {
+    async message(id: string, texte: string, style?: Style | null) {
       const ch = await charger(id);
       if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
       if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
       if (await webOccupe(ch)) throw new ErreurNavigx("Unity fabrique la version web. Attends qu'elle soit prête (quelques minutes).");
       if (ch.racine === "{{RACINE}}") throw new ErreurNavigx("Le projet Unity n'a pas été créé. Recommence la construction.");
+      if (style !== undefined) ch.style = style;
       try {
         ajouterMessageAdo(ch, texte);
       } catch (e) {
