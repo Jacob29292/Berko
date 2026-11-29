@@ -15,6 +15,7 @@ const FICHIERS = {
   json: path.join("Assets", "Navigx", "Resources", "NavigxStyle.json"),
   shader: path.join("Assets", "Navigx", "Shaders", "NavigxStylise.shader"),
   script: path.join("Assets", "Navigx", "Runtime", "NavigxStyle.cs"),
+  import: path.join("Assets", "Navigx", "Editor", "NavigxImport.cs"),
 };
 
 /** Vérifie un style (palette en couleurs valides, 3 à 8 couleurs). */
@@ -50,8 +51,52 @@ export async function deposerStyle(racine: string, style: Style): Promise<boolea
   await ecrireSiDifferent(path.join(racine, FICHIERS.json), JSON.stringify(style, null, 2));
   const a = await ecrireSiDifferent(path.join(racine, FICHIERS.shader), SHADER_STYLISE);
   const b = await ecrireSiDifferent(path.join(racine, FICHIERS.script), SCRIPT_STYLE);
-  return a || b;
+  const c = await ecrireSiDifferent(path.join(racine, FICHIERS.import), SCRIPT_IMPORT);
+  return a || b || c;
 }
+
+/** À l'import des modèles : range des normales lissées dans UV4 pour que les contours restent fermés aux arêtes vives. */
+export const SCRIPT_IMPORT = `// Ajouté par Navigx : prépare les modèles importés pour le style du jeu. Ne pas modifier.
+// Range dans le canal UV4 des normales moyennées par position : le contour reste fermé aux arêtes vives.
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Navigx.Edition
+{
+    public class NavigxImport : AssetPostprocessor
+    {
+        public override uint GetVersion() { return 1; }
+
+        void OnPostprocessModel(GameObject racine)
+        {
+            foreach (var f in racine.GetComponentsInChildren<MeshFilter>(true)) Lisser(f.sharedMesh);
+            foreach (var s in racine.GetComponentsInChildren<SkinnedMeshRenderer>(true)) Lisser(s.sharedMesh);
+        }
+
+        static void Lisser(Mesh m)
+        {
+            if (m == null || m.vertexCount == 0 || m.vertexCount > 200000 || m.HasVertexAttribute(VertexAttribute.TexCoord3)) return;
+            var pos = m.vertices;
+            var nor = m.normals;
+            if (nor == null || nor.Length != pos.Length) return;
+            var somme = new Dictionary<Vector3, Vector3>();
+            var cles = new Vector3[pos.Length];
+            for (var i = 0; i < pos.Length; i++)
+            {
+                cles[i] = new Vector3(Mathf.Round(pos[i].x * 1000f), Mathf.Round(pos[i].y * 1000f), Mathf.Round(pos[i].z * 1000f));
+                Vector3 v;
+                somme.TryGetValue(cles[i], out v);
+                somme[cles[i]] = v + nor[i];
+            }
+            var resultat = new List<Vector3>(pos.Length);
+            for (var i = 0; i < pos.Length; i++) resultat.Add(somme[cles[i]].normalized);
+            m.SetUVs(3, resultat);
+        }
+    }
+}
+`;
 
 export const SHADER_STYLISE = `// Ajouté par Navigx : peint tous les modèles du jeu dans le même style. Ne pas modifier.
 Shader "Navigx/Stylise"
@@ -64,10 +109,15 @@ Shader "Navigx/Stylise"
         _Douceur ("Douceur des bords d'ombre", Range(0.001, 0.5)) = 0.05
         _Unifier ("Ramener vers la palette", Range(0, 1)) = 0
         _Niveaux ("Niveaux de couleur (0 = tous)", Float) = 0
-        _Contour ("Contour (mètres)", Float) = 0
+        _Contour ("Contour (pixels, 0 = aucun)", Float) = 0
         _CouleurContour ("Couleur du contour", Color) = (0.08, 0.06, 0.08, 1)
         _Bord ("Lumière de bord", Range(0, 1)) = 0.15
         _Ombre ("Couleur des ombres", Color) = (0.45, 0.45, 0.6, 1)
+        _Cutoff ("Découpe alpha (0 = aucune)", Range(0, 1)) = 0
+        _Sommets ("Couleurs des sommets", Float) = 0
+        _EmissionMap ("Émission", 2D) = "white" {}
+        [HDR] _EmissionColor ("Couleur d'émission", Color) = (0,0,0,1)
+        _Cull ("Faces (0 = les deux, 2 = devant)", Float) = 2
     }
 
     HLSLINCLUDE
@@ -83,7 +133,18 @@ Shader "Navigx/Stylise"
         half4 _CouleurContour;
         half _Bord;
         half4 _Ombre;
+        half _Cutoff;
+        half _Sommets;
+        half4 _EmissionColor;
+        half _Cull;
     CBUFFER_END
+    TEXTURE2D(_BaseMap);
+    SAMPLER(sampler_BaseMap);
+
+    void Decouper(float2 uv)
+    {
+        if (_Cutoff > 0) clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).a * _BaseColor.a - _Cutoff);
+    }
     ENDHLSL
 
     SubShader
@@ -94,6 +155,7 @@ Shader "Navigx/Stylise"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -102,12 +164,12 @@ Shader "Navigx/Stylise"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            TEXTURE2D(_BaseMap);
-            SAMPLER(sampler_BaseMap);
+            TEXTURE2D(_EmissionMap);
+            SAMPLER(sampler_EmissionMap);
             float4 _NavigxPalette[8];
             float _NavigxPaletteN;
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 couleur : COLOR; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -115,6 +177,7 @@ Shader "Navigx/Stylise"
                 float3 positionWS : TEXCOORD1;
                 float3 normalWS : TEXCOORD2;
                 half fog : TEXCOORD3;
+                half3 couleur : TEXCOORD4;
             };
 
             Varyings vert(Attributes v)
@@ -126,6 +189,7 @@ Shader "Navigx/Stylise"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.fog = ComputeFogFactor(p.positionCS.z);
+                o.couleur = _Sommets > 0.5 ? v.couleur.rgb : half3(1, 1, 1);
                 return o;
             }
 
@@ -149,24 +213,31 @@ Shader "Navigx/Stylise"
                 return lerp(c, saturate(choix * (l0 / l1)), _Unifier);
             }
 
-            half4 frag(Varyings i) : SV_Target
+            half4 frag(Varyings i, bool devant : SV_IsFrontFace) : SV_Target
             {
+                Decouper(i.uv);
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * _BaseColor;
-                half3 albedo = VersPalette(tex.rgb);
+                half3 albedo = VersPalette(tex.rgb * i.couleur);
                 float3 n = normalize(i.normalWS);
+                if (!devant) n = -n; // feuilles et herbes vues de dos
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
-                half ndl = saturate(dot(n, l.direction)) * l.shadowAttenuation;
+                // Lumière du soleil : en paliers nets, mais calculés sur la forme seulement.
+                half ndl = saturate(dot(n, l.direction));
                 half lumiere = ndl;
                 if (_Paliers >= 1)
                 {
                     half x = ndl * _Paliers;
                     lumiere = (floor(x) + smoothstep(0.5 - _Douceur, 0.5 + _Douceur, frac(x))) / _Paliers;
                 }
+                // Ombres portées adoucies à part : sinon les paliers les transforment en grain.
+                half portee = smoothstep(0.15, 0.85, l.shadowAttenuation);
+                lumiere *= portee;
                 half3 ambiant = SampleSH(n);
                 half3 eclairage = lerp(_Ombre.rgb, l.color, lumiere) + ambiant * 0.6;
                 half3 c = albedo * eclairage;
                 float3 vue = normalize(GetWorldSpaceViewDir(i.positionWS));
-                c += pow(1 - saturate(dot(n, vue)), 3) * _Bord * l.color * 0.5;
+                c += pow(1 - saturate(dot(n, vue)), 3) * _Bord * l.color * 0.5 * (0.35 + 0.65 * portee);
+                c += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;
                 if (_Niveaux >= 2) c = floor(c * _Niveaux + 0.5) / _Niveaux;
                 c = MixFog(c, i.fog);
                 return half4(c, 1);
@@ -184,18 +255,25 @@ Shader "Navigx/Stylise"
             #pragma fragment frag
             #pragma multi_compile_fog
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            // TEXCOORD3 : normales lissées préparées par NavigxStyle (sinon les contours se cassent aux arêtes).
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 lisse : TEXCOORD3; };
             struct Varyings { float4 positionCS : SV_POSITION; half fog : TEXCOORD0; };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                float3 positionWS = TransformObjectToWorld(v.positionOS.xyz);
-                float3 normalWS = normalize(TransformObjectToWorldNormal(v.normalOS));
-                o.positionCS = TransformWorldToHClip(positionWS + normalWS * _Contour);
-                // Sans contour : triangles plats, rien n'est dessiné.
+                float3 nOS = dot(v.lisse, v.lisse) > 0.01 ? v.lisse : v.normalOS;
+                float4 cs = TransformObjectToHClip(v.positionOS.xyz);
+                float3 nCS = mul((float3x3)UNITY_MATRIX_VP, TransformObjectToWorldNormal(nOS));
+                float2 dir = nCS.xy;
+                float lg = length(dir);
+                dir = lg > 0.0001 ? dir / lg : float2(0, 0);
+                // Épaisseur en pixels, qui s'amincit au loin (sinon les objets lointains deviennent des taches).
+                float px = _Contour * lerp(1.0, 0.35, saturate(cs.w / 45.0));
+                cs.xy += dir * px * 2.0 / _ScreenParams.xy * cs.w;
+                o.positionCS = cs;
                 if (_Contour <= 0) o.positionCS = float4(0, 0, 0, 0);
-                o.fog = ComputeFogFactor(o.positionCS.z);
+                o.fog = ComputeFogFactor(cs.z);
                 return o;
             }
 
@@ -206,8 +284,68 @@ Shader "Navigx/Stylise"
             ENDHLSL
         }
 
-        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
-        UsePass "Universal Render Pipeline/Lit/DepthOnly"
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ZTest LEqual
+            ColorMask 0
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex vertOmbre
+            #pragma fragment fragOmbre
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            float3 _LightDirection;
+            float3 _LightPosition;
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings vertOmbre(Attributes v)
+            {
+                Varyings o;
+                float3 p = TransformObjectToWorld(v.positionOS.xyz);
+                float3 nn = TransformObjectToWorldNormal(v.normalOS);
+                #if _CASTING_PUNCTUAL_LIGHT_SHADOW
+                    float3 ld = normalize(_LightPosition - p);
+                #else
+                    float3 ld = _LightDirection;
+                #endif
+                o.positionCS = TransformWorldToHClip(ApplyShadowBias(p, nn, ld));
+                #if UNITY_REVERSED_Z
+                    o.positionCS.z = min(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    o.positionCS.z = max(o.positionCS.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                return o;
+            }
+            half4 fragOmbre(Varyings i) : SV_Target { Decouper(i.uv); return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ZWrite On
+            ColorMask R
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex vertProf
+            #pragma fragment fragProf
+            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            Varyings vertProf(Attributes v)
+            {
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                return o;
+            }
+            half fragProf(Varyings i) : SV_Target { Decouper(i.uv); return i.positionCS.z; }
+            ENDHLSL
+        }
     }
     FallBack "Hidden/Universal Render Pipeline/FallbackError"
 }
@@ -301,17 +439,101 @@ namespace Navigx
                 if (r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer || r is SpriteRenderer) continue;
                 var mats = r.sharedMaterials;
                 var change = false;
+                var maillage = MaillageDe(r);
+                // Les petites choses (herbe, fleurs, cailloux) restent sans contour : sinon elles deviennent des taches noires.
+                var petit = r.bounds.size.magnitude < 1.2f;
+                var sommets = CouleursUtiles(maillage);
+                if (Style.contour && !petit) PreparerNormalesLisses(maillage);
                 for (var i = 0; i < mats.Length; i++)
                 {
                     if (mats[i] == null || mats[i].shader == stylise) continue;
-                    var nouveau = Convertir(mats[i]);
+                    var nouveau = Convertir(mats[i], petit, sommets);
                     if (nouveau != mats[i]) { mats[i] = nouveau; change = true; }
                 }
                 if (change) r.sharedMaterials = mats;
             }
         }
 
-        Material Convertir(Material m)
+        static Mesh MaillageDe(Renderer r)
+        {
+            var peau = r as SkinnedMeshRenderer;
+            if (peau != null) return peau.sharedMesh;
+            var filtre = r.GetComponent<MeshFilter>();
+            return filtre != null ? filtre.sharedMesh : null;
+        }
+
+        static readonly HashSet<Mesh> lisses = new HashSet<Mesh>();
+        static readonly Dictionary<Mesh, bool> couleursUtiles = new Dictionary<Mesh, bool>();
+
+        // Certains modèles mettent leurs couleurs dans les sommets. On s'en sert seulement si elles sont vraiment là
+        // (ni toutes noires, ni toutes blanches), sinon un modèle pourrait virer au noir.
+        static bool CouleursUtiles(Mesh m)
+        {
+            if (m == null) return false;
+            bool oui;
+            if (couleursUtiles.TryGetValue(m, out oui)) return oui;
+            oui = false;
+            if (m.isReadable && m.HasVertexAttribute(VertexAttribute.Color))
+            {
+                var c = m.colors32;
+                var pas = Mathf.Max(1, c.Length / 500);
+                float min = 1f, max = 0f, total = 0f; var n = 0;
+                for (var i = 0; i < c.Length; i += pas)
+                {
+                    var l = (c[i].r + c[i].g + c[i].b) / 765f;
+                    min = Mathf.Min(min, l); max = Mathf.Max(max, l); total += l; n++;
+                }
+                oui = n > 0 && total / n > 0.08f && (max - min > 0.02f || total / n < 0.97f);
+            }
+            couleursUtiles[m] = oui;
+            return oui;
+        }
+
+        // Range dans le canal UV4 des normales moyennées par position : le contour reste fermé aux arêtes vives.
+        static void PreparerNormalesLisses(Mesh m)
+        {
+            if (m == null || lisses.Contains(m)) return;
+            lisses.Add(m);
+            if (!m.isReadable || m.vertexCount > 60000 || m.HasVertexAttribute(VertexAttribute.TexCoord3)) return;
+            var pos = m.vertices;
+            var nor = m.normals;
+            if (nor == null || nor.Length != pos.Length) return;
+            var somme = new Dictionary<Vector3, Vector3>();
+            for (var i = 0; i < pos.Length; i++)
+            {
+                var cle = new Vector3(Mathf.Round(pos[i].x * 1000f), Mathf.Round(pos[i].y * 1000f), Mathf.Round(pos[i].z * 1000f));
+                Vector3 v;
+                somme.TryGetValue(cle, out v);
+                somme[cle] = v + nor[i];
+            }
+            var resultat = new List<Vector3>(pos.Length);
+            for (var i = 0; i < pos.Length; i++)
+            {
+                var cle = new Vector3(Mathf.Round(pos[i].x * 1000f), Mathf.Round(pos[i].y * 1000f), Mathf.Round(pos[i].z * 1000f));
+                resultat.Add(somme[cle].normalized);
+            }
+            m.SetUVs(3, resultat);
+        }
+
+        static readonly Dictionary<string, Material> variantes = new Dictionary<string, Material>();
+
+        Material Convertir(Material m, bool petit, bool sommets)
+        {
+            var base_ = ConvertirBase(m);
+            if (base_ == m) return m;
+            var sansContour = petit || base_.GetFloat("_Cutoff") > 0f || base_.GetFloat("_Cull") < 0.5f;
+            if (!sansContour && !sommets) return base_;
+            var cle = base_.GetInstanceID() + (sansContour ? "-s" : "") + (sommets ? "-c" : "");
+            Material v;
+            if (variantes.TryGetValue(cle, out v) && v != null) return v;
+            v = new Material(base_);
+            if (sansContour) v.SetFloat("_Contour", 0f);
+            if (sommets) v.SetFloat("_Sommets", 1f);
+            variantes[cle] = v;
+            return v;
+        }
+
+        Material ConvertirBase(Material m)
         {
             Material deja;
             if (convertis.TryGetValue(m, out deja) && deja != null) return deja;
@@ -334,6 +556,18 @@ namespace Navigx
             }
             var couleur = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : (m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white);
             n.SetColor("_BaseColor", couleur);
+            // Feuilles et herbes découpées dans une image : on garde la découpe, sinon on voit des carrés.
+            var decoupe = (m.HasProperty("_AlphaClip") && m.GetFloat("_AlphaClip") > 0.5f) || m.IsKeywordEnabled("_ALPHATEST_ON")
+                || (m.HasProperty("_Mode") && Mathf.Approximately(m.GetFloat("_Mode"), 1f));
+            n.SetFloat("_Cutoff", decoupe ? Mathf.Max(0.05f, m.HasProperty("_Cutoff") ? m.GetFloat("_Cutoff") : 0.5f) : 0f);
+            if (decoupe) n.renderQueue = (int)RenderQueue.AlphaTest;
+            n.SetFloat("_Cull", m.HasProperty("_Cull") ? m.GetFloat("_Cull") : 2f);
+            // Ce qui brille (lampes, fenêtres) continue de briller.
+            if (m.HasProperty("_EmissionColor") && (m.IsKeywordEnabled("_EMISSION") || m.globalIlluminationFlags == MaterialGlobalIlluminationFlags.RealtimeEmissive))
+            {
+                n.SetColor("_EmissionColor", m.GetColor("_EmissionColor"));
+                if (m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") != null) n.SetTexture("_EmissionMap", m.GetTexture("_EmissionMap"));
+            }
             Regler(n);
             convertis[m] = n;
             return n;
@@ -344,7 +578,7 @@ namespace Navigx
             var paliers = 0f; var douceur = 0.05f; var niveaux = 0f; var bord = 0.15f;
             switch (Style.rendu)
             {
-                case "toon": paliers = 2f; douceur = 0.02f; bord = 0.2f; break;
+                case "toon": paliers = 2f; douceur = 0.07f; bord = 0.2f; break;
                 case "plat": paliers = 1f; douceur = 0.45f; bord = 0f; break;
                 case "retro": paliers = 2f; douceur = 0.01f; niveaux = 6f; bord = 0f; break;
                 default: paliers = 0f; bord = 0.25f; break; // doux
@@ -354,7 +588,7 @@ namespace Navigx
             n.SetFloat("_Niveaux", niveaux);
             n.SetFloat("_Bord", bord);
             n.SetFloat("_Unifier", Mathf.Clamp01(Style.unifier));
-            n.SetFloat("_Contour", Style.contour ? 0.03f : 0f);
+            n.SetFloat("_Contour", Style.contour ? 1.6f : 0f); // en pixels
             n.SetColor("_Ombre", CouleurOmbre());
             var foncee = Palette.Length > 0 ? Palette[0] : Color.black;
             for (var i = 1; i < Palette.Length; i++) if (Palette[i].grayscale < foncee.grayscale) foncee = Palette[i];
