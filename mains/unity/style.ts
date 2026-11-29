@@ -295,7 +295,10 @@ Shader "Navigx/Stylise"
                 half portee = smoothstep(0.15, 0.85, l.shadowAttenuation);
                 lumiere *= portee;
                 half3 ambiant = SampleSH(n);
-                half3 eclairage = lerp(_Ombre.rgb, l.color, lumiere) + ambiant * 0.6;
+                // La couleur du soleil teinte moins fort les objets que le ciel : sinon au coucher de soleil
+                // les bruns virent au rouge et les verts au kaki.
+                half3 soleil = lerp(dot(l.color, half3(0.299, 0.587, 0.114)).xxx, l.color, 0.6);
+                half3 eclairage = lerp(_Ombre.rgb, soleil, lumiere) + ambiant * 0.6;
                 half3 c = albedo * eclairage;
                 float3 vue = normalize(GetWorldSpaceViewDir(i.positionWS));
                 c += pow(1 - saturate(dot(n, vue)), 3) * _Bord * l.color * 0.5 * (0.35 + 0.65 * portee);
