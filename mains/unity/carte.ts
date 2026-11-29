@@ -94,7 +94,11 @@ export interface ResultatCarte {
 }
 
 /** Vérifie une carte et dessine un aperçu en texte. `ressourceExiste` dit si un modèle est dans un dossier Resources. */
-export function verifierCarte(brut: unknown, ressourceExiste: (r: string) => boolean): ResultatCarte {
+export function verifierCarte(
+  brut: unknown,
+  ressourceExiste: (r: string) => boolean,
+  aideRessource = "dans un dossier Resources du projet (importe-le d'abord, sans l'extension dans le chemin)",
+): ResultatCarte {
   const p = CarteSchema.safeParse(brut);
   if (!p.success) {
     return { erreurs: p.error.issues.map((i) => `${i.path.join(".") || "carte"} : ${i.message}`), carte: null, apercu: "" };
@@ -121,7 +125,7 @@ export function verifierCarte(brut: unknown, ressourceExiste: (r: string) => boo
     if (modeles.has(m.id)) erreurs.push(`modèle « ${m.id} » défini deux fois.`);
     modeles.set(m.id, m);
     if (!ressourceExiste(m.ressource)) {
-      erreurs.push(`modèle « ${m.id} » : « ${m.ressource} » est introuvable dans un dossier Resources du projet (importe-le d'abord, sans l'extension dans le chemin).`);
+      erreurs.push(`modèle « ${m.id} » : « ${m.ressource} » est introuvable ${aideRessource}.`);
     }
   }
 
@@ -553,8 +557,9 @@ namespace Navigx
             int tw = W + 2 * B, th = H + 2 * B;
 
             // La texture : les sols avec des bords irréguliers et des nuances, pas des cases.
-            const int P = 12;
-            var largeurTex = Mathf.Min(2048, tw * P); var hauteurTex = Mathf.Min(2048, th * P);
+            // 32 pixels par case : assez fin pour voir les dalles d'une place à hauteur des yeux.
+            const int P = 32;
+            var largeurTex = Mathf.Min(4096, tw * P); var hauteurTex = Mathf.Min(4096, th * P);
             var tex = new Texture2D(largeurTex, hauteurTex, TextureFormat.RGB24, true);
             tex.wrapMode = TextureWrapMode.Clamp;
             var px = new Color32[largeurTex * hauteurTex];
@@ -575,11 +580,12 @@ namespace Navigx
                         if (nomSol.Contains("place") || nomSol.Contains("pav"))
                         {
                             // Des pavés : petits joints plus foncés, rangées décalées, nuance par pavé.
-                            var pu = u * 3f; var pv = v * 3f;
+                            var pu = u * 4f; var pv = v * 4f;
                             if (Mathf.FloorToInt(pv) % 2 == 1) pu += 0.5f;
                             var joint = Mathf.Min(Mathf.Min(pu - Mathf.Floor(pu), 1f - (pu - Mathf.Floor(pu))), Mathf.Min(pv - Mathf.Floor(pv), 1f - (pv - Mathf.Floor(pv))));
-                            nuance *= 0.9f + 0.18f * Bruit(Mathf.Floor(pu) * 7.3f, Mathf.Floor(pv) * 3.1f);
-                            if (joint < 0.06f) nuance *= 0.72f;
+                            nuance *= 0.84f + 0.3f * Bruit(Mathf.Floor(pu) * 7.3f, Mathf.Floor(pv) * 3.1f);
+                            if (joint < 0.09f) nuance *= 0.62f;
+                            else if (joint < 0.16f) nuance *= 0.9f; // bord arrondi de la dalle
                         }
                     }
                     col *= nuance;

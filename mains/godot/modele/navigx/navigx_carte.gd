@@ -252,9 +252,9 @@ static func _construire_terrain(c: Dictionary) -> void:
 	var th := hauteur + 2 * B
 
 	# La texture : les sols avec des bords irréguliers et des nuances, pas des cases.
-	var P := 8
-	var lt := mini(1024, tw * P)
-	var ht := mini(1024, th * P)
+	var P := 16
+	var lt := mini(2048, tw * P)
+	var ht := mini(2048, th * P)
 	var image := Image.create(lt, ht, false, Image.FORMAT_RGB8)
 	for j in ht:
 		for i in lt:
@@ -267,6 +267,21 @@ static func _construire_terrain(c: Dictionary) -> void:
 			var nuance := 0.88 + 0.16 * _b(u * 1.4, v * 1.4) + 0.06 * (_b(u * 6.0, v * 6.0) - 0.5)
 			if _est_rue(t):
 				nuance = 0.95 + 0.08 * (_b(u * 3.0, v * 3.0) - 0.5)
+				var nom_sol := str(t.get("nom", "")).to_lower()
+				if nom_sol.contains("place") or nom_sol.contains("pav"):
+					# Des dalles : joints plus foncés, rangées décalées, nuance par dalle.
+					var pu := u * 4.0
+					var pv := v * 4.0
+					if posmod(floori(pv), 2) == 1:
+						pu += 0.5
+					var fu := pu - floorf(pu)
+					var fv := pv - floorf(pv)
+					var joint := minf(minf(fu, 1.0 - fu), minf(fv, 1.0 - fv))
+					nuance *= 0.84 + 0.3 * _b(floorf(pu) * 7.3, floorf(pv) * 3.1)
+					if joint < 0.09:
+						nuance *= 0.62
+					elif joint < 0.16:
+						nuance *= 0.9
 			col = col * nuance
 			var h := _hauteur_case(u, v)
 			if h > 0.5:
