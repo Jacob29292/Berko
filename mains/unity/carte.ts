@@ -542,10 +542,15 @@ namespace Navigx
             if (p < 0f) eau += poids; else if (p < 0.5f) libre += poids;
         }
 
+        static readonly Dictionary<string, Color> teintes = new Dictionary<string, Color>();
+
         static Color Teinte(TypeSol t)
         {
             Color col;
+            var cle = t != null ? t.couleur ?? "" : "";
+            if (teintes.TryGetValue(cle, out col)) return col; // appelé pour chaque pixel du sol : on garde le résultat
             if (t == null || !ColorUtility.TryParseHtmlString(t.couleur, out col)) col = new Color(0.42f, 0.6f, 0.3f);
+            teintes[cle] = col;
             return col;
         }
 
@@ -563,6 +568,14 @@ namespace Navigx
             var tex = new Texture2D(largeurTex, hauteurTex, TextureFormat.RGB24, true);
             tex.wrapMode = TextureWrapMode.Clamp;
             var px = new Color32[largeurTex * hauteurTex];
+            // Les hauteurs sur une grille grossière (4 par case), puis interpolées : sinon le calcul
+            // par pixel rend le lancement du jeu très lent.
+            const int Q = 4;
+            int hw = tw * Q + 1, hh = th * Q + 1;
+            var hauteurs = new float[hw * hh];
+            for (var j = 0; j < hh; j++)
+                for (var i = 0; i < hw; i++)
+                    hauteurs[j * hw + i] = HauteurCase((float)i / Q - B, (float)j / Q - B);
             for (var j = 0; j < hauteurTex; j++)
                 for (var i = 0; i < largeurTex; i++)
                 {
@@ -594,11 +607,15 @@ namespace Navigx
                     }
                     col *= nuance;
                     // Les collines au loin sont un peu plus sombres et plus vertes.
-                    var hauteur = HauteurCase(u, v);
+                    var hu = Mathf.Clamp((u + B) * Q, 0f, hw - 1.001f); var hv = Mathf.Clamp((v + B) * Q, 0f, hh - 1.001f);
+                    int hi = (int)hu, hj = (int)hv; float fu = hu - hi, fv = hv - hj;
+                    var hauteur = Mathf.Lerp(Mathf.Lerp(hauteurs[hj * hw + hi], hauteurs[hj * hw + hi + 1], fu),
+                        Mathf.Lerp(hauteurs[(hj + 1) * hw + hi], hauteurs[(hj + 1) * hw + hi + 1], fu), fv);
                     if (hauteur > 0.5f) col = Color.Lerp(col, col * 0.82f, Mathf.Clamp01(hauteur / (6f * c.case_m)));
                     px[j * largeurTex + i] = col;
                 }
             tex.SetPixels32(px);
+            tex.anisoLevel = 8; // pavés nets même vus de biais
             tex.Apply(true, false);
 
             // Le maillage : une grille fine qui suit le relief.
