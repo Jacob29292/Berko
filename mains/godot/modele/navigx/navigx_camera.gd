@@ -10,6 +10,7 @@
 #   # Pour tourner le personnage vers où il va : if dir.length() > 0.1: joueur.rotation.y = lerp_angle(joueur.rotation.y, atan2(-dir.x, -dir.z), 10 * delta)
 #   camera.avant()  # le devant de la caméra, à plat (pour viser ou lancer droit devant)
 # La souris est capturée pendant le jeu et relâchée dans les menus (titre, pause, fin) tout seul.
+# Ce qui se trouve entre la caméra et le joueur (maison, arbre) s'estompe tout seul : rien à coder pour ça.
 class_name NavigxCamera
 extends Node3D
 
@@ -30,6 +31,8 @@ var tangage := -0.3            # rotation haut-bas
 var _bras: SpringArm3D
 var camera: Camera3D
 var _distance_voulue := 4.5
+var estomper_obstacles := true
+var _estompes := {}            # objet → quantité actuelle
 
 
 ## Crée la caméra et la fait suivre ce nœud. À appeler une fois (ex. dans _ready du joueur).
@@ -114,6 +117,70 @@ func _process(delta: float) -> void:
 	rotation = Vector3(tangage, lacet, 0.0)
 	# Décalage d'épaule : le bras part un peu à droite du joueur.
 	_bras.position = Vector3(epaule, 0, 0)
+	if estomper_obstacles:
+		_estomper_obstacles(delta)
+
+
+## Estompe ce qui cache le joueur (rayons de la caméra vers sa tête et son ventre), et remet le reste.
+func _estomper_obstacles(delta: float) -> void:
+	var style := get_node_or_null("/root/NavigxStyle")
+	if style == null or camera == null or not camera.is_inside_tree():
+		return
+	var espace := get_world_3d().direct_space_state
+	var vus := {}
+	var exclus: Array[RID] = []
+	if cible is CollisionObject3D:
+		exclus.append((cible as CollisionObject3D).get_rid())
+	for h in [0.9, hauteur]:
+		var q := PhysicsRayQueryParameters3D.create(camera.global_position, cible.global_position + Vector3.UP * h)
+		q.exclude = exclus.duplicate()
+		for i in 4:
+			var r := espace.intersect_ray(q)
+			if r.is_empty():
+				break
+			var objet := _objet_de(r.collider as Node)
+			if objet != null and objet != cible and not cible.is_ancestor_of(objet):
+				vus[objet] = true
+			q.exclude.append(r.rid)
+	for objet in vus:
+		if not _estompes.has(objet):
+			_estompes[objet] = 0.0
+	for objet in _estompes.keys():
+		if not is_instance_valid(objet):
+			_estompes.erase(objet)
+			continue
+		var voulu := 0.6 if vus.has(objet) else 0.0
+		var q2 := move_toward(_estompes[objet], voulu, 3.0 * delta)
+		if q2 != _estompes[objet]:
+			_estompes[objet] = q2
+			style.estomper(objet, q2)
+		if q2 == 0.0 and voulu == 0.0:
+			_estompes.erase(objet)
+
+
+## Le « gros » objet qui contient ce collider (une maison entière, pas toutes les maisons) :
+## on remonte jusqu'à la scène, la carte, ou un groupe qui contient plusieurs objets solides.
+func _objet_de(n: Node) -> Node:
+	var scene := get_tree().current_scene
+	while n != null and n.get_parent() != null:
+		var p := n.get_parent()
+		if p == scene or str(p.name).begins_with("Carte_") or p.get_parent() == null or _est_un_groupe(p):
+			return n
+		n = p
+	return n
+
+
+var _groupes := {}
+
+func _est_un_groupe(p: Node) -> bool:
+	if _groupes.has(p):
+		return _groupes[p]
+	var solides := 0
+	for e in p.get_children():
+		if e is CollisionObject3D or not e.find_children("*", "CollisionObject3D", true, false).is_empty():
+			solides += 1
+	_groupes[p] = solides >= 3
+	return _groupes[p]
 
 
 ## Le devant de la caméra, à plat (sans le haut-bas).
