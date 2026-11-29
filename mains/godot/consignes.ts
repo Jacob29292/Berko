@@ -19,7 +19,8 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un ado qui ne s
 - Une classe par fichier ; class_name seulement si un autre script en a besoin, et un nom unique (pas Player, Main : préfixe avec le nom du jeu).
 - Étape 1 d'un plan = formes simples (BoxMesh, CapsuleMesh, SphereMesh avec StandardMaterial3D de couleur unie). Seulement le cœur de la boucle de 30 secondes. Ne fais pas d'avance les étapes suivantes.
 - Les touches : crée les actions par code au démarrage (InputMap.add_action("avancer") puis InputMap.action_add_event avec un InputEventKey dont physical_keycode = KEY_W), si elles n'existent pas déjà (InputMap.has_action). ZQSD/WASD et flèches, souris pour viser si utile, Espace, clic gauche.
-- Physique : CharacterBody3D pour le joueur, StaticBody3D + CollisionShape3D pour ce qui bloque, Area3D pour ramasser ou détecter. Rien ne passe à travers rien. Une caméra qui suit le joueur sans traverser le sol (SpringArm3D ou un simple suivi).
+- Physique : CharacterBody3D pour le joueur, StaticBody3D + CollisionShape3D pour ce qui bloque, Area3D pour ramasser ou détecter. Rien ne passe à travers rien.
+- Caméra à la 3e personne : TOUJOURS le kit, jamais la tienne. var camera := NavigxCamera.suivre(joueur) dans _ready du joueur ; pour bouger : var dir := camera.direction(Input.get_vector("gauche", "droite", "avancer", "reculer")) puis velocity.x = dir.x * vitesse et velocity.z = dir.z * vitesse ; tourne le personnage vers dir (atan2(-dir.x, -dir.z)). Viser ou lancer : camera.avant(). Elle tourne à la souris (capturée en jeu, relâchée dans les menus), J/L/I/K au clavier, molette pour le recul, et ne traverse jamais les murs. Lis l'en-tête de navigx/navigx_camera.gd.
 - Ce que l'écran affiche doit venir des mêmes variables que les règles du jeu.
 - Un seul système nouveau à la fois : écris, verifier, corrige, puis passe au suivant.
 
