@@ -133,6 +133,9 @@ namespace Navigx
         public Color fond, fondClair, texte, texteDoux, accent, accent2, surAccent, danger, ombre;
         public Font titre, corps;
         public float echelleTitre = 1f, echelleTexte = 1f;
+        /// Look « illustré » (cartoon, doux) : contour d'encre, formes un peu croches, grain de papier, panneaux penchés.
+        public bool illustre;
+        public Color encre;
 
         [Serializable] class StyleLu { public string[] palette; public string rendu; }
         [Serializable] class PolicesLues { public float echelle_titre = 1f; public float echelle_texte = 1f; }
@@ -149,6 +152,7 @@ namespace Navigx
             {
                 var lu = JsonUtility.FromJson<StyleLu>(style.text);
                 if (lu != null && lu.palette != null && lu.palette.Length >= 3) hex = lu.palette;
+                if (lu != null) t.illustre = lu.rendu == "toon" || lu.rendu == "doux";
             }
             var couleurs = new List<Color>();
             foreach (var h in hex) { Color c; if (ColorUtility.TryParseHtmlString(h, out c)) couleurs.Add(c); }
@@ -170,6 +174,7 @@ namespace Navigx
             t.surAccent.a = 1f;
             t.danger = new Color(0.93f, 0.27f, 0.27f);
             t.ombre = new Color(0f, 0f, 0f, 0.45f);
+            t.encre = Color.Lerp(new Color(t.fond.r, t.fond.g, t.fond.b, 1f), Color.black, 0.55f);
 
             t.titre = Resources.Load<Font>("NavigxPolices/Titre");
             t.corps = Resources.Load<Font>("NavigxPolices/Texte");
@@ -229,6 +234,55 @@ namespace Navigx
                     arrondi = Neuf(n, 34, p => 0.5f - RoundBox(p - new Vector2(c, c), new Vector2(c - 1, c - 1), RayonSprite));
                 }
                 return arrondi;
+            }
+        }
+
+        static Sprite croche, grain;
+        /// Rectangle arrondi aux bords un peu irréguliers, comme dessiné à la main.
+        public static Sprite ArrondiCroche
+        {
+            get
+            {
+                if (croche == null)
+                {
+                    const int n = 72; var c = n / 2f;
+                    croche = Neuf(n, 34, p =>
+                    {
+                        var d = RoundBox(p - new Vector2(c, c), new Vector2(c - 3, c - 3), RayonSprite);
+                        d += 1.1f * Mathf.Sin(p.x * 0.37f + 0.6f) + 0.9f * Mathf.Cos(p.y * 0.31f) + 0.5f * Mathf.Sin((p.x + p.y) * 0.9f);
+                        return 0.5f - d;
+                    });
+                }
+                return croche;
+            }
+        }
+
+        /// Grain de papier (à répéter en mosaïque par-dessus un fond).
+        public static Sprite Grain
+        {
+            get
+            {
+                if (grain == null)
+                {
+                    const int n = 128;
+                    var tex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+                    tex.wrapMode = TextureWrapMode.Repeat;
+                    var hasard = new System.Random(7);
+                    var px = new Color32[n * n];
+                    for (var i = 0; i < px.Length; i++)
+                    {
+                        var x = i % n; var y = i / n;
+                        // Fibres douces + petits points.
+                        var fibre = Mathf.Sin(x * 0.19f + Mathf.Sin(y * 0.07f) * 3f) * 0.5f + 0.5f;
+                        var v = (float)hasard.NextDouble() * 0.6f + fibre * 0.4f;
+                        var b = (byte)(v > 0.5f ? 255 : 0);
+                        px[i] = new Color32(b, b, b, (byte)(Mathf.Abs(v - 0.5f) * 2f * 255f));
+                    }
+                    tex.SetPixels32(px);
+                    tex.Apply(false, true);
+                    grain = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+                }
+                return grain;
             }
         }
 
@@ -525,25 +579,51 @@ namespace Navigx
             rt.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
         }
 
-        /// Un panneau : ombre douce, fond arrondi et liseré. Renvoie le panneau (les enfants s'ajoutent dedans).
+        /// Un panneau : ombre, fond arrondi et liseré (ou contour d'encre et grain en look illustré). Les enfants s'ajoutent dedans.
         RectTransform Panneau(string nom, Transform parent, float rayon, Color fond, bool liseré = true)
         {
             var rt = Noeud(nom, parent);
+            var mult = FormesUI.RayonSprite / Mathf.Max(4f, rayon);
             var o = Noeud("Ombre", rt); HorsMiseEnPage(o);
-            o.anchorMin = Vector2.zero; o.anchorMax = Vector2.one; o.offsetMin = new Vector2(-26, -34); o.offsetMax = new Vector2(26, 18);
-            var io = Img(o, FormesUI.Ombre, T.ombre, true);
-            io.pixelsPerUnitMultiplier = FormesUI.RayonSprite / Mathf.Max(4f, rayon);
+            o.anchorMin = Vector2.zero; o.anchorMax = Vector2.one;
+            if (T.illustre)
+            {
+                // Ombre franche décalée, comme dans une bande dessinée.
+                o.offsetMin = new Vector2(-1, -11); o.offsetMax = new Vector2(7, -3);
+                Img(o, FormesUI.ArrondiCroche, new Color(0, 0, 0, 0.38f), true).pixelsPerUnitMultiplier = mult;
+                var e = Noeud("Encre", rt); HorsMiseEnPage(e);
+                e.anchorMin = Vector2.zero; e.anchorMax = Vector2.one; e.offsetMin = new Vector2(-5, -6); e.offsetMax = new Vector2(5, 5);
+                Img(e, FormesUI.ArrondiCroche, T.encre, true).pixelsPerUnitMultiplier = mult;
+            }
+            else
+            {
+                o.offsetMin = new Vector2(-26, -34); o.offsetMax = new Vector2(26, 18);
+                Img(o, FormesUI.Ombre, T.ombre, true).pixelsPerUnitMultiplier = mult;
+            }
             var f = Noeud("Fond", rt); HorsMiseEnPage(f);
             f.anchorMin = Vector2.zero; f.anchorMax = Vector2.one; f.offsetMin = f.offsetMax = Vector2.zero;
-            var i = Img(f, FormesUI.Arrondi, fond, true);
-            i.pixelsPerUnitMultiplier = FormesUI.RayonSprite / Mathf.Max(4f, rayon);
-            if (liseré)
+            var plein = fond; if (T.illustre) plein.a = 1f;
+            var i = Img(f, T.illustre ? FormesUI.ArrondiCroche : FormesUI.Arrondi, plein, true);
+            i.pixelsPerUnitMultiplier = mult;
+            // Un reflet clair en haut donne du volume.
+            var masque = f.gameObject.AddComponent<Mask>();
+            masque.showMaskGraphic = true;
+            var reflet = Noeud("Reflet", f);
+            reflet.anchorMin = new Vector2(0f, 0.55f); reflet.anchorMax = Vector2.one; reflet.offsetMin = reflet.offsetMax = Vector2.zero;
+            Img(reflet, null, new Color(1, 1, 1, T.illustre ? 0.09f : 0.05f), false);
+            if (T.illustre)
+            {
+                var g = Noeud("Grain", f);
+                g.anchorMin = Vector2.zero; g.anchorMax = Vector2.one; g.offsetMin = g.offsetMax = Vector2.zero;
+                var ig = Img(g, FormesUI.Grain, new Color(1, 1, 1, 0.13f), false);
+                ig.type = Image.Type.Tiled;
+            }
+            else if (liseré)
             {
                 var l = Noeud("Lisere", rt); HorsMiseEnPage(l);
                 l.anchorMin = Vector2.zero; l.anchorMax = Vector2.one; l.offsetMin = l.offsetMax = Vector2.zero;
                 var c = T.texte; c.a = 0.14f;
-                var il = Img(l, FormesUI.Contour, c, true);
-                il.pixelsPerUnitMultiplier = FormesUI.RayonSprite / Mathf.Max(4f, rayon);
+                Img(l, FormesUI.Contour, c, true).pixelsPerUnitMultiplier = mult;
             }
             return rt;
         }
@@ -559,6 +639,11 @@ namespace Navigx
             t.raycastTarget = false;
             var s = rt.gameObject.AddComponent<Shadow>();
             s.effectColor = new Color(0, 0, 0, 0.35f); s.effectDistance = new Vector2(0, -3);
+            if (T.illustre && titre)
+            {
+                s.effectColor = T.encre; s.effectDistance = new Vector2(0, -5);
+                Contourner(t, T.encre, 2.5f);
+            }
             return t;
         }
 
@@ -573,12 +658,26 @@ namespace Navigx
             var rt = Noeud("Pastille", parent);
             var le = rt.gameObject.AddComponent<LayoutElement>();
             le.preferredWidth = le.preferredHeight = taille; le.minWidth = le.minHeight = taille;
-            image = Img(rt, FormesUI.Cercle, fond, false);
+            if (T.illustre)
+            {
+                var e = Noeud("Encre", rt);
+                e.anchorMin = Vector2.zero; e.anchorMax = Vector2.one; e.offsetMin = new Vector2(-4, -5); e.offsetMax = new Vector2(4, 4);
+                Img(e, FormesUI.Cercle, T.encre, false);
+            }
+            var disque = Noeud("Disque", rt);
+            disque.anchorMin = Vector2.zero; disque.anchorMax = Vector2.one; disque.offsetMin = disque.offsetMax = Vector2.zero;
+            image = Img(disque, FormesUI.Cercle, fond, false);
             var ic = Noeud("Icone", rt);
             ic.anchorMin = Vector2.zero; ic.anchorMax = Vector2.one;
-            var marge = taille * 0.2f;
+            var marge = taille * (T.illustre ? 0.17f : 0.2f);
             ic.offsetMin = new Vector2(marge, marge); ic.offsetMax = new Vector2(-marge, -marge);
-            Img(ic, FormesUI.Icone(icone), couleurIcone, false).preserveAspect = true;
+            var ii = Img(ic, FormesUI.Icone(icone), couleurIcone, false);
+            ii.preserveAspect = true;
+            if (T.illustre)
+            {
+                var o = ic.gameObject.AddComponent<Outline>();
+                o.effectColor = T.encre; o.effectDistance = new Vector2(2.5f, -2.5f);
+            }
             return rt;
         }
 
@@ -807,12 +906,13 @@ namespace Navigx
             // La position est gérée par la colonne : on anime seulement l'opacité, la taille et une petite rotation.
             var g = rt.gameObject.AddComponent<CanvasGroup>();
             var penche = depuis.x < 0 ? 4f : (depuis.x > 0 ? -4f : 0f);
+            var repos = T.illustre ? UnityEngine.Random.Range(-1.4f, 1.4f) : 0f;
             Animer(0.45f, t =>
             {
                 if (rt == null) return;
                 g.alpha = Doux(t);
                 rt.localScale = Vector3.one * Mathf.LerpUnclamped(0.7f, 1f, Rebond(t));
-                rt.localEulerAngles = new Vector3(0, 0, penche * (1f - t));
+                rt.localEulerAngles = new Vector3(0, 0, Mathf.Lerp(penche, repos, t));
             });
         }
 
