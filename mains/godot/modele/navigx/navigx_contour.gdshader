@@ -5,6 +5,16 @@ render_mode unshaded, cull_front;
 uniform float epaisseur = 1.6; // en pixels
 uniform vec4 couleur : source_color = vec4(0.08, 0.06, 0.08, 1.0);
 
+// Estompé en trame (NavigxStyle.estomper) : on voit à travers sans les défauts du vrai transparent.
+uniform float fondu = 0.0;
+bool estompe(vec2 px) {
+	if (fondu <= 0.0) return false;
+	int x = int(mod(px.x, 4.0));
+	int y = int(mod(px.y, 4.0));
+	int bayer[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return fondu * 16.0 > float(bayer[y * 4 + x]) + 0.5;
+}
+
 void vertex() {
 	// Épaisseur en pixels à l'écran, qui s'amincit au loin (sinon les objets lointains deviennent des taches).
 	vec4 cs = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
@@ -16,5 +26,6 @@ void vertex() {
 }
 
 void fragment() {
+	if (estompe(FRAGCOORD.xy)) discard;
 	ALBEDO = couleur.rgb;
 }

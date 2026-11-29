@@ -646,6 +646,53 @@ static func _habiller(c: Dictionary, modeles: Dictionary) -> void:
 # ---------------------------------------------------------------- Les éléments vivants
 
 static var _texture_particule: Texture2D
+static var _texture_papillon: Texture2D
+static var _texture_feuille: Texture2D
+
+## Une petite feuille en amande, aux bords nets.
+static func _materiau_feuille() -> StandardMaterial3D:
+	if _texture_feuille == null:
+		var n := 32
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var u := (x - n / 2.0 + 0.5) / (n / 2.0)
+				var v := (y - n / 2.0 + 0.5) / (n / 2.0)
+				var d := Vector2(u / 0.45, v / 0.9).length()
+				var a := clampf((1.0 - d) * 6.0, 0.0, 1.0)
+				img.set_pixel(x, y, Color(1, 1, 1, a) if absf(u) > 0.05 else Color(0.8, 0.8, 0.8, a))
+		_texture_feuille = ImageTexture.create_from_image(img)
+	var m := _materiau_papillon()
+	m.albedo_texture = _texture_feuille
+	return m
+
+## Un petit papillon vu de face : deux paires d'ailes rondes aux bords nets (pas une tache floue).
+static func _materiau_papillon() -> StandardMaterial3D:
+	if _texture_papillon == null:
+		var n := 32
+		var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+		for y in n:
+			for x in n:
+				var u := absf(x - n / 2.0 + 0.5) / (n / 2.0)
+				var v := (y - n / 2.0 + 0.5) / (n / 2.0)
+				var haut := Vector2((u - 0.48) / 0.42, (v + 0.3) / 0.5).length()
+				var bas := Vector2((u - 0.38) / 0.3, (v - 0.4) / 0.38).length()
+				var d := minf(haut, bas)
+				var a := clampf((1.0 - d) * 6.0, 0.0, 1.0)
+				if u < 0.07 and absf(v) < 0.6:
+					a = 1.0
+				var c := Color(1, 1, 1) if u > 0.07 else Color(0.25, 0.2, 0.2)
+				img.set_pixel(x, y, Color(c, a))
+		_texture_papillon = ImageTexture.create_from_image(img)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = _texture_papillon
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.5
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
+
 
 static func _materiau_particule() -> StandardMaterial3D:
 	if _texture_particule == null:
@@ -699,37 +746,40 @@ static func _animer(c: Dictionary) -> void:
 				continue
 			var b := bornes(enfant, racine)
 			var ps := _particules("Fumee", parent, Vector3(b.get_center().x + b.size.x * 0.18, b.end.y, b.get_center().z))
-			ps.amount = 24
-			ps.lifetime = 5.0
+			# Une fumée légère et grise, pas de gros nuages blancs qui cachent le jeu.
+			ps.amount = 12
+			ps.lifetime = 4.0
 			ps.direction = Vector3(0.4, 1, 0.1)
 			ps.spread = 10.0
-			ps.initial_velocity_min = 0.6
-			ps.initial_velocity_max = 1.0
+			ps.initial_velocity_min = 0.5
+			ps.initial_velocity_max = 0.8
 			ps.gravity = Vector3.ZERO
-			ps.scale_amount_min = 0.8
-			ps.scale_amount_max = 1.6
+			ps.scale_amount_min = 0.5
+			ps.scale_amount_max = 0.9
 			var courbe := Curve.new()
-			courbe.add_point(Vector2(0, 0.5))
-			courbe.add_point(Vector2(1, 2.2))
+			courbe.add_point(Vector2(0, 0.4))
+			courbe.add_point(Vector2(1, 1.5))
 			ps.scale_amount_curve = courbe
+			var gris := Color(0.72, 0.7, 0.72)
 			var g := Gradient.new()
-			g.set_color(0, Color(0.9, 0.9, 0.92, 0.0))
-			g.set_color(1, Color(0.9, 0.9, 0.92, 0.0))
-			g.add_point(0.15, Color(0.9, 0.9, 0.92, 0.55))
+			g.set_color(0, Color(gris, 0.0))
+			g.set_color(1, Color(gris, 0.0))
+			g.add_point(0.2, Color(gris, 0.3))
 			ps.color_ramp = g
 
 	# Feuilles qui tombent doucement sur tout le terrain.
 	if v.get("feuilles", false):
 		var ps := _particules("Feuilles", parent, Vector3(0, 9, 0))
-		ps.amount = 120
 		ps.lifetime = 9.0
 		ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		ps.emission_box_extents = etendue / 2.0
 		ps.gravity = Vector3(0, -0.9, 0)
 		ps.initial_velocity_min = 0.0
 		ps.initial_velocity_max = 0.3
+		(ps.mesh as QuadMesh).material = _materiau_feuille()
+		ps.amount = clampi(largeur * hauteur / 3, 20, 80)
 		ps.scale_amount_min = 0.12
-		ps.scale_amount_max = 0.25
+		ps.scale_amount_max = 0.2
 		ps.angular_velocity_min = -90
 		ps.angular_velocity_max = 90
 		ps.color_initial_ramp = _degrade(Color(0.85, 0.55, 0.2), Color(0.6, 0.75, 0.25))
@@ -742,22 +792,36 @@ static func _animer(c: Dictionary) -> void:
 	if v.get("lucioles", false) or v.get("papillons", false):
 		var luc: bool = v.get("lucioles", false)
 		var ps := _particules("Lucioles" if luc else "Papillons", parent, Vector3(0, 1.2, 0))
-		ps.amount = 80
+		# Peu nombreux (environ 1 pour 10 cases), petits : un détail de vie, pas un écran de neige.
+		ps.amount = clampi(largeur * hauteur / 10, 8, 30) if not luc else clampi(largeur * hauteur / 4, 20, 60)
 		ps.lifetime = 6.0
 		ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		ps.emission_box_extents = Vector3(etendue.x / 2.0, 0.8, etendue.z / 2.0)
 		ps.gravity = Vector3.ZERO
 		ps.initial_velocity_min = 0.1
 		ps.initial_velocity_max = 0.3
-		ps.scale_amount_min = 0.12
-		ps.scale_amount_max = 0.22
+		ps.scale_amount_min = 0.12 if luc else 0.12
+		ps.scale_amount_max = 0.22 if luc else 0.18
 		ps.direction = Vector3(0, 0.2, 0)
 		ps.spread = 180.0
 		ps.tangential_accel_min = -1.0
 		ps.tangential_accel_max = 1.0
 		ps.radial_accel_min = -0.3
 		ps.radial_accel_max = 0.3
-		ps.color_initial_ramp = _degrade(Color(1, 0.95, 0.5), Color(0.8, 1, 0.4)) if luc else _degrade(Color.WHITE, Color(1, 0.8, 0.3))
+		if luc:
+			ps.color_initial_ramp = _degrade(Color(1, 0.95, 0.5), Color(0.8, 1, 0.4))
+		else:
+			(ps.mesh as QuadMesh).material = _materiau_papillon()
+			# Les couleurs vives de la palette du style (pas de blanc).
+			var vives: Array[Color] = []
+			var st = racine.get_tree().root.get_node_or_null("NavigxStyle") if racine.is_inside_tree() else null
+			var pal: Array = st.palette if st != null else []
+			for coul: Color in pal:
+				if coul.s > 0.3 and coul.v > 0.45:
+					vives.append(coul)
+			if vives.size() < 2:
+				vives = [Color(0.95, 0.6, 0.25), Color(0.95, 0.85, 0.3)]
+			ps.color_initial_ramp = _degrade(vives[0], vives[vives.size() - 1])
 
 	# Le vent : les plantes et les arbres se balancent un peu.
 	if not plantes.is_empty():

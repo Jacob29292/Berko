@@ -51,7 +51,10 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un ado qui ne s
 
 ## Le style visuel (la DA du jeu)
 - L'ado a choisi le style pendant la planification. Navigx le dépose (navigx/style.json) et l'autoload NavigxStyle l'applique tout seul à tous les modèles, même créés plus tard : matériaux, soleil, ciel, brouillard, effets. Ne crée pas ton propre DirectionalLight3D, WorldEnvironment ou ciel, et pas de shaders maison : utilise des StandardMaterial3D ordinaires, le style les convertit.
-- Pour tes couleurs par code : NavigxStyle.couleur(i) (couleurs de la palette). Pas de couleurs vives au hasard.
+- Pour TOUTES tes couleurs par code (objets, personnages, colis, maisons) : NavigxStyle.couleur(i) (couleurs de la palette), éventuellement .lightened(0.2) ou .darkened(0.2). Jamais de Color(1, 0, 0) au hasard : c'est ce qui fait qu'un jeu a l'air brouillon.
+- Pour voir le joueur caché derrière une maison ou un arbre : NavigxStyle.estomper(noeud, 0.6) (et 0 pour le remettre). Jamais la propriété transparency ni un matériau transparent pour ça : ça bave, ça floute et les contours se voient à travers.
+- Pas de particules à toi pour l'ambiance (fumée, feuilles, papillons, lucioles) : utilise « vivant » dans la carte.
+- Si un modèle de la bibliothèque est tout blanc, le kit retrouve tout seul les textures à côté du fichier en jeu (regarde avec jouer, pas seulement voir_modele). S'il est encore blanc, dis-le et garde une forme simple.
 - Si le plan n'a pas de style ou si l'ado le demande, écris-en un avec ecrire_style.
 
 ## L'interface du jeu : toujours le kit NavigxUI (autoload)

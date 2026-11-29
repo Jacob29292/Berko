@@ -16,6 +16,16 @@ uniform vec4 ombre : source_color = vec4(0.5, 0.52, 0.62, 1.0);
 uniform vec3 palette[8];
 uniform int palette_n = 0;
 
+// Estompé en trame (NavigxStyle.estomper) : on voit à travers sans les défauts du vrai transparent.
+uniform float fondu = 0.0;
+bool estompe(vec2 px) {
+	if (fondu <= 0.0) return false;
+	int x = int(mod(px.x, 4.0));
+	int y = int(mod(px.y, 4.0));
+	int bayer[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+	return fondu * 16.0 > float(bayer[y * 4 + x]) + 0.5;
+}
+
 vec3 vers_palette(vec3 c) {
 	if (palette_n < 1 || unifier <= 0.0) return c;
 	float meilleur = 100000.0;
@@ -34,6 +44,7 @@ vec3 vers_palette(vec3 c) {
 }
 
 void fragment() {
+	if (estompe(FRAGCOORD.xy)) discard;
 	vec4 t = a_texture ? texture(texture_albedo, UV * uv_echelle + uv_decalage) : vec4(1.0);
 	vec3 c = vers_palette(t.rgb * albedo.rgb);
 	if (niveaux >= 2.0) c = floor(c * niveaux + 0.5) / niveaux;

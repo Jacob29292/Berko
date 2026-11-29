@@ -14,6 +14,8 @@ var _convertis := {}
 var _prochain := 0.0
 var _environnement: WorldEnvironment
 var _soleil: DirectionalLight3D
+var _variantes := {}
+var _dossiers_textures := {}
 
 
 func _ready() -> void:
@@ -34,6 +36,43 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_ambiance()
 	_appliquer()
+
+
+## Rend un objet (et tout ce qu'il contient) à moitié invisible, en trame fine : 0 = normal, 1 = invisible.
+## Pour voir le joueur derrière une maison. Ne jamais utiliser « transparency » pour ça (ça bave et ça floute).
+func estomper(noeud: Node, quantite: float) -> void:
+	var q := snappedf(clampf(quantite, 0.0, 1.0), 0.1)
+	var liste: Array = noeud.find_children("*", "MeshInstance3D", true, false)
+	if noeud is MeshInstance3D:
+		liste.append(noeud)
+	for mi: MeshInstance3D in liste:
+		if mi.mesh == null or float(mi.get_meta("navigx_fondu", 0.0)) == q:
+			continue
+		mi.set_meta("navigx_fondu", q)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q >= 0.95 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for i in mi.mesh.get_surface_count():
+			var cle := "navigx_mat_%d" % i
+			if not mi.has_meta(cle):
+				mi.set_meta(cle, mi.get_active_material(i))
+			var base: Material = mi.get_meta(cle)
+			mi.set_surface_override_material(i, base if q <= 0.0 else _version_estompee(base, q))
+
+
+var _estompes := {}
+
+func _version_estompee(m: Material, q: float) -> Material:
+	if not (m is ShaderMaterial) or (m as ShaderMaterial).shader == null or not ((m as ShaderMaterial).shader.code.contains("fondu")):
+		return m
+	var cle := [m, q]
+	if _estompes.has(cle):
+		return _estompes[cle]
+	var n := (m as ShaderMaterial).duplicate() as ShaderMaterial
+	n.set_shader_parameter("fondu", q)
+	if n.next_pass is ShaderMaterial:
+		n.next_pass = (n.next_pass as ShaderMaterial).duplicate()
+		(n.next_pass as ShaderMaterial).set_shader_parameter("fondu", q)
+	_estompes[cle] = n
+	return n
 
 
 ## Une couleur de la palette du jeu (pour les objets et l'interface créés par code).
@@ -72,6 +111,8 @@ func _appliquer() -> void:
 			var m := mi.get_active_material(i)
 			if m == null or m is ShaderMaterial:
 				continue
+			if m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture == null and not _convertis.has(m):
+				_retrouver_texture(m as BaseMaterial3D, _dossier_modele(mi))
 			var nouveau := _convertir(m, petit)
 			if nouveau != m:
 				mi.set_surface_override_material(i, nouveau)
@@ -96,14 +137,19 @@ func _convertir_base(m: Material) -> Material:
 		_convertis[m] = m
 		return m
 	var b := m as BaseMaterial3D
-	# On ne touche qu'aux matériaux ordinaires (pas le transparent, l'eau, les effets, les particules).
-	if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
+	# Le feuillage découpé (alpha scissor) et les faces doubles sont stylisés aussi ; on ne touche pas
+	# au vrai transparent (eau, vitres, effets), aux particules, au métal ni à ce qui brille.
+	var decoupe := b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+	if (b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not decoupe) or b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
 			or b.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or b.metallic_specular > 0.7 \
-			or b.cull_mode != BaseMaterial3D.CULL_BACK or b.emission_enabled:
+			or b.cull_mode == BaseMaterial3D.CULL_FRONT or b.emission_enabled:
 		_convertis[m] = m
 		return m
+	var deux_faces := b.cull_mode == BaseMaterial3D.CULL_DISABLED
 	var n := ShaderMaterial.new()
-	n.shader = STYLISE
+	n.shader = _variante(decoupe, deux_faces)
+	if decoupe:
+		n.set_shader_parameter("coupe", b.alpha_scissor_threshold if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.5)
 	n.set_shader_parameter("albedo", b.albedo_color)
 	if b.albedo_texture != null:
 		n.set_shader_parameter("texture_albedo", b.albedo_texture)
@@ -111,7 +157,7 @@ func _convertir_base(m: Material) -> Material:
 		n.set_shader_parameter("uv_echelle", Vector2(b.uv1_scale.x, b.uv1_scale.y))
 		n.set_shader_parameter("uv_decalage", Vector2(b.uv1_offset.x, b.uv1_offset.y))
 	_regler(n)
-	if style.get("contour", false):
+	if style.get("contour", false) and not decoupe and not deux_faces:
 		var c := ShaderMaterial.new()
 		c.shader = CONTOUR
 		c.set_shader_parameter("epaisseur", 1.6) # en pixels
@@ -119,6 +165,121 @@ func _convertir_base(m: Material) -> Material:
 		n.next_pass = c
 	_convertis[m] = n
 	return n
+
+
+## Le shader du style, en version feuillage découpé et/ou deux faces au besoin.
+func _variante(decoupe: bool, deux_faces: bool) -> Shader:
+	if not decoupe and not deux_faces:
+		return STYLISE
+	var cle := [decoupe, deux_faces]
+	if _variantes.has(cle):
+		return _variantes[cle]
+	var code := STYLISE.code
+	if deux_faces:
+		code = code.replace("render_mode specular_disabled;", "render_mode specular_disabled, cull_disabled;")
+	if decoupe:
+		code = code.replace("uniform vec2 uv_decalage = vec2(0.0);", "uniform vec2 uv_decalage = vec2(0.0);\nuniform float coupe = 0.5;")
+		code = code.replace("\tROUGHNESS = 1.0;", "\tROUGHNESS = 1.0;\n\tALPHA = t.a * albedo.a;\n\tALPHA_SCISSOR_THRESHOLD = coupe;")
+	var sh := Shader.new()
+	sh.code = code
+	_variantes[cle] = sh
+	return sh
+
+
+# ---------------------------------------------------------------- Les textures oubliées par l'import FBX
+# L'import FBX de Godot laisse parfois les matériaux sans texture (arbres tout blancs), même quand les
+# images sont juste à côté du fichier. On les retrouve par le nom du matériau.
+
+const _SUFFIXES_COULEUR := ["_c", "_col", "_color", "_colour", "_albedo", "_diffuse", "_basecolor", "_base_color", "_d"]
+const _SUFFIXES_AUTRES := ["_normal", "_n", "_nrm", "_rough", "_roughness", "_metal", "_metallic", "_ao", "_height", "_emission", "_emissive", "_mask", "_spec", "_specular", "_orm", "_disp"]
+
+
+func _dossier_modele(n: Node) -> String:
+	var p := n
+	while p != null:
+		var f := p.scene_file_path
+		if f != "" and f.get_extension().to_lower() in ["fbx", "obj", "glb", "gltf", "blend", "dae"]:
+			return f.get_base_dir()
+		p = p.get_parent()
+	return ""
+
+
+func _cle_nom(nom: String) -> String:
+	var r := ""
+	for ch in nom.to_lower():
+		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			r += ch
+	return r
+
+
+## Les images couleur d'un dossier : clé du nom (sans suffixe) → chemin. Le « _C » (couleur) passe avant le masque blanc.
+func _textures_du_dossier(dossier: String) -> Dictionary:
+	if _dossiers_textures.has(dossier):
+		return _dossiers_textures[dossier]
+	var r := {}
+	var prio := {}
+	for f in DirAccess.get_files_at(dossier):
+		var fichier := f.trim_suffix(".import").trim_suffix(".remap")
+		var ext := fichier.get_extension().to_lower()
+		if not ext in ["png", "jpg", "jpeg", "tga", "webp"]:
+			continue
+		var base := fichier.get_basename().to_lower()
+		var rang := 1
+		var ignorer := false
+		for s in _SUFFIXES_AUTRES:
+			if base.ends_with(s):
+				ignorer = true
+		if ignorer:
+			continue
+		for s in _SUFFIXES_COULEUR:
+			if base.ends_with(s):
+				base = base.trim_suffix(s)
+				rang = 2
+				break
+		var cle := _cle_nom(base)
+		if cle == "" or prio.get(cle, 0) >= rang:
+			continue
+		r[cle] = dossier.path_join(fichier)
+		prio[cle] = rang
+	_dossiers_textures[dossier] = r
+	return r
+
+
+func _retrouver_texture(b: BaseMaterial3D, dossier: String) -> void:
+	if dossier == "" or b.resource_name == "":
+		return
+	var textures := _textures_du_dossier(dossier)
+	if textures.is_empty():
+		return
+	var nom := _cle_nom(b.resource_name)
+	for s in ["material", "mat", "mtl"]:
+		if nom.ends_with(s) and nom.length() > s.length() + 2:
+			nom = nom.trim_suffix(s)
+	var choix := ""
+	if textures.has(nom):
+		choix = textures[nom]
+	else:
+		# Le nom le plus long qui contient l'autre (« LeavesNormalTree » ↔ « Leaves_NormalTree_C »).
+		var meilleur := 0
+		for cle in textures:
+			if cle.length() >= 4 and (nom.contains(cle) or cle.contains(nom)) and cle.length() > meilleur:
+				meilleur = cle.length()
+				choix = textures[cle]
+	if choix == "" or not ResourceLoader.exists(choix):
+		return
+	var tex := load(choix) as Texture2D
+	if tex == null:
+		return
+	b.albedo_texture = tex
+	if b.albedo_color.v < 0.05:
+		b.albedo_color = Color.WHITE
+	# Feuilles, herbe, fleurs : découpées, visibles des deux côtés (une image sans transparence n'est pas coupée).
+	var n := b.resource_name.to_lower()
+	if ["leaf", "leave", "feuill", "foliage", "grass", "herbe", "flower", "fleur", "plant", "bush", "fern"].any(func(m): return n.contains(m)):
+		b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		b.alpha_scissor_threshold = 0.4
+		b.cull_mode = BaseMaterial3D.CULL_DISABLED
+	print("NAVIGX: texture retrouvée pour « %s » : %s" % [b.resource_name, choix])
 
 
 func _regler(n: ShaderMaterial) -> void:
@@ -221,8 +382,14 @@ func _ambiance() -> void:
 	sky.sky_material = mat
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
+	var ecl := str(style.get("eclairage", "jour"))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.9 if str(style.get("eclairage", "")) != "nuit" else 0.5
+	# Moins de lumière ambiante au matin, au soir et la nuit : sinon tout a l'air d'être en plein midi.
+	e.ambient_light_energy = {"jour": 0.9, "matin": 0.7, "soir": 0.6, "nuit": 0.5, "interieur": 0.8}.get(ecl, 0.9)
+	e.ambient_light_color = horizon.lerp(_couleur_ombre(), 0.5)
+	e.ambient_light_sky_contribution = 1.0 if ecl in ["jour", "interieur"] else 0.55
+	if ecl == "soir":
+		_soleil.light_energy = 1.25
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = horizon
@@ -238,4 +405,20 @@ func _ambiance() -> void:
 	var rendu := str(style.get("rendu", "doux"))
 	e.adjustment_saturation = 1.0 if rendu == "realiste" else (1.05 if rendu == "retro" else 1.12)
 	e.adjustment_contrast = 1.12 if rendu == "toon" else 1.06
+	# Une teinte d'ensemble selon l'heure (ombres mauves et lumière chaude au coucher de soleil).
+	var teinte := {
+		"matin": [Color(0.04, 0.02, 0.06), Color(0.53, 0.48, 0.5), Color(1, 0.96, 0.92)],
+		"soir": [Color(0.05, 0.0, 0.08), Color(0.58, 0.46, 0.44), Color(1, 0.94, 0.82)],
+		"nuit": [Color(0.0, 0.01, 0.05), Color(0.4, 0.45, 0.6), Color(0.85, 0.9, 1)],
+	}
+	if teinte.has(ecl) and rendu != "realiste":
+		var g := Gradient.new()
+		g.set_color(0, teinte[ecl][0])
+		g.set_color(1, teinte[ecl][2])
+		g.add_point(0.5, teinte[ecl][1])
+		var gt := GradientTexture1D.new()
+		gt.gradient = g
+		e.adjustment_color_correction = gt
+	else:
+		e.adjustment_color_correction = null
 	_environnement.environment = e
