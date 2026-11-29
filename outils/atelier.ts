@@ -41,8 +41,7 @@ if (!nom || !description) {
 const style: Style = option("style") ? JSON.parse(await readFile(option("style")!, "utf8")) : STYLE_DELEVERYTHING;
 const svc = servicesReels();
 if (!svc.modeles3d.length) {
-  console.log("Il manque FAL_KEY (TRELLIS.2) ou MESHY_API_KEY dans .env : aucun service 3D.");
-  process.exit(1);
+  console.log("Pas de FAL_KEY (TRELLIS.2) ni de MESHY_API_KEY dans .env : on teste seulement l'image de concept.");
 }
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });

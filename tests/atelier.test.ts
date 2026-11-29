@@ -185,6 +185,25 @@ test("après 3 J'aime pas, on arrête au lieu de gaspiller", async () => {
   }
 });
 
+test("sans service 3D, on s'arrête proprement après l'image", async () => {
+  const dossier = await mkdtemp(path.join(tmpdir(), "atelier-"));
+  try {
+    const rapport = await fabriquerPersonnage({
+      demande: { nom: "Livreur", description: "Un livreur.", categorie: "personnage" },
+      style,
+      dossier,
+      image: { nom: "openai", image: async () => ({ url: "data:image/png;base64,aGVsbG8=", service: "openai", modele: "g", cout_usd: 0.05, cout_estime: true }) },
+      modeles3d: [],
+      valider: async () => ({ aime: true }),
+    });
+    assert.equal(rapport.termine, true);
+    assert.deepEqual(rapport.fichiers, ["livreur/concept.png"]);
+    assert.match(resume(rapport), /Image seulement/);
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
+
 test("déclaration Steam : rien à déclarer s'il n'y a pas d'IA", () => {
   assert.match(declarationSteam([]), /Aucun contenu/);
   assert.match(declarationSteam([ligneIA("a.glb", "A", "trellis", "fal-ai/trellis-2")]), /trellis, fal-ai\/trellis-2/);

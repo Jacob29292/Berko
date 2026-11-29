@@ -146,6 +146,12 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     const image = await etape("image", "concept", (_n, corr) =>
       o.image.image(demandeImage({ ...o.demande, corrections: [...(o.demande.corrections ?? []), ...corr] }, o.style)),
     );
+    if (!o.modeles3d.length) {
+      // Pas encore de service 3D (clé manquante) : on s'arrête à l'image, c'est déjà un test utile.
+      rapport.termine = true;
+      rapport.arret = "Image seulement : aucun service 3D configuré.";
+      throw null;
+    }
     // Essai 1 : le service par défaut (le moins cher). Ensuite : le secours.
     const modele = await etape("modele3d", "modele", (n) => o.modeles3d[Math.min(n - 1, o.modeles3d.length - 1)].modele3d(image.url));
     if (o.demande.categorie === "personnage" && o.rig) {
@@ -157,7 +163,7 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     }
     rapport.termine = true;
   } catch (e) {
-    rapport.arret = masquer(String((e as Error).message ?? e));
+    if (e !== null) rapport.arret = masquer(String((e as Error).message ?? e));
   }
 
   await mkdir(dossier, { recursive: true });
@@ -181,7 +187,7 @@ export function resume(r: Rapport): string {
   }
   const estime = r.essais.some((e) => e.cout_estime) ? " (en partie estimé)" : "";
   return [
-    `${r.nom} : ${r.termine ? "terminé" : `arrêté (${r.arret})`}`,
+    `${r.nom} : ${r.termine ? `terminé${r.arret ? ` (${r.arret})` : ""}` : `arrêté (${r.arret})`}`,
     ...[...parEtape].map(([k, s]) => `- ${k} : ${s.essais} essai(s), ${s.aimes} gardé(s), ${s.cout.toFixed(2)} $, ${Math.round(s.sec)} s`),
     `Coût total : ${r.cout_total_usd.toFixed(2)} $ US${estime}, dont ${(r.cout_total_usd - r.cout_garde_usd).toFixed(2)} $ en essais refaits (${r.refaits}).`,
   ].join("\n");
