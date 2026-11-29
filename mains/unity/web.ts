@@ -19,6 +19,7 @@ using UnityEditor;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Navigx
 {
@@ -82,10 +83,21 @@ namespace Navigx
                 }
                 // Pas de compression : le petit serveur de Navigx sert les fichiers tels quels.
                 PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+                // Le jeu crée ses objets par code : rien dans la scène ne dit à Unity de garder
+                // les shaders et composants qu'il utilise. Sans ça : objets magenta, colliders absents.
+                PlayerSettings.stripEngineCode = false;
+                InclureShaders(
+                    "Universal Render Pipeline/Lit", "Universal Render Pipeline/Simple Lit", "Universal Render Pipeline/Unlit",
+                    "Universal Render Pipeline/Particles/Unlit", "Sprites/Default", "UI/Default", "Unlit/Color", "Standard");
+                // Une vieille version ne doit jamais passer pour la nouvelle.
+                var index = Path.Combine(Sortie, "index.html");
+                if (File.Exists(index)) File.Delete(index);
                 var options = new BuildPlayerOptions { scenes = scenes, locationPathName = Sortie, target = BuildTarget.WebGL, options = BuildOptions.None };
                 var rapport = BuildPipeline.BuildPlayer(options);
-                if (rapport.summary.result == BuildResult.Succeeded)
+                if (rapport.summary.result == BuildResult.Succeeded && File.Exists(index))
                     Ecrire("pret", "Version web prête en " + Math.Round(rapport.summary.totalTime.TotalSeconds) + " s.");
+                else if (!File.Exists(index) && rapport.summary.result == BuildResult.Succeeded)
+                    Ecrire("module_manquant", "Unity n'a rien fabriqué. Si le module Web vient d'être installé, il faut fermer et rouvrir Unity.");
                 else
                     Ecrire("erreur", "La fabrication a échoué (" + rapport.summary.result + ", " + rapport.summary.totalErrors + " erreur(s)). Regarde la console de Unity.");
             }
@@ -97,6 +109,28 @@ namespace Navigx
             {
                 enCours = false;
             }
+        }
+
+        /// Ajoute ces shaders à « Always Included Shaders », pour que Shader.Find marche dans le jeu fabriqué.
+        static void InclureShaders(params string[] noms)
+        {
+            var reglages = AssetDatabase.LoadAssetAtPath<GraphicsSettings>("ProjectSettings/GraphicsSettings.asset");
+            if (reglages == null) return;
+            var so = new SerializedObject(reglages);
+            var liste = so.FindProperty("m_AlwaysIncludedShaders");
+            foreach (var nom in noms)
+            {
+                var shader = Shader.Find(nom);
+                if (shader == null) continue;
+                var deja = false;
+                for (var i = 0; i < liste.arraySize; i++)
+                    if (liste.GetArrayElementAtIndex(i).objectReferenceValue == shader) deja = true;
+                if (deja) continue;
+                liste.InsertArrayElementAtIndex(liste.arraySize);
+                liste.GetArrayElementAtIndex(liste.arraySize - 1).objectReferenceValue = shader;
+            }
+            so.ApplyModifiedProperties();
+            AssetDatabase.SaveAssets();
         }
     }
 }

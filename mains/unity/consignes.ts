@@ -38,6 +38,7 @@ export const CONSIGNES_CONSTRUCTEUR = `Tu es le constructeur de Navigx. Un ado q
 - Personnage animé : règle son FBX et les FBX d'animations en squelette « Humanoid » par du code d'éditeur (via eval : ModelImporter, animationType = ModelImporterAnimationType.Human, puis SaveAndReimport) et vérifie que l'avatar est valide (avatar.isHuman). Mets loopTime à vrai sur les animations qui bouclent (repos, marche, course).
 - Pour l'Animator : écris un script d'éditeur dans Assets/<NomDuJeu>/Editor/ qui crée le AnimatorController (UnityEditor.Animations.AnimatorController.CreateAnimatorControllerAtPath) dans un dossier Resources, avec un paramètre Vitesse (repos → marche → course) et des déclencheurs pour les gestes (ex. Lancer). Appelle sa méthode statique avec eval. Le script de jeu ne fait que changer ces paramètres.
 - Matériaux : le projet est en URP. Si un modèle apparaît rose ou tout blanc, corrige ses matériaux pour le shader « Universal Render Pipeline/Lit ».
+- Le jeu doit aussi marcher en version web (l'ado y joue dans la page de Navigx). Pour les couleurs faites par code, utilise seulement ces shaders : « Universal Render Pipeline/Lit », « Universal Render Pipeline/Unlit », « Sprites/Default » ou « UI/Default ». Un autre shader apparaîtra magenta dans la version web.
 - Le registre des licences (Assets/NavigxCredits.json et Assets/CREDITS.md) se remplit tout seul : ne le modifie pas.
 
 ## Vérifier avant de dire que c'est fini
