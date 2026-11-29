@@ -542,6 +542,23 @@ namespace Navigx
             if (p < 0f) eau += poids; else if (p < 0.5f) libre += poids;
         }
 
+        const string VERSION_SOL = "sol-3";
+
+        /// Un nom de fichier qui change dès que la carte ou le code du sol change.
+        static string FichierCacheSol(Carte c, int l, int h)
+        {
+            try
+            {
+                var texte = VERSION_SOL + l + "x" + h + JsonUtility.ToJson(c);
+                ulong empreinte = 14695981039346656037UL;
+                foreach (var ch in texte) { empreinte ^= ch; empreinte *= 1099511628211UL; }
+                var dossier = Path.Combine(Application.persistentDataPath, "navigx-cache");
+                Directory.CreateDirectory(dossier);
+                return Path.Combine(dossier, "sol-" + empreinte.ToString("x16") + ".png");
+            }
+            catch (Exception) { return null; }
+        }
+
         static readonly Dictionary<string, Color> teintes = new Dictionary<string, Color>();
 
         static Color Teinte(TypeSol t)
@@ -567,6 +584,21 @@ namespace Navigx
             var largeurTex = Mathf.Min(4096, tw * P); var hauteurTex = Mathf.Min(4096, th * P);
             var tex = new Texture2D(largeurTex, hauteurTex, TextureFormat.RGB24, true);
             tex.wrapMode = TextureWrapMode.Clamp;
+            tex.anisoLevel = 8; // pavés nets même vus de biais
+            // La texture du sol prend plusieurs secondes à calculer : on la garde sur le disque,
+            // et on la recalcule seulement si la carte change.
+            var cache = FichierCacheSol(c, largeurTex, hauteurTex);
+            byte[] deja = null;
+            try { if (cache != null && File.Exists(cache)) deja = File.ReadAllBytes(cache); } catch (Exception) { deja = null; }
+            if (deja != null && tex.LoadImage(deja) && tex.width == largeurTex && tex.height == hauteurTex)
+            {
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.anisoLevel = 8;
+                tex.Apply(true, false);
+            }
+            else
+            {
+            if (tex.width != largeurTex || tex.height != hauteurTex) { tex = new Texture2D(largeurTex, hauteurTex, TextureFormat.RGB24, true); tex.wrapMode = TextureWrapMode.Clamp; tex.anisoLevel = 8; }
             var px = new Color32[largeurTex * hauteurTex];
             // Les hauteurs sur une grille grossière (4 par case), puis interpolées : sinon le calcul
             // par pixel rend le lancement du jeu très lent.
@@ -615,8 +647,9 @@ namespace Navigx
                     px[j * largeurTex + i] = col;
                 }
             tex.SetPixels32(px);
-            tex.anisoLevel = 8; // pavés nets même vus de biais
             tex.Apply(true, false);
+            try { if (cache != null) File.WriteAllBytes(cache, tex.EncodeToPNG()); } catch (Exception) { }
+            }
 
             // Le maillage : une grille fine qui suit le relief.
             const int R = 2;
