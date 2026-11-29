@@ -139,6 +139,14 @@ export async function etatVersionWeb(racine: string): Promise<VueWeb> {
   const jouable = await stat(path.join(racine, DOSSIER_WEB, "index.html")).then(() => true, () => false);
   try {
     const e = JSON.parse(await readFile(path.join(racine, ETAT), "utf8")) as { etat: EtatWeb; message: string; quand: string };
+    // Une demande que Unity ne prend jamais (éditeur fermé, script pas compilé) ne doit rien bloquer.
+    const age = Date.now() - Date.parse(e.quand ?? "");
+    if (e.etat === "demandee" && age > 5 * 60_000) {
+      return { etat: "erreur", message: "Unity n'a pas pris la demande. L'éditeur du jeu est-il ouvert ?", quand: e.quand, jouable };
+    }
+    if (e.etat === "en_cours" && age > 60 * 60_000) {
+      return { etat: "erreur", message: "La fabrication dure depuis plus d'une heure. Regarde la fenêtre de Unity.", quand: e.quand, jouable };
+    }
     return { etat: e.etat, message: e.message ?? "", quand: e.quand ?? null, jouable };
   } catch {
     return { etat: jouable ? "pret" : "aucune", message: "", quand: null, jouable };
