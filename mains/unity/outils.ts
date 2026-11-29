@@ -8,6 +8,7 @@ import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/me
 import { chercherModeles, importerModele } from "./bibliotheque.js";
 import { deposerScriptCarte, ecrireCarte } from "./carte.js";
 import { deposerStyle, verifierStyle } from "./style.js";
+import { deposerInterface } from "./interface.js";
 
 /** Lance un programme. Séparé pour pouvoir le remplacer dans les tests. */
 export interface Lanceur {
@@ -374,7 +375,8 @@ async function executerOutilTexte(ctx: Contexte, nom: Exclude<NomOutil, "etape_t
         throw new ErreurOutil("style_json n'est pas du JSON valide.");
       }
       const style = verifierStyle(brut);
-      const nouveauCode = await deposerStyle(ctx.racine, style);
+      const codeStyle = await deposerStyle(ctx.racine, style);
+      const nouveauCode = (await deposerInterface(ctx.racine, style.rendu)) || codeStyle;
       return `Style « ${style.direction} » enregistré (${style.rendu}, ${style.eclairage}, ${style.palette.length} couleurs).` +
         (nouveauCode ? " Le code du style vient d'être ajouté ou mis à jour : lance [\"recompile\"] avant de tester." : " Il s'applique au prochain lancement du jeu.");
     }

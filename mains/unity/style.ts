@@ -35,6 +35,16 @@ async function ecrireSiDifferent(fichier: string, contenu: string): Promise<bool
   return true;
 }
 
+/** Le rendu du style déjà dans le projet, s'il y en a un. */
+export async function renduDuProjet(racine: string): Promise<string | null> {
+  try {
+    const s = JSON.parse(await readFile(path.join(racine, FICHIERS.json), "utf8"));
+    return typeof s.rendu === "string" ? s.rendu : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Dépose le style et son code. Renvoie vrai si du code a changé (il faut alors recompiler). */
 export async function deposerStyle(racine: string, style: Style): Promise<boolean> {
   await ecrireSiDifferent(path.join(racine, FICHIERS.json), JSON.stringify(style, null, 2));

@@ -51,3 +51,22 @@ test("deposerStyle écrit les 3 fichiers et dit quand le code change", async () 
     await rm(racine, { recursive: true, force: true });
   }
 });
+
+test("deposerInterface dépose le kit et les polices du rendu", async () => {
+  const { deposerInterface } = await import("../mains/unity/interface.js");
+  const racine = await mkdtemp(path.join(tmpdir(), "navigx-ui-"));
+  try {
+    assert.equal(await deposerInterface(racine, "retro"), true);
+    const infos = JSON.parse(await readFile(path.join(racine, "Assets/Navigx/Resources/NavigxPolices/Polices.json"), "utf8"));
+    assert.equal(infos.titre, "PressStart2P-Regular.ttf");
+    assert.ok((await readFile(path.join(racine, "Assets/Navigx/Resources/NavigxPolices/Titre.ttf"))).length > 1000);
+    assert.match(await readFile(path.join(racine, "Assets/Navigx/Runtime/NavigxUI.cs"), "utf8"), /class NavigxUI/);
+    await readFile(path.join(racine, "Assets/Navigx/Polices/OFL-pressstart2p.txt"), "utf8");
+    // Changer de rendu change les polices, pas le code.
+    assert.equal(await deposerInterface(racine, "toon"), false);
+    const infos2 = JSON.parse(await readFile(path.join(racine, "Assets/Navigx/Resources/NavigxPolices/Polices.json"), "utf8"));
+    assert.equal(infos2.titre, "LuckiestGuy-Regular.ttf");
+  } finally {
+    await rm(racine, { recursive: true, force: true });
+  }
+});

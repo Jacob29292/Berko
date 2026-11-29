@@ -13,7 +13,8 @@ import {
 import { type Lanceur, ErreurOutil } from "../mains/unity/outils.js";
 import { preparerProjet } from "../mains/unity/projet.js";
 import { demanderVersionWeb, etatVersionWeb, fichierJeu } from "../mains/unity/web.js";
-import { deposerStyle, verifierStyle } from "../mains/unity/style.js";
+import { deposerStyle, renduDuProjet, verifierStyle } from "../mains/unity/style.js";
+import { deposerInterface } from "../mains/unity/interface.js";
 import type { Style } from "../cerveau/fiche.js";
 
 export interface OptionsConstruction {
@@ -77,23 +78,30 @@ export function creerConstruction(o: OptionsConstruction) {
     return w.etat === "demandee" || w.etat === "en_cours";
   }
 
-  /** Dépose le style de la fiche s'il a changé depuis la dernière fois (sans écraser un style changé pendant la construction). */
-  async function appliquerStyleFiche(ch: Chantier) {
-    if (!ch.style || ch.racine === "{{RACINE}}") return;
-    const texte = JSON.stringify(ch.style);
-    if (texte === ch.style_depose) return;
-    let style: Style;
-    try {
-      style = verifierStyle(ch.style);
-    } catch {
-      return; // Style incomplet dans la fiche : Claude pourra en écrire un avec ecrire_style.
+  /** Dépose le kit d'interface et le style de la fiche (sans écraser un style changé pendant la construction). */
+  async function deposerKit(ch: Chantier) {
+    if (ch.racine === "{{RACINE}}") return;
+    let nouveauCode = false;
+    let style: Style | null = null;
+    const texte = ch.style ? JSON.stringify(ch.style) : null;
+    if (ch.style && texte !== ch.style_depose) {
+      try {
+        style = verifierStyle(ch.style);
+      } catch {
+        style = null; // Style incomplet dans la fiche : Claude pourra en écrire un avec ecrire_style.
+      }
+      if (style) nouveauCode = (await deposerStyle(ch.racine, style)) || nouveauCode;
     }
-    const nouveauCode = await deposerStyle(ch.racine, style);
+    // Les polices suivent le rendu du style en place dans le projet (celui de la fiche ou celui écrit par Claude).
+    const rendu = style?.rendu ?? (await renduDuProjet(ch.racine));
+    nouveauCode = (await deposerInterface(ch.racine, rendu)) || nouveauCode;
     if (nouveauCode) {
       await o.lanceur.lancer(o.executableUnity, ["recompile", "--project-path", ch.racine, "--json"], { cwd: ch.racine, delaiMs: 180_000 });
     }
-    ch.style_depose = texte;
-    ch.journal.push({ quand: new Date().toISOString(), type: "info", texte: `Style visuel appliqué : ${style.direction}.` });
+    if (style) {
+      ch.style_depose = texte;
+      ch.journal.push({ quand: new Date().toISOString(), type: "info", texte: `Style visuel appliqué : ${style.direction}.` });
+    }
     await sauver(ch);
   }
 
@@ -119,7 +127,7 @@ export function creerConstruction(o: OptionsConstruction) {
             premier.content = premier.content.replace("{{RACINE}}", ch.racine);
           }
         }
-        await appliquerStyleFiche(ch);
+        await deposerKit(ch);
         await avancer(
           client,
           ch,
