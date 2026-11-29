@@ -139,8 +139,8 @@ export function ajouterMessageAdo(ch: Chantier, texte: string) {
   }
   if (!enAttente.includes(ch.attente_outil_id ?? "")) contenu.push({ type: "text", text: message });
   ch.attente_outil_id = null;
-  // Après une étape finie, une nouvelle demande de l'ado reçoit son propre budget.
-  if (ch.resultat) {
+  // Chaque nouvelle demande de l'ado reçoit son propre budget (après une étape finie, une erreur ou un arrêt).
+  if (ch.resultat || ch.statut === "erreur" || ch.statut === "arrete") {
     ch.debut_demande_usd = ch.usage.cout_usd;
     ch.plafond_usd = Math.max(ch.plafond_usd, ch.usage.cout_usd + PLAFOND_PAR_DEFAUT_USD);
   }

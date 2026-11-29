@@ -557,8 +557,8 @@ namespace Navigx
             int tw = W + 2 * B, th = H + 2 * B;
 
             // La texture : les sols avec des bords irréguliers et des nuances, pas des cases.
-            // 32 pixels par case : assez fin pour voir les dalles d'une place à hauteur des yeux.
-            const int P = 32;
+            // 48 pixels par case : assez fin pour voir les dalles d'une place à hauteur des yeux.
+            const int P = 48;
             var largeurTex = Mathf.Min(4096, tw * P); var hauteurTex = Mathf.Min(4096, th * P);
             var tex = new Texture2D(largeurTex, hauteurTex, TextureFormat.RGB24, true);
             tex.wrapMode = TextureWrapMode.Clamp;
@@ -580,12 +580,16 @@ namespace Navigx
                         if (nomSol.Contains("place") || nomSol.Contains("pav"))
                         {
                             // Des pavés : petits joints plus foncés, rangées décalées, nuance par pavé.
-                            var pu = u * 4f; var pv = v * 4f;
-                            if (Mathf.FloorToInt(pv) % 2 == 1) pu += 0.5f;
-                            var joint = Mathf.Min(Mathf.Min(pu - Mathf.Floor(pu), 1f - (pu - Mathf.Floor(pu))), Mathf.Min(pv - Mathf.Floor(pv), 1f - (pv - Mathf.Floor(pv))));
-                            nuance *= 0.84f + 0.3f * Bruit(Mathf.Floor(pu) * 7.3f, Mathf.Floor(pv) * 3.1f);
-                            if (joint < 0.09f) nuance *= 0.62f;
-                            else if (joint < 0.16f) nuance *= 0.9f; // bord arrondi de la dalle
+                            // Pavés anciens : petits, pas tous pareils, bords irréguliers, rangées décalées au hasard.
+                            var pv = v * 6f + (Bruit(u * 9f, v * 9f) - 0.5f) * 0.3f;
+                            var rangee = Mathf.Floor(pv);
+                            var pu = u * 6f * (0.8f + 0.4f * Bruit(rangee * 3.7f, 1.3f)) + Bruit(rangee * 5.1f, 7.7f) + (Bruit(u * 9f + 30f, v * 9f) - 0.5f) * 0.3f;
+                            var joint = Mathf.Min(Mathf.Min(pu - Mathf.Floor(pu), 1f - (pu - Mathf.Floor(pu))), Mathf.Min(pv - rangee, 1f - (pv - rangee)));
+                            var teintePave = Bruit(Mathf.Floor(pu) * 7.3f, rangee * 3.1f);
+                            nuance *= 0.8f + 0.32f * teintePave;
+                            col = Color.Lerp(col, new Color(0.62f, 0.6f, 0.58f), 0.25f * Bruit(Mathf.Floor(pu) * 2.1f, rangee * 4.3f)); // quelques pavés plus gris
+                            if (joint < 0.06f) nuance *= 0.7f;
+                            else if (joint < 0.13f) nuance *= 0.92f; // bord arrondi du pavé
                         }
                     }
                     col *= nuance;
