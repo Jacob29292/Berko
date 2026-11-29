@@ -532,7 +532,10 @@ namespace Navigx
             cam.backgroundColor = Color.black;
             var rt = new RenderTexture(taille, taille, 24);
             cam.targetTexture = rt;
+            var brouillard = RenderSettings.fog;
+            RenderSettings.fog = false; // Le brouillard du style cacherait tout vu de si haut.
             cam.Render();
+            RenderSettings.fog = brouillard;
             var avant = RenderTexture.active;
             RenderTexture.active = rt;
             var tex = new Texture2D(taille, taille, TextureFormat.RGB24, false);
@@ -575,7 +578,10 @@ namespace Navigx
                 cam.nearClipPlane = 0.05f;
                 cam.farClipPlane = distance * 4f;
                 cam.targetTexture = rt;
-                cam.Render();
+                var brouillard = RenderSettings.fog;
+            RenderSettings.fog = false; // Le brouillard du style cacherait tout vu de si haut.
+            cam.Render();
+            RenderSettings.fog = brouillard;
                 RenderTexture.active = rt;
                 tex.ReadPixels(new Rect(0, 0, cote, cote), i * cote, 0);
             }

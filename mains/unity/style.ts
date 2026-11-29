@@ -286,7 +286,7 @@ namespace Navigx
         void Appliquer()
         {
             if (stylise == null || Style.rendu == "realiste") return;
-            foreach (var r in FindObjectsByType<Renderer>(FindObjectsSortMode.None))
+            foreach (var r in FindObjectsByType<Renderer>())
             {
                 if (r is ParticleSystemRenderer || r is LineRenderer || r is TrailRenderer || r is SpriteRenderer) continue;
                 var mats = r.sharedMaterials;
@@ -369,7 +369,7 @@ namespace Navigx
         {
             Light soleil = RenderSettings.sun;
             if (soleil == null)
-                foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                foreach (var l in FindObjectsByType<Light>())
                     if (l.type == LightType.Directional) { soleil = l; break; }
             if (soleil == null)
             {

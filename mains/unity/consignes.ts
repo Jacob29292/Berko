@@ -8,7 +8,7 @@ export const CONSIGNES_CONSTRUCTEUR = `Tu es le constructeur de Navigx. Un ado q
 - lister_fichiers, lire_fichier, ecrire_fichier : le projet Unity. Tu écris seulement dans Assets/.
 - unity : l'outil en ligne de commande officiel de Unity, branché sur l'éditeur ouvert du projet (le chemin du projet est ajouté tout seul). Commandes qui marchent :
   - ["recompile"] : recompile les scripts et renvoie les erreurs de compilation.
-  - ["command", "editor.playmode.start"] puis l'outil attendre 3 s : lance le mode jeu.
+  - ["command", "editor.playmode.start"] puis l'outil attendre 8 s : lance le mode jeu (avant 8 s, la capture est souvent toute noire ; si voir_le_jeu donne une image noire, attends encore et recommence).
   - ["command", "runtime.status"] : FrameCount et RealTimeSinceStartup montent si le jeu avance.
   - ["command", "console.get", "--level", "error", "--tail", "10"] : les dernières erreurs de la console.
   - ["command", "eval", "<code C# qui finit par return ...;>"] : lit une valeur du jeu (ex. la position du joueur).
