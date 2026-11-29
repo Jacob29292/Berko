@@ -1,6 +1,8 @@
 // Essai de l'atelier d'assets : fabrique UN personnage (image → 3D → rig → animations)
 // avec les vrais services, et mesure le coût et la qualité.
-// Usage : npm run atelier -- --nom "Livreur" --description "Un livreur pressé en scooter" [--style style.json] [--animations marcher,courir] [--hauteur 1.7] [--dossier C:\Users\berge\navigx-atelier]
+// Usage : npm run atelier -- --nom "Livreur" --description "Un livreur pressé en scooter" [--style style.json] [--animations marcher,courir] [--hauteur 1.7] [--dossier C:\Users\berge\navigx-atelier] [--image concept.png] [--oui]
+// --image : réutilise une image de concept déjà faite (on ne la repaie pas).
+// --oui : garde chaque résultat sans poser de question (revue après).
 // Les clés viennent du fichier .env (OPENAI_API_KEY, FAL_KEY, MESHY_API_KEY). Elles ne sont jamais affichées.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -44,6 +46,11 @@ if (!svc.modeles3d.length) {
   console.log("Pas de FAL_KEY (TRELLIS.2) ni de MESHY_API_KEY dans .env : on teste seulement l'image de concept.");
 }
 
+const imageExistante = option("image")
+  ? `data:image/png;base64,${(await readFile(option("image")!)).toString("base64")}`
+  : undefined;
+const toutGarder = process.argv.includes("--oui");
+
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const rapport = await fabriquerPersonnage({
   demande: { nom, description, categorie: "personnage" },
@@ -52,9 +59,11 @@ const rapport = await fabriquerPersonnage({
   ...svc,
   animations: (option("animations") ?? "marcher,courir").split(",").map((s) => s.trim()).filter(Boolean),
   hauteur_m: Number(option("hauteur") ?? 1.7),
+  image_existante: imageExistante,
   valider: async (etape, r, fichier, essai) => {
     console.log(`\n[${etape}, essai ${essai}] ${r.service} (${r.modele}), ${r.cout_usd.toFixed(2)} $${r.cout_estime ? " (estimé)" : ""}`);
     console.log(`Ouvre ce fichier pour le regarder : ${fichier}`);
+    if (toutGarder) return { aime: true };
     const rep = (await rl.question("Tu l'aimes ? (o = J'aime / n = J'aime pas) ")).trim().toLowerCase();
     if (rep.startsWith("o") || rep.startsWith("y")) return { aime: true };
     const raison = (await rl.question("Qu'est-ce qui marche pas ? (Entrée pour passer) ")).trim();
