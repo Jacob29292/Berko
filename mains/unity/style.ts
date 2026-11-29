@@ -16,6 +16,7 @@ const FICHIERS = {
   shader: path.join("Assets", "Navigx", "Shaders", "NavigxStylise.shader"),
   script: path.join("Assets", "Navigx", "Runtime", "NavigxStyle.cs"),
   import: path.join("Assets", "Navigx", "Editor", "NavigxImport.cs"),
+  ciel: path.join("Assets", "Navigx", "Shaders", "NavigxCiel.shader"),
 };
 
 /** Vérifie un style (palette en couleurs valides, 3 à 8 couleurs). */
@@ -52,7 +53,8 @@ export async function deposerStyle(racine: string, style: Style): Promise<boolea
   const a = await ecrireSiDifferent(path.join(racine, FICHIERS.shader), SHADER_STYLISE);
   const b = await ecrireSiDifferent(path.join(racine, FICHIERS.script), SCRIPT_STYLE);
   const c = await ecrireSiDifferent(path.join(racine, FICHIERS.import), SCRIPT_IMPORT);
-  return a || b || c;
+  const d = await ecrireSiDifferent(path.join(racine, FICHIERS.ciel), SHADER_CIEL);
+  return a || b || c || d;
 }
 
 /** À l'import des modèles : range des normales lissées dans UV4 pour que les contours restent fermés aux arêtes vives. */
@@ -98,6 +100,55 @@ namespace Navigx.Edition
 }
 `;
 
+/** Le ciel : un dégradé (haut, horizon, sol) aux couleurs de l'éclairage du style, avec un halo autour du soleil. */
+export const SHADER_CIEL = `// Ajouté par Navigx : le ciel du jeu, aux couleurs du style. Ne pas modifier.
+Shader "Navigx/Ciel"
+{
+    Properties
+    {
+        _Haut ("Haut du ciel", Color) = (0.45, 0.68, 0.95, 1)
+        _Horizon ("Horizon", Color) = (0.82, 0.9, 1, 1)
+        _Sol ("Sous l'horizon", Color) = (0.42, 0.42, 0.4, 1)
+        _Soleil ("Soleil", Color) = (1, 0.95, 0.85, 1)
+        _DirSoleil ("Direction du soleil", Vector) = (0, 0.5, 0.8, 0)
+    }
+    SubShader
+    {
+        Tags { "Queue" = "Background" "RenderType" = "Background" "PreviewType" = "Skybox" }
+        Cull Off
+        ZWrite Off
+        Pass
+        {
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            half4 _Haut, _Horizon, _Sol, _Soleil;
+            float4 _DirSoleil;
+            struct Attributes { float4 positionOS : POSITION; };
+            struct Varyings { float4 positionCS : SV_POSITION; float3 dir : TEXCOORD0; };
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                o.dir = v.positionOS.xyz;
+                return o;
+            }
+            half4 frag(Varyings i) : SV_Target
+            {
+                float3 d = normalize(i.dir);
+                half3 c = d.y > 0 ? lerp(_Horizon.rgb, _Haut.rgb, pow(saturate(d.y), 0.5))
+                                  : lerp(_Horizon.rgb, _Sol.rgb, saturate(-d.y * 5));
+                float s = saturate(dot(d, normalize(_DirSoleil.xyz)));
+                c += _Soleil.rgb * (pow(s, 6) * 0.35 + pow(s, 900) * 1.5);
+                return half4(c, 1);
+            }
+            ENDHLSL
+        }
+    }
+}
+`;
+
 export const SHADER_STYLISE = `// Ajouté par Navigx : peint tous les modèles du jeu dans le même style. Ne pas modifier.
 Shader "Navigx/Stylise"
 {
@@ -118,6 +169,8 @@ Shader "Navigx/Stylise"
         _EmissionMap ("Émission", 2D) = "white" {}
         [HDR] _EmissionColor ("Couleur d'émission", Color) = (0,0,0,1)
         _Cull ("Faces (0 = les deux, 2 = devant)", Float) = 2
+        _Spherique ("Feuillage arrondi", Float) = 0
+        _CentreFeuillage ("Centre du feuillage (xyz) et force (w)", Vector) = (0,0,0,0)
     }
 
     HLSLINCLUDE
@@ -137,6 +190,8 @@ Shader "Navigx/Stylise"
         half _Sommets;
         half4 _EmissionColor;
         half _Cull;
+        half _Spherique;
+        float4 _CentreFeuillage;
     CBUFFER_END
     TEXTURE2D(_BaseMap);
     SAMPLER(sampler_BaseMap);
@@ -223,6 +278,10 @@ Shader "Navigx/Stylise"
                 half3 albedo = VersPalette(tex.rgb * i.couleur);
                 float3 n = normalize(i.normalWS);
                 if (!devant) n = -n; // feuilles et herbes vues de dos
+                // Feuillage : on éclaire la touffe comme une boule (lumière d'un côté, ombre de l'autre)
+                // au lieu de chaque petite carte au hasard. C'est ce qui donne des arbres ronds et lisibles.
+                float forceBoule = _Spherique * _CentreFeuillage.w;
+                if (forceBoule > 0) n = normalize(lerp(n, normalize(i.positionWS - _CentreFeuillage.xyz), forceBoule));
                 Light l = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
                 // Lumière du soleil : en paliers nets, mais calculés sur la forme seulement.
                 half ndl = saturate(dot(n, l.direction));
@@ -453,7 +512,22 @@ namespace Navigx
                     var nouveau = Convertir(mats[i], petit, sommets);
                     if (nouveau != mats[i]) { mats[i] = nouveau; change = true; }
                 }
-                if (change) r.sharedMaterials = mats;
+                if (change)
+                {
+                    r.sharedMaterials = mats;
+                    var feuillage = false;
+                    foreach (var mat in mats) if (mat != null && mat.HasProperty("_Spherique") && mat.GetFloat("_Spherique") > 0.5f) feuillage = true;
+                    if (feuillage)
+                    {
+                        // Centre de la touffe : un peu au-dessus du centre de l'objet (le tronc tire le centre vers le bas).
+                        var b = r.bounds;
+                        var centre = b.center + Vector3.up * b.extents.y * 0.3f;
+                        var bloc = new MaterialPropertyBlock();
+                        r.GetPropertyBlock(bloc);
+                        bloc.SetVector("_CentreFeuillage", new Vector4(centre.x, centre.y, centre.z, 0.75f));
+                        r.SetPropertyBlock(bloc);
+                    }
+                }
             }
         }
 
@@ -570,6 +644,7 @@ namespace Navigx
             n.SetFloat("_Cutoff", decoupe ? Mathf.Max(0.05f, m.HasProperty("_Cutoff") ? m.GetFloat("_Cutoff") : 0.5f) : 0f);
             if (decoupe) n.renderQueue = (int)RenderQueue.AlphaTest;
             n.SetFloat("_Cull", m.HasProperty("_Cull") ? m.GetFloat("_Cull") : 2f);
+            n.SetFloat("_Spherique", decoupe ? 1f : 0f);
             // Ce qui brille (lampes, fenêtres) continue de briller.
             if (m.HasProperty("_EmissionColor") && (m.IsKeywordEnabled("_EMISSION") || m.globalIlluminationFlags == MaterialGlobalIlluminationFlags.RealtimeEmissive))
             {
@@ -635,7 +710,7 @@ namespace Navigx
             switch (Style.eclairage)
             {
                 case "matin": hauteur = 22f; direction = 60f; intensite = 1f; lumiere = new Color(1f, 0.86f, 0.75f); ciel = new Color(0.6f, 0.75f, 0.95f); horizon = new Color(1f, 0.82f, 0.72f); sol = new Color(0.4f, 0.38f, 0.42f); break;
-                case "soir": hauteur = 12f; direction = 250f; intensite = 0.95f; lumiere = new Color(1f, 0.62f, 0.38f); ciel = new Color(0.35f, 0.38f, 0.65f); horizon = new Color(1f, 0.55f, 0.4f); sol = new Color(0.3f, 0.25f, 0.3f); break;
+                case "soir": hauteur = 12f; direction = 250f; intensite = 0.95f; lumiere = new Color(1f, 0.72f, 0.5f); ciel = new Color(0.35f, 0.38f, 0.65f); horizon = new Color(1f, 0.55f, 0.4f); sol = new Color(0.3f, 0.25f, 0.3f); break;
                 case "nuit": hauteur = 40f; direction = 200f; intensite = 0.35f; lumiere = new Color(0.6f, 0.7f, 1f); ciel = new Color(0.04f, 0.06f, 0.14f); horizon = new Color(0.1f, 0.12f, 0.25f); sol = new Color(0.03f, 0.03f, 0.06f); break;
                 case "interieur": hauteur = 70f; direction = 30f; intensite = 0.85f; lumiere = new Color(1f, 0.9f, 0.78f); ciel = new Color(0.35f, 0.3f, 0.28f); horizon = new Color(0.45f, 0.4f, 0.35f); sol = new Color(0.25f, 0.22f, 0.2f); break;
                 default: hauteur = 50f; direction = 35f; intensite = 1.1f; lumiere = new Color(1f, 0.96f, 0.9f); ciel = new Color(0.45f, 0.68f, 0.95f); horizon = new Color(0.82f, 0.9f, 1f); sol = new Color(0.42f, 0.42f, 0.4f); break;
@@ -662,15 +737,15 @@ namespace Navigx
             RenderSettings.fogStartDistance = Style.eclairage == "interieur" ? 60f : 55f;
             RenderSettings.fogEndDistance = Style.eclairage == "interieur" ? 220f : 240f;
             // Un vrai ciel en dégradé (haut, horizon, sol), au lieu d'un fond d'une seule couleur.
-            var cielShader = Shader.Find("Skybox/Procedural");
+            var cielShader = Shader.Find("Navigx/Ciel");
             if (cielShader != null)
             {
                 var m = new Material(cielShader);
-                m.SetColor("_SkyTint", ciel);
-                m.SetColor("_GroundColor", sol);
-                m.SetFloat("_AtmosphereThickness", Style.eclairage == "soir" || Style.eclairage == "matin" ? 1.4f : 1f);
-                m.SetFloat("_Exposure", Style.eclairage == "nuit" ? 0.35f : 1.1f);
-                m.SetFloat("_SunSize", 0.035f);
+                m.SetColor("_Haut", ciel);
+                m.SetColor("_Horizon", horizon);
+                m.SetColor("_Sol", sol);
+                m.SetColor("_Soleil", lumiere);
+                m.SetVector("_DirSoleil", -soleil.transform.forward);
                 RenderSettings.skybox = m;
                 cielDegrade = true;
             }
