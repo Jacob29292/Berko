@@ -16,6 +16,8 @@ import { preparerProjetGodot } from "../mains/godot/projet.js";
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PLAFOND_ETAPE_USD = 8;
+/** Plafond de tout l'essai (NAVIGX_ESSAI_MAX_USD pour le changer). */
+const PLAFOND_TOTAL_USD = Number(process.env.NAVIGX_ESSAI_MAX_USD) || 15;
 const REPONSE_AUTO =
   "L'ado n'est pas disponible pendant cet essai. Choisis l'option la plus simple et la plus fidèle au plan, dis-la en une phrase, et continue sans attendre.";
 
@@ -83,9 +85,14 @@ async function main() {
 
   const rapport: { etape: number; titre: string; statut: string; cout_usd: number; minutes: number; outils_echoues: number; verifications_avec_erreurs: number; questions: number; resume: string }[] = [];
   for (const e of plan.filter((x) => x.numero >= debut && x.numero <= fin)) {
+    const deja = rapport.reduce((s, r) => s + r.cout_usd, 0);
+    if (deja >= PLAFOND_TOTAL_USD - 0.5) {
+      console.log(`Arrêt : le plafond de l'essai (${PLAFOND_TOTAL_USD} $ US) est atteint.`);
+      break;
+    }
     const te = Date.now();
     const ch = nouveauChantier(partie, e.numero, racine, "godot");
-    ch.plafond_usd = PLAFOND_ETAPE_USD;
+    ch.plafond_usd = Math.min(PLAFOND_ETAPE_USD, PLAFOND_TOTAL_USD - deja);
     const fichier = path.join(dossierParties, `${id}.godot-${e.numero}.chantier.json`);
     let vu = 0;
     const sauver = async () => {
