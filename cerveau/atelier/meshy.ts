@@ -12,6 +12,8 @@ export const ANIMATIONS_DE_BASE: Record<string, string> = { marcher: "walking_gl
 
 export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, attente: OptionsAttente = {}) {
   const modele = env.NAVIGX_MESHY_MODELE?.trim() || "meshy-7.1";
+  // Taille du modèle en triangles. Un perso de jeu : 10 000 à 50 000. Meshy refuse le rig au-dessus de 380 000.
+  const polygones = Math.min(300_000, Math.max(1_000, Number(env.NAVIGX_POLYGONES) || 30_000));
   const usd = (credits: number) => credits * prix(env).meshy_usd_par_credit;
   const entetes = () => ({ Authorization: `Bearer ${cle("meshy", env)}`, "Content-Type": "application/json" });
 
@@ -36,7 +38,15 @@ export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, at
   const service3d: Service3D = {
     nom: "meshy",
     async modele3d(image) {
-      const id = await lancer("image-to-3d", { image_url: image, ai_model: modele, should_texture: true, enable_pbr: false });
+      const id = await lancer("image-to-3d", {
+        image_url: image,
+        ai_model: modele,
+        should_texture: true,
+        enable_pbr: false,
+        should_remesh: true,
+        topology: "triangle",
+        target_polycount: polygones,
+      });
       const t = await suivre("image-to-3d", id);
       const url = t.model_urls?.glb;
       if (!url) throw new ErreurAtelier("Meshy n'a pas renvoyé de fichier .glb.");
@@ -48,7 +58,19 @@ export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, at
     nom: "meshy",
     async rig(m, hauteur_m) {
       // Si le modèle vient de Meshy, on donne sa tâche ; sinon on donne l'URL du fichier.
-      const source = m.service === "meshy" && m.tache ? { input_task_id: m.tache } : { model_url: m.url };
+      // Un modèle d'un autre service (TRELLIS.2) est souvent trop lourd : on l'allège d'abord (remesh, 5 crédits).
+      let source: object;
+      let credits = CREDITS_MESHY.rig;
+      if (m.service === "meshy" && m.tache) {
+        source = { input_task_id: m.tache };
+      } else {
+        const rid = await lancer("remesh", { model_url: m.url, target_polycount: polygones, topology: "triangle", target_formats: ["glb"] });
+        const r = await suivre("remesh", rid);
+        const leger = r.model_urls?.glb;
+        if (!leger) throw new ErreurAtelier("Meshy n'a pas renvoyé le modèle allégé.");
+        source = { model_url: leger };
+        credits += CREDITS_MESHY.remesh;
+      }
       const id = await lancer("rigging", { ...source, height_meters: hauteur_m });
       const t = await suivre("rigging", id);
       const url = t.result?.rigged_character_glb_url;
@@ -59,7 +81,7 @@ export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, at
         if (u) base[nom] = u;
       }
       return Object.assign(
-        { url, service: "meshy", modele: "meshy-rigging", cout_usd: usd(CREDITS_MESHY.rig), cout_estime: true, tache: id },
+        { url, service: "meshy", modele: "meshy-rigging", cout_usd: usd(credits), cout_estime: true, tache: id },
         { animations_de_base: base },
       );
     },

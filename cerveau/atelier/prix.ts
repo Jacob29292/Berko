@@ -1,6 +1,6 @@
 // Prix des services d'assets, en dollars US.
 // Meshy : crédits par tâche vérifiés le 29 novembre 2026 sur https://docs.meshy.ai/en/api/pricing
-//   (image vers 3D meshy-7.1 avec texture 2K = 30, sans texture = 20 ; rig = 5 ; animation = 3 par action).
+//   (image vers 3D meshy-7.1 avec texture 2K = 30, sans texture = 20 ; rig = 5 ; remesh = 5 ; animation = 3 par action).
 //   Le prix d'un crédit n'est PAS sur cette page : 0,02 $ est une estimation à confirmer à l'achat
 //   (changer avec NAVIGX_MESHY_USD_PAR_CREDIT).
 // OpenAI : les modèles d'image sont facturés au « jeton » (https://developers.openai.com/api/docs/pricing).
@@ -11,6 +11,7 @@ export const CREDITS_MESHY = {
   image_vers_3d_texture: 30,
   image_vers_3d_sans_texture: 20,
   rig: 5,
+  remesh: 5,
   animation: 3,
 } as const;
 

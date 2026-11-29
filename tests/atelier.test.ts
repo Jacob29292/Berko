@@ -96,17 +96,61 @@ test("TRELLIS.2 sur fal.ai : file d'attente, puis le .glb", async () => {
   assert.equal(tours, 3);
 });
 
+test("Meshy : on demande un modèle léger, et on allège un modèle TRELLIS avant le rig", async () => {
+  const { f, appels } = fauxFetch({
+    "image-to-3d/t1": () => ({ status: "SUCCEEDED", model_urls: { glb: "https://m/modele.glb" } }),
+    "/image-to-3d": () => ({ result: "t1" }),
+    "remesh/rm1": () => ({ status: "SUCCEEDED", model_urls: { glb: "https://m/leger.glb" } }),
+    "/remesh": () => ({ result: "rm1" }),
+    "rigging/rig1": () => ({ status: "SUCCEEDED", result: { rigged_character_glb_url: "https://m/rig.glb" } }),
+    "/rigging": () => ({ result: "rig1" }),
+  });
+  const m = meshy(f, env, vite);
+  await m.service3d.modele3d("data:x");
+  const corps = JSON.parse(String(appels[0].init!.body));
+  assert.equal(corps.should_remesh, true);
+  assert.equal(corps.target_polycount, 30000);
+  const rig = await m.rig.rig({ url: "https://fal/lourd.glb", service: "trellis", modele: "t", cout_usd: 0.12, cout_estime: true }, 1.7);
+  const remesh = appels.find((a) => a.url.endsWith("/remesh"))!;
+  assert.equal(JSON.parse(String(remesh.init!.body)).model_url, "https://fal/lourd.glb");
+  const rigging = appels.find((a) => a.url.endsWith("/rigging"))!;
+  assert.equal(JSON.parse(String(rigging.init!.body)).model_url, "https://m/leger.glb");
+  assert.ok(Math.abs(rig.cout_usd - 0.2) < 1e-9);
+});
+
+test("une image déjà faite est réutilisée sans être repayée", async () => {
+  const dossier = await mkdtemp(path.join(tmpdir(), "atelier-"));
+  try {
+    let images = 0;
+    const rapport = await fabriquerPersonnage({
+      demande: { nom: "Livreur", description: "Un livreur.", categorie: "personnage" },
+      style,
+      dossier,
+      image_existante: "data:image/png;base64,aGVsbG8=",
+      image: { nom: "openai", image: async () => (images++, { url: "", service: "openai", modele: "g", cout_usd: 0.05, cout_estime: true }) },
+      modeles3d: [],
+      valider: async () => ({ aime: true }),
+    });
+    assert.equal(images, 0);
+    assert.equal(rapport.cout_total_usd, 0);
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
+
 test("Meshy : rig avec animations de base gratuites, et animation payante par numéro", async () => {
   const { f, appels } = fauxFetch({
     "rigging/rig1": () => ({ status: "SUCCEEDED", result: { rigged_character_glb_url: "https://m/rig.glb", basic_animations: { walking_glb_url: "https://m/walk.glb" } } }),
     "/rigging": () => ({ result: "rig1" }),
+    "remesh/rm1": () => ({ status: "SUCCEEDED", model_urls: { glb: "https://m/leger.glb" } }),
+    "/remesh": () => ({ result: "rm1" }),
     "animations/an1": () => ({ status: "SUCCEEDED", result: { animation_glb_url: "https://m/saut.glb" } }),
     "/animations": () => ({ result: "an1" }),
   });
   const m = meshy(f, env, vite);
-  const modele: Resultat = { url: "https://fal/modele.glb", service: "trellis", modele: "t", cout_usd: 0.12, cout_estime: true };
+  const modele: Resultat = { url: "https://m/modele.glb", service: "meshy", modele: "meshy-7.1", cout_usd: 0.6, cout_estime: true, tache: "t1" };
   const rig = await m.rig.rig(modele, 1.6);
-  assert.equal(JSON.parse(String(appels[0].init!.body)).model_url, "https://fal/modele.glb");
+  assert.equal(JSON.parse(String(appels[0].init!.body)).input_task_id, "t1");
   assert.ok(Math.abs(rig.cout_usd - 0.1) < 1e-9);
   const marche = await m.animation.animer(rig, "marcher");
   assert.equal(marche.cout_usd, 0);

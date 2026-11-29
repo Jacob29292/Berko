@@ -58,6 +58,8 @@ export interface OptionsChaine {
   hauteur_m?: number;
   valider: (etape: Etape, r: Resultat, fichier: string, essai: number) => Promise<Avis>;
   max_essais?: number;
+  /** Une image de concept déjà faite (data: URL) : on saute l'étape image, sans la repayer. */
+  image_existante?: string;
   fetch?: Fetch;
   maintenant?: () => number;
 }
@@ -151,7 +153,9 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
   }
 
   try {
-    const image = await etape("image", "concept", (_n, corr) =>
+    const image: Resultat = o.image_existante
+      ? { url: o.image_existante, service: "openai", modele: "image existante", cout_usd: 0, cout_estime: false }
+      : await etape("image", "concept", (_n, corr) =>
       o.image.image(demandeImage({ ...o.demande, corrections: [...(o.demande.corrections ?? []), ...corr] }, o.style)),
     );
     if (!o.modeles3d.length) {
