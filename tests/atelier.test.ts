@@ -109,7 +109,10 @@ test("Meshy : on demande un modèle léger, et on allège un modèle TRELLIS ava
   await m.service3d.modele3d("data:x");
   const corps = JSON.parse(String(appels[0].init!.body));
   assert.equal(corps.should_remesh, true);
-  assert.equal(corps.target_polycount, 30000);
+  assert.equal(corps.target_polycount, 10000);
+  const gros = meshy(f, { ...env, NAVIGX_POLYGONES: "50000" }, vite);
+  await gros.service3d.modele3d("data:x");
+  assert.equal(JSON.parse(String(appels.at(-2)!.init!.body)).target_polycount, 12000);
   const rig = await m.rig.rig({ url: "https://fal/lourd.glb", service: "trellis", modele: "t", cout_usd: 0.12, cout_estime: true }, 1.7);
   const remesh = appels.find((a) => a.url.endsWith("/remesh"))!;
   assert.equal(JSON.parse(String(remesh.init!.body)).model_url, "https://fal/lourd.glb");

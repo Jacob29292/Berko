@@ -12,8 +12,9 @@ export const ANIMATIONS_DE_BASE: Record<string, string> = { marcher: "walking_gl
 
 export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, attente: OptionsAttente = {}) {
   const modele = env.NAVIGX_MESHY_MODELE?.trim() || "meshy-7.1";
-  // Taille du modèle en triangles. Un perso de jeu : 10 000 à 50 000. Meshy refuse le rig au-dessus de 380 000.
-  const polygones = Math.min(300_000, Math.max(1_000, Number(env.NAVIGX_POLYGONES) || 30_000));
+  // Taille du modèle en triangles : 5 000 à 12 000 (choix de Jacob, 29 nov. 2026), 10 000 par défaut.
+  // (Meshy refuse le rig au-dessus de 380 000.)
+  const polygones = Math.min(12_000, Math.max(5_000, Number(env.NAVIGX_POLYGONES) || 10_000));
   const usd = (credits: number) => credits * prix(env).meshy_usd_par_credit;
   const entetes = () => ({ Authorization: `Bearer ${cle("meshy", env)}`, "Content-Type": "application/json" });
 
