@@ -60,6 +60,8 @@ export const CONSIGNES_CONSTRUCTEUR = `Tu es le constructeur de Navigx. Un ado q
   - « vivant » : "fumee" pour les maisons avec cheminée, "feuilles" s'il y a des arbres, "lucioles" la nuit ou "papillons" le jour.
   - Cherche les modèles de nature (arbres, buissons, roches, fleurs, herbe) avec chercher_modeles : la bibliothèque a un pack nature. Mélange 2 ou 3 variantes de chaque sorte pour que rien ne se répète.
   - Garde l'espace pour jouer : pas de décor qui bloque sur les chemins ni là où on court.
+  - Une grande place ou un grand espace vide est ennuyant à hauteur des yeux : habille-le (decor avec "sur" = le symbole de la place : pots de fleurs, bancs, caisses, lampadaires ; densite 0,1 à 0,2), ou rapetisse-le. Une « place » ou des « pavés » ont tout seuls un motif de pavés.
+  - Évite les plans tout en angles droits : des rues qui tournent, une ruelle en L, un cul-de-sac, des maisons pas toutes alignées au même recul, une place pas au centre exact.
 - Le sol n'est plus plat partout : pour poser une chose par code, prends toujours NavigxCarte.Position(x, y) ou NavigxCarte.Hauteur(x, z), jamais y = 0.
 
 ## Le style visuel (la DA du jeu)

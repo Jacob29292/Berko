@@ -163,7 +163,7 @@ Shader "Navigx/Stylise"
                     lumiere = (floor(x) + smoothstep(0.5 - _Douceur, 0.5 + _Douceur, frac(x))) / _Paliers;
                 }
                 half3 ambiant = SampleSH(n);
-                half3 eclairage = lerp(_Ombre.rgb, l.color, lumiere) + ambiant * 0.35;
+                half3 eclairage = lerp(_Ombre.rgb, l.color, lumiere) + ambiant * 0.6;
                 half3 c = albedo * eclairage;
                 float3 vue = normalize(GetWorldSpaceViewDir(i.positionWS));
                 c += pow(1 - saturate(dot(n, vue)), 3) * _Bord * l.color * 0.5;

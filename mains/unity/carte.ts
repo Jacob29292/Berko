@@ -568,7 +568,20 @@ namespace Navigx
                     var t = SolDe(Mathf.FloorToInt(wu), Mathf.FloorToInt(wv));
                     var col = Teinte(t);
                     var nuance = 0.88f + 0.16f * Bruit(u * 1.4f, v * 1.4f) + 0.06f * (Bruit(u * 6f, v * 6f) - 0.5f);
-                    if (EstRue(t)) nuance = 0.95f + 0.08f * (Bruit(u * 3f, v * 3f) - 0.5f);
+                    if (EstRue(t))
+                    {
+                        nuance = 0.95f + 0.08f * (Bruit(u * 3f, v * 3f) - 0.5f);
+                        var nomSol = t.nom.ToLowerInvariant();
+                        if (nomSol.Contains("place") || nomSol.Contains("pav"))
+                        {
+                            // Des pavés : petits joints plus foncés, rangées décalées, nuance par pavé.
+                            var pu = u * 3f; var pv = v * 3f;
+                            if (Mathf.FloorToInt(pv) % 2 == 1) pu += 0.5f;
+                            var joint = Mathf.Min(Mathf.Min(pu - Mathf.Floor(pu), 1f - (pu - Mathf.Floor(pu))), Mathf.Min(pv - Mathf.Floor(pv), 1f - (pv - Mathf.Floor(pv))));
+                            nuance *= 0.9f + 0.18f * Bruit(Mathf.Floor(pu) * 7.3f, Mathf.Floor(pv) * 3.1f);
+                            if (joint < 0.06f) nuance *= 0.72f;
+                        }
+                    }
                     col *= nuance;
                     // Les collines au loin sont un peu plus sombres et plus vertes.
                     var hauteur = HauteurCase(u, v);
@@ -751,8 +764,9 @@ namespace Navigx
                             if (bordureSeulement == dedans) continue;
                             if (dedans)
                             {
-                                if (occupe[x, y] || EstRue(SolDe(x, y))) continue;
-                                if (d.sur != "partout" && SolDe(x, y).symbole != d.sur) continue;
+                                if (occupe[x, y]) continue;
+                                // Sur une rue ou une place : seulement si le décor le demande exprès (pots, bancs sur la place).
+                                if (EstRue(SolDe(x, y)) ? SolDe(x, y).symbole != d.sur : (d.sur != "partout" && SolDe(x, y).symbole != d.sur)) continue;
                                 if (!DansZone(c, d.zone, x, y)) continue;
                             }
                             // densite = nombre moyen par case (0,3 = une case sur trois).

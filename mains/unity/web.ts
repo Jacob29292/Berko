@@ -208,5 +208,16 @@ export async function fichierJeu(racine: string, relatif: string): Promise<{ typ
   const type = TYPES_JEU[path.extname(complet).toLowerCase()];
   if (!type) return null;
   const contenu = await readFile(complet).catch(() => null);
-  return contenu ? { type, contenu } : null;
+  if (!contenu) return null;
+  if (path.basename(complet).toLowerCase() === "index.html") return { type, contenu: Buffer.from(avecProtections(contenu.toString("utf8")), "utf8") };
+  return { type, contenu };
+}
+
+// Le navigateur peut refuser de capturer la souris (page pas encore cliquée, cadre, autre onglet).
+// Sans ça, Unity affiche une grosse alerte d'erreur au joueur : on ignore ce refus, le jeu continue.
+const PROTECTIONS = `<script>/* Navigx */window.addEventListener("unhandledrejection",function(e){var r=String(e.reason&&(e.reason.name||"")+" "+(e.reason.message||e.reason));if(/pointer ?lock|WrongDocumentError|NotAllowedError/i.test(r)){e.preventDefault();e.stopImmediatePropagation();}},true);</script>`;
+
+export function avecProtections(html: string): string {
+  if (html.includes("/* Navigx */")) return html;
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + PROTECTIONS) : PROTECTIONS + html;
 }
