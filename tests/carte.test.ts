@@ -91,3 +91,17 @@ test("ecrire_carte : vérifie les modèles du projet, écrit la carte et le code
     await rm(racine, { recursive: true, force: true });
   }
 });
+
+test("deux clôtures peuvent se toucher dans un coin", () => {
+  const r = verifierCarte(carte([], [
+    { modele: "cloture", x1: 0, y1: 0, x2: 5, y2: 0 },
+    { modele: "cloture", x1: 5, y1: 0, x2: 5, y2: 1 },
+    { modele: "cloture", x1: 0, y1: 0, x2: 0, y2: 1 },
+  ]), existe);
+  assert.deepEqual(r.erreurs, []);
+  const croise = verifierCarte(carte([], [
+    { modele: "cloture", x1: 0, y1: 1, x2: 5, y2: 1 },
+    { modele: "cloture", x1: 2, y1: 0, x2: 2, y2: 3 },
+  ]), existe);
+  assert.match(croise.erreurs.join("\n"), /déjà prise/);
+});

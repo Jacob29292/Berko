@@ -96,7 +96,10 @@ export function verifierCarte(brut: unknown, ressourceExiste: (r: string) => boo
   const dessin: string[][] = c.sol.map((l) => [...l]);
   const legende: string[] = [];
 
+  const boutsDeLignes = new Set<string>();
   (c.lignes ?? []).forEach((l, i) => {
+    boutsDeLignes.add(`${l.x1},${l.y1}`);
+    boutsDeLignes.add(`${l.x2},${l.y2}`);
     const nom = `ligne ${i + 1} (${l.modele})`;
     if (!modeles.has(l.modele)) erreurs.push(`${nom} : modèle inconnu.`);
     if (l.x1 !== l.x2 && l.y1 !== l.y2) return erreurs.push(`${nom} : une ligne doit être droite (même x ou même y).`);
@@ -104,7 +107,10 @@ export function verifierCarte(brut: unknown, ressourceExiste: (r: string) => boo
     const dx = Math.sign(l.x2 - l.x1);
     const dy = Math.sign(l.y2 - l.y1);
     for (let x = l.x1, y = l.y1; ; x += dx, y += dy) {
-      if (occupe[y][x]) erreurs.push(`${nom} : la case (${x},${y}) est déjà prise par ${occupe[y][x]}.`);
+      const bout = (x === l.x1 && y === l.y1) || (x === l.x2 && y === l.y2);
+      // Deux clôtures peuvent se toucher dans un coin (au bout d'une des deux).
+      const coin = occupe[y][x]?.startsWith("ligne") && (bout || boutsDeLignes.has(`${x},${y}`));
+      if (occupe[y][x] && !coin) erreurs.push(`${nom} : la case (${x},${y}) est déjà prise par ${occupe[y][x]}.`);
       else if (sol(x, y).bloque) erreurs.push(`${nom} : la case (${x},${y}) est du ${sol(x, y).nom} (bloqué).`);
       occupe[y][x] = nom;
       dessin[y][x] = dy === 0 ? "=" : "‖";
@@ -414,7 +420,8 @@ namespace Navigx
             v.name = "Visuel";
             v.transform.SetParent(parent, false);
             v.transform.localPosition = Vector3.zero;
-            v.transform.localRotation = Quaternion.identity;
+            // Garder la rotation d'origine du modèle (souvent -90° venant de Blender), sinon il se couche.
+            v.transform.localRotation = modele != null ? modele.transform.localRotation : Quaternion.identity;
             // Le modèle est seulement visuel : la collision est une boîte simple sur l'objet racine.
             foreach (var col in v.GetComponentsInChildren<Collider>()) UnityEngine.Object.Destroy(col);
             return v;
@@ -429,7 +436,7 @@ namespace Navigx
             var v = Visuel(m, racine.transform);
             // Tourner pour que le devant du modèle regarde du bon côté.
             var lacet = Angle(Direction(o.face)) - Angle(AxeDevant(m.devant));
-            v.transform.localRotation = Quaternion.Euler(0f, lacet, 0f);
+            v.transform.localRotation = Quaternion.Euler(0f, lacet, 0f) * v.transform.localRotation;
 
             // Mettre à l'échelle pour remplir la place prévue (ou à la hauteur demandée).
             var b = Bornes(v);
@@ -485,9 +492,10 @@ namespace Navigx
                 var morceau = new GameObject("Morceau_" + i);
                 morceau.transform.SetParent(racine.transform, false);
                 var v = Visuel(m, morceau.transform);
-                v.transform.localScale = axeLongX ? new Vector3(etirement, 1f, 1f) : new Vector3(1f, 1f, etirement);
                 var bm = Bornes(v);
                 v.transform.localPosition = new Vector3(-bm.center.x, -bm.min.y, -bm.center.z);
+                // On étire le parent (axes du monde avant la rotation) : la rotation propre du modèle ne compte pas.
+                morceau.transform.localScale = axeLongX ? new Vector3(etirement, 1f, 1f) : new Vector3(1f, 1f, etirement);
                 morceau.transform.position = depart + dir * (longueurMorceau * etirement * (i + 0.5f));
                 morceau.transform.rotation = Quaternion.Euler(0f, lacet, 0f);
             }
