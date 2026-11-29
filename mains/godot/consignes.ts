@@ -67,6 +67,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un ado qui ne s
   - Icônes : etoile, coeur, piece, horloge, colis, eclair, cible, drapeau, personne, cle, maison.
 - Dans tes _process : if not NavigxUI.en_jeu: return (c'est une propriété, pas une fonction ; le jeu est aussi mis en pause pendant les menus). Une fonction de remise à zéro sans recharger la scène.
 - Peu de choses à l'écran : 2 ou 3 compteurs, l'objectif et le chrono au maximum.
+- Un texte dans le monde 3D (Label3D, ex. prix d'une boutique) : petit (font_size 32 à 48, pixel_size 0.004), billboard, et visible seulement de près (visibility_range_end 10 à 14 m). Sinon il cache l'écran à hauteur des yeux.
 
 ## Vérifier avant de dire que c'est fini
 1. verifier : aucune erreur. Attention : Godot continue souvent de tourner même avec un script cassé ; seul verifier ou les messages d'erreur le disent.
