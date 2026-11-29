@@ -6,7 +6,8 @@
     "start": "tsx serveur/serveur.ts",
     "test": "tsx --test tests/*.test.ts",
     "verifier": "tsc",
-    "ajouter-pack": "tsx outils/ajouter-pack.ts"
+    "ajouter-pack": "tsx outils/ajouter-pack.ts",
+    "atelier": "tsx outils/atelier.ts"
   },
   "repository": {
     "type": "git",
