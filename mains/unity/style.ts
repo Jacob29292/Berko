@@ -210,7 +210,10 @@ Shader "Navigx/Stylise"
                 }
                 half l0 = dot(c, half3(0.299, 0.587, 0.114));
                 half l1 = max(dot(choix, half3(0.299, 0.587, 0.114)), 0.001);
-                return lerp(c, saturate(choix * (l0 / l1)), _Unifier);
+                // Seules les couleurs déjà proches d'une couleur de la palette s'en rapprochent :
+                // l'écorce ou la pierre ne virent pas au rose ou au mauve.
+                half proche = exp(-meilleur * 6.0);
+                return lerp(c, saturate(choix * (l0 / l1)), _Unifier * proche);
             }
 
             half4 frag(Varyings i, bool devant : SV_IsFrontFace) : SV_Target
@@ -656,20 +659,40 @@ namespace Navigx
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = horizon;
-            RenderSettings.fogStartDistance = Style.eclairage == "interieur" ? 60f : 35f;
-            RenderSettings.fogEndDistance = Style.eclairage == "interieur" ? 200f : 140f;
+            RenderSettings.fogStartDistance = Style.eclairage == "interieur" ? 60f : 55f;
+            RenderSettings.fogEndDistance = Style.eclairage == "interieur" ? 220f : 240f;
+            // Un vrai ciel en dégradé (haut, horizon, sol), au lieu d'un fond d'une seule couleur.
+            var cielShader = Shader.Find("Skybox/Procedural");
+            if (cielShader != null)
+            {
+                var m = new Material(cielShader);
+                m.SetColor("_SkyTint", ciel);
+                m.SetColor("_GroundColor", sol);
+                m.SetFloat("_AtmosphereThickness", Style.eclairage == "soir" || Style.eclairage == "matin" ? 1.4f : 1f);
+                m.SetFloat("_Exposure", Style.eclairage == "nuit" ? 0.35f : 1.1f);
+                m.SetFloat("_SunSize", 0.035f);
+                RenderSettings.skybox = m;
+                cielDegrade = true;
+            }
             couleurCiel = horizon;
         }
 
         Color couleurCiel = new Color(0.8f, 0.88f, 1f);
+        bool cielDegrade;
 
         void ReglerCamera(Camera cam)
         {
             derniereCamera = cam;
-            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.clearFlags = cielDegrade ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
             cam.backgroundColor = couleurCiel;
             var donnees = cam.GetUniversalAdditionalCameraData();
-            if (donnees != null) donnees.renderPostProcessing = true;
+            if (donnees != null)
+            {
+                donnees.renderPostProcessing = true;
+                // Bords lisses (contours et feuilles en escalier sinon).
+                donnees.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+                donnees.antialiasingQuality = AntialiasingQuality.High;
+            }
         }
 
         void EffetsDeCamera()
