@@ -255,6 +255,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     executableUnity: process.env.NAVIGX_UNITY?.trim() || unityInstalle(),
     versionEditeur: process.env.NAVIGX_UNITY_VERSION?.trim() || "6000.5.10f1",
     lanceur: lanceurReel,
+    bibliotheque: process.env.NAVIGX_BIBLIOTHEQUE?.trim() || path.join(accueil, "navigx-bibliotheque"),
   });
   const serveur = creerServeur({ client, reglages, dossierParties, construction });
   serveur.listen(port, "127.0.0.1", () => {

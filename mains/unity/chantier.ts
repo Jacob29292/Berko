@@ -35,6 +35,8 @@ export interface Chantier {
   /** Si Claude a appelé etape_terminee, la réponse de l'ado ira à cet appel. */
   attente_outil_id: string | null;
   resultat: { resume: string; a_tester: string } | null;
+  /** Coût total au début de la demande en cours : chaque demande a son propre plafond. */
+  debut_demande_usd?: number;
 }
 
 export function nouveauChantier(partie: Partie, etape: number, racine: string): Chantier {
@@ -58,6 +60,7 @@ export function nouveauChantier(partie: Partie, etape: number, racine: string): 
     historique: [{ role: "user", content: depart }],
     attente_outil_id: null,
     resultat: null,
+    debut_demande_usd: 0,
   };
 }
 
@@ -72,6 +75,8 @@ function resumeOutil(nom: string, entree: Record<string, unknown>): string {
     case "lister_fichiers": return `Regarde le dossier ${String(entree.dossier)}`;
     case "unity": return `Unity : ${(entree.arguments as string[] | undefined)?.join(" ").slice(0, 120) ?? ""}`;
     case "chercher_commandes": return `Cherche les commandes Unity « ${String(entree.mot)} »`;
+    case "chercher_modeles": return `Cherche dans la bibliothèque « ${String(entree.mot)} »`;
+    case "importer_modele": return `Ajoute ${String(entree.source)}`;
     case "voir_le_jeu": return "Regarde le jeu";
     case "attendre": return `Attend ${String(entree.secondes)} s`;
     default: return nom;
@@ -99,6 +104,11 @@ export function ajouterMessageAdo(ch: Chantier, texte: string) {
   }
   if (!enAttente.includes(ch.attente_outil_id ?? "")) contenu.push({ type: "text", text: message });
   ch.attente_outil_id = null;
+  // Après une étape finie, une nouvelle demande de l'ado reçoit son propre budget.
+  if (ch.resultat) {
+    ch.debut_demande_usd = ch.usage.cout_usd;
+    ch.plafond_usd = Math.max(ch.plafond_usd, ch.usage.cout_usd + PLAFOND_PAR_DEFAUT_USD);
+  }
   // Si le dernier message est déjà de l'utilisateur (ex. chantier arrêté pendant des outils), on y ajoute.
   const dernier = ch.historique.at(-1);
   if (dernier?.role === "user" && Array.isArray(dernier.content)) {
@@ -230,6 +240,7 @@ export async function avancer(
         ch.resultat = { resume: termine.resume, a_tester: termine.a_tester };
         ch.statut = "attente_ado";
         noter(ch, "fini", `${termine.resume}\n\nÀ essayer : ${termine.a_tester}`);
+        noter(ch, "info", `Coût de cette demande : ${(ch.usage.cout_usd - (ch.debut_demande_usd ?? 0)).toFixed(2)} $ US.`);
         return sauver();
       }
       // Claude a déclaré fini en même temps que d'autres actions : on lui demande de revérifier.

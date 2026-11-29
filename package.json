@@ -5,7 +5,8 @@
   "scripts": {
     "start": "tsx serveur/serveur.ts",
     "test": "tsx --test tests/*.test.ts",
-    "verifier": "tsc"
+    "verifier": "tsc",
+    "ajouter-pack": "tsx outils/ajouter-pack.ts"
   },
   "repository": {
     "type": "git",

@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["cerveau", "serveur", "tests"]
+  "include": ["cerveau", "mains", "outils", "serveur", "tests"]
 }

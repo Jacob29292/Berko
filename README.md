@@ -62,6 +62,19 @@ Garde-fous : un plafond de **5 $ US par étape** (Navigx demande avant d'aller p
 Navigx ne peut écrire que dans `Assets/` du projet. Il faut l'outil en ligne de commande de Unity (Unity CLI) et
 l'éditeur 6000.5.10f1 installés.
 
+### Les vrais modèles 3D : la bibliothèque Navigx
+
+Navigx ne télécharge rien d'Internet pendant la construction. Il pige seulement dans la **bibliothèque Navigx**
+(`C:\Users\<toi>\navigx-bibliotheque`) : des packs gratuits (ex. Quaternius, licence CC0) rangés avec une fiche
+de licence. Chaque fichier copié dans le jeu est noté dans `Assets/NavigxCredits.json` et `Assets/CREDITS.md`
+(utile pour les crédits et la déclaration Steam). Pour ajouter un pack :
+
+```
+npm run ajouter-pack -- C:\Users\<toi>\Downloads\pack.zip --nom "Nom du pack" --auteur "Quaternius" --licence CC0 --source https://quaternius.com
+```
+
+Chaque nouvelle demande de l'ado après une étape finie a son propre plafond de 5 $ US, et Navigx affiche son coût.
+
 ## Comment c'est bâti
 
 - **`cerveau/`** : tout ce qui ne dépend d'aucun moteur de jeu. Les consignes de Navigx (`consignes.ts`), la forme de

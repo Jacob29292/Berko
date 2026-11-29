@@ -36,7 +36,7 @@ const TEXTES = {
     c_pas_de_plan: "Ton plan n'a pas encore d'étapes. Finis-le dans « Planifier » d'abord.",
     c_construire: "Construire cette étape",
     c_statut: { en_cours: "Navigx construit…", plafond: "Plafond atteint", attente_ado: "À toi de jouer", erreur: "Problème", arrete: "Arrêté" },
-    c_depense: (c, p) => `Dépensé : ${c.toFixed(2)} $ US sur ${p.toFixed(2)} $`,
+    c_depense: (d, b, tot) => `Cette demande : ${d.toFixed(2)} $ US sur ${b.toFixed(2)} $ · total du jeu : ${tot.toFixed(2)} $`,
     c_arreter: "Arrêter", c_continuer: "Continuer (+5 $)",
     c_placeholder: "Dis à Navigx ce que tu as vu en jouant…",
     c_autre_etape: "Choisir une autre étape",
@@ -75,7 +75,7 @@ const TEXTES = {
     c_pas_de_plan: "Your plan has no steps yet. Finish it in “Plan” first.",
     c_construire: "Build this step",
     c_statut: { en_cours: "Navigx is building…", plafond: "Cap reached", attente_ado: "Your turn to play", erreur: "Problem", arrete: "Stopped" },
-    c_depense: (c, p) => `Spent: US$${c.toFixed(2)} of US$${p.toFixed(2)}`,
+    c_depense: (d, b, tot) => `This request: US$${d.toFixed(2)} of US$${b.toFixed(2)} · game total: US$${tot.toFixed(2)}`,
     c_arreter: "Stop", c_continuer: "Continue (+$5)",
     c_placeholder: "Tell Navigx what you saw while playing…",
     c_autre_etape: "Pick another step",
@@ -397,7 +397,7 @@ function dessinerChantier() {
 
   const ch = chantier;
   $("chantier-statut").textContent = x.c_statut[ch.statut] ?? ch.statut;
-  $("chantier-depense").textContent = x.c_depense(ch.cout_usd, ch.plafond_usd);
+  $("chantier-depense").textContent = x.c_depense(ch.cout_usd - (ch.debut_demande_usd ?? 0), ch.plafond_usd - (ch.debut_demande_usd ?? 0), ch.cout_usd);
   const occupeCh = ch.statut === "en_cours";
   $("chantier-arreter").hidden = !occupeCh;
   $("chantier-continuer").hidden = ch.statut !== "plafond";

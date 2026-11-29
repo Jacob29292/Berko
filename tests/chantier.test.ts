@@ -124,3 +124,47 @@ test("les outils ne sortent jamais du projet", async () => {
   await assert.rejects(executerOutil({ racine, executableUnity: "unity", lanceur }, "unity", { arguments: ["pipeline", "install"] }));
   assert.equal(appels.length, 0);
 });
+
+test("la bibliothèque : chercher, importer, noter la licence", async () => {
+  const { mkdir, writeFile } = await import("node:fs/promises");
+  const { chercherModeles, importerModele, indexer } = await import("../mains/unity/bibliotheque.js");
+  const base = await mkdtemp(path.join(tmpdir(), "navigx-biblio-"));
+  try {
+    const biblio = path.join(base, "biblio");
+    const racine = path.join(base, "projet");
+    await mkdir(path.join(biblio, "Persos", "FBX"), { recursive: true });
+    await mkdir(path.join(biblio, "Douteux"), { recursive: true });
+    await writeFile(path.join(biblio, "Persos", "navigx-pack.json"), JSON.stringify({ nom: "Persos de base", auteur: "Quaternius", licence: "CC0", source: "https://exemple.org" }));
+    await writeFile(path.join(biblio, "Persos", "FBX", "Teen_Male.fbx"), "fbx");
+    await writeFile(path.join(biblio, "Persos", "FBX", "Palette.png"), "png");
+    await writeFile(path.join(biblio, "Douteux", "Mario.fbx"), "fbx");
+    await indexer(biblio, true);
+
+    assert.match(await chercherModeles(biblio, "*"), /Douteux\/ .*SANS FICHE/);
+    assert.match(await chercherModeles(biblio, "teen"), /Persos\/FBX\/Teen_Male\.fbx/);
+
+    const r = await importerModele(racine, biblio, "Persos/FBX/Teen_Male.fbx", "Assets/Jeu/Resources/Modeles");
+    assert.match(r, /2 fichier/);
+    assert.equal(await readFile(path.join(racine, "Assets/Jeu/Resources/Modeles/Palette.png"), "utf8"), "png");
+    const registre = JSON.parse(await readFile(path.join(racine, "Assets/NavigxCredits.json"), "utf8"));
+    assert.equal(registre.length, 2);
+    assert.equal(registre[0].licence, "CC0");
+    assert.match(await readFile(path.join(racine, "Assets/CREDITS.md"), "utf8"), /Persos de base.*Quaternius/);
+
+    await assert.rejects(importerModele(racine, biblio, "Douteux/Mario.fbx", "Assets/Jeu"), /fiche de licence/);
+    await assert.rejects(importerModele(racine, biblio, "../secret.fbx", "Assets/Jeu"), /sort de la biblioth/);
+    await assert.rejects(importerModele(racine, biblio, "Persos/FBX/Teen_Male.fbx", "ProjectSettings"), /Assets/);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("une nouvelle demande après une étape finie a son propre budget", () => {
+  const ch = nouveauChantier(partieAvecPlan(), 1, "/projet");
+  ch.usage.cout_usd = 1.34;
+  ch.statut = "attente_ado";
+  ch.resultat = { resume: "ok", a_tester: "ok" };
+  ajouterMessageAdo(ch, "Remplace les cubes par de vrais modèles");
+  assert.equal(ch.debut_demande_usd, 1.34);
+  assert.equal(ch.plafond_usd, 6.34);
+});

@@ -5,6 +5,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
+import { chercherModeles, importerModele } from "./bibliotheque.js";
 
 /** Lance un programme. Séparé pour pouvoir le remplacer dans les tests. */
 export interface Lanceur {
@@ -61,6 +62,8 @@ export const Entrees = {
   ecrire_fichier: z.object({ chemin: z.string(), contenu: z.string() }),
   unity: z.object({ arguments: z.array(z.string()).min(1) }),
   chercher_commandes: z.object({ mot: z.string() }),
+  chercher_modeles: z.object({ mot: z.string() }),
+  importer_modele: z.object({ source: z.string(), destination: z.string() }),
   voir_le_jeu: z.object({}),
   attendre: z.object({ secondes: z.number() }),
   etape_terminee: z.object({ resume: z.string(), a_tester: z.string() }),
@@ -115,6 +118,31 @@ export const OUTILS: BetaToolUnion[] = [
     strict: true,
   },
   {
+    name: "chercher_modeles",
+    description:
+      "Cherche dans la bibliothèque Navigx (modèles 3D, animations, textures et sons gratuits à licence connue, déjà sur l'ordinateur). " +
+      "Donne « * » pour voir les packs et leur licence, ou des mots anglais (ex. « character », « walk », « house », « box »). Renvoie des chemins à donner à importer_modele. " +
+      "C'est la SEULE source d'assets permise : rien d'Internet.",
+    input_schema: { type: "object", properties: { mot: { type: "string" } }, required: ["mot"], additionalProperties: false },
+    strict: true,
+  },
+  {
+    name: "importer_modele",
+    description:
+      "Copie un fichier (ou un dossier entier) de la bibliothèque Navigx dans le projet, avec ses textures, et note sa licence dans Assets/NavigxCredits.json et Assets/CREDITS.md. " +
+      "N'importe que ce que le jeu utilise. Pour charger un modèle par code au lancement du jeu, mets-le dans un dossier Resources (ex. Assets/<NomDuJeu>/Resources/Modeles).",
+    input_schema: {
+      type: "object",
+      properties: {
+        source: { type: "string", description: "Chemin dans la bibliothèque, tel que chercher_modeles le montre" },
+        destination: { type: "string", description: "Dossier du projet qui commence par Assets/" },
+      },
+      required: ["source", "destination"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
     name: "voir_le_jeu",
     description:
       "Prend une capture de la vue du jeu (Game view) et te la montre. Marche en mode jeu et hors mode jeu. L'ado voit aussi la capture. Utilise-la pour vérifier ce que le joueur voit vraiment.",
@@ -164,6 +192,8 @@ export interface Contexte {
   racine: string;
   executableUnity: string;
   lanceur: Lanceur;
+  /** Dossier de la bibliothèque Navigx (assets gratuits). */
+  bibliotheque?: string;
 }
 
 export interface ResultatOutil {
@@ -253,6 +283,16 @@ async function executerOutilTexte(ctx: Contexte, nom: Exclude<NomOutil, "etape_t
       return couper(trouves.slice(0, 25).map((o) =>
         `${o.group ? `${o.group}.` : ""}${o.name} : ${o.description ?? ""}\n  paramètres : ${JSON.stringify(o.parameters ?? [])}`,
       ).join("\n"));
+    }
+    case "chercher_modeles": {
+      const { mot } = Entrees.chercher_modeles.parse(entree);
+      if (!ctx.bibliotheque) throw new ErreurOutil("Pas de bibliothèque Navigx sur cet ordinateur.");
+      return couper(await chercherModeles(ctx.bibliotheque, mot));
+    }
+    case "importer_modele": {
+      const { source, destination } = Entrees.importer_modele.parse(entree);
+      if (!ctx.bibliotheque) throw new ErreurOutil("Pas de bibliothèque Navigx sur cet ordinateur.");
+      return importerModele(ctx.racine, ctx.bibliotheque, source, destination);
     }
     case "voir_le_jeu": {
       const fichier = path.join(ctx.racine, "Temp", "navigx-capture.png");

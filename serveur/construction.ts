@@ -21,6 +21,7 @@ export interface OptionsConstruction {
   executableUnity: string;
   versionEditeur: string;
   lanceur: Lanceur;
+  bibliotheque?: string;
 }
 
 export function vueChantier(ch: Chantier | null) {
@@ -28,9 +29,10 @@ export function vueChantier(ch: Chantier | null) {
   return {
     etape: ch.etape,
     statut: ch.statut,
-    racine: ch.racine,
+    racine: ch.racine === "{{RACINE}}" ? null : ch.racine,
     cout_usd: ch.usage.cout_usd,
     plafond_usd: ch.plafond_usd,
+    debut_demande_usd: ch.debut_demande_usd ?? 0,
     journal: ch.journal.slice(-200),
     resultat: ch.resultat,
   };
@@ -81,7 +83,7 @@ export function creerConstruction(o: OptionsConstruction) {
         await avancer(
           client,
           ch,
-          { racine: ch.racine, executableUnity: o.executableUnity, lanceur: o.lanceur },
+          { racine: ch.racine, executableUnity: o.executableUnity, lanceur: o.lanceur, bibliotheque: o.bibliotheque },
           o.reglages,
           () => sauver(ch),
           () => controle.arret,
