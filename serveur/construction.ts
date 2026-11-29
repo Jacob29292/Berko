@@ -201,6 +201,9 @@ export function creerConstruction(o: OptionsConstruction) {
     async continuer(id: string) {
       const ch = await charger(id);
       if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
+      if (actifs.has(id)) throw new ErreurNavigx("Navigx construit déjà.");
+      // Pendant la version web, Unity ne répond plus : Navigx paierait pour attendre.
+      if (await webOccupe(ch)) throw new ErreurNavigx("Unity fabrique la version web. Attends qu'elle soit prête (quelques minutes), puis continue.");
       try {
         augmenterPlafond(ch);
       } catch (e) {
