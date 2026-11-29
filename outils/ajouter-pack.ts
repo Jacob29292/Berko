@@ -37,7 +37,9 @@ async function principal() {
     await cp(source, dossier, { recursive: true });
   } else if (source.toLowerCase().endsWith(".zip")) {
     // tar sait ouvrir les .zip sous Windows 10 et plus, et sous Linux/macOS.
-    const r = spawnSync("tar", ["-xf", source, "-C", dossier], { stdio: "inherit" });
+    // Sous Windows, on prend le tar de Windows : celui de Git Bash croit que « C: » est un serveur.
+    const tar = process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
+    const r = spawnSync(tar, ["-xf", source, "-C", dossier], { stdio: "inherit" });
     if (r.status !== 0) throw new Error("Impossible de décompresser le .zip.");
   } else {
     throw new Error("Donne un dossier ou un fichier .zip.");
