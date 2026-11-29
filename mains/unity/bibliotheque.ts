@@ -6,6 +6,16 @@ import { copyFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/pro
 import path from "node:path";
 import { ErreurOutil, cheminSur } from "./outils.js";
 
+/** Un chemin sûr dans un projet Godot, hors des dossiers réservés (.godot, navigx). */
+function cheminSurGodot(racine: string, relatif: string): string {
+  const complet = cheminSur(racine, relatif);
+  const rel = path.relative(racine, complet).split(path.sep).join("/");
+  if (!rel || rel.startsWith(".godot") || rel === "navigx" || rel.startsWith("navigx/")) {
+    throw new ErreurOutil("Choisis un dossier du jeu, par exemple « modeles/village » (pas .godot ni navigx).");
+  }
+  return complet;
+}
+
 /** La fiche d'un pack, dans <bibliotheque>/<pack>/navigx-pack.json. */
 export interface FichePack {
   nom: string;
@@ -111,7 +121,13 @@ export interface LigneRegistre {
  * Copie un fichier (ou un dossier entier) de la bibliothèque dans le projet, et note sa licence.
  * Pour un modèle, les textures et .bin du même dossier viennent avec.
  */
-export async function importerModele(racine: string, bibliotheque: string, source: string, destination: string): Promise<string> {
+export async function importerModele(
+  racine: string,
+  bibliotheque: string,
+  source: string,
+  destination: string,
+  moteur: "unity" | "godot" = "unity",
+): Promise<string> {
   const idx = await indexer(bibliotheque);
   const { complet, pack } = cheminBibliotheque(bibliotheque, source);
   const fiche = idx.packs.get(pack);
@@ -120,7 +136,7 @@ export async function importerModele(racine: string, bibliotheque: string, sourc
   if (!LICENCES_PERMISES.has(fiche.licence.toUpperCase().replace(/\s+/g, "-"))) {
     throw new ErreurOutil(`La licence du pack ${pack} (${fiche.licence}) n'est pas sûre pour un jeu vendu.`);
   }
-  const dest = cheminSur(racine, destination, true);
+  const dest = moteur === "unity" ? cheminSur(racine, destination, true) : cheminSurGodot(racine, destination);
 
   const info = await stat(complet).catch(() => {
     throw new ErreurOutil(`Introuvable dans la bibliothèque : ${source}`);
@@ -155,7 +171,8 @@ export async function importerModele(racine: string, bibliotheque: string, sourc
   }
 
   // Registre des licences : Assets/NavigxCredits.json + un CREDITS.md lisible.
-  const fichierRegistre = path.join(racine, "Assets", "NavigxCredits.json");
+  const dossierCredits = moteur === "unity" ? path.join(racine, "Assets") : racine;
+  const fichierRegistre = path.join(dossierCredits, "NavigxCredits.json");
   let registre: LigneRegistre[] = [];
   try {
     registre = JSON.parse(await readFile(fichierRegistre, "utf8"));
@@ -169,13 +186,15 @@ export async function importerModele(racine: string, bibliotheque: string, sourc
     registre.push({ fichier, pack: fiche.nom, auteur: fiche.auteur, licence: fiche.licence, source: fiche.source, ia: !!fiche.ia, ajoute_le: maintenant });
   }
   await writeFile(fichierRegistre, JSON.stringify(registre, null, 2), "utf8");
-  await writeFile(path.join(racine, "Assets", "CREDITS.md"), creditsMarkdown(registre), "utf8");
+  await writeFile(path.join(dossierCredits, "CREDITS.md"), creditsMarkdown(registre), "utf8");
 
   const premiers = aCopier.slice(0, 15).map((c) => path.relative(racine, c.vers).split(path.sep).join("/"));
   return (
     `Copié ${aCopier.length} fichier(s), ${taille(octets)}, du pack « ${fiche.nom} » (${fiche.licence}) :\n${premiers.join("\n")}` +
     (aCopier.length > 15 ? `\n… et ${aCopier.length - 15} autres.` : "") +
-    `\nUnity doit importer ces fichiers : lance ["recompile"], puis vérifie les réglages d'import (échelle, squelette) avant de t'en servir.`
+    (moteur === "unity"
+      ? `\nUnity doit importer ces fichiers : lance ["recompile"], puis vérifie les réglages d'import (échelle, squelette) avant de t'en servir.`
+      : `\nGodot doit importer ces fichiers : lance verifier, puis regarde le modèle avec voir_modele avant de t'en servir.`)
   );
 }
 

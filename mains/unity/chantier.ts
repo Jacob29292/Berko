@@ -9,7 +9,28 @@ import type { ClientClaude, Partie, Reglages } from "../../cerveau/index.js";
 import { type Usage, ajouterUsage, usageVide } from "../../cerveau/cout.js";
 import type { Style } from "../../cerveau/fiche.js";
 import { CONSIGNES_CONSTRUCTEUR } from "./consignes.js";
+import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { type Contexte, Entrees, ErreurOutil, type NomOutil, OUTILS, executerOutil } from "./outils.js";
+
+/** Ce qui change d'un moteur de jeu à l'autre : les consignes et les outils. */
+export interface Moteur {
+  nom: string;
+  consignes: string;
+  outils: BetaToolUnion[];
+  /** Les noms d'outils connus (sauf etape_terminee). */
+  connait(nom: string): boolean;
+  executer(nom: string, entree: Record<string, unknown>): Promise<{ texte: string; imagePng?: Buffer }>;
+}
+
+export function moteurUnity(ctx: Contexte): Moteur {
+  return {
+    nom: "Unity",
+    consignes: CONSIGNES_CONSTRUCTEUR,
+    outils: OUTILS,
+    connait: (nom) => nom in Entrees && nom !== "etape_terminee",
+    executer: (nom, entree) => executerOutil(ctx, nom as Exclude<NomOutil, "etape_terminee">, entree),
+  };
+}
 
 export const PLAFOND_PAR_DEFAUT_USD = 5;
 const MAX_APPELS_PAR_ELAN = 120;
@@ -43,7 +64,7 @@ export interface Chantier {
   style_depose?: string | null;
 }
 
-export function nouveauChantier(partie: Partie, etape: number, racine: string): Chantier {
+export function nouveauChantier(partie: Partie, etape: number, racine: string, moteur: "unity" | "godot" = "unity"): Chantier {
   const plan = partie.fiche.plan ?? [];
   const cible = plan.find((e) => e.numero === etape);
   if (!cible) throw new ErreurOutil(`L'étape ${etape} n'existe pas dans le plan.`);
@@ -51,7 +72,9 @@ export function nouveauChantier(partie: Partie, etape: number, racine: string): 
     `Voici le plan du jeu (format Navigx), puis l'étape à construire maintenant.\n\n` +
     `<plan>\n${JSON.stringify(partie.fiche, null, 2)}\n</plan>\n\n` +
     `Étape à construire : ${cible.numero}. ${cible.titre}\nObjectif : ${cible.objectif}\nComment l'ado testera : ${cible.comment_tester}\n\n` +
-    `Le projet Unity est ici : ${racine}\nL'éditeur Unity 6 est ouvert sur ce projet. Commence.`;
+    (moteur === "godot"
+      ? `Le projet Godot 4.7 est ici : ${racine}\nIl contient déjà main.tscn, main.gd (vide) et le kit Navigx (navigx/). Commence.`
+      : `Le projet Unity est ici : ${racine}\nL'éditeur Unity 6 est ouvert sur ce projet. Commence.`);
   return {
     version: 1,
     partie_id: partie.id,
@@ -88,6 +111,8 @@ function resumeOutil(nom: string, entree: Record<string, unknown>): string {
     case "voir_modele": return `Regarde le modèle ${String(entree.ressource)} de tous les côtés`;
     case "vue_de_haut": return "Regarde la carte vue du ciel";
     case "voir_le_jeu": return "Regarde le jeu";
+    case "verifier": return "Vérifie le code avec Godot";
+    case "jouer": return `Joue ${String(entree.secondes)} s pour tester`;
     case "attendre": return `Attend ${String(entree.secondes)} s`;
     default: return nom;
   }
@@ -153,6 +178,8 @@ export async function avancer(
   doitArreter: () => boolean,
   /** Garde une capture pour que l'ado la voie ; renvoie son adresse dans la page. */
   garderImage?: (png: Buffer) => Promise<string>,
+  /** Le moteur (Unity par défaut). Avec un autre moteur, ctx n'est pas utilisé. */
+  moteur: Moteur = moteurUnity(ctx),
 ): Promise<void> {
   const repli = AVEC_REPLI.has(reglages.modele)
     ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }
@@ -175,8 +202,8 @@ export async function avancer(
       max_tokens: 16000,
       ...repli,
       cache_control: { type: "ephemeral" },
-      system: [{ type: "text", text: CONSIGNES_CONSTRUCTEUR, cache_control: { type: "ephemeral" } }],
-      tools: OUTILS,
+      system: [{ type: "text", text: moteur.consignes, cache_control: { type: "ephemeral" } }],
+      tools: moteur.outils,
       output_config: { effort: reglages.effort },
       messages: ch.historique,
     });
@@ -203,7 +230,7 @@ export async function avancer(
     const resultats: BetaToolResultBlockParam[] = [];
     let termine: { id: string; resume: string; a_tester: string } | null = null;
     for (const appel of appelsOutils) {
-      const nom = appel.name as NomOutil;
+      const nom = appel.name;
       const entree = (appel.input ?? {}) as Record<string, unknown>;
       if (reponse.stop_reason === "max_tokens") {
         resultats.push({ type: "tool_result", tool_use_id: appel.id, is_error: true, content: "Ta réponse a été coupée (trop longue). Écris des fichiers plus courts et recommence." });
@@ -216,13 +243,13 @@ export async function avancer(
           continue;
         }
       }
-      if (!(nom in Entrees) || nom === "etape_terminee") {
+      if (!moteur.connait(nom)) {
         resultats.push({ type: "tool_result", tool_use_id: appel.id, is_error: true, content: `Outil inconnu ou mal rempli : ${nom}` });
         continue;
       }
       noter(ch, "outil", resumeOutil(nom, entree));
       try {
-        const r = await executerOutil(ctx, nom, entree);
+        const r = await moteur.executer(nom, entree);
         if (r.imagePng) {
           resultats.push({
             type: "tool_result",
