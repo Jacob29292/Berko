@@ -162,7 +162,7 @@ namespace Navigx
             t.fond = Color.Lerp(fonce, Color.black, Lum(fonce) > 0.3f ? 0.65f : 0.3f); t.fond.a = 0.9f;
             t.fondClair = Color.Lerp(t.fond, clair, 0.12f); t.fondClair.a = 0.95f;
             t.texte = Lum(clair) < 0.85f ? Color.Lerp(clair, Color.white, 0.6f) : clair; t.texte.a = 1f;
-            t.texteDoux = Color.Lerp(t.texte, t.fond, 0.38f); t.texteDoux.a = 1f;
+            t.texteDoux = Color.Lerp(t.texte, t.fond, 0.25f); t.texteDoux.a = 1f;
             // Accent : la couleur la plus vive de la palette (ni trop foncée, ni trop pâle).
             var candidats = couleurs.FindAll(c => Lum(c) > 0.22f && Lum(c) < 0.9f);
             if (candidats.Count == 0) candidats = couleurs;
@@ -478,7 +478,7 @@ namespace Navigx
     // ---------------------------------------------------------------------------------------------
     public class NavigxInterface : MonoBehaviour
     {
-        public ThemeUI T;
+        [NonSerialized] public ThemeUI T;
         public Action recommencer;
         RectTransform racine, hud, colonneGauche, colonneDroite, haut, ecrans;
         CanvasGroup groupeHud;
@@ -779,8 +779,8 @@ namespace Navigx
                 Pastille(c.rt, icone, 60f, T.accent, T.surAccent, out c.pastille);
                 var col = Noeud("Colonne", c.rt);
                 var v = col.gameObject.AddComponent<VerticalLayoutGroup>();
-                v.spacing = -6; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = v.childForceExpandHeight = false;
-                Texte(col, (libelle ?? "").ToUpperInvariant(), false, 19, T.texteDoux);
+                v.spacing = 2; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = v.childForceExpandHeight = false;
+                Texte(col, (libelle ?? "").ToUpperInvariant(), false, 23, T.texteDoux);
                 c.valeur = Texte(col, valeur.ToString(), true, 44, T.texte);
                 c.valeur.supportRichText = true;
                 c.affiche = valeur - 0.5f; c.cible = valeur; c.max = max;
@@ -852,7 +852,7 @@ namespace Navigx
                 v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
                 var f = b.rt.gameObject.AddComponent<ContentSizeFitter>();
                 f.horizontalFit = f.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-                b.texte = Texte(b.rt, (libelle ?? "").ToUpperInvariant(), false, 19, T.texteDoux);
+                b.texte = Texte(b.rt, (libelle ?? "").ToUpperInvariant(), false, 23, T.texteDoux);
                 var piste = Noeud("Piste", b.rt);
                 var le = piste.gameObject.AddComponent<LayoutElement>();
                 le.preferredWidth = 300; le.preferredHeight = le.minHeight = 20;
