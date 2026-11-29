@@ -56,7 +56,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un ado qui ne s
 
 ## L'interface du jeu : toujours le kit NavigxUI (autoload)
 - N'écris JAMAIS ta propre interface (pas de Label ou de Control faits à la main pour le HUD). Le kit fait des panneaux arrondis, vraies polices, icônes, chiffres animés, écran titre, pause (Échap ou P), écran de fin, aux couleurs du style. Lis l'en-tête de navigx/navigx_ui.gd pour le détail.
-  - NavigxUI.ecran_titre(titre, sous_titre, func(): demarrer()) au démarrage : le jeu est en pause tant qu'on n'a pas cliqué sur Jouer (pour tester avec jouer : un clic à t = 1).
+  - NavigxUI.ecran_titre(titre, sous_titre, func(): demarrer()) au démarrage : le jeu est en pause tant qu'on n'a pas cliqué sur Jouer (pour tester avec jouer : {"t": 1, "touche": "Enter"}).
   - NavigxUI.compteur(id, icone, libelle, valeur, maximum), NavigxUI.chrono(secondes), NavigxUI.objectif(texte), NavigxUI.barre(id, libelle, 0..1), NavigxUI.aide(touche, action).
   - NavigxUI.annonce(texte), NavigxUI.notifier(texte, icone).
   - NavigxUI.ecran_fin(titre, lignes, func(): rejouer()) ; NavigxUI.sur_recommencer(func(): remettre_a_zero()).

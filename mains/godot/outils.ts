@@ -34,19 +34,29 @@ function couper(texte: string): string {
   return `[… début coupé …]\n${texte.slice(-MAX_SORTIE)}`;
 }
 
-/** Enlève les couleurs du terminal et les lignes sans intérêt (son, synchro écran). */
+/** Enlève les couleurs du terminal et les lignes sans intérêt (son, synchro écran, repli de la carte graphique). */
 export function nettoyerSortie(sortie: string): string {
-  return sortie
-    .replace(/\x1b\[[0-9;]*m/g, "")
-    .split(/\r?\n/)
-    .filter((l) => l.trim() && !/ALSA|audio driver|dummy driver|V-Sync|vsync|init_output_device|Condition "status < 0"|^\s*at: (init_output_device|set_use_vsync|initialize)/i.test(l))
-    .filter((l) => !/^\[\s*\d+%\s*\]/.test(l)) // barres de progression de l'import
-    .join("\n");
+  const bruit = /ALSA|audio driver|dummy driver|V-Sync|vsync|init_output_device|Condition "status < 0"|Vulkan|switching to OpenGL|Screen-space AA is only available/i;
+  const lignes = sortie.replace(/\x1b\[[0-9;]*m/g, "").split(/\r?\n/);
+  const gardees: string[] = [];
+  let apresBruit = false;
+  for (const l of lignes) {
+    if (!l.trim() || /^\[\s*\d+%\s*\]/.test(l)) continue; // vides et barres de progression de l'import
+    if (bruit.test(l)) {
+      apresBruit = true;
+      continue;
+    }
+    // Les lignes « at: … » et l'erreur générique qui suivent un message sans intérêt.
+    if (apresBruit && (/^\s+at: /.test(l) || /Condition "err != OK" is true/.test(l))) continue;
+    apresBruit = false;
+    gardees.push(l);
+  }
+  return gardees.join("\n");
 }
 
 /** Vrai si la sortie de Godot contient une erreur de script ou du moteur. */
 export function aDesErreurs(sortie: string): boolean {
-  return /SCRIPT ERROR|^ERROR:|USER ERROR|Parse Error|Failed to load script|Invalid call|Invalid access|Invalid get index|Invalid set index/m.test(nettoyerSortie(sortie));
+  return /SCRIPT ERROR|^ERROR:|USER ERROR|NAVIGX: script en erreur|Parse Error|Failed to load script|Invalid call|Invalid access|Invalid get index|Invalid set index/m.test(nettoyerSortie(sortie));
 }
 
 export const Entrees = {
@@ -106,7 +116,7 @@ export const OUTILS: BetaToolUnion[] = [
     description:
       "Lance le vrai jeu dans une fenêtre, appuie sur les touches demandées, et prend une capture après `secondes` (1 à 30). Renvoie la capture, ce que le jeu a affiché avec print(), et les erreurs. " +
       "L'ado voit aussi la capture. touches : JSON, par ex. [{\"t\": 0.5, \"clic\": true}, {\"t\": 1, \"touche\": \"W\", \"duree\": 2}, {\"t\": 3.5, \"touche\": \"Space\"}] (t = moment en secondes ; noms de touches Godot : W, A, S, D, Space, Shift, E, Escape, Up…), ou [] pour aucune. " +
-      "Un clic gauche au centre peut passer l'écran titre du kit (bouton Jouer).",
+      "La touche Enter (ou Space) passe l'écran titre du kit, comme le bouton Jouer.",
     input_schema: {
       type: "object",
       properties: { secondes: { type: "number" }, touches: { type: "string", description: "Liste JSON des touches à appuyer, ou []" } },
@@ -223,8 +233,6 @@ export async function modelesDuProjet(racine: string): Promise<Set<string>> {
   return new Set(await fichiersDuProjet(racine, (n) => EXTENSIONS_MODELES.has(path.extname(n).toLowerCase())));
 }
 
-const verifies = new Map<string, number>();
-
 async function lancerGodot(ctx: ContexteGodot, args: string[], delaiMs: number) {
   return ctx.lanceur.lancer(ctx.executableGodot, args, { cwd: ctx.racine, delaiMs });
 }
@@ -287,16 +295,10 @@ async function executerOutilTexte(ctx: ContexteGodot, nom: Exclude<NomOutilGodot
       const imp = await importer(ctx.lanceur, ctx.executableGodot, ctx.racine);
       const morceaux: string[] = [];
       if (aDesErreurs(imp.sortie)) morceaux.push(`Import :\n${couper(nettoyerSortie(imp.sortie))}`);
-      // Chaque script modifié depuis la dernière vérification.
-      const scripts = await fichiersDuProjet(ctx.racine, (n) => n.endsWith(".gd"));
-      for (const s of scripts) {
-        if (s.startsWith("navigx/")) continue;
-        const quand = (await stat(path.join(ctx.racine, s))).mtimeMs;
-        if (verifies.get(path.join(ctx.racine, s)) === quand) continue;
-        const r = await lancerGodot(ctx, ["--headless", "--path", ctx.racine, "--check-only", "--script", `res://${s}`], 60_000);
-        if (r.code !== 0 || aDesErreurs(r.sortie)) morceaux.push(`${s} :\n${couper(nettoyerSortie(r.sortie))}`);
-        else verifies.set(path.join(ctx.racine, s), quand);
-      }
+      // Chaque script du jeu est chargé dans le vrai projet (avec les autoloads Navigx) : erreurs de syntaxe et de types.
+      const scripts = (await fichiersDuProjet(ctx.racine, (n) => n.endsWith(".gd"))).filter((s) => !s.startsWith("navigx/"));
+      const charge = await lancerGodot(ctx, ["--headless", "--path", ctx.racine, "--", "--navigx-verifier"], 120_000);
+      if (aDesErreurs(charge.sortie)) morceaux.push(`Scripts :\n${couper(nettoyerSortie(charge.sortie))}`);
       // Le jeu tourne-t-il ? (sans fenêtre, ~2 s)
       const run = await lancerGodot(ctx, ["--headless", "--path", ctx.racine, "--quit-after", "120"], 90_000);
       if (aDesErreurs(run.sortie)) morceaux.push(`En lançant le jeu :\n${couper(nettoyerSortie(run.sortie))}`);

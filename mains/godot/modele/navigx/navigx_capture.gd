@@ -23,6 +23,10 @@ func _ready() -> void:
 		elif a.begins_with("--navigx-touches="):
 			var t = JSON.parse_string(a.substr(17))
 			if typeof(t) == TYPE_ARRAY: _touches = t
+	if "--navigx-verifier" in OS.get_cmdline_user_args():
+		_verifier_scripts.call_deferred()
+		set_process(false)
+		return
 	if _sortie == "":
 		set_process(false)
 		return
@@ -55,11 +59,17 @@ func _jouer_touches(t: float) -> void:
 			continue
 		var debut := float(k.get("t", 0.0))
 		var duree := float(k.get("duree", 0.1))
-		var en_cours: bool = t >= debut and t < debut + duree
-		if en_cours == _appuyees.has(i):
+		# 0 = pas encore, 1 = appuyée, 2 = relâchée. Marche même si une image du jeu dure longtemps.
+		var etat: int = _appuyees.get(i, 0)
+		var en_cours: bool
+		if etat == 0 and t >= debut:
+			en_cours = true
+			_appuyees[i] = 1
+		elif etat == 1 and t >= debut + duree:
+			en_cours = false
+			_appuyees[i] = 2
+		else:
 			continue
-		if en_cours: _appuyees[i] = true
-		else: _appuyees.erase(i)
 		if k.get("clic", false):
 			var c := InputEventMouseButton.new()
 			c.button_index = MOUSE_BUTTON_LEFT
@@ -156,6 +166,31 @@ func _planche_modele() -> void:
 	print("NAVIGX: taille du modèle (m) : largeur X %.2f, hauteur Y %.2f, profondeur Z %.2f ; centre %s" % [b.size.x, b.size.y, b.size.z, str(centre)])
 	_enregistrer(planche)
 	_quitter()
+
+
+# ---------------------------------------------------------------- Vérifier tous les scripts du jeu
+
+func _verifier_scripts() -> void:
+	var n := 0
+	for p in _scripts("res://"):
+		var s = ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_IGNORE)
+		if s == null or not (s as Script).can_instantiate():
+			printerr("NAVIGX: script en erreur : ", p)
+		n += 1
+	print("NAVIGX: %d script(s) chargé(s)" % n)
+	_quitter()
+
+
+func _scripts(dossier: String) -> PackedStringArray:
+	var r := PackedStringArray()
+	for f in DirAccess.get_files_at(dossier):
+		if f.ends_with(".gd"):
+			r.append(dossier.path_join(f))
+	for d in DirAccess.get_directories_at(dossier):
+		if d.begins_with(".") or d == "navigx" or d == "web":
+			continue
+		r.append_array(_scripts(dossier.path_join(d)))
+	return r
 
 
 func _enregistrer(img: Image) -> void:
