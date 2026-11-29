@@ -1,0 +1,61 @@
+// Ajouté par Navigx : peint tous les modèles du jeu dans le même style. Ne pas modifier.
+shader_type spatial;
+render_mode specular_disabled;
+
+uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec4 albedo : source_color = vec4(1.0);
+uniform bool a_texture = false;
+uniform vec2 uv_echelle = vec2(1.0);
+uniform vec2 uv_decalage = vec2(0.0);
+uniform float paliers = 0.0;        // 0 = ombres douces ; 1, 2, 3 = ombres en aplats
+uniform float douceur = 0.05;       // largeur du bord des ombres en aplats
+uniform float unifier = 0.0;        // 0 à 1 : ramène les couleurs vers la palette
+uniform float niveaux = 0.0;        // 0 = toutes les couleurs ; 4 à 8 = rétro
+uniform float bord = 0.15;          // lumière de bord
+uniform vec4 ombre : source_color = vec4(0.5, 0.52, 0.62, 1.0);
+uniform vec3 palette[8];
+uniform int palette_n = 0;
+
+vec3 vers_palette(vec3 c) {
+	if (palette_n < 1 || unifier <= 0.0) return c;
+	float meilleur = 100000.0;
+	vec3 choix = c;
+	for (int i = 0; i < 8; i++) {
+		if (i < palette_n) {
+			vec3 p = palette[i];
+			float d = dot(c - p, c - p);
+			if (d < meilleur) { meilleur = d; choix = p; }
+		}
+	}
+	float l0 = dot(c, vec3(0.299, 0.587, 0.114));
+	float l1 = max(dot(choix, vec3(0.299, 0.587, 0.114)), 0.001);
+	// Seules les couleurs déjà proches de la palette s'en rapprochent.
+	return mix(c, clamp(choix * (l0 / l1), 0.0, 1.0), unifier * exp(-meilleur * 6.0));
+}
+
+void fragment() {
+	vec4 t = a_texture ? texture(texture_albedo, UV * uv_echelle + uv_decalage) : vec4(1.0);
+	vec3 c = vers_palette(t.rgb * albedo.rgb);
+	if (niveaux >= 2.0) c = floor(c * niveaux + 0.5) / niveaux;
+	ALBEDO = c;
+	ROUGHNESS = 1.0;
+}
+
+void light() {
+	// Paliers calculés sur la forme seulement ; les ombres portées sont adoucies à part (sinon : du grain).
+	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float l = ndl;
+	if (paliers >= 1.0) {
+		float x = ndl * paliers;
+		l = (floor(x) + smoothstep(0.5 - douceur, 0.5 + douceur, fract(x))) / paliers;
+	}
+	float portee = smoothstep(0.15, 0.85, ATTENUATION);
+	l *= portee;
+	ndl *= portee;
+	vec3 teinte = mix(ombre.rgb * 0.45, vec3(1.0), l);
+	// La couleur du soleil teinte moins fort les objets (sinon les bruns virent au rouge au coucher de soleil).
+	vec3 soleil = mix(vec3(dot(LIGHT_COLOR, vec3(0.299, 0.587, 0.114))), LIGHT_COLOR, 0.6);
+	DIFFUSE_LIGHT += teinte * soleil / PI;
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0) * bord * ndl;
+	DIFFUSE_LIGHT += rim * LIGHT_COLOR / PI;
+}
