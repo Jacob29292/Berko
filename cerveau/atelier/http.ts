@@ -12,8 +12,8 @@ export async function json(f: Fetch, url: string, init: RequestInit, service: st
   const texte = await rep.text();
   if (!rep.ok) {
     const court = masquer(texte).slice(0, 300);
-    if (rep.status === 401 || rep.status === 403) throw new ErreurAtelier(`${service} refuse la clé (${rep.status}). Vérifie la clé dans .env.`);
-    if (rep.status === 402) throw new ErreurAtelier(`${service} : plus de crédits sur le compte de Navigx (402).`);
+    if (rep.status === 401 || rep.status === 403) throw new ErreurAtelier(`${service} refuse la clé (${rep.status}). Vérifie la clé dans .env.`, true);
+    if (rep.status === 402) throw new ErreurAtelier(`${service} : plus de crédits sur le compte de Navigx (402).`, true);
     if (rep.status === 429) throw new ErreurAtelier(`${service} : trop de demandes ou limite atteinte (429). Réessaie dans un moment.`);
     throw new ErreurAtelier(`${service} a répondu ${rep.status} : ${court}`);
   }

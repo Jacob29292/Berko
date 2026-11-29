@@ -6,6 +6,7 @@ import path from "node:path";
 import {
   cle,
   declarationSteam,
+  ErreurAtelier,
   demandeImage,
   fabriquerPersonnage,
   ligneIA,
@@ -199,6 +200,34 @@ test("sans service 3D, on s'arrête proprement après l'image", async () => {
     assert.equal(rapport.termine, true);
     assert.deepEqual(rapport.fichiers, ["livreur/concept.png"]);
     assert.match(resume(rapport), /Image seulement/);
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
+
+test("clé refusée : on n'insiste pas avec le même service, mais on passe au secours", async () => {
+  const dossier = await mkdtemp(path.join(tmpdir(), "atelier-"));
+  try {
+    let appelsMeshy = 0;
+    const refuse = (nom: string) => ({
+      nom,
+      modele3d: async (): Promise<Resultat> => {
+        if (nom === "meshy") appelsMeshy++;
+        throw new ErreurAtelier(`${nom} refuse la clé (401).`, true);
+      },
+    });
+    const rapport = await fabriquerPersonnage({
+      demande: { nom: "Livreur", description: "Un livreur.", categorie: "personnage" },
+      style,
+      dossier,
+      image: { nom: "openai", image: async () => ({ url: "data:image/png;base64,aGVsbG8=", service: "openai", modele: "g", cout_usd: 0.05, cout_estime: true }) },
+      modeles3d: [refuse("trellis"), refuse("meshy")],
+      valider: async () => ({ aime: true }),
+    });
+    assert.equal(rapport.termine, false);
+    assert.match(rapport.arret!, /meshy refuse la clé/);
+    assert.equal(appelsMeshy, 1);
+    assert.equal(rapport.essais.filter((e) => e.etape === "modele3d").length, 2);
   } finally {
     await rm(dossier, { recursive: true, force: true });
   }

@@ -105,7 +105,13 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
   };
 
   /** Fait une étape jusqu'à ce que le client aime, ou jusqu'au maximum d'essais. */
-  async function etape(nom: Etape, fichierBase: string, faire: (essai: number, corrections: string[]) => Promise<Resultat>, detail?: string) {
+  async function etape(
+    nom: Etape,
+    fichierBase: string,
+    faire: (essai: number, corrections: string[]) => Promise<Resultat>,
+    detail?: string,
+    serviceDe?: (essai: number) => string,
+  ) {
     const corrections: string[] = [];
     for (let n = 1; n <= max; n++) {
       const debut = horloge();
@@ -118,6 +124,8 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
         essai.erreur = masquer(String((e as Error).message ?? e));
         essai.secondes = (horloge() - debut) / 1000;
         if (n === max) throw e;
+        // Clé refusée ou plus de crédits : on réessaie seulement si l'essai suivant change de service.
+        if (e instanceof ErreurAtelier && e.fatale && (!serviceDe || serviceDe(n + 1) === serviceDe(n))) throw e;
         continue;
       }
       Object.assign(essai, { service: r.service, modele: r.modele, cout_usd: r.cout_usd, cout_estime: r.cout_estime });
@@ -153,7 +161,8 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
       throw null;
     }
     // Essai 1 : le service par défaut (le moins cher). Ensuite : le secours.
-    const modele = await etape("modele3d", "modele", (n) => o.modeles3d[Math.min(n - 1, o.modeles3d.length - 1)].modele3d(image.url));
+    const service3d = (n: number) => o.modeles3d[Math.min(n - 1, o.modeles3d.length - 1)];
+    const modele = await etape("modele3d", "modele", (n) => service3d(n).modele3d(image.url), undefined, (n) => service3d(n).nom);
     if (o.demande.categorie === "personnage" && o.rig) {
       const rig = await etape("rig", "rig", () => o.rig!.rig(modele, o.hauteur_m ?? 1.7));
       for (const a of o.animations ?? []) {

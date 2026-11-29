@@ -44,7 +44,12 @@ export interface ServiceAnimation {
   animer(rig: Resultat, action: string): Promise<Resultat>;
 }
 
-export class ErreurAtelier extends Error {}
+export class ErreurAtelier extends Error {
+  /** true quand réessayer avec le même service ne sert à rien (clé refusée, plus de crédits). */
+  constructor(message: string, public readonly fatale = false) {
+    super(message);
+  }
+}
 
 /** Attend sans bloquer (remplaçable dans les tests). */
 export const attendre = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
