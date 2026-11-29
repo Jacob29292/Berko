@@ -515,7 +515,12 @@ namespace Navigx
             m.SetUVs(3, resultat);
         }
 
-        static readonly Dictionary<string, Material> variantes = new Dictionary<string, Material>();
+        // Une liste de variantes par combinaison : [sans contour] + [couleurs des sommets].
+        static readonly Dictionary<Material, Material>[] variantes =
+        {
+            new Dictionary<Material, Material>(), new Dictionary<Material, Material>(),
+            new Dictionary<Material, Material>(), new Dictionary<Material, Material>(),
+        };
 
         Material Convertir(Material m, bool petit, bool sommets)
         {
@@ -523,13 +528,13 @@ namespace Navigx
             if (base_ == m) return m;
             var sansContour = petit || base_.GetFloat("_Cutoff") > 0f || base_.GetFloat("_Cull") < 0.5f;
             if (!sansContour && !sommets) return base_;
-            var cle = base_.GetInstanceID() + (sansContour ? "-s" : "") + (sommets ? "-c" : "");
+            var liste = variantes[(sansContour ? 1 : 0) + (sommets ? 2 : 0)];
             Material v;
-            if (variantes.TryGetValue(cle, out v) && v != null) return v;
+            if (liste.TryGetValue(base_, out v) && v != null) return v;
             v = new Material(base_);
             if (sansContour) v.SetFloat("_Contour", 0f);
             if (sommets) v.SetFloat("_Sommets", 1f);
-            variantes[cle] = v;
+            liste[base_] = v;
             return v;
         }
 
