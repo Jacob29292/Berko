@@ -1,11 +1,12 @@
 // Les « mains » Unity : les outils que Claude peut utiliser pour construire le jeu.
 // Tout se passe dans le dossier du projet Unity ; rien ne peut en sortir.
 import { spawn } from "node:child_process";
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { chercherModeles, importerModele } from "./bibliotheque.js";
+import { deposerScriptCarte, ecrireCarte } from "./carte.js";
 
 /** Lance un programme. Séparé pour pouvoir le remplacer dans les tests. */
 export interface Lanceur {
@@ -64,6 +65,9 @@ export const Entrees = {
   chercher_commandes: z.object({ mot: z.string() }),
   chercher_modeles: z.object({ mot: z.string() }),
   importer_modele: z.object({ source: z.string(), destination: z.string() }),
+  ecrire_carte: z.object({ nom: z.string(), carte_json: z.string() }),
+  voir_modele: z.object({ ressource: z.string() }),
+  vue_de_haut: z.object({}),
   voir_le_jeu: z.object({}),
   attendre: z.object({ secondes: z.number() }),
   etape_terminee: z.object({ resume: z.string(), a_tester: z.string() }),
@@ -143,6 +147,40 @@ export const OUTILS: BetaToolUnion[] = [
     strict: true,
   },
   {
+    name: "ecrire_carte",
+    description:
+      "Écrit la carte d'un niveau en grille (JSON). Navigx la vérifie (chevauchements, rues libres, portes vers la rue) et te renvoie un aperçu en texte ou la liste des erreurs. " +
+      "Le code fixe Navigx.NavigxCarte la pose ensuite dans Unity : aligné, tourné, à la bonne taille, posé sur le sol, avec des collisions simples. " +
+      "Format : {\"case_m\": 4, \"largeur\": 12, \"hauteur\": 10, \"sol\": [\"............\", …] (une chaîne par rangée, du Nord au Sud), " +
+      "\"types_sol\": [{\"symbole\": \".\", \"nom\": \"herbe\", \"couleur\": \"#5DA34A\"}, {\"symbole\": \"R\", \"nom\": \"rue\", \"couleur\": \"#B9A27A\"}, {\"symbole\": \"~\", \"nom\": \"eau\", \"couleur\": \"#3A7BD5\", \"bloque\": true}], " +
+      "\"modeles\": [{\"id\": \"maison1\", \"ressource\": \"Modeles/House_1\", \"devant\": \"+Z\"}] (ressource = chemin dans un dossier Resources, sans extension ; devant = côté du modèle où est sa face avant, trouvé avec voir_modele ; options : collider, hauteur_m), " +
+      "\"objets\": [{\"modele\": \"maison1\", \"x\": 2, \"y\": 3, \"l\": 2, \"h\": 2, \"face\": \"rue\"}] (x, y = case du coin Nord-Ouest ; l × h = cases occupées ; face = N, E, S, O ou rue), " +
+      "\"lignes\": [{\"modele\": \"cloture\", \"x1\": 0, \"y1\": 0, \"x2\": 11, \"y2\": 0}] (clôtures et murs droits, posés bout à bout)}. x va vers l'Est, y vers le Sud.",
+    input_schema: {
+      type: "object",
+      properties: {
+        nom: { type: "string", description: "Nom de la carte, ex. « village »" },
+        carte_json: { type: "string", description: "La carte complète en JSON" },
+      },
+      required: ["nom", "carte_json"],
+      additionalProperties: false,
+    },
+    strict: true,
+  },
+  {
+    name: "voir_modele",
+    description:
+      "Montre un modèle de tous les côtés (4 vues : depuis +Z, +X, -Z, -X, de gauche à droite) et donne sa vraie taille, pour savoir où est son devant (porte, visage) avant de le mettre dans une carte. Marche en mode jeu ou non.",
+    input_schema: { type: "object", properties: { ressource: { type: "string", description: "Chemin dans un dossier Resources, sans extension, ex. « Modeles/House_1 »" } }, required: ["ressource"], additionalProperties: false },
+    strict: true,
+  },
+  {
+    name: "vue_de_haut",
+    description: "Photo de toute la carte vue du ciel, le Nord en haut (en mode jeu, après NavigxCarte.Construire). Compare-la avec l'aperçu de ecrire_carte : alignement, directions, rien qui dépasse.",
+    input_schema: { type: "object", properties: {}, additionalProperties: false },
+    strict: true,
+  },
+  {
     name: "voir_le_jeu",
     description:
       "Prend une capture de la vue du jeu (Game view) et te la montre. Marche en mode jeu et hors mode jeu. L'ado voit aussi la capture. Utilise-la pour vérifier ce que le joueur voit vraiment.",
@@ -203,6 +241,19 @@ export interface ResultatOutil {
 }
 
 let catalogue: { racine: string; outils: { name: string; description?: string; group?: string; parameters?: unknown[] }[] } | null = null;
+
+/** Lance du code C# dans l'éditeur qui écrit une image, puis la renvoie. */
+async function imageParEval(ctx: Contexte, code: string, fichier: string, legende: string): Promise<ResultatOutil> {
+  await rm(fichier, { force: true });
+  const { code: sortieCode, sortie } = await ctx.lanceur.lancer(
+    ctx.executableUnity,
+    ["command", "--project-path", ctx.racine, "--result-only", "eval", code],
+    { cwd: ctx.racine, delaiMs: 60_000 },
+  );
+  const image = await readFile(fichier).catch(() => null);
+  if (sortieCode !== 0 || !image) throw new ErreurOutil(`Pas d'image :\n${couper(sortie)}`);
+  return { texte: `${legende}\n${couper(sortie.trim())}`, imagePng: image };
+}
 
 /** Exécute un outil et renvoie le texte à donner à Claude. */
 export async function executerOutil(ctx: Contexte, nom: Exclude<NomOutil, "etape_terminee">, entree: unknown): Promise<ResultatOutil> {
@@ -293,6 +344,26 @@ async function executerOutilTexte(ctx: Contexte, nom: Exclude<NomOutil, "etape_t
       const { source, destination } = Entrees.importer_modele.parse(entree);
       if (!ctx.bibliotheque) throw new ErreurOutil("Pas de bibliothèque Navigx sur cet ordinateur.");
       return importerModele(ctx.racine, ctx.bibliotheque, source, destination);
+    }
+    case "ecrire_carte": {
+      const { nom, carte_json } = Entrees.ecrire_carte.parse(entree);
+      return ecrireCarte(ctx.racine, nom, carte_json);
+    }
+    case "voir_modele": {
+      const { ressource } = Entrees.voir_modele.parse(entree);
+      if (!/^[A-Za-z0-9_\-/ .]+$/.test(ressource)) throw new ErreurOutil("Chemin de ressource invalide.");
+      if (await deposerScriptCarte(ctx.racine)) {
+        throw new ErreurOutil("Le code Navigx des cartes vient d'être ajouté au projet : lance [\"recompile\"], puis réessaie.");
+      }
+      const fichier = path.join(ctx.racine, "Temp", "navigx-planche.png");
+      return imageParEval(ctx, `return Navigx.NavigxCarte.PlancheModele("${ressource}", @"${fichier.replace(/\\/g, "/")}");`, fichier,
+        "Vues de gauche à droite : depuis +Z, depuis +X, depuis -Z, depuis -X. La vue où tu vois la face avant (porte, visage) donne le « devant ».");
+    }
+    case "vue_de_haut": {
+      Entrees.vue_de_haut.parse(entree);
+      const fichier = path.join(ctx.racine, "Temp", "navigx-vue-haut.png");
+      return imageParEval(ctx, `return Navigx.NavigxCarte.CaptureVueDeHaut(@"${fichier.replace(/\\/g, "/")}", 1024);`, fichier,
+        "Vue du ciel, Nord en haut, Est à droite.");
     }
     case "voir_le_jeu": {
       const fichier = path.join(ctx.racine, "Temp", "navigx-capture.png");

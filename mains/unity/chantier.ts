@@ -77,6 +77,9 @@ function resumeOutil(nom: string, entree: Record<string, unknown>): string {
     case "chercher_commandes": return `Cherche les commandes Unity « ${String(entree.mot)} »`;
     case "chercher_modeles": return `Cherche dans la bibliothèque « ${String(entree.mot)} »`;
     case "importer_modele": return `Ajoute ${String(entree.source)}`;
+    case "ecrire_carte": return `Dessine la carte « ${String(entree.nom)} »`;
+    case "voir_modele": return `Regarde le modèle ${String(entree.ressource)} de tous les côtés`;
+    case "vue_de_haut": return "Regarde la carte vue du ciel";
     case "voir_le_jeu": return "Regarde le jeu";
     case "attendre": return `Attend ${String(entree.secondes)} s`;
     default: return nom;
