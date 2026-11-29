@@ -236,11 +236,15 @@ static func _hauteur_case(u: float, v: float) -> float:
 	return maxf(0.0, bosse) * libre - eau * 0.18 * case_m
 
 
+static var _teintes := {}
+
 static func _teinte(t: Dictionary) -> Color:
 	var h := str(t.get("couleur", ""))
-	if h.is_valid_html_color():
-		return Color.html(h)
-	return Color(0.42, 0.6, 0.3)
+	if _teintes.has(h):
+		return _teintes[h]
+	var c := Color.html(h) if h.is_valid_html_color() else Color(0.42, 0.6, 0.3)
+	_teintes[h] = c
+	return c
 
 
 static func _construire_terrain(c: Dictionary) -> void:
@@ -256,6 +260,15 @@ static func _construire_terrain(c: Dictionary) -> void:
 	var lt := mini(2048, tw * P)
 	var ht := mini(2048, th * P)
 	var image := Image.create(lt, ht, false, Image.FORMAT_RGB8)
+	# Hauteurs sur une grille grossière (4 par case), puis interpolées : bien plus rapide.
+	var Q := 4
+	var hw := tw * Q + 1
+	var hh := th * Q + 1
+	var hauteurs := PackedFloat32Array()
+	hauteurs.resize(hw * hh)
+	for jj in hh:
+		for ii in hw:
+			hauteurs[jj * hw + ii] = _hauteur_case(float(ii) / Q - B, float(jj) / Q - B)
 	for j in ht:
 		for i in lt:
 			var u := (i + 0.5) / lt * tw - B
@@ -283,7 +296,11 @@ static func _construire_terrain(c: Dictionary) -> void:
 					elif joint < 0.16:
 						nuance *= 0.9
 			col = col * nuance
-			var h := _hauteur_case(u, v)
+			var hu := clampf((u + B) * Q, 0.0, hw - 1.001)
+			var hv := clampf((v + B) * Q, 0.0, hh - 1.001)
+			var hi := int(hu)
+			var hj := int(hv)
+			var h := lerpf(lerpf(hauteurs[hj * hw + hi], hauteurs[hj * hw + hi + 1], hu - hi), lerpf(hauteurs[(hj + 1) * hw + hi], hauteurs[(hj + 1) * hw + hi + 1], hu - hi), hv - hj)
 			if h > 0.5:
 				col = col.lerp(col * 0.82, clampf(h / (6.0 * case_m), 0.0, 1.0))
 			image.set_pixel(i, j, Color(col.r, col.g, col.b))
