@@ -162,7 +162,7 @@ namespace Navigx
             t.fond = Color.Lerp(fonce, Color.black, Lum(fonce) > 0.3f ? 0.65f : 0.3f); t.fond.a = 0.9f;
             t.fondClair = Color.Lerp(t.fond, clair, 0.12f); t.fondClair.a = 0.95f;
             t.texte = Lum(clair) < 0.85f ? Color.Lerp(clair, Color.white, 0.6f) : clair; t.texte.a = 1f;
-            t.texteDoux = Color.Lerp(t.texte, t.fond, 0.25f); t.texteDoux.a = 1f;
+            t.texteDoux = Color.Lerp(t.texte, t.fond, 0.15f); t.texteDoux.a = 1f;
             // Accent : la couleur la plus vive de la palette (ni trop foncée, ni trop pâle).
             var candidats = couleurs.FindAll(c => Lum(c) > 0.22f && Lum(c) < 0.9f);
             if (candidats.Count == 0) candidats = couleurs;
@@ -172,6 +172,7 @@ namespace Navigx
             t.accent2 = candidats.Count > 1 ? candidats[1] : Color.Lerp(t.accent, Color.white, 0.35f);
             t.surAccent = Lum(t.accent) > 0.6f ? Color.Lerp(t.fond, Color.black, 0.4f) : Color.white;
             t.surAccent.a = 1f;
+            if (t.illustre) t.surAccent = t.texte; // texte crème avec contour d'encre : lisible et « jeu »
             t.danger = new Color(0.93f, 0.27f, 0.27f);
             t.ombre = new Color(0f, 0f, 0f, 0.45f);
             t.encre = Color.Lerp(new Color(t.fond.r, t.fond.g, t.fond.b, 1f), Color.black, 0.55f);
@@ -272,9 +273,8 @@ namespace Navigx
                     for (var i = 0; i < px.Length; i++)
                     {
                         var x = i % n; var y = i / n;
-                        // Fibres douces + petits points.
-                        var fibre = Mathf.Sin(x * 0.19f + Mathf.Sin(y * 0.07f) * 3f) * 0.5f + 0.5f;
-                        var v = (float)hasard.NextDouble() * 0.6f + fibre * 0.4f;
+                        // Grain fin et doux (pas de motif visible).
+                        var v = 0.5f + ((float)hasard.NextDouble() - 0.5f) * 0.7f;
                         var b = (byte)(v > 0.5f ? 255 : 0);
                         px[i] = new Color32(b, b, b, (byte)(Mathf.Abs(v - 0.5f) * 2f * 255f));
                     }
@@ -329,6 +329,28 @@ namespace Navigx
             {
                 if (cercle == null) { const int n = 128; cercle = Neuf(n, 0, p => 0.5f - ((p - new Vector2(64, 64)).magnitude - 62f)); }
                 return cercle;
+            }
+        }
+
+        static Sprite reflet;
+        /// Dégradé vertical doux : transparent en bas, opaque en haut (reflet des panneaux).
+        public static Sprite Reflet
+        {
+            get
+            {
+                if (reflet == null)
+                {
+                    var tex = new Texture2D(4, 64, TextureFormat.RGBA32, false);
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    for (var y = 0; y < 64; y++)
+                    {
+                        var t = y / 63f; var a = t * t * (3f - 2f * t);
+                        for (var x = 0; x < 4; x++) tex.SetPixel(x, y, new Color(1, 1, 1, a));
+                    }
+                    tex.Apply(false, true);
+                    reflet = Sprite.Create(tex, new Rect(0, 0, 4, 64), new Vector2(0.5f, 0.5f), 100f);
+                }
+                return reflet;
             }
         }
 
@@ -416,9 +438,12 @@ namespace Navigx
                         Mathf.Min(Segment(p, Vector2.zero, new Vector2(0f, 0.45f), 0.09f), Segment(p, Vector2.zero, new Vector2(0.33f, -0.12f), 0.09f)));
                 case "colis":
                 {
-                    var boite = RoundBox(p, new Vector2(0.82f, 0.72f), 0.12f);
-                    var ruban = Mathf.Max(Mathf.Abs(p.x) - 0.1f, -(p.y - 0.15f));
-                    return Mathf.Max(boite, -ruban);
+                    // Un carton : contour épais, rabat du couvercle et ruban adhésif.
+                    var boite = RoundBox(p - new Vector2(0f, -0.06f), new Vector2(0.8f, 0.68f), 0.1f);
+                    var cadre = Mathf.Abs(boite + 0.08f) - 0.08f;
+                    var rabat = Segment(p, new Vector2(-0.72f, 0.28f), new Vector2(0.72f, 0.28f), 0.07f);
+                    var ruban = Mathf.Max(Mathf.Abs(p.x) - 0.13f, Mathf.Max(p.y - 0.62f, -(p.y - 0.28f)));
+                    return Mathf.Min(cadre, Mathf.Min(rabat, ruban));
                 }
                 case "eclair":
                     return Polygone(p, new[] { new Vector2(0.18f, 0.98f), new Vector2(-0.62f, -0.1f), new Vector2(-0.05f, -0.1f), new Vector2(-0.22f, -0.98f), new Vector2(0.62f, 0.15f), new Vector2(0.05f, 0.15f) });
@@ -609,13 +634,14 @@ namespace Navigx
             var masque = f.gameObject.AddComponent<Mask>();
             masque.showMaskGraphic = true;
             var reflet = Noeud("Reflet", f);
-            reflet.anchorMin = new Vector2(0f, 0.55f); reflet.anchorMax = Vector2.one; reflet.offsetMin = reflet.offsetMax = Vector2.zero;
-            Img(reflet, null, new Color(1, 1, 1, T.illustre ? 0.09f : 0.05f), false);
+            reflet.anchorMin = new Vector2(0f, 0.25f); reflet.anchorMax = Vector2.one; reflet.offsetMin = reflet.offsetMax = Vector2.zero;
+            Img(reflet, FormesUI.Reflet, new Color(1, 1, 1, T.illustre ? 0.12f : 0.07f), false);
             if (T.illustre)
             {
                 var g = Noeud("Grain", f);
                 g.anchorMin = Vector2.zero; g.anchorMax = Vector2.one; g.offsetMin = g.offsetMax = Vector2.zero;
-                var ig = Img(g, FormesUI.Grain, new Color(1, 1, 1, 0.13f), false);
+                var ig = Img(g, FormesUI.Grain, new Color(1, 1, 1, 0.05f), false);
+                ig.pixelsPerUnitMultiplier = 2f;
                 ig.type = Image.Type.Tiled;
             }
             else if (liseré)
@@ -780,7 +806,7 @@ namespace Navigx
                 var col = Noeud("Colonne", c.rt);
                 var v = col.gameObject.AddComponent<VerticalLayoutGroup>();
                 v.spacing = 2; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = v.childForceExpandHeight = false;
-                Texte(col, (libelle ?? "").ToUpperInvariant(), false, 23, T.texteDoux);
+                Texte(col, (libelle ?? "").ToUpperInvariant(), false, 25, T.texteDoux);
                 c.valeur = Texte(col, valeur.ToString(), true, 44, T.texte);
                 c.valeur.supportRichText = true;
                 c.affiche = valeur - 0.5f; c.cible = valeur; c.max = max;
