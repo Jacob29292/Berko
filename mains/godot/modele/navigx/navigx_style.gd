@@ -142,7 +142,7 @@ func _convertir_base(m: Material) -> Material:
 	var decoupe := b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
 	if (b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and not decoupe) or b.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED \
 			or b.billboard_mode != BaseMaterial3D.BILLBOARD_DISABLED or b.metallic_specular > 0.7 \
-			or b.cull_mode == BaseMaterial3D.CULL_FRONT or b.emission_enabled:
+			or b.cull_mode == BaseMaterial3D.CULL_FRONT or _brille(b):
 		_convertis[m] = m
 		return m
 	var deux_faces := b.cull_mode == BaseMaterial3D.CULL_DISABLED
@@ -165,6 +165,13 @@ func _convertir_base(m: Material) -> Material:
 		n.next_pass = c
 	_convertis[m] = n
 	return n
+
+
+## Vraie lumière émise ? (L'import FBX allume souvent une émission noire : ça ne compte pas.)
+func _brille(b: BaseMaterial3D) -> bool:
+	if not b.emission_enabled:
+		return false
+	return b.emission_texture != null or b.emission.get_luminance() * b.emission_energy_multiplier > 0.02
 
 
 ## Le shader du style, en version feuillage découpé et/ou deux faces au besoin.

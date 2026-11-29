@@ -590,7 +590,7 @@ func ecran_titre(titre: String, sous_titre: String, jouer: Callable) -> void:
 	_ouvrir_menu()
 	_titre = true
 	_hud.modulate.a = 0.0
-	var e := _ecran(0.7)
+	var e := _ecran(0.85)
 	var pile := _pile(e)
 	# Le titre rapetisse s'il est long, pour toujours tenir dans l'écran.
 	var largeur := get_viewport().get_visible_rect().size.x
@@ -603,7 +603,7 @@ func ecran_titre(titre: String, sous_titre: String, jouer: Callable) -> void:
 	t.resized.connect(func(): t.pivot_offset = t.size / 2.0)
 	t.scale = Vector2.ONE * 0.5
 	create_tween().tween_property(t, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	var flotte := create_tween().set_loops()
+	var flotte := create_tween().bind_node(t).set_loops()
 	flotte.tween_property(t, "rotation", deg_to_rad(1.2), 1.2).set_trans(Tween.TRANS_SINE)
 	flotte.tween_property(t, "rotation", deg_to_rad(-1.2), 1.2).set_trans(Tween.TRANS_SINE)
 	if sous_titre != "":

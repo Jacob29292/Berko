@@ -793,15 +793,15 @@ static func _animer(c: Dictionary) -> void:
 		var luc: bool = v.get("lucioles", false)
 		var ps := _particules("Lucioles" if luc else "Papillons", parent, Vector3(0, 1.2, 0))
 		# Peu nombreux (environ 1 pour 10 cases), petits : un détail de vie, pas un écran de neige.
-		ps.amount = clampi(largeur * hauteur / 10, 8, 30) if not luc else clampi(largeur * hauteur / 4, 20, 60)
+		ps.amount = clampi(largeur * hauteur / 20, 6, 16) if not luc else clampi(largeur * hauteur / 4, 20, 60)
 		ps.lifetime = 6.0
 		ps.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 		ps.emission_box_extents = Vector3(etendue.x / 2.0, 0.8, etendue.z / 2.0)
 		ps.gravity = Vector3.ZERO
 		ps.initial_velocity_min = 0.1
 		ps.initial_velocity_max = 0.3
-		ps.scale_amount_min = 0.12 if luc else 0.12
-		ps.scale_amount_max = 0.22 if luc else 0.18
+		ps.scale_amount_min = 0.12 if luc else 0.08
+		ps.scale_amount_max = 0.22 if luc else 0.12
 		ps.direction = Vector3(0, 0.2, 0)
 		ps.spread = 180.0
 		ps.tangential_accel_min = -1.0
