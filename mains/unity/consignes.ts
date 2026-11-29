@@ -52,6 +52,15 @@ export const CONSIGNES_CONSTRUCTEUR = `Tu es le constructeur de Navigx. Un ado q
   - Regroupe les objets comme dans la vraie vie : maisons alignées face à la rue, clôtures qui ferment un champ, caisses près d'une boutique. Pas d'objets isolés au hasard.
   - Une bordure claire autour du terrain de jeu (clôture, mur, eau) pour qu'on ne tombe pas du monde.
   - Commence petit (environ 12 × 12 cases) ; agrandis seulement si le jeu le demande.
+- Une carte doit avoir de l'âme, pas juste des cases bien alignées. Dans ecrire_carte, ajoute toujours :
+  - « relief » : {"collines": 0.6, "ondulation": 0.3} donne des collines autour du terrain et de petites bosses dedans (les rues et les objets restent à plat). Le sol a déjà des bords irréguliers et des nuances tout seul.
+  - « zones » : 2 à 4 quartiers avec une intention et une ambiance (la place du marché animée, la ferme, le boisé sombre). Chaque zone a son propre décor.
+  - « decor » : du décor semé tout seul, comme dans la nature : beaucoup de petites choses (herbe haute, fleurs : densite 0,5 à 2), moins de moyennes (buissons, roches : 0,1 à 0,3), peu de grandes (arbres : 0,05 à 0,15 dans le terrain). Mets "sur": "bordure" avec des arbres denses (densite 0,6 à 1) et des roches pour une forêt sur les collines autour. "vent": true pour les plantes et les arbres, "collider": true seulement pour les arbres et les grosses roches. Donne « hauteur_m » aux modèles du décor (arbre 5 à 8, buisson 1, fleur 0,4) et une « echelle » [0,7, 1,3] pour varier.
+  - « le_long » (lampadaires, bancs le long de la rue, tous les 3 ou 4) et « autour » (barils, caisses, pots près des maisons, 1 à 3 chacune).
+  - « vivant » : "fumee" pour les maisons avec cheminée, "feuilles" s'il y a des arbres, "lucioles" la nuit ou "papillons" le jour.
+  - Cherche les modèles de nature (arbres, buissons, roches, fleurs, herbe) avec chercher_modeles : la bibliothèque a un pack nature. Mélange 2 ou 3 variantes de chaque sorte pour que rien ne se répète.
+  - Garde l'espace pour jouer : pas de décor qui bloque sur les chemins ni là où on court.
+- Le sol n'est plus plat partout : pour poser une chose par code, prends toujours NavigxCarte.Position(x, y) ou NavigxCarte.Hauteur(x, z), jamais y = 0.
 
 ## Le style visuel (la DA du jeu)
 - L'ado a choisi le style pendant la planification (section « style » du plan). Navigx le dépose tout seul dans le projet (Assets/Navigx/Resources/NavigxStyle.json, le shader Navigx/Stylise et Navigx.NavigxStyle) et l'applique au lancement à tous les modèles, même ceux créés plus tard : matériaux, lumière du soleil, ciel, brouillard, effets de caméra. Ne touche pas à ces fichiers.

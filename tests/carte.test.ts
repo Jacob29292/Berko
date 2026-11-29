@@ -105,3 +105,32 @@ test("deux clôtures peuvent se toucher dans un coin", () => {
   ]), existe);
   assert.match(croise.erreurs.join("\n"), /déjà prise/);
 });
+
+test("l'âme de la carte : décor, zones, accessoires et vivant sont vérifiés et résumés", () => {
+  const bonne = {
+    ...carte([{ modele: "maison", x: 1, y: 0, l: 2, h: 2, face: "rue" }]),
+    relief: { collines: 0.7, ondulation: 0.3 },
+    zones: [{ nom: "Le jardin", x: 0, y: 3, l: 6, h: 2, ambiance: "fleuri" }],
+    decor: [{ modele: "maison", sur: ".", zone: "Le jardin", densite: 0.4, echelle: [0.8, 1.2] }, { modele: "cloture", sur: "bordure", densite: 1 }],
+    le_long: [{ modele: "cloture", sol: "R", tous_les: 3 }],
+    autour: [{ modele: "cloture", pres_de: "maison", nombre: 2 }],
+    vivant: { fumee: ["maison"], feuilles: true },
+  };
+  const r = verifierCarte(bonne, existe);
+  assert.deepEqual(r.erreurs, []);
+  assert.match(r.apercu, /Zones : Le jardin/);
+  assert.match(r.apercu, /Vivant : fumee, feuilles/);
+
+  const mauvaise = { ...bonne, decor: [{ modele: "arbre", sur: "X", zone: "Nulle part", densite: 1 }], vivant: { fumee: ["usine"] } };
+  const e = verifierCarte(mauvaise, existe).erreurs.join("\n");
+  assert.match(e, /decor 1 \(arbre\) : modèle inconnu/);
+  assert.match(e, /« sur » doit être/);
+  assert.match(e, /zone « Nulle part » inconnue/);
+  assert.match(e, /vivant.fumee : modèle « usine » inconnu/);
+});
+
+test("une carte sans âme passe quand même, avec un conseil", () => {
+  const r = verifierCarte(carte(), existe);
+  assert.deepEqual(r.erreurs, []);
+  assert.match(r.apercu, /Conseil : ajoute relief, decor et vivant/);
+});
