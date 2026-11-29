@@ -187,6 +187,7 @@ func _texte(parent: Node, t: String, titre: bool, taille: int, couleur: Color, a
 func _pastille(parent: Node, icone: String, taille: float, couleur: Color) -> TextureRect:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(taille, taille)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER # reste rond même à côté d'un texte sur plusieurs lignes
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(c)
 	var disque := Panel.new()
@@ -303,11 +304,28 @@ func objectif(t: String) -> void:
 		var r := _rangee(_objectif)
 		_pastille(r, "drapeau", 50, accent2)
 		_objectif_texte = _texte(r, t, false, 30, texte)
+		_limiter_objectif()
 		_apparaitre(_objectif, 0.0)
 		return
 	if _objectif_texte.text != t:
 		_objectif_texte.text = t
+		_limiter_objectif()
 		_secousse(_objectif, 0.1)
+
+
+# L'objectif reste au milieu, assez étroit pour ne jamais cacher les compteurs ni le chrono : il passe à la ligne.
+func _limiter_objectif() -> void:
+	var largeur := get_viewport().get_visible_rect().size.x
+	var police := _objectif_texte.label_settings.font if _objectif_texte.label_settings != null else null
+	var taille := _objectif_texte.label_settings.font_size if _objectif_texte.label_settings != null else 30
+	var voulue := police.get_string_size(_objectif_texte.text, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x if police != null else _objectif_texte.text.length() * taille * 0.55
+	var maxi := largeur * 0.3
+	if voulue > maxi:
+		_objectif_texte.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_objectif_texte.custom_minimum_size.x = maxi
+	else:
+		_objectif_texte.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_objectif_texte.custom_minimum_size.x = 0
 
 
 func barre(id: String, libelle: String, fraction: float) -> void:

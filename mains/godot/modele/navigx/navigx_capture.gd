@@ -87,7 +87,14 @@ func _jouer_touches(t: float) -> void:
 
 # ---------------------------------------------------------------- Vue du ciel
 
+func _cacher_interface() -> void:
+	var ui := get_node_or_null("/root/NavigxUI")
+	if ui is CanvasLayer:
+		(ui as CanvasLayer).visible = false
+
+
 func _vue_du_ciel() -> void:
+	_cacher_interface()
 	var racine := NavigxCarte.racine if NavigxCarte.racine != null and is_instance_valid(NavigxCarte.racine) else null
 	var cam := Camera3D.new()
 	get_tree().root.add_child(cam)
@@ -115,6 +122,7 @@ func _vue_du_ciel() -> void:
 # ---------------------------------------------------------------- Planche d'un modèle (4 côtés)
 
 func _planche_modele() -> void:
+	_cacher_interface()
 	var scene := load(_modele)
 	if scene == null:
 		printerr("NAVIGX: modèle introuvable : ", _modele)
