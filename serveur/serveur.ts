@@ -201,7 +201,7 @@ export function creerServeur(options: Options): Server {
 
     if (morceaux[2] === "images-cibles" && morceaux.length === 3 && methode === "POST") {
       if (!images) throw new ErreurNavigx("Il manque la clé OpenAI (OPENAI_API_KEY) dans le fichier .env pour dessiner les images.");
-      if (!p.fiche.style) throw new ErreurNavigx("Choisis d'abord le style de ton jeu avec Navigx.");
+      if (!p.fiche.concept) throw new ErreurNavigx("Raconte d'abord ton idée de jeu à Navigx.");
       if (occupees.has(p.id)) throw new ErreurNavigx("Navigx est déjà en train de travailler sur ce jeu. Attends un peu.");
       const deja = p.images_cibles ?? [];
       const serie = Math.floor(deja.length / IMAGES_PAR_SERIE);

@@ -313,6 +313,9 @@ function dessinerFiche() {
       `<div class="palette">${couleurs.map((c) => `<span style="background:${c}" title="${c}"></span>`).join("")}</div>` +
       champs([[x.rendu, x.rendus[s.rendu] ?? s.rendu], [x.eclairage, x.eclairages[s.eclairage] ?? s.eclairage]]) +
       blocImagesCibles(x);
+  } else if (f.concept) {
+    // Pas encore de style dans la fiche (vieux jeux) : on peut quand même dessiner à partir de l'ambiance.
+    style = blocImagesCibles(x);
   }
   html += section(x.s_style, style);
 

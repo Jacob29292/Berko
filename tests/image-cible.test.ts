@@ -52,7 +52,7 @@ test("le serveur dessine 3 images, les sert, et garde le choix", async () => {
   const base = `http://127.0.0.1:${(serveur.address() as AddressInfo).port}/api/parties/${p.id}`;
   try {
     const sansStyle = await fetch(`${base}/images-cibles`, { method: "POST" });
-    assert.equal(sansStyle.status, 400, "il faut un style avant de dessiner");
+    assert.equal(sansStyle.status, 400, "il faut au moins un concept avant de dessiner");
 
     await writeFile(path.join(dossier, `${p.id}.json`), JSON.stringify({ ...p, fiche: ficheAvecStyle() }));
     const vue = await (await fetch(`${base}/images-cibles`, { method: "POST" })).json();
