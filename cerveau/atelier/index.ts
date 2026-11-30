@@ -5,6 +5,7 @@ export * from "./prix.js";
 export * from "./demande.js";
 export * from "./registre.js";
 export * from "./chaine.js";
+export * from "./verif3d.js";
 export { openaiImage } from "./openai.js";
 export { meshy, ANIMATIONS_DE_BASE } from "./meshy.js";
 export { trellis } from "./trellis.js";

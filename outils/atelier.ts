@@ -8,7 +8,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline/promises";
-import { fabriquerPersonnage, resume, servicesReels } from "../cerveau/atelier/index.js";
+import { fabriquerPersonnage, resume, resumeVerif, servicesReels } from "../cerveau/atelier/index.js";
 import type { Style } from "../cerveau/index.js";
 
 const RACINE = path.resolve(import.meta.dirname, "..");
@@ -60,9 +60,10 @@ const rapport = await fabriquerPersonnage({
   animations: (option("animations") ?? "marcher,courir").split(",").map((s) => s.trim()).filter(Boolean),
   hauteur_m: Number(option("hauteur") ?? 1.7),
   image_existante: imageExistante,
-  valider: async (etape, r, fichier, essai) => {
+  valider: async (etape, r, fichier, essai, verif) => {
     console.log(`\n[${etape}, essai ${essai}] ${r.service} (${r.modele}), ${r.cout_usd.toFixed(2)} $${r.cout_estime ? " (estimé)" : ""}`);
     console.log(`Ouvre ce fichier pour le regarder : ${fichier}`);
+    if (verif) console.log(`Vérifications automatiques : ${resumeVerif(verif)}`);
     if (toutGarder) return { aime: true };
     const rep = (await rl.question("Tu l'aimes ? (o = J'aime / n = J'aime pas) ")).trim().toLowerCase();
     if (rep.startsWith("o") || rep.startsWith("y")) return { aime: true };

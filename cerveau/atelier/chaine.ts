@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Style } from "../fiche.js";
 import { masquer } from "./cles.js";
 import { demandeImage, type DemandeAsset } from "./demande.js";
+import { verifierGlb, type Verif3D } from "./verif3d.js";
 import { declarationSteam, ligneIA, type LigneRegistre } from "./registre.js";
 import { ErreurAtelier, type Fetch, type Resultat, type Service3D, type ServiceAnimation, type ServiceImage, type ServiceRig } from "./types.js";
 
@@ -30,6 +31,8 @@ export interface Essai {
   raison?: string;
   erreur?: string;
   fichier?: string;
+  /** Vérifications automatiques du modèle 3D (triangles, échelle, sens, matériaux). */
+  verif?: Verif3D;
 }
 
 export interface Rapport {
@@ -56,7 +59,8 @@ export interface OptionsChaine {
   animation?: ServiceAnimation;
   animations?: string[];
   hauteur_m?: number;
-  valider: (etape: Etape, r: Resultat, fichier: string, essai: number) => Promise<Avis>;
+  /** verif : les vérifications automatiques du modèle 3D (absent pour une image). */
+  valider: (etape: Etape, r: Resultat, fichier: string, essai: number, verif?: Verif3D) => Promise<Avis>;
   max_essais?: number;
   /** Une image de concept déjà faite (data: URL) : on saute l'étape image, sans la repayer. */
   image_existante?: string;
@@ -137,7 +141,12 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
       await telecharger(f, r.url, fichier);
       essai.fichier = path.relative(o.dossier, fichier).split(path.sep).join("/");
       essai.secondes = (horloge() - debut) / 1000;
-      const avis = await o.valider(nom, r, fichier, n);
+      if (ext === ".glb") {
+        essai.verif = await verifierGlb(fichier, { categorie: o.demande.categorie, hauteur_m: nom === "modele3d" ? undefined : o.hauteur_m ?? 1.7 }).catch(
+          (e) => ({ triangles: 0, taille_m: [0, 0, 0] as [number, number, number], bas_m: 0, textures: 0, problemes: [`Fichier illisible : ${(e as Error).message}`] }),
+        );
+      }
+      const avis = await o.valider(nom, r, fichier, n, essai.verif);
       essai.aime = avis.aime;
       essai.raison = avis.raison;
       if (avis.aime) {

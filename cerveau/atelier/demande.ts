@@ -28,9 +28,12 @@ export function demandeImage(d: DemandeAsset, style: Style): string {
     `Rendering: ${RENDUS[style.rendu]}${style.contour ? ", dark outline around shapes" : ""}.`,
     `Main colors: ${style.palette.join(", ")}.`,
     d.categorie === "personnage"
-      ? "Single character only, full body from head to feet, front view, standing in a neutral A-pose with arms slightly away from the body, empty hands."
+      ? "Single character only, full body from head to feet, front view, standing in a neutral A-pose with arms slightly away from the body, both hands fully visible with open relaxed fingers, empty hands, feet flat on the ground."
       : "Single object only, whole object visible, three-quarter view.",
-    "Plain light grey background, no scenery, no text, no logo, no cast shadow, nothing cut off by the frame.",
+    // Ce qui se déforme mal au rig ou en 3D (vidéos de la recherche) : pointes fines, pièces flottantes, cheveux en mèches.
+    "Simple readable design with clear chunky shapes: no thin spikes, no floating or loose parts, no long thin hair strands, no tiny details; clothing close to the body.",
+    `Game-ready for a real-time 3D game: about ${d.categorie === "personnage" ? "10,000" : "3,000"} triangles, so keep the silhouette simple.`,
+    "Square image, subject centered and filling about 80% of the height. Plain light grey background, even studio lighting, no scenery, no text, no logo, no cast shadow, nothing cut off by the frame.",
     "Original design: do not copy any existing character, brand or game.",
   ];
   if (d.corrections?.length) morceaux.push(`Fix these problems from the last try: ${d.corrections.join("; ")}.`);
