@@ -1,0 +1,103 @@
+// Ajouté par Navigx : l'océan stylisé (look peint). Ne pas modifier : les réglages passent par NavigxOcean.
+// Principes : vagues qui bougent vraiment (Gerstner), couleur claire et turquoise sur les crêtes et près du bord,
+// bleu profond au large, écume en lignes peintes, reflet du ciel et éclat de la lune / du soleil.
+shader_type spatial;
+render_mode cull_disabled, depth_draw_always, specular_schlick_ggx;
+
+uniform vec4 couleur_profonde : source_color = vec4(0.02, 0.12, 0.26, 1.0);
+uniform vec4 couleur_claire : source_color = vec4(0.05, 0.55, 0.55, 1.0);
+uniform vec4 couleur_ecume : source_color = vec4(0.85, 0.95, 1.0, 1.0);
+uniform vec4 couleur_ciel : source_color = vec4(0.25, 0.35, 0.55, 1.0);
+uniform float hauteur_vagues = 0.6;
+uniform float longueur_vagues = 18.0;
+uniform float vitesse = 1.0;
+uniform float ecume = 1.0;
+uniform float largeur_rivage = 2.5;
+uniform float lueur = 0.6;
+uniform sampler2D profondeur : hint_depth_texture, filter_linear;
+uniform sampler2D ecran : hint_screen_texture, filter_linear;
+
+varying vec3 pos_monde;
+varying float crete;
+
+vec3 gerstner(vec2 p, vec2 dir, float longueur, float raideur, float t, inout vec3 tangente, inout vec3 binormale) {
+	float k = 6.28318 / longueur;
+	float c = sqrt(9.8 / k);
+	vec2 d = normalize(dir);
+	float f = k * (dot(d, p) - c * t);
+	float a = raideur / k;
+	tangente += vec3(-d.x * d.x * raideur * sin(f), d.x * raideur * cos(f), -d.x * d.y * raideur * sin(f));
+	binormale += vec3(-d.x * d.y * raideur * sin(f), d.y * raideur * cos(f), -d.y * d.y * raideur * sin(f));
+	return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
+}
+
+float bruit(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453);
+	float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453);
+	float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+	float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+void vertex() {
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float t = TIME * vitesse;
+	vec3 tan = vec3(1.0, 0.0, 0.0);
+	vec3 bin = vec3(0.0, 0.0, 1.0);
+	float r = clamp(hauteur_vagues / longueur_vagues * 6.0, 0.0, 0.9);
+	vec3 dep = vec3(0.0);
+	dep += gerstner(p.xz, vec2(1.0, 0.3), longueur_vagues, r * 0.5, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.4, 1.0), longueur_vagues * 0.61, r * 0.35, t, tan, bin);
+	dep += gerstner(p.xz, vec2(0.7, -0.8), longueur_vagues * 0.37, r * 0.25, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.9, -0.2), longueur_vagues * 0.23, r * 0.18, t, tan, bin);
+	p += dep;
+	crete = clamp(dep.y / max(hauteur_vagues, 0.01) * 0.5 + 0.5, 0.0, 1.0);
+	pos_monde = p;
+	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	NORMAL = normalize(mat3(inverse(MODEL_MATRIX)) * normalize(cross(bin, tan)));
+}
+
+void fragment() {
+	// Profondeur d'eau sous ce point (bord de l'île = peu profond).
+	float z = texture(profondeur, SCREEN_UV).r;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	vec4 fond = INV_PROJECTION_MATRIX * vec4(vec3(SCREEN_UV, z) * 2.0 - 1.0, 1.0);
+#else
+	vec4 fond = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, z, 1.0);
+#endif
+	fond.xyz /= fond.w;
+	float epaisseur = clamp((-fond.z) - (-VERTEX.z), 0.0, 100.0);
+	float rivage = 1.0 - smoothstep(0.0, largeur_rivage, epaisseur);
+
+	vec3 vue = normalize(-VERTEX);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, vue), 0.0, 1.0), 4.0);
+
+	// Couleur peinte : profond -> turquoise sur les crêtes et près du bord.
+	float clair = clamp(crete * 0.8 + rivage * 0.9, 0.0, 1.0);
+	vec3 c = mix(couleur_profonde.rgb, couleur_claire.rgb, clair);
+	c = mix(c, couleur_ciel.rgb, fresnel * 0.55);
+
+	// Écume : sur les crêtes et le long du rivage, en lignes irrégulières.
+	vec2 q = pos_monde.xz * 0.35 + vec2(TIME * 0.05, TIME * 0.03);
+	float n = bruit(q * 3.0) * 0.6 + bruit(q * 7.0) * 0.4;
+	// Sur les crêtes : de fines traînées étirées dans le sens des vagues (pas des taches).
+	float trainee = bruit(vec2(pos_monde.x * 0.9 + pos_monde.z * 0.3, pos_monde.z * 0.12) + TIME * 0.05);
+	float e_crete = smoothstep(0.9, 0.99, crete + trainee * 0.12) * smoothstep(0.35, 0.7, trainee);
+	float bande = sin((epaisseur - TIME * 0.6) * 4.0) * 0.5 + 0.5;
+	float e_rivage = rivage * smoothstep(0.45, 0.75, n + bande * 0.35 + rivage * 0.4);
+	float e = clamp((e_crete + e_rivage) * ecume, 0.0, 1.0);
+	c = mix(c, couleur_ecume.rgb, e);
+
+	// Un peu de transparence près du bord pour voir le sable.
+	vec3 dessous = texture(ecran, SCREEN_UV + NORMAL.xz * 0.01).rgb;
+	c = mix(c, dessous * couleur_claire.rgb * 1.6, rivage * 0.45 * (1.0 - e));
+
+	ALBEDO = c;
+	EMISSION = couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08;
+	ROUGHNESS = mix(0.08, 0.9, e);
+	SPECULAR = 0.6;
+	METALLIC = 0.0;
+}

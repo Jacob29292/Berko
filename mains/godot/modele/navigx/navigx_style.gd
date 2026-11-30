@@ -371,7 +371,8 @@ func _ambiance() -> void:
 		"soir":
 			hauteur = 14; direction = 250; energie = 1.0; lumiere = Color(1, 0.72, 0.5); ciel = Color(0.38, 0.42, 0.7); horizon = Color(1, 0.6, 0.45); sol = Color(0.3, 0.25, 0.3)
 		"nuit":
-			hauteur = 40; direction = 200; energie = 0.35; lumiere = Color(0.6, 0.7, 1); ciel = Color(0.04, 0.06, 0.14); horizon = Color(0.1, 0.12, 0.25); sol = Color(0.03, 0.03, 0.06)
+			# Nuit claire et bleue (pas noire) : on doit voir où on va, la lune éclaire tout.
+			hauteur = 28; direction = 200; energie = 0.55; lumiere = Color(0.65, 0.78, 1); ciel = Color(0.03, 0.07, 0.17); horizon = Color(0.14, 0.24, 0.38); sol = Color(0.03, 0.05, 0.08)
 		"interieur":
 			hauteur = 70; direction = 30; energie = 0.85; lumiere = Color(1, 0.9, 0.78); ciel = Color(0.35, 0.3, 0.28); horizon = Color(0.45, 0.4, 0.35); sol = Color(0.25, 0.22, 0.2)
 	# Un soupçon de la palette dans le ciel, pour que tout aille ensemble.
@@ -410,6 +411,8 @@ func _ambiance() -> void:
 	mat.set_shader_parameter("horizon", horizon)
 	mat.set_shader_parameter("sol", sol)
 	mat.set_shader_parameter("soleil", lumiere)
+	mat.set_shader_parameter("nuit", 1.0 if str(style.get("eclairage", "jour")) == "nuit" else 0.0)
+	mat.set_shader_parameter("nuages", 0.55)
 	var sky := Sky.new()
 	sky.sky_material = mat
 	e.background_mode = Environment.BG_SKY
