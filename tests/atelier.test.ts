@@ -285,3 +285,33 @@ test("déclaration Steam : rien à déclarer s'il n'y a pas d'IA", () => {
   assert.match(declarationSteam([]), /Aucun contenu/);
   assert.match(declarationSteam([ligneIA("a.glb", "A", "trellis", "fal-ai/trellis-2")]), /trellis, fal-ai\/trellis-2/);
 });
+
+test("personnage en morceaux : le corps sans le sac, puis le sac fait à part avec son os", async () => {
+  const dossier = await mkdtemp(path.join(tmpdir(), "atelier-"));
+  try {
+    const demandes: string[] = [];
+    const rapport = await fabriquerPersonnage({
+      demande: {
+        nom: "Livreur",
+        description: "Un livreur pressé.",
+        categorie: "personnage",
+        accessoires: [{ nom: "sac à dos", description: "Un gros sac de livraison carré", os: "dos" }],
+      },
+      style,
+      dossier,
+      image: { nom: "openai", image: async (d: string) => (demandes.push(d), { url: "data:image/png;base64,aGVsbG8=", service: "openai", modele: "g", cout_usd: 0.05, cout_estime: true }) },
+      modeles3d: [{ nom: "meshy", modele3d: async () => ({ url: "data:model/gltf-binary;base64,aGVsbG8=", service: "meshy", modele: "m", cout_usd: 0.3, cout_estime: true }) }],
+      valider: async () => ({ aime: true }),
+    });
+    assert.equal(rapport.termine, true, rapport.arret);
+    assert.equal(demandes.length, 2);
+    assert.match(demandes[0], /does NOT wear or hold any of these.*sac à dos/);
+    assert.match(demandes[1], /prop: sac à dos/);
+    assert.match(demandes[1], /separate accessory for the character "Livreur"/);
+    assert.deepEqual(rapport.accessoires?.map((a) => a.os), ["dos"]);
+    const morceaux = JSON.parse(await readFile(path.join(rapport.dossier, "morceaux.json"), "utf8"));
+    assert.equal(morceaux.accessoires[0].fichier, "livreur/accessoire-sac-a-dos.glb");
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});

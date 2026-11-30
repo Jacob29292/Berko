@@ -1,6 +1,8 @@
 // Essai de l'atelier d'assets : fabrique UN personnage (image → 3D → rig → animations)
 // avec les vrais services, et mesure le coût et la qualité.
 // Usage : npm run atelier -- --nom "Livreur" --description "Un livreur pressé en scooter" [--style style.json] [--animations marcher,courir] [--hauteur 1.7] [--dossier C:\Users\berge\navigx-atelier] [--image concept.png] [--oui]
+// --accessoires "sac à dos:dos:Un gros sac de livraison carré|casquette:tete:Une casquette rouge" : faits à part,
+//   le corps ne les porte pas ; morceaux.json dit à quel os les coller dans Godot (NavigxPerso.attacher).
 // --image : réutilise une image de concept déjà faite (on ne la repaie pas).
 // --oui : garde chaque résultat sans poser de question (revue après).
 // Les clés viennent du fichier .env (OPENAI_API_KEY, FAL_KEY, MESHY_API_KEY). Elles ne sont jamais affichées.
@@ -54,7 +56,13 @@ const toutGarder = process.argv.includes("--oui");
 
 const rl = createInterface({ input: process.stdin, output: process.stdout });
 const rapport = await fabriquerPersonnage({
-  demande: { nom, description, categorie: "personnage" },
+  demande: {
+    nom,
+    description,
+    categorie: "personnage",
+    accessoires: (option("accessoires") ?? "").split("|").map((x) => x.split(":").map((y) => y.trim())).filter((x) => x.length >= 3 && x[0])
+      .map(([n, os, ...d]) => ({ nom: n, os, description: d.join(":") })),
+  },
   style,
   dossier: option("dossier") ?? path.join(homedir(), "navigx-atelier"),
   ...svc,
@@ -74,4 +82,8 @@ const rapport = await fabriquerPersonnage({
 });
 rl.close();
 console.log("\n" + resume(rapport));
+if (rapport.accessoires?.length) {
+  console.log("\nAccessoires à coller dans Godot :");
+  for (const a of rapport.accessoires) console.log(`  NavigxPerso.attacher(perso, preload("res://modeles/${a.fichier}").instantiate(), "${a.os}")`);
+}
 console.log(`\nFichiers, rapport, registre des licences et déclaration Steam : ${rapport.dossier}`);

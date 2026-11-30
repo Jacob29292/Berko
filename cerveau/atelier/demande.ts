@@ -12,6 +12,14 @@ const RENDUS: Record<Style["rendu"], string> = {
   peint: "hand-painted stylized look, soft painterly color variations, slightly exaggerated chunky proportions",
 };
 
+/** Un objet rigide porté par le personnage (sac, chapeau, arme) : fait à part, puis collé à un os dans le jeu. */
+export interface Accessoire {
+  nom: string;
+  description: string;
+  /** L'os où le coller : tete, dos, hanches, main_droite, main_gauche… (voir NavigxPerso). */
+  os: string;
+}
+
 export interface DemandeAsset {
   nom: string;
   description: string;
@@ -20,6 +28,18 @@ export interface DemandeAsset {
   pas_voulu?: string[];
   /** Les raisons des « J'aime pas » précédents, pour corriger le tir. */
   corrections?: string[];
+  /** Personnage : les accessoires faits à part (le corps ne les porte pas). */
+  accessoires?: Accessoire[];
+}
+
+/** La demande pour un accessoire : un objet seul, dans le style du personnage, à la bonne taille. */
+export function demandeAccessoire(a: Accessoire, perso: DemandeAsset, hauteur_m = 1.7): DemandeAsset {
+  return {
+    nom: a.nom,
+    description: `${a.description}. It is a separate accessory for the character "${perso.nom}" (${perso.description}), worn on the ${a.os.replace("_", " ")}, sized for a ${hauteur_m} m tall character. Only the object, nobody wearing it, no straps hanging loose.`,
+    categorie: "objet",
+    pas_voulu: perso.pas_voulu,
+  };
 }
 
 export function demandeImage(d: DemandeAsset, style: Style): string {
@@ -40,6 +60,9 @@ export function demandeImage(d: DemandeAsset, style: Style): string {
     "Square image, subject centered and filling about 80% of the height. Plain light grey background, even studio lighting, no scenery, no text, no logo, no cast shadow, nothing cut off by the frame.",
     "Original design: do not copy any existing character, brand or game.",
   ];
+  if (d.categorie === "personnage" && d.accessoires?.length) {
+    morceaux.push(`The character does NOT wear or hold any of these (they are separate 3D pieces made later): ${d.accessoires.map((a) => a.nom).join(", ")}. Leave their place empty.`);
+  }
   if (d.corrections?.length) morceaux.push(`Fix these problems from the last try: ${d.corrections.join("; ")}.`);
   if (d.pas_voulu?.length) morceaux.push(`Avoid: ${d.pas_voulu.join(", ")}.`);
   return morceaux.filter(Boolean).join("\n");

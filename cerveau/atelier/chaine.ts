@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Style } from "../fiche.js";
 import { masquer } from "./cles.js";
-import { demandeImage, type DemandeAsset } from "./demande.js";
+import { demandeAccessoire, demandeImage, type DemandeAsset } from "./demande.js";
 import { verifierGlb, type Verif3D } from "./verif3d.js";
 import { declarationSteam, ligneIA, type LigneRegistre } from "./registre.js";
 import { ErreurAtelier, type Fetch, type Resultat, type Service3D, type ServiceAnimation, type ServiceImage, type ServiceRig } from "./types.js";
@@ -46,6 +46,8 @@ export interface Rapport {
   registre: LigneRegistre[];
   termine: boolean;
   arret?: string;
+  /** Les accessoires faits à part, et l'os où les coller (aussi écrits dans morceaux.json). */
+  accessoires?: { nom: string; fichier: string; os: string }[];
 }
 
 export interface OptionsChaine {
@@ -117,6 +119,7 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     faire: (essai: number, corrections: string[]) => Promise<Resultat>,
     detail?: string,
     serviceDe?: (essai: number) => string,
+    categorie: "personnage" | "objet" = o.demande.categorie,
   ) {
     const corrections: string[] = [];
     for (let n = 1; n <= max; n++) {
@@ -143,8 +146,8 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
       essai.secondes = (horloge() - debut) / 1000;
       if (ext === ".glb") {
         essai.verif = await verifierGlb(fichier, {
-          categorie: o.demande.categorie,
-          hauteur_m: nom === "modele3d" ? undefined : o.hauteur_m ?? 1.7,
+          categorie,
+          hauteur_m: nom === "modele3d" || categorie === "objet" ? undefined : o.hauteur_m ?? 1.7,
           squelette: nom === "rig" || nom === "animation",
           animations: nom === "animation",
         }).catch(
@@ -188,6 +191,15 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
         await etape("animation", `anim-${slug(a)}`, () => o.animation!.animer(rig, a), a);
       }
     }
+    // Les accessoires (sac, chapeau, arme) : chacun fait à part, sans rig, pour être collé à un os dans le jeu.
+    for (const acc of o.demande.categorie === "personnage" ? o.demande.accessoires ?? [] : []) {
+      const d = demandeAccessoire(acc, o.demande, o.hauteur_m ?? 1.7);
+      const base = `accessoire-${slug(acc.nom)}`;
+      const img = await etape("image", `${base}-concept`, (_n, corr) => o.image.image(demandeImage({ ...d, corrections: corr }, o.style)), acc.nom, undefined, "objet");
+      await etape("modele3d", base, (n) => service3d(n).modele3d(img.url), acc.nom, (n) => service3d(n).nom, "objet");
+      const garde = rapport.fichiers.at(-1)!;
+      (rapport.accessoires ??= []).push({ nom: acc.nom, fichier: garde, os: acc.os });
+    }
     rapport.termine = true;
   } catch (e) {
     if (e !== null) rapport.arret = masquer(String((e as Error).message ?? e));
@@ -195,6 +207,9 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
 
   await mkdir(dossier, { recursive: true });
   await writeFile(path.join(dossier, "rapport.json"), JSON.stringify(rapport, null, 2), "utf8");
+  if (rapport.accessoires?.length) {
+    await writeFile(path.join(dossier, "morceaux.json"), JSON.stringify({ personnage: o.demande.nom, accessoires: rapport.accessoires }, null, 2), "utf8");
+  }
   await writeFile(path.join(dossier, "registre-licences.json"), JSON.stringify(rapport.registre, null, 2), "utf8");
   await writeFile(path.join(dossier, "DECLARATION-IA-STEAM.md"), declarationSteam(rapport.registre) + "\n", "utf8");
   return rapport;
