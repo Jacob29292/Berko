@@ -12,8 +12,11 @@ import { ErreurOutil, type Lanceur, cheminSur } from "../unity/outils.js";
 import { verifierStyle } from "../unity/style.js";
 import { deposerKitGodot, importer } from "./projet.js";
 
-/** Écran où s'ouvrent les fenêtres de test (NAVIGX_GODOT_ECRAN, ex. « 1 » = le 2e écran), pour ne pas déranger la personne. */
+/** Où s'ouvrent les fenêtres de test (NAVIGX_GODOT_POSITION ou NAVIGX_GODOT_ECRAN), pour ne pas déranger la personne. */
 function ecranDesTests(): string[] {
+  // NAVIGX_GODOT_POSITION=X,Y (coin de la fenêtre sur l'autre écran) passe avant NAVIGX_GODOT_ECRAN : plus sûr sous Windows.
+  const p = process.env.NAVIGX_GODOT_POSITION?.trim();
+  if (p && /^-?\d+,-?\d+$/.test(p)) return ["--position", p];
   const e = process.env.NAVIGX_GODOT_ECRAN?.trim();
   return e && /^\d+$/.test(e) ? ["--screen", e] : [];
 }
