@@ -25,7 +25,7 @@ const ANGLES = [
 
 /** 3 directions artistiques vraiment différentes, pour que le créateur compare de vrais choix (pas 3 variantes). */
 export const DIRECTIONS = [
-  { nom: "Toon 3D", texte: "stylized 3D toon look: chunky hand-sculpted 3D shapes, cel-shaded lighting with soft color bands, thin outlines, saturated colors, like a modern stylized action game for young adults" },
+  { nom: "Toon 3D", texte: "stylized 3D toon look rendered in 3D (visible volume, soft global illumination, not flat 2D): chunky hand-sculpted 3D shapes, cel-shaded lighting with soft color bands, thin outlines, rich but not neon colors, like a modern stylized action game for young adults" },
   { nom: "Low poly", texte: "low-poly 3D: simple faceted models with flat-shaded faces and almost no textures, a limited harmonious color palette, crisp real-time shadows, clean and readable" },
   { nom: "Semi-réaliste", texte: "semi-realistic stylized 3D: PBR materials with detailed textures (wood grain, stone, cobblestones, fabric), slightly exaggerated proportions, cinematic lighting, volumetric light and depth of field" },
 ];
