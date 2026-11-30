@@ -47,9 +47,9 @@ void fragment() {
 	float v = sx * w.x + sy * w.y + sz * w.z;
 	v = floor(v * 4.0 + 0.5) / 4.0;                      // tons nets : rendu peint
 	vec3 c = mix(roche_fonce.rgb, roche_clair.rgb, v);
-	// Fissures sombres.
-	float fis = smoothstep(0.47, 0.5, bruit(vec2(p.x + p.z, p.y) * 1.7)) - smoothstep(0.5, 0.53, bruit(vec2(p.x + p.z, p.y) * 1.7));
-	c *= 1.0 - fis * 0.55;
+	// Creux sombres (pas de lignes fines : elles faisaient comme des courbes de niveau sur une carte).
+	float creux = smoothstep(0.62, 0.72, fbm(vec2(p.x + p.z, p.y) * 0.8 + 3.0));
+	c *= 1.0 - creux * 0.35;
 	// Mousse sur ce qui regarde le ciel ; algues sombres au ras de l'eau.
 	c = mix(c, mousse.rgb, smoothstep(0.55, 0.8, n.y + (fbm(p.xz * 0.6) - 0.5) * 0.4) * 0.8);
 	c = mix(c, algues.rgb, (1.0 - smoothstep(0.1, 0.9, p.y + (bruit(p.xz * 2.0) - 0.5) * 0.4)) * 0.8);

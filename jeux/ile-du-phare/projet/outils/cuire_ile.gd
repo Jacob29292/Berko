@@ -118,14 +118,20 @@ func _point(p: Vector2) -> Array:
 		if w > w_fal:
 			w_fal = w; h_fal = fa["hauteur"]
 	var h := 0.0
+	# Grandes ondulations du plateau (creux et bosses), plus fortes loin du bord.
+	var ondule := (_valeur(p * 0.035) * 2.0 - 1.0) * 1.3 + (_valeur(p * 0.09 + Vector2(7, 3)) * 2.0 - 1.0) * 0.5
 	if d < 0.0:
-		# Sous l'eau : pente douce devant les plages, plus raide ailleurs.
-		h = maxf(-7.0, -0.25 + d * lerpf(0.35, 0.12, w_plage))
+		# Sous l'eau : le sable continue en pente douce sur une dizaine de mètres (pas de marche), puis le fond plonge.
+		var douce := lerpf(0.16, 0.09, w_plage)
+		h = -0.1 + d * douce if d > -9.0 else -0.1 - 9.0 * douce + (d + 9.0) * 0.4
+		h = maxf(-7.0, h)
 	else:
-		var plateau := 2.6 + b * 0.6
-		var rocheux := plateau * smoothstep(0.0, 5.0, d)                 # rivage ordinaire : talus
-		var sable := minf(plateau, 0.17 * d)                             # plage : 1 m pour 6 m
-		h = lerpf(rocheux, sable, w_plage)
+		# Les terres montent PROGRESSIVEMENT depuis l'eau (pas de rebord de gâteau) : vite sur les côtes rocheuses,
+		# lentement sur les plages.
+		var montee := 3.0 * (1.0 - exp(-d / 7.0))
+		var plage_h := 2.4 * (1.0 - exp(-d / 16.0))
+		h = lerpf(montee, plage_h, w_plage)
+		h += ondule * smoothstep(4.0, 16.0, d) * (1.0 - w_plage * 0.6)
 		# Dunes derrière la plage du sud : de longues vagues de sable.
 		var du: Dictionary = plan["dunes"]
 		if w_plage > 0.0 and d > du["de"] and d < du["a"] + 4.0:
@@ -133,7 +139,7 @@ func _point(p: Vector2) -> Array:
 			h += du["hauteur"] * sin(clampf(dd, 0.0, 1.0) * PI * 2.0) * (0.6 + 0.4 * _valeur(p * 0.15)) * w_plage
 		# Falaises : le terrain monte presque à pic juste après le rivage.
 		if w_fal > 0.0:
-			var fal := h_fal * smoothstep(0.2, 2.2, d) + plateau * 0.4 + b * 0.8
+			var fal := h_fal * smoothstep(0.2, 2.2, d) + 1.2 + b * 0.8
 			h = lerpf(h, maxf(h, fal), w_fal)
 	# Collines (profil en cloche, sommet un peu aplati).
 	for c in plan["collines"]:
@@ -142,7 +148,7 @@ func _point(p: Vector2) -> Array:
 		# « plateau » : le sommet reste plat sur cette part du rayon (on y pose un phare, pas sur une pointe).
 		var pl: float = c.get("plateau", 0.0)
 		x = clampf((x - pl) / (1.0 - pl), 0.0, 1.0)
-		var bosse: float = c["hauteur"] * pow(cos(x * PI * 0.5), 1.6)
+		var bosse: float = c["hauteur"] * (1.0 - x * x * (3.0 - 2.0 * x))   # monte progressivement (courbe en S)
 		if d > -2.0:
 			h += bosse * smoothstep(-2.0, 3.0, d)
 	# La grotte : une petite cuvette au pied des falaises (le toit est fait de rochers posés par le jeu).
@@ -156,7 +162,7 @@ func _point(p: Vector2) -> Array:
 	var est_sable := 1.0 if (w_plage > 0.3 and d < bord_herbe) else 0.0
 	if d < 1.5 + b and w_fal < 0.4:
 		est_sable = 1.0                                                     # toujours un liseré de sable au bord
-	var humide := (1.0 - smoothstep(0.05, 0.55, h)) if h > -1.0 else 1.0
+	var humide := (1.0 - smoothstep(0.02, 0.35, h)) if h > -1.0 else 1.0
 	return [h, est_sable, sentier, humide, w_fal]
 
 

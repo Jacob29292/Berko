@@ -27,7 +27,9 @@ func _initialize() -> void:
 		elif a.begins_with("--pas="): pas = int(a.substr(6))
 		elif a == "--sans_ik": sans_ik = true
 	DirAccess.make_dir_recursive_absolute(sortie)
-	root.add_child(load("res://main.tscn").instantiate())
+	var jeu: Node = load("res://main.tscn").instantiate()
+	root.add_child(jeu)
+	current_scene = jeu   # sinon le style du jeu (ciel, lumière) ne s'applique pas : fond gris
 
 
 func _touche(k: Key, bas: bool) -> void:

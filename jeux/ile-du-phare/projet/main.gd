@@ -89,7 +89,7 @@ func falaise(x: float, z: float) -> float:
 
 
 func normale(x: float, z: float) -> Vector3:
-	var e := _pas
+	var e := _pas * 2.0   # sur 1 m : des normales douces (pas de facettes visibles sur le sable)
 	return Vector3(hauteur(x - e, z) - hauteur(x + e, z), 2.0 * e, hauteur(x, z - e) - hauteur(x, z + e)).normalized()
 
 
@@ -112,6 +112,12 @@ func _terrain() -> void:
 			st.set_normal(normale(x, z))
 			st.set_color(Color(_m[k] / 255.0, _m[k + 1] / 255.0, _m[k + 2] / 255.0, _m[k + 3] / 255.0))
 			st.set_uv(Vector2(x, z))
+			# Creux (> 0) ou bosse (< 0) sur 1,5 m : l'herbe est plus foncée dans les creux, plus jaune sur les bosses.
+			var c3 := 3
+			var courbure := 0.0
+			if i >= c3 and j >= c3 and i < _n - c3 and j < _n - c3:
+				courbure = (_h[j * _n + i - c3] + _h[j * _n + i + c3] + _h[(j - c3) * _n + i] + _h[(j + c3) * _n + i]) / 4.0 - _h[j * _n + i]
+			st.set_uv2(Vector2(courbure, 0.0))
 			st.add_vertex(Vector3(x, _h[j * _n + i], z))
 	for j in _n - 1:
 		for i in _n - 1:
@@ -342,6 +348,7 @@ func _peupler() -> void:
 	_rochers_du_sentier()
 	_palmiers()
 	_plantes()
+	_herbes_du_bord()
 
 
 ## Les falaises : de gros rochers ENFONCÉS et serrés le long de la ligne du plan, qui forment la paroi côté mer.
@@ -502,6 +509,52 @@ func _palmiers() -> void:
 			if sentier(q.x, q.y) > 0.0:
 				continue
 			poser(["palmier"], Vector3(q.x, 0, q.y), rng.randf_range(5.5, 8.0), rng.randf() * TAU, forme_palmier, true, 0.05)
+
+
+## Des centaines de touffes d'herbe 3D (une seule MultiMesh, peu coûteuse) le long du bord de l'herbe :
+## elles débordent sur le sable et cassent la ligne entre les deux matières.
+func _herbes_du_bord() -> void:
+	var chemin := trouver(["grass_common_short"])
+	if chemin == "":
+		chemin = trouver(["grass_common_tall"])
+	if chemin == "":
+		return
+	var modele := (load(chemin) as PackedScene).instantiate()
+	var mis := modele.find_children("*", "MeshInstance3D", true, false)
+	if mis.is_empty():
+		modele.free()
+		return
+	var mi := mis[0] as MeshInstance3D
+	var mesh := mi.mesh
+	var base := _relatif(modele, mi) if modele is Node3D else Transform3D()
+	var aabb := base * mesh.get_aabb()
+	modele.free()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	var places: Array[Transform3D] = []
+	var essais := 0
+	while places.size() < 900 and essais < 20000:
+		essais += 1
+		var p := Vector2(rng.randf_range(-36, 38), rng.randf_range(-46, 24))
+		var sa := plage(p.x, p.y)
+		var h := hauteur(p.x, p.y)
+		# Surtout sur la bande de transition, un peu dans l'herbe, rarement sur le sable.
+		var garde := (1.0 - absf(sa - 0.5) * 2.0) * 0.9 + (0.15 if sa < 0.3 else 0.0)
+		if h < 0.4 or sentier(p.x, p.y) > 0.1 or falaise(p.x, p.y) > 0.4 or rng.randf() > garde:
+			continue
+		var taille := rng.randf_range(0.25, 0.55) * (0.6 if sa > 0.5 else 1.0)
+		var e := taille / maxf(aabb.size.y, 0.001)
+		var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * e), Vector3(p.x, h - aabb.position.y * e - 0.03, p.y)) * base
+		places.append(t)
+	mm.instance_count = places.size()
+	for k in places.size():
+		mm.set_instance_transform(k, places[k])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "HerbesDuBord"
+	mmi.multimesh = mm
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
 
 
 ## Les plantes : en touffes, là où pousse l'herbe, plus denses le long des rochers et des bords.
@@ -719,6 +772,7 @@ func _ready() -> void:
 	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.7)
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.5)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.85)   # le sable sous l'eau ne doit pas briller
 	_peupler()
 	_faisceau()
 	joueur = preload("res://scripts/joueur.gd").new()
@@ -744,7 +798,7 @@ func _apercu(n: int) -> void:
 		2:
 			var g: Dictionary = plan["grotte"]
 			var entree := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()
-			ou = COFFRES[0] + entree * 7.0 + Vector3(entree.z, 0, -entree.x) * 1.5
+			ou = _v3(g["ou"]) + entree * 8.0 + Vector3(entree.z, 0, -entree.x) * 2.0
 			vers = COFFRES[0]
 			decale = 0.35
 		4:

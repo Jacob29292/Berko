@@ -9,9 +9,10 @@ shader_type spatial;
 
 uniform vec4 sable_sec : source_color = vec4(0.86, 0.76, 0.57, 1.0);
 uniform vec4 sable_ombre : source_color = vec4(0.74, 0.62, 0.45, 1.0);
-uniform vec4 sable_mouille : source_color = vec4(0.42, 0.36, 0.28, 1.0);
+uniform vec4 sable_mouille : source_color = vec4(0.34, 0.27, 0.19, 1.0);
 uniform vec4 herbe_fonce : source_color = vec4(0.2, 0.38, 0.2, 1.0);
 uniform vec4 herbe_clair : source_color = vec4(0.42, 0.58, 0.26, 1.0);
+uniform vec4 herbe_seche : source_color = vec4(0.62, 0.64, 0.3, 1.0);
 uniform vec4 terre : source_color = vec4(0.5, 0.38, 0.26, 1.0);
 uniform vec4 roche_clair : source_color = vec4(0.58, 0.58, 0.54, 1.0);
 uniform vec4 roche_fonce : source_color = vec4(0.33, 0.34, 0.33, 1.0);
@@ -19,6 +20,7 @@ uniform vec4 mousse : source_color = vec4(0.3, 0.42, 0.24, 1.0);
 
 varying vec3 pos_monde;
 varying vec3 nor_monde;
+varying float courbure;
 
 vec2 hasard2(vec2 p) {
 	vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -49,6 +51,7 @@ float tons(float v, float n) {
 void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	nor_monde = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	courbure = UV2.x;
 }
 
 void fragment() {
@@ -64,6 +67,13 @@ void fragment() {
 	float onde = sin(p.x * 2.2 + p.z * 0.9 + fbm(p.xz * 0.35) * 6.0) * 0.5 + 0.5;
 	onde = smoothstep(0.55, 0.85, onde);
 	vec3 c_sable = mix(sable_sec.rgb, sable_ombre.rgb, onde * 0.45 + tons(fbm(p.xz * 0.6), 3.0) * 0.2);
+	// De près : petites ondulations fines, cailloux sombres et bouts de coquillages clairs.
+	float fines = sin(p.x * 9.0 + p.z * 3.5 + bruit(p.xz * 1.3) * 5.0) * 0.5 + 0.5;
+	c_sable *= 0.94 + 0.06 * fines;
+	float caillou = smoothstep(0.86, 0.9, bruit(p.xz * 6.3 + 3.1));
+	float coquille = smoothstep(0.9, 0.93, bruit(p.xz * 8.7 + 11.7));
+	c_sable = mix(c_sable, sable_ombre.rgb * 0.55, caillou * 0.8);
+	c_sable = mix(c_sable, vec3(0.97, 0.9, 0.85), coquille * 0.9);
 	// --- Sable mouillé : foncé, uniforme, avec la marque de la dernière vague.
 	float laisse = smoothstep(0.45, 0.5, m_humide + (fbm(p.xz * 1.5) - 0.5) * 0.25);
 	vec3 c_mouille = mix(sable_mouille.rgb, sable_ombre.rgb * 0.8, (1.0 - m_humide) * 0.5);
@@ -73,6 +83,11 @@ void fragment() {
 	float grandes = tons(fbm(p.xz * 0.12), 3.0);
 	float touffes = fbm(p.xz * 2.7 + vec2(fbm(p.xz * 0.9) * 2.0));
 	vec3 c_herbe = mix(herbe_fonce.rgb, herbe_clair.rgb, grandes * 0.8 + smoothstep(0.55, 0.75, touffes) * 0.35);
+	// Bosses plus jaunes et sèches, creux plus foncés et verts (le relief se lit même de nuit).
+	float bosse = clamp(-courbure * 6.0, 0.0, 1.0);
+	float creux = clamp(courbure * 6.0, 0.0, 1.0);
+	c_herbe = mix(c_herbe, herbe_seche.rgb, bosse * 0.7 * smoothstep(0.35, 0.6, fbm(p.xz * 0.4 + 5.0)));
+	c_herbe = mix(c_herbe, herbe_fonce.rgb * 0.75, creux * 0.6);
 	c_herbe *= 0.85 + 0.15 * smoothstep(0.3, 0.6, touffes);
 
 	// --- Terre du sentier : brune, avec des cailloux clairs et le bord usé.
@@ -89,12 +104,14 @@ void fragment() {
 	c_roche = mix(c_roche, mousse.rgb, smoothstep(0.55, 0.75, n.y + fbm(p.xz * 0.5) * 0.3) * 0.7);
 
 	// --- Mélange. Le bord sable / herbe est net, avec une découpe en dents irrégulières.
-	float bord = fbm(p.xz * 0.9) * 0.35 + bruit(p.xz * 4.0) * 0.15;
-	float est_sable = step(0.5, m_sable + bord - 0.25);
+	// Le bord sable / herbe : irrégulier à plusieurs échelles, avec des brins d'herbe qui débordent sur le sable
+	// (petites taches) et du sable qui perce dans l'herbe : pas un bord découpé au ciseau.
+	float bord = fbm(p.xz * 0.6) * 0.4 + bruit(p.xz * 3.0) * 0.2 + bruit(p.xz * 11.0) * 0.12;
+	float est_sable = smoothstep(0.47, 0.55, m_sable + bord - 0.36);
 	vec3 c = mix(c_herbe, c_sable, est_sable);
 	// Une fine bordure plus sombre là où l'herbe s'arrête (comme un coup de pinceau).
 	float lisere = (1.0 - abs(m_sable + bord - 0.75) * 12.0);
-	c = mix(c, herbe_fonce.rgb * 0.7, clamp(lisere, 0.0, 1.0) * (1.0 - est_sable) * 0.6);
+	c = mix(c, herbe_fonce.rgb * 0.8, clamp(lisere, 0.0, 1.0) * (1.0 - est_sable) * 0.3);
 	// Le sentier.
 	float est_sentier = smoothstep(0.35, 0.55, m_sentier + (bruit(p.xz * 2.5) - 0.5) * 0.3);
 	c = mix(c, c_terre, est_sentier);
@@ -103,6 +120,7 @@ void fragment() {
 	c = mix(c, c_roche, roche);
 
 	ALBEDO = c;
-	ROUGHNESS = mix(0.95, 0.35, laisse * est_sable * m_humide);   // le sable mouillé brille un peu
-	SPECULAR = 0.3;
+	float mouille = laisse * est_sable * m_humide;
+	ROUGHNESS = mix(0.95, 0.18, mouille);   // le sable mouillé brille (il reflète la lune)
+	SPECULAR = mix(0.3, 0.6, mouille);
 }

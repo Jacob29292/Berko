@@ -15,6 +15,7 @@ uniform float ecume = 1.0;
 uniform float largeur_rivage = 2.5;
 uniform float lueur = 0.6;
 uniform float transparence_rivage = 0.45;   // 0 = opaque, 1 = on voit bien le fond près du bord
+uniform float eclat_fond = 1.6;             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
 uniform sampler2D profondeur : hint_depth_texture, filter_linear;
 uniform sampler2D ecran : hint_screen_texture, filter_linear;
 
@@ -50,10 +51,13 @@ void vertex() {
 	vec3 bin = vec3(0.0, 0.0, 1.0);
 	float r = clamp(hauteur_vagues / longueur_vagues * 6.0, 0.0, 0.9);
 	vec3 dep = vec3(0.0);
-	dep += gerstner(p.xz, vec2(1.0, 0.3), longueur_vagues, r * 0.5, t, tan, bin);
-	dep += gerstner(p.xz, vec2(-0.4, 1.0), longueur_vagues * 0.61, r * 0.35, t, tan, bin);
-	dep += gerstner(p.xz, vec2(0.7, -0.8), longueur_vagues * 0.37, r * 0.25, t, tan, bin);
-	dep += gerstner(p.xz, vec2(-0.9, -0.2), longueur_vagues * 0.23, r * 0.18, t, tan, bin);
+	// 6 vagues aux directions et longueurs sans rapport simple entre elles : pas de motif en damier vu de haut.
+	dep += gerstner(p.xz, vec2(0.956, 0.292), longueur_vagues, r * 0.45, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.191, 0.982), longueur_vagues * 0.731, r * 0.3, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.731, -0.682), longueur_vagues * 0.473, r * 0.22, t, tan, bin);
+	dep += gerstner(p.xz, vec2(0.857, -0.515), longueur_vagues * 0.317, r * 0.16, t, tan, bin);
+	dep += gerstner(p.xz, vec2(0.515, 0.857), longueur_vagues * 0.193, r * 0.1, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.921, 0.391), longueur_vagues * 0.131, r * 0.07, t, tan, bin);
 	p += dep;
 	crete = clamp(dep.y / max(hauteur_vagues, 0.01) * 0.5 + 0.5, 0.0, 1.0);
 	pos_monde = p;
@@ -94,10 +98,10 @@ void fragment() {
 
 	// Un peu de transparence près du bord pour voir le sable.
 	vec3 dessous = texture(ecran, SCREEN_UV + NORMAL.xz * 0.01).rgb;
-	c = mix(c, dessous * couleur_claire.rgb * 1.6, rivage * transparence_rivage * (1.0 - e));
+	c = mix(c, dessous * mix(vec3(1.0), couleur_claire.rgb * 1.8, 0.55) * eclat_fond, rivage * transparence_rivage * (1.0 - e));
 
 	ALBEDO = c;
-	EMISSION = couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08;
+	EMISSION = (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - rivage * transparence_rivage);
 	ROUGHNESS = mix(0.08, 0.9, e);
 	SPECULAR = 0.6;
 	METALLIC = 0.0;

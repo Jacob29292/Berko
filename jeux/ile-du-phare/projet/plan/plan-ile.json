@@ -29,10 +29,10 @@
 	"porte_phare": [14, -22.2],
 	"cabane": { "ou": [-8, -1], "tourne": 0.9, "_note": "À mi-chemin. Intérieur prévu (chantier D)." },
 	"quai": { "depart": [-27.5, 4], "fin": [-40, 6], "largeur": 2.2, "casse_a": 0.72, "_note": "Vieux quai cassé de la crique : le bout est effondré." },
-	"grotte": { "ou": [33, -19], "vers": [-1, 0.2], "_note": "Petite grotte au pied des falaises, faite de gros rochers assemblés." },
+	"grotte": { "ou": [28.5, 7.0], "vers": [-0.55, 0.85], "_note": "Petite grotte au pied des falaises, au bout de la plage du sud : on la voit depuis le sable. Faite de gros rochers assemblés." },
 	"ruines": { "ou": [-19, -21] },
 	"coffres": [
-		{ "nom": "grotte", "ou": [31.5, -19] },
+		{ "nom": "grotte", "ou": [28.8, 6.4] },
 		{ "nom": "bout du quai", "ou": [-37.5, 5.6] },
 		{ "nom": "ruines", "ou": [-19.5, -22] }
 	],
