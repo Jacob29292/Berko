@@ -171,7 +171,7 @@ func _convertir_base(m: Material) -> Material:
 	# Les écorces et le bois rougissent sous un soleil chaud : on leur enlève un peu de couleur.
 	var nom := b.resource_name.to_lower()
 	if ["bark", "trunk", "tronc", "ecorce", "écorce", "wood", "bois", "log"].any(func(x): return nom.contains(x)):
-		n.set_shader_parameter("desature", 0.45 if str(style.get("eclairage", "jour")) in ["soir", "matin"] else 0.2)
+		n.set_shader_parameter("desature", 0.6 if str(style.get("eclairage", "jour")) in ["soir", "matin"] else 0.2)
 	if style.get("contour", false) and not decoupe and not deux_faces:
 		var c := ShaderMaterial.new()
 		c.shader = CONTOUR
@@ -333,7 +333,7 @@ func _regler(n: ShaderMaterial) -> void:
 func _couleur_ombre() -> Color:
 	match str(style.get("eclairage", "jour")):
 		"matin": return Color(0.55, 0.5, 0.65)
-		"soir": return Color(0.45, 0.35, 0.55)
+		"soir": return Color(0.42, 0.39, 0.5)
 		"nuit": return Color(0.12, 0.14, 0.25)
 		"interieur": return Color(0.4, 0.35, 0.35)
 	return Color(0.75, 0.75, 0.8) if str(style.get("rendu", "")) == "plat" else Color(0.5, 0.52, 0.62)
@@ -408,7 +408,7 @@ func _ambiance() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Moins de lumière ambiante au matin, au soir et la nuit : sinon tout a l'air d'être en plein midi.
 	e.ambient_light_energy = {"jour": 0.9, "matin": 0.7, "soir": 0.6, "nuit": 0.5, "interieur": 0.8}.get(ecl, 0.9)
-	e.ambient_light_color = horizon.lerp(_couleur_ombre(), 0.5)
+	e.ambient_light_color = horizon.lerp(Color(0.5, 0.5, 0.55), 0.65) # pas trop rose : sinon tout ce qui est à l'ombre vire au mauve
 	e.ambient_light_sky_contribution = 1.0 if ecl in ["jour", "interieur"] else 0.55
 	if ecl == "soir":
 		_soleil.light_energy = 1.25
