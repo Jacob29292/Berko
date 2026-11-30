@@ -194,10 +194,10 @@ func _faire_briller(objet: Node3D) -> void:
 			var d := mat.duplicate() as StandardMaterial3D
 			d.emission_enabled = true
 			d.emission = Color(1.0, 0.6, 0.25)
-			if d.albedo_texture != null:
-				d.emission_texture = d.albedo_texture
-				d.emission = Color(1.0, 0.75, 0.45)
-			d.emission_energy_multiplier = 1.2
+			# Lueur orange chaude partout (la texture claire la rendait blanc pâle).
+			d.albedo_color = Color(1.0, 0.78, 0.5)
+			d.emission = Color(1.0, 0.55, 0.2)
+			d.emission_energy_multiplier = 1.6
 			d.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED   # le verre transparent la rendait pâle
 			m.set_surface_override_material(k, d)
 		m.set_meta("navigx_garder", true)   # le style peint ne doit pas éteindre la lampe
