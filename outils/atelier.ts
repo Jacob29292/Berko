@@ -4,6 +4,7 @@
 // --accessoires "sac à dos:dos:Un gros sac de livraison carré|casquette:tete:Une casquette rouge" : faits à part,
 //   le corps ne les porte pas ; morceaux.json dit à quel os les coller dans Godot (NavigxPerso.attacher).
 // --reference image-cible.jpg : l'image cible du jeu sert de référence de style pour chaque image (même DA partout).
+// --categorie objet : un objet ou un décor (pas de squelette ni d'animation).
 // --image : réutilise une image de concept déjà faite (on ne la repaie pas).
 // --oui : garde chaque résultat sans poser de question (revue après).
 // Les clés viennent du fichier .env (OPENAI_API_KEY, FAL_KEY, MESHY_API_KEY). Elles ne sont jamais affichées.
@@ -62,7 +63,7 @@ const rapport = await fabriquerPersonnage({
   demande: {
     nom,
     description,
-    categorie: "personnage",
+    categorie: option("categorie") === "objet" ? "objet" : "personnage",
     accessoires: (option("accessoires") ?? "").split("|").map((x) => x.split(":").map((y) => y.trim())).filter((x) => x.length >= 3 && x[0])
       .map(([n, os, ...d]) => ({ nom: n, os, description: d.join(":") })),
   },

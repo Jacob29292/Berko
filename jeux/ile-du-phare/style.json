@@ -1,0 +1,10 @@
+{
+  "direction": "Aventure peinte de nuit",
+  "description": "Réalisme stylisé peint à la main : formes épaisses et un peu tordues, rien de parfaitement droit, couleurs riches mais naturelles, textures avec de légers coups de pinceau. Nuit bleue claire sous une grosse lune, océan turquoise, lumière chaude et orange des lanternes.",
+  "rendu": "peint",
+  "palette": ["#0E2A47", "#1F6F78", "#3FB8AF", "#E8D3A2", "#C8813F", "#F2A541", "#7A3B2E"],
+  "eclairage": "nuit",
+  "contour": false,
+  "proportions": "Proportions un peu exagérées : grosses mains et grosses bottes, épaules larges, tête un peu grande, silhouettes épaisses et lisibles",
+  "unifier": 0.35
+}

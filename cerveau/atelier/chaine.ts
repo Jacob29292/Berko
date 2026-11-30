@@ -204,7 +204,7 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     }
     // Essai 1 : le service par défaut (le moins cher). Ensuite : le secours.
     const service3d = (n: number) => o.modeles3d[Math.min(n - 1, o.modeles3d.length - 1)];
-    const modele = await etape("modele3d", "modele", (n) => service3d(n).modele3d(image.url), undefined, (n) => service3d(n).nom);
+    const modele = await etape("modele3d", "modele", (n) => service3d(n).modele3d(image.url, o.demande.categorie === "objet" ? 3000 : undefined), undefined, (n) => service3d(n).nom);
     if (o.demande.categorie === "personnage" && o.rig) {
       const rig = await etape("rig", "rig", () => o.rig!.rig(modele, o.hauteur_m ?? 1.7));
       for (const a of o.animations ?? []) {
