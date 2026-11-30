@@ -12,6 +12,12 @@ import { ErreurOutil, type Lanceur, cheminSur } from "../unity/outils.js";
 import { verifierStyle } from "../unity/style.js";
 import { deposerKitGodot, importer } from "./projet.js";
 
+/** Écran où s'ouvrent les fenêtres de test (NAVIGX_GODOT_ECRAN, ex. « 1 » = le 2e écran), pour ne pas déranger la personne. */
+function ecranDesTests(): string[] {
+  const e = process.env.NAVIGX_GODOT_ECRAN?.trim();
+  return e && /^\d+$/.test(e) ? ["--screen", e] : [];
+}
+
 export interface ContexteGodot {
   racine: string;
   executableGodot: string;
@@ -244,7 +250,7 @@ async function capturer(ctx: ContexteGodot, extra: string[], legende: string, de
   await rm(fichier, { force: true });
   const { sortie } = await lancerGodot(
     ctx,
-    ["--path", ctx.racine, "--resolution", "1280x720", "--", `--navigx-capture=${fichier.replace(/\\/g, "/")}`, ...extra],
+    ["--path", ctx.racine, "--resolution", "1280x720", ...ecranDesTests(), "--", `--navigx-capture=${fichier.replace(/\\/g, "/")}`, ...extra],
     delaiMs,
   );
   const propre = nettoyerSortie(sortie).split("\n").filter((l) => !/^Godot Engine v|^(Vulkan|OpenGL|D3D12) /.test(l)).join("\n");
