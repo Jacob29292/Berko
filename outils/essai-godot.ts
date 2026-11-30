@@ -7,7 +7,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
-import { type Partie, REGLAGES_PAR_DEFAUT, type Reglages } from "../cerveau/index.js";
+import { type Partie, REGLAGES_PAR_DEFAUT, type Reglages, lireImageChoisie } from "../cerveau/index.js";
 import { type Chantier, type Moteur, ajouterMessageAdo, avancer, nouveauChantier } from "../mains/unity/chantier.js";
 import { type Contexte, lanceurReel } from "../mains/unity/outils.js";
 import { CONSIGNES_GODOT } from "../mains/godot/consignes.js";
@@ -91,7 +91,7 @@ async function main() {
       break;
     }
     const te = Date.now();
-    const ch = nouveauChantier(partie, e.numero, racine, "godot");
+    const ch = nouveauChantier(partie, e.numero, racine, "godot", await lireImageChoisie(dossierParties, partie));
     ch.plafond_usd = Math.min(PLAFOND_ETAPE_USD, PLAFOND_TOTAL_USD - deja);
     const fichier = path.join(dossierParties, `${id}.godot-${e.numero}.chantier.json`);
     let vu = 0;

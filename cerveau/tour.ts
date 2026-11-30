@@ -5,6 +5,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { CONSIGNES } from "./consignes.js";
 import { type Etape, type Fiche, ReponseNavigx, VERSION_FICHE, ficheVide, fusionnerFiche } from "./fiche.js";
 import { type Usage, ajouterUsage, usageVide } from "./cout.js";
+import type { ImageCible } from "./image-cible.js";
 
 export const MESSAGE_DEBUT = "[début]";
 
@@ -27,6 +28,9 @@ export interface Partie {
   /** Ce que le créateur voit dans la jasette. */
   affichage: LigneAffichee[];
   usage: Usage;
+  /** Les fausses captures générées (image cible) et celle que le créateur a choisie. */
+  images_cibles?: ImageCible[];
+  image_cible?: number | null;
 }
 
 export interface Reglages {

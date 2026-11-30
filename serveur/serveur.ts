@@ -18,7 +18,16 @@ import {
   ficheEnMarkdown,
   jouerTour,
   nouvellePartie,
+  IMAGES_PAR_SERIE,
+  NOM_IMAGE_CIBLE,
+  SERIES_MAX,
+  dossierImagesCibles,
+  promptImageCible,
+  sauverImageCible,
 } from "../cerveau/index.js";
+import type { ServiceImage } from "../cerveau/atelier/types.js";
+import { openaiImage } from "../cerveau/atelier/openai.js";
+import { aLaCle, masquer } from "../cerveau/atelier/cles.js";
 import { creerConstruction } from "./construction.js";
 import { lanceurReel } from "../mains/unity/outils.js";
 
@@ -32,6 +41,7 @@ const TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
 };
 
 interface Options {
@@ -40,10 +50,16 @@ interface Options {
   dossierParties: string;
   /** Les « mains » Unity (absentes dans certains tests). */
   construction?: ReturnType<typeof creerConstruction>;
+  /** Le générateur d'images pour l'image cible (null = pas de clé OpenAI). */
+  images?: ServiceImage | null;
 }
 
 function vuePartie(p: Partie) {
-  return { id: p.id, etape: p.etape, langue: p.langue, fiche: p.fiche, affichage: p.affichage, usage: p.usage, modele: p.modele };
+  return {
+    id: p.id, etape: p.etape, langue: p.langue, fiche: p.fiche, affichage: p.affichage, usage: p.usage, modele: p.modele,
+    images_cibles: (p.images_cibles ?? []).map((im) => im.fichier),
+    image_cible: p.image_cible ?? null,
+  };
 }
 
 function envoyerJson(res: ServerResponse, code: number, donnees: unknown) {
@@ -69,6 +85,7 @@ const ID_VALIDE = /^[a-f0-9-]{36}$/;
 
 export function creerServeur(options: Options): Server {
   const { client, reglages, dossierParties, construction } = options;
+  const images = options.images ?? null;
   const occupees = new Set<string>();
 
   const fichierPartie = (id: string) => path.join(dossierParties, `${id}.json`);
@@ -182,6 +199,59 @@ export function creerServeur(options: Options): Server {
       return envoyerJson(res, 404, { erreur: "Introuvable." });
     }
 
+    if (morceaux[2] === "images-cibles" && morceaux.length === 3 && methode === "POST") {
+      if (!images) throw new ErreurNavigx("Il manque la clé OpenAI (OPENAI_API_KEY) dans le fichier .env pour dessiner les images.");
+      if (!p.fiche.style) throw new ErreurNavigx("Choisis d'abord le style de ton jeu avec Navigx.");
+      if (occupees.has(p.id)) throw new ErreurNavigx("Navigx est déjà en train de travailler sur ce jeu. Attends un peu.");
+      const deja = p.images_cibles ?? [];
+      const serie = Math.floor(deja.length / IMAGES_PAR_SERIE);
+      if (serie >= SERIES_MAX) throw new ErreurNavigx(`Tu as déjà ${SERIES_MAX} séries d'images. Choisis parmi celles-là.`);
+      occupees.add(p.id);
+      try {
+        const dossier = dossierImagesCibles(dossierParties, p.id);
+        const resultats = await Promise.allSettled(
+          Array.from({ length: IMAGES_PAR_SERIE }, async (_, i) => {
+            const r = await images.image(promptImageCible(p.fiche, i), "1536x1024", "jpeg");
+            const fichier = await sauverImageCible(dossier, `${serie + 1}-${i + 1}`, r.url);
+            return { fichier, cout_usd: r.cout_usd };
+          }),
+        );
+        const reussies = resultats.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+        if (!reussies.length) {
+          const e = resultats.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
+          console.error("Image cible :", masquer(String(e?.reason)));
+          throw new ErreurNavigx("Le dessin des images a échoué. Réessaie dans un instant.");
+        }
+        p.images_cibles = [...deja, ...reussies];
+        // On complète la série pour que la suivante commence au bon numéro.
+        while (p.images_cibles.length % IMAGES_PAR_SERIE) p.images_cibles.push({ fichier: "", cout_usd: 0 });
+        p.usage.cout_usd += reussies.reduce((s, r) => s + r.cout_usd, 0);
+        await sauverPartie(p);
+      } finally {
+        occupees.delete(p.id);
+      }
+      return envoyerJson(res, 200, vuePartie(p));
+    }
+
+    if (morceaux[2] === "images-cibles" && morceaux.length === 4 && methode === "GET") {
+      const nom = morceaux[3];
+      if (!NOM_IMAGE_CIBLE.test(nom) || !(p.images_cibles ?? []).some((im) => im.fichier === nom)) {
+        return envoyerJson(res, 404, { erreur: "Introuvable." });
+      }
+      const contenu = await readFile(path.join(dossierImagesCibles(dossierParties, p.id), nom));
+      res.writeHead(200, { "content-type": TYPES[path.extname(nom)], "cache-control": "max-age=86400" });
+      return res.end(contenu);
+    }
+
+    if (morceaux[2] === "image-cible" && methode === "POST") {
+      const corps = await lireCorps(req);
+      const n = corps.numero === null ? null : Number(corps.numero);
+      if (n !== null && (!Number.isInteger(n) || !p.images_cibles?.[n]?.fichier)) throw new ErreurNavigx("Cette image n'existe pas.");
+      p.image_cible = n;
+      await sauverPartie(p);
+      return envoyerJson(res, 200, vuePartie(p));
+    }
+
     if (morceaux[2] === "plan.json" && methode === "GET") {
       res.writeHead(200, {
         "content-type": "application/json; charset=utf-8",
@@ -265,7 +335,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     lanceur: lanceurReel,
     bibliotheque: process.env.NAVIGX_BIBLIOTHEQUE?.trim() || path.join(accueil, "navigx-bibliotheque"),
   });
-  const serveur = creerServeur({ client, reglages, dossierParties, construction });
+  const serveur = creerServeur({ client, reglages, dossierParties, construction, images: aLaCle("openai") ? openaiImage() : null });
   serveur.listen(port, "127.0.0.1", () => {
     console.log(`Navigx est prêt : http://localhost:${port}`);
     console.log(`Modèle : ${reglages.modele} (effort ${reglages.effort})`);

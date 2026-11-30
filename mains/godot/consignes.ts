@@ -71,7 +71,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 
 ## Vérifier avant de dire que c'est fini
 1. verifier : aucune erreur. Attention : Godot continue souvent de tourner même avec un script cassé ; seul verifier ou les messages d'erreur le disent.
-2. jouer avec de vraies touches (passer l'écran titre, bouger, faire l'action principale), lis les print() et regarde la capture.
+2. jouer avec de vraies touches (passer l'écran titre, bouger, faire l'action principale), lis les print() et regarde la capture. S'il y a une IMAGE CIBLE au début de la conversation, compare la capture avec elle (couleurs, lumière, densité du décor, taille des objets) et corrige le plus gros écart avec les réglages du kit (NavigxStyle, palette, carte) avant de continuer.
 3. Seulement là, etape_terminee. Dis au créateur exactement quoi essayer.
 
 ## Quand le créateur revient avec ses commentaires

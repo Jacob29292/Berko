@@ -33,6 +33,12 @@ const TEXTES = {
     tester: "Test",
     cout: (u, m) => `Coût IA de cette partie : ${u.cout_usd.toFixed(2)} $ US · ${u.tours} tours · ${m}`,
     erreur_reseau: "Navigx ne répond pas. La fenêtre noire de Navigx est-elle encore ouverte ?",
+    ic_bouton: "Voir à quoi ton jeu va ressembler",
+    ic_encore: "Dessiner 3 autres images",
+    ic_attente: "Navigx dessine 3 images de ton jeu… (environ 1 minute)",
+    ic_aide: "Clique sur l'image qui ressemble le plus à TON jeu. Navigx s'en servira comme modèle pendant la construction.",
+    ic_choisie: "Image choisie : Navigx vise ce look.",
+    ic_cout: "Environ 0,15 $ pour 3 images.",
     pas_de_cle: "Il manque la clé API : ferme Navigx et relance Lancer-Navigx.bat pour l'entrer.",
     mode_plan: "Planifier", mode_construction: "Construire",
     c_explication: "Navigx peut construire ton jeu dans Unity, une étape du plan à la fois. Unity 6 doit être installé sur ton ordinateur. Chaque étape a un plafond de 5 $ US : rendu là, Navigx te demande avant de continuer.",
@@ -78,6 +84,12 @@ const TEXTES = {
     tester: "Test",
     cout: (u, m) => `AI cost of this game: US$${u.cout_usd.toFixed(2)} · ${u.tours} turns · ${m}`,
     erreur_reseau: "Navigx is not answering. Is Navigx's black window still open?",
+    ic_bouton: "See what your game will look like",
+    ic_encore: "Draw 3 more images",
+    ic_attente: "Navigx is drawing 3 images of your game… (about 1 minute)",
+    ic_aide: "Click the image that looks most like YOUR game. Navigx will use it as the model while building.",
+    ic_choisie: "Chosen image: Navigx aims for this look.",
+    ic_cout: "About $0.15 for 3 images.",
     pas_de_cle: "The API key is missing: close Navigx and run Lancer-Navigx.bat again to enter it.",
     mode_plan: "Plan", mode_construction: "Build",
     c_explication: "Navigx can build your game in Unity, one plan step at a time. Unity 6 must be installed on your computer. Each step has a US$5 cap: when it is reached, Navigx asks you before going on.",
@@ -299,7 +311,8 @@ function dessinerFiche() {
     const couleurs = (s.palette ?? []).filter((c) => /^#[0-9a-fA-F]{6}$/.test(c));
     style = `<p><strong>${echapper(s.direction)}</strong> : ${echapper(s.description)}</p>` +
       `<div class="palette">${couleurs.map((c) => `<span style="background:${c}" title="${c}"></span>`).join("")}</div>` +
-      champs([[x.rendu, x.rendus[s.rendu] ?? s.rendu], [x.eclairage, x.eclairages[s.eclairage] ?? s.eclairage]]);
+      champs([[x.rendu, x.rendus[s.rendu] ?? s.rendu], [x.eclairage, x.eclairages[s.eclairage] ?? s.eclairage]]) +
+      blocImagesCibles(x);
   }
   html += section(x.s_style, style);
 
@@ -332,6 +345,58 @@ function dessinerFiche() {
   $("dl-md").classList.toggle("pret", fini);
   $("dl-json").classList.toggle("pret", fini);
   $("cout").textContent = x.cout(partie.usage, partie.modele);
+}
+
+/* ---------- Image cible : 3 fausses captures du jeu, le créateur choisit ---------- */
+
+let dessinEnCours = false;
+
+function blocImagesCibles(x) {
+  const fichiers = partie.images_cibles ?? [];
+  const choisie = partie.image_cible;
+  let html = `<div class="images-cibles">`;
+  if (choisie != null && fichiers[choisie]) html += `<p class="ic-choisie">${echapper(x.ic_choisie)}</p>`;
+  else if (fichiers.some(Boolean)) html += `<p><small>${echapper(x.ic_aide)}</small></p>`;
+  html += `<div class="ic-grille">`;
+  fichiers.forEach((f, i) => {
+    if (!f) return;
+    html += `<button type="button" class="ic-image${i === choisie ? " choisie" : ""}" data-ic="${i}">` +
+      `<img src="/api/parties/${partie.id}/images-cibles/${encodeURIComponent(f)}" alt="" loading="lazy"></button>`;
+  });
+  html += `</div>`;
+  if (dessinEnCours) html += `<p><small>${echapper(x.ic_attente)}</small></p>`;
+  else if (fichiers.length < 9) {
+    html += `<button type="button" class="bouton-secondaire" id="ic-dessiner">${echapper(fichiers.length ? x.ic_encore : x.ic_bouton)}</button> <small>${echapper(x.ic_cout)}</small>`;
+  }
+  return html + `</div>`;
+}
+
+async function dessinerImagesCibles() {
+  if (dessinEnCours || !partie) return;
+  dessinEnCours = true;
+  $("erreur").hidden = true;
+  dessinerFiche();
+  const id = partie.id;
+  try {
+    const p = await api(`parties/${id}/images-cibles`, { method: "POST" });
+    if (partie?.id === id) partie = p;
+  } catch (e) {
+    montrerErreur("erreur", e.message);
+  } finally {
+    dessinEnCours = false;
+    if (partie?.id === id) dessinerFiche();
+  }
+}
+
+async function choisirImageCible(n) {
+  if (!partie) return;
+  const numero = partie.image_cible === n ? null : n;
+  try {
+    partie = await api(`parties/${partie.id}/image-cible`, { method: "POST", body: JSON.stringify({ numero }) });
+    dessinerFiche();
+  } catch (e) {
+    montrerErreur("erreur", e.message);
+  }
 }
 
 async function envoyer(texte) {
@@ -528,6 +593,12 @@ async function envoyerChantier() {
 /* ---------- Branchements ---------- */
 
 $("logo").onclick = afficherAccueil;
+$("fiche-contenu").addEventListener("click", (e) => {
+  const bouton = e.target.closest("button");
+  if (!bouton) return;
+  if (bouton.id === "ic-dessiner") dessinerImagesCibles();
+  else if (bouton.dataset.ic != null) choisirImageCible(Number(bouton.dataset.ic));
+});
 $("nouveau").onclick = nouvellePartie;
 $("saisie").onsubmit = (e) => {
   e.preventDefault();

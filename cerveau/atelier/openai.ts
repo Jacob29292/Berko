@@ -10,19 +10,19 @@ export function openaiImage(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.e
   const qualite = env.NAVIGX_QUALITE_IMAGE?.trim() || "medium";
   return {
     nom: "openai",
-    async image(demande) {
+    async image(demande, taille = "1024x1024", format: "png" | "jpeg" = "png") {
       const r = await json(
         f,
         "https://api.openai.com/v1/images/generations",
         {
           method: "POST",
           headers: { Authorization: `Bearer ${cle("openai", env)}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: modele, prompt: demande, size: "1024x1024", quality: qualite, n: 1 }),
+          body: JSON.stringify({ model: modele, prompt: demande, size: taille, quality: qualite, n: 1, ...(format === "jpeg" ? { output_format: "jpeg", output_compression: 85 } : {}) }),
         },
         "OpenAI",
       );
       const b64 = r?.data?.[0]?.b64_json;
-      const url = b64 ? `data:image/png;base64,${b64}` : r?.data?.[0]?.url;
+      const url = b64 ? `data:image/${format};base64,${b64}` : r?.data?.[0]?.url;
       if (!url) throw new Error("OpenAI n'a pas renvoyé d'image.");
       const p = prix(env);
       const u = r.usage;

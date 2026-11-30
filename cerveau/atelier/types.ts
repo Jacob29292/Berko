@@ -23,7 +23,8 @@ export interface Resultat {
 
 export interface ServiceImage {
   nom: string;
-  image(demande: string): Promise<Resultat>;
+  /** taille : ex. « 1536x1024 » pour du paysage ; format jpeg = fichier plus léger (OpenAI seulement). */
+  image(demande: string, taille?: string, format?: "png" | "jpeg"): Promise<Resultat>;
 }
 
 export interface Service3D {

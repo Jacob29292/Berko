@@ -5,7 +5,7 @@ import type {
   BetaMessageParam,
   BetaToolResultBlockParam,
 } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import type { ClientClaude, Partie, Reglages } from "../../cerveau/index.js";
+import type { ClientClaude, ImageEnBase64, Partie, Reglages } from "../../cerveau/index.js";
 import { type Usage, ajouterUsage, usageVide } from "../../cerveau/cout.js";
 import type { Style } from "../../cerveau/fiche.js";
 import { CONSIGNES_CONSTRUCTEUR } from "./consignes.js";
@@ -64,7 +64,14 @@ export interface Chantier {
   style_depose?: string | null;
 }
 
-export function nouveauChantier(partie: Partie, etape: number, racine: string, moteur: "unity" | "godot" = "unity"): Chantier {
+/** image : l'image cible choisie par le créateur (base64), montrée à Claude au début de chaque étape. */
+export function nouveauChantier(
+  partie: Partie,
+  etape: number,
+  racine: string,
+  moteur: "unity" | "godot" = "unity",
+  image: ImageEnBase64 | null = null,
+): Chantier {
   const plan = partie.fiche.plan ?? [];
   const cible = plan.find((e) => e.numero === etape);
   if (!cible) throw new ErreurOutil(`L'étape ${etape} n'existe pas dans le plan.`);
@@ -84,7 +91,24 @@ export function nouveauChantier(partie: Partie, etape: number, racine: string, m
     plafond_usd: PLAFOND_PAR_DEFAUT_USD,
     usage: usageVide(),
     journal: [{ quand: new Date().toISOString(), type: "info", texte: `Début de l'étape ${cible.numero} : ${cible.titre}` }],
-    historique: [{ role: "user", content: depart }],
+    historique: [
+      {
+        role: "user",
+        content: image
+          ? [
+              { type: "image", source: { type: "base64", media_type: image.media_type, data: image.data } },
+              {
+                type: "text",
+                text:
+                  depart +
+                  "\n\nL'image ci-dessus est l'IMAGE CIBLE choisie par le créateur : c'est le look visé pour le jeu. " +
+                  "Vise ce look (couleurs, lumière, densité du décor, taille des objets, ambiance), compare tes captures à elle et corrige les écarts. " +
+                  "Ce qui compte, c'est le gameplay du plan : l'image guide l'apparence, pas les règles du jeu.",
+              },
+            ]
+          : depart,
+      },
+    ],
     attente_outil_id: null,
     resultat: null,
     debut_demande_usd: 0,

@@ -15,7 +15,7 @@ export const CONSIGNES_CONSTRUCTEUR = `Tu es le constructeur de Navigx. Un créa
   - ["command", "editor.playmode.stop"] : arrête le mode jeu.
   Les noms de commandes sont toujours « groupe.nom ». N'invente pas de nom : un mauvais nom écrit une erreur dans la console de Unity. Pour trouver une autre commande et ses paramètres, utilise chercher_commandes. Regarde toujours "success" et "errors" dans la réponse : une commande peut échouer même si elle répond.
 - chercher_commandes : cherche une commande de l'éditeur par mot-clé et montre ses paramètres.
-- voir_le_jeu : une capture de la vue Jeu (marche en mode jeu ou non). Le créateur voit aussi l'image.
+- voir_le_jeu : une capture de la vue Jeu (marche en mode jeu ou non). Le créateur voit aussi l'image. S'il y a une IMAGE CIBLE au début de la conversation, compare la capture avec elle (couleurs, lumière, densité du décor, taille des objets) et corrige le plus gros écart.
 - attendre : quelques secondes, par exemple après le début du mode jeu.
 - chercher_modeles, importer_modele : la bibliothèque Navigx de modèles 3D, animations, textures et sons gratuits (licences vérifiées). Seule source d'assets permise.
 - etape_terminee : quand l'étape marche. Appelle-le seul, pas en même temps que d'autres outils.

@@ -2,7 +2,7 @@
 // le sauvegarde après chaque action, et laisse la page le suivre en direct.
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { type ClientClaude, ErreurNavigx, type Partie, type Reglages } from "../cerveau/index.js";
+import { type ClientClaude, ErreurNavigx, type Partie, type Reglages, lireImageChoisie } from "../cerveau/index.js";
 import {
   type Chantier,
   ajouterMessageAdo,
@@ -170,7 +170,7 @@ export function creerConstruction(o: OptionsConstruction) {
       }
       let ch: Chantier;
       try {
-        ch = nouveauChantier(partie, etape, "{{RACINE}}");
+        ch = nouveauChantier(partie, etape, "{{RACINE}}", "unity", await lireImageChoisie(o.dossierParties, partie));
       } catch (e) {
         if (e instanceof ErreurOutil) throw new ErreurNavigx(e.message);
         throw e;
