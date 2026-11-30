@@ -437,8 +437,9 @@ func _ambiance() -> void:
 	if ecl == "jour":
 		e.tonemap_white = 3.0
 	e.glow_enabled = true
-	e.glow_intensity = 0.8 if str(style.get("eclairage", "")) == "nuit" else 0.35
-	e.glow_hdr_threshold = 0.95
+	# La nuit, seules les vraies sources (lampes, lune) brillent : un seuil bas teinte toute l'image.
+	e.glow_intensity = 0.5 if str(style.get("eclairage", "")) == "nuit" else 0.35
+	e.glow_hdr_threshold = 1.2 if str(style.get("eclairage", "")) == "nuit" else 0.95
 	e.adjustment_enabled = true
 	var rendu := str(style.get("rendu", "doux"))
 	e.adjustment_saturation = 1.0 if rendu == "realiste" else (1.05 if rendu == "retro" else 1.12)

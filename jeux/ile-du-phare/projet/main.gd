@@ -7,6 +7,7 @@ const TAILLE := 140.0          # côté du terrain (m)
 const RESOLUTION := 140        # cases par côté
 const CENTRE := Vector3(0, 0, -10)
 const COLLINE := Vector3(12, 0, -28)  # là où est le phare
+const DEPART := Vector3(1, 0, 13)     # là où le gardien se réveille
 
 var rng := RandomNumberGenerator.new()
 var joueur: Node3D
@@ -20,10 +21,35 @@ var _porte_phare := Vector3.ZERO
 
 # ---------- Relief de l'île ----------
 
+func _bruit(x: float, z: float) -> float:
+	return sin(x * 0.11) * cos(z * 0.09) * 0.8 + sin(x * 0.27 + 1.3) * sin(z * 0.23) * 0.35
+
+
+## Distance au centre de l'île : 0 au milieu, 1 au bord de l'eau environ.
+func _rayon(x: float, z: float) -> float:
+	return Vector2(x - CENTRE.x, z - CENTRE.z).length() / (38.0 + _bruit(x, z) * 3.0)
+
+
+## 1 sur la plage de sable, 0 dans l'herbe.
+func plage(x: float, z: float) -> float:
+	var d := Vector2(x - COLLINE.x, z - COLLINE.z).length()
+	return smoothstep(0.5, 0.64, _rayon(x, z)) * smoothstep(10.0, 16.0, d)
+
+
+## 1 sur le sentier de terre battue (de la plage à la porte du phare), 0 ailleurs.
+func sentier(x: float, z: float) -> float:
+	var a := Vector2(DEPART.x, DEPART.z)
+	var b := Vector2(COLLINE.x, COLLINE.z + 4.7)
+	var p := Vector2(x, z)
+	var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+	var courbe := sin(t * PI) * 3.0   # le sentier fait une courbe douce
+	var milieu := a.lerp(b, t) + Vector2(-(b - a).y, (b - a).x).normalized() * courbe
+	return 1.0 - smoothstep(0.7, 1.6, p.distance_to(milieu))
+
+
 func hauteur(x: float, z: float) -> float:
-	var p := Vector2(x - CENTRE.x, z - CENTRE.z)
-	var bruit := sin(x * 0.11) * cos(z * 0.09) * 0.8 + sin(x * 0.27 + 1.3) * sin(z * 0.23) * 0.35
-	var r := p.length() / (38.0 + bruit * 3.0)
+	var bruit := _bruit(x, z)
+	var r := _rayon(x, z)
 	var ile := 1.0 - smoothstep(0.55, 1.05, r)            # plateau qui descend vers la mer
 	var h := ile * (3.3 + bruit * 0.7) - 1.4                # plage douce, fond sous l'eau au large
 	var d := Vector2(x - COLLINE.x, z - COLLINE.z).length()
@@ -48,6 +74,7 @@ func _terrain() -> void:
 			var x := debut + i * pas + CENTRE.x
 			var z := debut + j * pas + CENTRE.z
 			st.set_normal(normale(x, z))
+			st.set_color(Color(plage(x, z), sentier(x, z), 0.0))
 			st.set_uv(Vector2(i, j) / RESOLUTION)
 			st.add_vertex(Vector3(x, hauteur(x, z), z))
 	for i in RESOLUTION:
@@ -62,6 +89,7 @@ func _terrain() -> void:
 	sol.mesh = mesh
 	var m := ShaderMaterial.new()
 	m.shader = load("res://navigx/navigx_terrain.gdshader")
+	m.set_shader_parameter("utiliser_couleur", true)
 	sol.material_override = m
 	add_child(sol)
 	var corps := StaticBody3D.new()
@@ -139,12 +167,23 @@ func boite(n: Node3D) -> AABB:
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
 			continue
-		var b := n.global_transform.affine_inverse() * m.global_transform * m.mesh.get_aabb()
+		var b := _relatif(n, m) * m.mesh.get_aabb()
 		total = b if premier else total.merge(b)
 		premier = false
 	if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 		total = (n as MeshInstance3D).mesh.get_aabb() if premier else total
 	return total
+
+
+## La position de m par rapport à n (marche aussi avant que n soit dans la scène).
+func _relatif(n: Node3D, m: Node3D) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var x: Node = m
+	while x != null and x != n:
+		if x is Node3D:
+			t = (x as Node3D).transform * t
+		x = x.get_parent()
+	return t
 
 
 func mettre_a_la_taille(n: Node3D, h: float) -> void:
@@ -228,17 +267,13 @@ func _peupler() -> void:
 	for k in 4:
 		poser(["barrel"], COLLINE + Vector3(-11 + k * 0.9, 0, 6.5 + (k % 2) * 0.8), 1.0, rng.randf() * TAU)
 	poser(["crate"], COLLINE + Vector3(-6.5, 0, 1.0), 0.9, 0.3)
-	# Le chemin de planches de la plage au phare.
-	var depart := Vector3(2, 0, 14)
-	for k in 16:
-		var p := depart.lerp(_porte_phare + Vector3(0, 0, 1.5), k / 15.0)
-		poser(["path_straight"], p, 0.15, atan2(_porte_phare.x - depart.x, _porte_phare.z - depart.z), Callable(), false)
+	# Le sentier de la plage au phare est peint dans le sol (voir sentier()).
 	# Palmiers autour de la plage.
 	for k in 26:
 		var a := rng.randf() * TAU
 		var r := rng.randf_range(20, 31)
 		var p := CENTRE + Vector3(cos(a), 0, sin(a)) * r
-		if p.distance_to(COLLINE) < 12 or p.distance_to(Vector3(0, 0, 18)) < 6:
+		if p.distance_to(COLLINE) < 12 or p.distance_to(DEPART) < 10 or sentier(p.x, p.z) > 0.0:
 			continue
 		poser(["palmier"], p, rng.randf_range(5.5, 8.0), rng.randf() * TAU, forme_palmier)
 	# Rochers au bord de l'eau et sur la colline, plantes à l'intérieur.
@@ -248,15 +283,18 @@ func _peupler() -> void:
 		var r := rng.randf_range(27, 37) if k < 28 else rng.randf_range(4, 10)
 		var base := CENTRE if k < 28 else COLLINE
 		var p := base + Vector3(cos(a), 0, sin(a)) * r
-		if p.distance_to(_porte_phare) < 4:
+		if p.distance_to(_porte_phare) < 4 or p.distance_to(DEPART) < 6 or sentier(p.x, p.z) > 0.0:
 			continue
 		poser([rochers[k % 3]], p, rng.randf_range(0.8, 2.6), rng.randf() * TAU, forme_rocher)
-	var plantes := ["fern_1", "bush_common", "plant_1", "plant_7", "grass_common_tall", "flower_3_group"]
-	for k in 90:
+	# Chaque plante a sa taille (en m) : les fleurs restent petites.
+	var plantes := [["fern_1", 0.6, 1.0], ["bush_common", 0.8, 1.3], ["plant_1", 0.5, 0.8], ["plant_7", 0.5, 0.8],
+		["grass_common_tall", 0.4, 0.7], ["flower_3_group", 0.25, 0.4]]
+	for k in 110:
 		var p := CENTRE + Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-30, 22))
-		if hauteur(p.x, p.z) < 1.4 or p.distance_to(_porte_phare) < 3:
+		if plage(p.x, p.z) > 0.3 or sentier(p.x, p.z) > 0.0 or p.distance_to(_porte_phare) < 3 or p.distance_to(DEPART) < 3:
 			continue
-		poser([plantes[k % plantes.size()]], p, rng.randf_range(0.5, 1.3), rng.randf() * TAU, Callable(), false)
+		var pl: Array = plantes[k % plantes.size()]
+		poser([pl[0]], p, rng.randf_range(pl[1], pl[2]), rng.randf() * TAU, Callable(), false)
 
 
 # ---------- Coffres et éclats ----------
@@ -310,32 +348,71 @@ func ouvrir_coffre(c: Node3D) -> void:
 
 # ---------- Le phare ----------
 
+const HAUT_LAMPE := 12.3   # hauteur de la lampe dans le phare (m)
+
+const SHADER_FAISCEAU := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec4 couleur : source_color = vec4(1.0, 0.9, 0.65, 1.0);
+uniform float force = 0.0;
+uniform float longueur = 60.0;
+varying float loin;
+void vertex() {
+	loin = VERTEX.y / longueur + 0.5;   // 0 à la lampe, 1 au bout du faisceau
+}
+void fragment() {
+	float bord = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.5);   // doux sur les côtés
+	float fondu = pow(1.0 - loin, 1.6) * smoothstep(0.0, 0.04, loin);
+	ALBEDO = couleur.rgb * force * bord * fondu;
+}
+"""
+
+
 func _faisceau() -> void:
 	faisceau = Node3D.new()
-	faisceau.position = phare.global_position + Vector3(0, 15.0, 0)
+	faisceau.position = phare.global_position + Vector3(0, HAUT_LAMPE, 0)
 	add_child(faisceau)
 	var spot := SpotLight3D.new()
+	spot.name = "Spot"
 	spot.light_color = Color(1, 0.88, 0.6); spot.light_energy = 0.0; spot.spot_range = 90; spot.spot_angle = 9
 	spot.rotation.x = -0.12
 	faisceau.add_child(spot)
-	var cone := MeshInstance3D.new()
-	var cm := CylinderMesh.new(); cm.top_radius = 0.6; cm.bottom_radius = 7.0; cm.height = 60
-	cone.mesh = cm
-	cone.rotation.x = -PI / 2 - 0.12
-	cone.position = Vector3(0, -3.5, -30)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(1, 0.9, 0.65, 0.0)
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	cone.material_override = m
-	cone.name = "Cone"
-	faisceau.add_child(cone)
+	# Deux faisceaux dos à dos, larges au loin, transparents et doux sur les bords.
+	var sh := Shader.new()
+	sh.code = SHADER_FAISCEAU
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	m.set_shader_parameter("longueur", 60.0)
+	for k in 2:
+		var bras := Node3D.new()
+		bras.rotation.y = k * PI
+		faisceau.add_child(bras)
+		var cone := MeshInstance3D.new()
+		var cm := CylinderMesh.new(); cm.top_radius = 6.0; cm.bottom_radius = 0.45; cm.height = 60; cm.cap_top = false; cm.cap_bottom = false
+		cone.mesh = cm
+		cone.rotation.x = -PI / 2 - 0.12
+		cone.position = Vector3(0, -sin(0.12) * 30.0, -cos(0.12) * 30.0)
+		cone.material_override = m
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bras.add_child(cone)
+	# La lampe elle-même : une boule qui brille dans la lanterne du phare.
+	var lampe := MeshInstance3D.new()
+	lampe.name = "Lampe"
+	var sm := SphereMesh.new(); sm.radius = 0.7; sm.height = 1.4
+	lampe.mesh = sm
+	var lm := StandardMaterial3D.new()
+	lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lm.albedo_color = Color(0.25, 0.22, 0.18)
+	lm.emission_enabled = true
+	lm.emission = Color(1.0, 0.85, 0.55)
+	lm.emission_energy_multiplier = 0.0
+	lampe.material_override = lm
+	faisceau.add_child(lampe)
 	var coeur := OmniLight3D.new()
 	coeur.name = "Coeur"
 	coeur.light_color = Color(1, 0.85, 0.5); coeur.light_energy = 0.0; coeur.omni_range = 14
 	faisceau.add_child(coeur)
+	set_meta("faisceau_mat", m)
 
 
 func pres_du_phare(p: Vector3) -> bool:
@@ -348,13 +425,15 @@ func allumer_phare() -> void:
 	allume = true
 	NavigxPunch.secouer(0.5)
 	NavigxPunch.flash(Color(1, 0.9, 0.6), 0.5)
-	var spot := faisceau.get_child(0) as SpotLight3D
-	var cone := faisceau.get_node("Cone") as MeshInstance3D
+	var spot := faisceau.get_node("Spot") as SpotLight3D
 	var coeur := faisceau.get_node("Coeur") as OmniLight3D
+	var lampe := faisceau.get_node("Lampe") as MeshInstance3D
 	var t := create_tween().set_parallel()
 	t.tween_property(spot, "light_energy", 8.0, 2.0)
 	t.tween_property(coeur, "light_energy", 6.0, 2.0)
-	t.tween_property(cone.material_override, "albedo_color:a", 0.16, 2.0)
+	var mat: ShaderMaterial = get_meta("faisceau_mat")
+	t.tween_method(func(v: float): mat.set_shader_parameter("force", v), 0.0, 0.5, 2.0)
+	t.tween_property(lampe.material_override, "emission_energy_multiplier", 8.0, 1.5)
 	for c in get_tree().get_nodes_in_group("crabes"):
 		c.fuir()
 	NavigxUI.annonce("Le phare brille de nouveau !", "#ffd27a")
@@ -380,8 +459,7 @@ func _ready() -> void:
 	joueur = preload("res://scripts/joueur.gd").new()
 	joueur.jeu = self
 	add_child(joueur)
-	var depart := Vector3(1, 0, 13)
-	joueur.global_position = Vector3(depart.x, hauteur(depart.x, depart.z) + 1.0, depart.z)
+	joueur.global_position = Vector3(DEPART.x, hauteur(DEPART.x, DEPART.z) + 1.0, DEPART.z)
 	joueur.rotation.y = 0.0
 	_coffres()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
@@ -394,21 +472,36 @@ func _ready() -> void:
 
 
 func _apercu(n: int) -> void:
-	var ou := Vector3(1, 0, 13)
+	var ou := DEPART
 	var vers := COLLINE
+	var decale := 0.0   # la caméra regarde un peu à côté pour que le gardien ne cache pas le sujet
 	match n:
 		2:
-			ou = COFFRES[0] + Vector3(5, 0, 6)
+			ou = COFFRES[0] + Vector3(3, 0, 3.5)
 			vers = COFFRES[0]
+			decale = 0.4
 		3:
 			ou = Vector3(-4, 0, 8)
 			vers = COLLINE
 			eclats = 3
 	joueur.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) + 0.2, ou.z)
 	var d := vers - ou
-	joueur.camera.lacet = atan2(-d.x, -d.z)
+	joueur.camera.lacet = atan2(-d.x, -d.z) + decale
 	joueur.camera.tangage = deg_to_rad(-6.0)
 	joueur.modele.rotation.y = atan2(d.x, d.z)
+	# Les crabes ne bougent pas pendant la photo : ceux du coffre posent à côté, les autres restent loin.
+	var gardes := 0
+	for c in get_tree().get_nodes_in_group("crabes"):
+		var cr := c as Node3D
+		cr.set_physics_process(false)
+		if n == 2 and cr.global_position.distance_to(COFFRES[0]) < 7.0:
+			var p := COFFRES[0] + Vector3(-1.8 + gardes * 3.4, 0, 0.8 + gardes * 0.6)
+			cr.global_position = Vector3(p.x, hauteur(p.x, p.z), p.z)
+			var vj := ou - p
+			cr.rotation.y = atan2(vj.x, vj.z)
+			gardes += 1
+		elif cr.global_position.distance_to(ou) < 8.0:
+			cr.global_position += (cr.global_position - ou).normalized() * 8.0
 	if n == 3:
 		await get_tree().create_timer(0.5).timeout
 		allumer_phare()

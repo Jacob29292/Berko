@@ -54,9 +54,12 @@ func _modele() -> void:
 			var l := n.to_lower()
 			if l.begins_with("marcher/") and not _anim.has("marcher"): _anim["marcher"] = n
 			if l.begins_with("courir/") and not _anim.has("courir"): _anim["courir"] = n
-			if l.contains("idle") and not _anim.has("repos"): _anim["repos"] = n
+			if (l.ends_with("/idle") or l.ends_with("/idle_loop")) and not _anim.has("repos"): _anim["repos"] = n
 			if (l.contains("sword") or l.contains("slash")) and l.contains("attack") and _anim_attaque == "": _anim_attaque = n
 		for n in lecteur.get_animation_list():
+			var l := n.to_lower()
+			if not _anim.has("repos") and l.contains("idle") and not ["crouch", "sit", "swim", "pistol", "spell"].any(func(w): return l.contains(w)):
+				_anim["repos"] = n
 			if _anim_attaque == "" and (n.to_lower().contains("attack") or n.to_lower().contains("punch")):
 				_anim_attaque = n
 		for k in ["marcher", "courir", "repos"]:
@@ -69,7 +72,7 @@ func _modele() -> void:
 	lanterne = OmniLight3D.new()
 	lanterne.light_color = Color(1.0, 0.62, 0.28)
 	lanterne.omni_range = 9.0
-	lanterne.light_energy = 2.6
+	lanterne.light_energy = 2.0
 	lanterne.shadow_enabled = false  # ombres de lampe : trop coûteuses et laides en rendu web
 	var sab_chemin: String = jeu.trouver(["gardien", "sabre"])
 	sabre = (load(sab_chemin) as PackedScene).instantiate() if sab_chemin != "" else _forme_sabre()
@@ -124,7 +127,7 @@ func _tomber() -> void:
 	# On se réveille sur la plage, la lanterne rallumée. Les éclats trouvés restent.
 	NavigxUI.annonce("Tu t'es évanoui…", "#ff9a7a")
 	await get_tree().create_timer(1.2).timeout
-	var p := Vector3(1, 0, 13)
+	var p: Vector3 = jeu.DEPART
 	global_position = Vector3(p.x, jeu.hauteur(p.x, p.z) + 1.0, p.z)
 	velocity = Vector3.ZERO
 	vie = VIE_MAX
@@ -243,5 +246,5 @@ func _lanterne(delta: float) -> void:
 	# La vie se voit dans la lanterne : moins de portée, plus de vacillement.
 	var f := float(vie) / VIE_MAX
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
-	lanterne.light_energy = lerpf(lanterne.light_energy, (0.8 + 2.2 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
+	lanterne.light_energy = lerpf(lanterne.light_energy, (0.6 + 1.4 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
 	lanterne.omni_range = lerpf(lanterne.omni_range, 4.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))
