@@ -16,16 +16,20 @@ const VITESSE_COURSE := 5.0
 # Quelle animation (fichier dans modeles/gardien) pour quelle action. Choisies en les mesurant (outils/mesure_anims.gd)
 # et en les regardant (outils/studio_gardien.gd). « attaque » = Meshy Left_Slash (coup d'une main) : Meshy Attack est un
 # saut avec un coup à deux mains (la lanterne passait au-dessus de la tête).
+# Chantier A étape 3 : animations SUR MESURE d'Uthana (texte → mouvement, sur notre squelette) pour ce qui se fait
+# sur place : repos (bouclé par Uthana), coup de sabre, coup reçu. Marche et course restent celles de Meshy :
+# mesuré (outils/mesure_glisse.gd), les marches/courses Uthana « sur place » font glisser les pieds (1,2 à 4 m/s
+# quelle que soit la cadence) ; celles de Meshy, 0,3 m/s. Pour comparer : -- --gardien-anim=marcher:uthana/anim-u-marcher-boucle
 var FICHIERS := {
-	"repos": "anim-repos",
+	"repos": "uthana/anim-u-repos-boucle",
 	"marcher": "anim-marcher",
 	"courir": "anim-courir",
-	"attaque": "anim-taillade",
-	"coup-recu": "anim-coup-recu",
+	"attaque": "uthana/anim-u-attaque",
+	"coup-recu": "uthana/anim-u-coup",
 	"mort": "anim-mort",
 }
-const ACCELERE_ATTAQUE := 1.7   # l'animation d'attaque Meshy est lente (2,8 s) : on la joue plus vite
-const ACCELERE_COUP := 1.4
+const ACCELERE_ATTAQUE := 1.15  # le coup de sabre Uthana dure 1,5 s : à peine accéléré
+const ACCELERE_COUP := 1.1
 # Posture (mesurée avec outils/mesure_anims.gd) : les animations Meshy plient beaucoup les genoux (environ 145° en marche,
 # 105° en course) : le gardien avait l'air de se faufiler. On remonte le bassin (les pieds restent au sol grâce à l'IK),
 # on lève moins les pieds, et le bassin se balance vers le pied posé.

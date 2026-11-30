@@ -15,7 +15,7 @@ func _initialize() -> void:
 	m = load("res://modeles/gardien/rig.glb").instantiate()
 	root.add_child(m)
 	var fichiers := []
-	for d in ["res://modeles/gardien", "res://modeles/gardien/essais"]:
+	for d in ["res://modeles/gardien", "res://modeles/gardien/essais", "res://modeles/gardien/uthana"]:
 		for f in DirAccess.get_files_at(d):
 			if f.begins_with("anim-") and f.ends_with(".glb"):
 				fichiers.append(d.path_join(f))

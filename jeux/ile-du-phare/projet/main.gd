@@ -380,6 +380,7 @@ func _falaises() -> void:
 				if avec_pans:
 					var sorte: String = pans[rng.randi() % 2]
 					var n := poser([sorte], Vector3(p.x, 0, p.y), rng.randf_range(7.5, 10.5), face + rng.randf_range(-0.35, 0.35), forme_rocher, true, 0.4, 0.0)
+					_ancrer(n)
 					_roche_commune(n)
 				else:
 					poser([rochers[rng.randi() % 3]], Vector3(p.x, 0, p.y), rng.randf_range(5.5, 9.0), rng.randf() * TAU, forme_rocher, true, 0.35, 0.4)
@@ -387,6 +388,26 @@ func _falaises() -> void:
 				if rng.randf() < 0.6:
 					var q := p + vers_mer * rng.randf_range(2.5, 4.0) + Vector2(-vers_mer.y, vers_mer.x) * rng.randf_range(-1.5, 1.5)
 					poser([rochers[rng.randi() % 3]], Vector3(q.x, 0, q.y), rng.randf_range(1.2, 2.6), rng.randf() * TAU, forme_rocher, true, 0.4, 0.6)
+
+
+## Un gros bloc posé sur une pente : on le descend jusqu'à ce que son dessous touche le sol le plus bas sous lui
+## (sinon on voit du vide sous un côté).
+func _ancrer(n: Node3D) -> void:
+	var b := AABB(); var premier := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var a: AABB = m.global_transform * m.mesh.get_aabb()
+		b = a if premier else b.merge(a); premier = false
+	if premier:
+		return
+	var plus_bas := INF
+	for i in 5:
+		for k in 5:
+			plus_bas = minf(plus_bas, hauteur(lerpf(b.position.x + b.size.x * 0.25, b.end.x - b.size.x * 0.25, i / 4.0), lerpf(b.position.z + b.size.z * 0.25, b.end.z - b.size.z * 0.25, k / 4.0)))
+	if b.position.y > plus_bas - 0.1:
+		n.global_position.y -= b.position.y - plus_bas + 0.15
 
 
 ## Un modèle de roche de l'atelier prend la roche commune de l'île (strates, mousse, algues) : même style partout.
@@ -428,8 +449,10 @@ func _grotte() -> void:
 		poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, true, 0.24, 0.0)
 		for s in [-1.0, 1.0]:
 			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
+			_ancrer(pan)
 			_roche_commune(pan)
 		var fond := poser(["falaise-a"], o - vers * 5.5, 9.0, face, forme_rocher, true, 0.25, 0.0)
+		_ancrer(fond)
 		_roche_commune(fond)
 	else:
 		poser(["rock_medium_2"], o + cote * 2.6, 5.0, 0.4, forme_rocher, true, 0.25, 0.1)
