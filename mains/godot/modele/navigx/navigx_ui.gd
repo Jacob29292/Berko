@@ -16,7 +16,7 @@ extends CanvasLayer
 
 var pause_active := true
 var en_jeu: bool:
-	get: return not (_pause or _titre or _fin)
+	get: return not (_pause or _titre or _fin or _reglages_ouverts())
 
 # Thème
 var fond: Color; var fond_clair: Color; var texte: Color; var texte_doux: Color
@@ -822,3 +822,8 @@ static func _forme(nom: String, p: Vector2) -> float:
 			return minf(_polygone(p, PackedVector2Array([Vector2(0, 0.95), Vector2(-0.92, 0.1), Vector2(0.92, 0.1)])),
 				maxf(_round_box(p - Vector2(0, -0.42), Vector2(0.65, 0.52), 0.06), -_round_box(p - Vector2(0, -0.62), Vector2(0.18, 0.32), 0.04)))
 	return l - 0.7
+
+
+func _reglages_ouverts() -> bool:
+	var r := get_node_or_null("/root/NavigxReglages")
+	return r != null and r.ouvert
