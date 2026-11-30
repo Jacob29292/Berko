@@ -372,6 +372,7 @@ func _process(delta: float) -> void:
 func _ready() -> void:
 	rng.seed = 2611
 	_lister("res://modeles")
+	_lister("res://animations")
 	_terrain()
 	NavigxOcean.creer(self, 0.0, "nuit")
 	_peupler()
