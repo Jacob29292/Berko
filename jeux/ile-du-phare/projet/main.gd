@@ -3,11 +3,11 @@
 # L'île est bâtie par le code (relief, plage, végétation) ; les modèles viennent de res://modeles.
 extends Node3D
 
-const TAILLE := 140.0          # côté du terrain (m)
-const RESOLUTION := 140        # cases par côté
-const CENTRE := Vector3(0, 0, -10)
-const COLLINE := Vector3(12, 0, -28)  # là où est le phare
-const DEPART := Vector3(1, 0, 13)     # là où le gardien se réveille
+# Lus dans le plan de level design (res://plan/plan-ile.json) au démarrage.
+var CENTRE := Vector3(0, 0, -10)
+var COLLINE := Vector3(14, 0, -26)   # là où est le phare
+var DEPART := Vector3(1, 0, 15)      # là où le gardien se réveille
+var COFFRES: Array = []
 
 var rng := RandomNumberGenerator.new()
 var joueur: Node3D
@@ -17,80 +17,119 @@ var eclats := 0
 var allume := false
 var _modeles: Array[String] = []
 var _porte_phare := Vector3.ZERO
+var _shader_roche: Shader = preload("res://scripts/ile_roche.gdshader")
 
 
 # ---------- Relief de l'île ----------
+# Le relief n'est plus du bruit mathématique : il vient du plan de level design (res://plan/plan-ile.json),
+# cuit en grille par outils/cuire_ile.gd dans res://plan/ile.bin (hauteurs + masques sable, sentier, humide, falaise).
 
-func _bruit(x: float, z: float) -> float:
-	return sin(x * 0.11) * cos(z * 0.09) * 0.8 + sin(x * 0.27 + 1.3) * sin(z * 0.23) * 0.35
-
-
-## Distance au centre de l'île : 0 au milieu, 1 au bord de l'eau environ.
-func _rayon(x: float, z: float) -> float:
-	return Vector2(x - CENTRE.x, z - CENTRE.z).length() / (38.0 + _bruit(x, z) * 3.0)
-
-
-## 1 sur la plage de sable, 0 dans l'herbe.
-func plage(x: float, z: float) -> float:
-	var d := Vector2(x - COLLINE.x, z - COLLINE.z).length()
-	return smoothstep(0.5, 0.64, _rayon(x, z)) * smoothstep(10.0, 16.0, d)
+var plan: Dictionary = {}
+var _n := 0
+var _pas := 0.5
+var _origine := Vector2.ZERO
+var _h := PackedFloat32Array()
+var _m := PackedByteArray()
 
 
-## 1 sur le sentier de terre battue (de la plage à la porte du phare), 0 ailleurs.
-func sentier(x: float, z: float) -> float:
-	var a := Vector2(DEPART.x, DEPART.z)
-	var b := Vector2(COLLINE.x, COLLINE.z + 4.7)
-	var p := Vector2(x, z)
-	var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
-	var courbe := sin(t * PI) * 3.0   # le sentier fait une courbe douce
-	var milieu := a.lerp(b, t) + Vector2(-(b - a).y, (b - a).x).normalized() * courbe
-	return 1.0 - smoothstep(0.7, 1.6, p.distance_to(milieu))
+func _charger_plan() -> void:
+	plan = JSON.parse_string(FileAccess.get_file_as_string("res://plan/plan-ile.json"))
+	var f := FileAccess.open("res://plan/ile.bin", FileAccess.READ)
+	_n = f.get_32()
+	_pas = f.get_float()
+	_origine = Vector2(f.get_float(), f.get_float())
+	_h = f.get_buffer(_n * _n * 4).to_float32_array()
+	_m = f.get_buffer(_n * _n * 4)
+	f.close()
+	CENTRE = _v3(plan["centre"])
+	COLLINE = _v3(plan["phare"])
+	DEPART = _v3(plan["depart"])
+	COFFRES = []
+	for c in plan["coffres"]:
+		COFFRES.append(_v3(c["ou"]))
+
+
+func _v3(p: Array) -> Vector3:
+	return Vector3(p[0], 0, p[1])
+
+
+## Valeur bilinéaire de la grille (canal -1 = hauteur, 0..3 = masques).
+func _grille(x: float, z: float, canal := -1) -> float:
+	var gx := clampf((x - _origine.x) / _pas, 0.0, _n - 1.001)
+	var gz := clampf((z - _origine.y) / _pas, 0.0, _n - 1.001)
+	var i := int(gx); var j := int(gz)
+	var fx := gx - i; var fz := gz - j
+	var a: float; var b: float; var c: float; var d: float
+	if canal < 0:
+		a = _h[j * _n + i]; b = _h[j * _n + i + 1]; c = _h[(j + 1) * _n + i]; d = _h[(j + 1) * _n + i + 1]
+	else:
+		a = _m[(j * _n + i) * 4 + canal]; b = _m[(j * _n + i + 1) * 4 + canal]
+		c = _m[((j + 1) * _n + i) * 4 + canal]; d = _m[((j + 1) * _n + i + 1) * 4 + canal]
+		a /= 255.0; b /= 255.0; c /= 255.0; d /= 255.0
+	return lerpf(lerpf(a, b, fx), lerpf(c, d, fx), fz)
 
 
 func hauteur(x: float, z: float) -> float:
-	var bruit := _bruit(x, z)
-	var r := _rayon(x, z)
-	var ile := 1.0 - smoothstep(0.55, 1.05, r)            # plateau qui descend vers la mer
-	var h := ile * (3.3 + bruit * 0.7) - 1.4                # plage douce, fond sous l'eau au large
-	var d := Vector2(x - COLLINE.x, z - COLLINE.z).length()
-	h += 9.0 * exp(-d * d / 160.0)                           # la colline du phare
-	var d2 := Vector2(x + 16, z - 2).length()
-	h += 3.0 * exp(-d2 * d2 / 60.0)                          # une petite butte à l'ouest
-	return h
+	return _grille(x, z)
+
+
+## 1 sur le sable, 0 dans l'herbe.
+func plage(x: float, z: float) -> float:
+	return _grille(x, z, 0)
+
+
+## 1 sur le sentier de terre battue.
+func sentier(x: float, z: float) -> float:
+	return _grille(x, z, 1)
+
+
+## 1 au pied des falaises et dessus.
+func falaise(x: float, z: float) -> float:
+	return _grille(x, z, 3)
 
 
 func normale(x: float, z: float) -> Vector3:
-	var e := 0.5
+	var e := _pas
 	return Vector3(hauteur(x - e, z) - hauteur(x + e, z), 2.0 * e, hauteur(x, z - e) - hauteur(x, z + e)).normalized()
 
 
+## Distance (m) au rivage le plus proche, approchée : 0 au bord de l'eau.
+func au_dessus_de_l_eau(x: float, z: float) -> bool:
+	return hauteur(x, z) > 0.05
+
+
 func _terrain() -> void:
+	# Un seul maillage, à la résolution de la grille du plan (0,5 m), limité à l'île et à ses hauts-fonds.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var pas := TAILLE / RESOLUTION
-	var debut := -TAILLE / 2.0
-	for i in RESOLUTION + 1:
-		for j in RESOLUTION + 1:
-			var x := debut + i * pas + CENTRE.x
-			var z := debut + j * pas + CENTRE.z
+	var bornes := Rect2i(0, 0, _n, _n)
+	var cols := _n
+	for j in _n:
+		for i in _n:
+			var x := _origine.x + i * _pas
+			var z := _origine.y + j * _pas
+			var k := (j * _n + i) * 4
 			st.set_normal(normale(x, z))
-			st.set_color(Color(plage(x, z), sentier(x, z), 0.0))
-			st.set_uv(Vector2(i, j) / RESOLUTION)
-			st.add_vertex(Vector3(x, hauteur(x, z), z))
-	for i in RESOLUTION:
-		for j in RESOLUTION:
-			var a := i * (RESOLUTION + 1) + j
-			var b := a + RESOLUTION + 1
-			st.add_index(a); st.add_index(b); st.add_index(a + 1)
-			st.add_index(a + 1); st.add_index(b); st.add_index(b + 1)
+			st.set_color(Color(_m[k] / 255.0, _m[k + 1] / 255.0, _m[k + 2] / 255.0, _m[k + 3] / 255.0))
+			st.set_uv(Vector2(x, z))
+			st.add_vertex(Vector3(x, _h[j * _n + i], z))
+	for j in _n - 1:
+		for i in _n - 1:
+			var a := j * cols + i
+			var b := a + cols
+			# On n'emploie pas les cases du grand large (toutes sous 3 m d'eau) : moins de triangles.
+			if maxf(maxf(_h[a], _h[a + 1]), maxf(_h[b], _h[b + 1])) < -6.5:
+				continue
+			st.add_index(a); st.add_index(a + 1); st.add_index(b)
+			st.add_index(a + 1); st.add_index(b + 1); st.add_index(b)
 	var mesh := st.commit()
 	var sol := MeshInstance3D.new()
 	sol.name = "Sol"
 	sol.mesh = mesh
 	var m := ShaderMaterial.new()
-	m.shader = load("res://navigx/navigx_terrain.gdshader")
-	m.set_shader_parameter("utiliser_couleur", true)
+	m.shader = load("res://scripts/ile_sol.gdshader")
 	sol.material_override = m
+	sol.set_meta("navigx_garder", true)   # le style du jeu ne remplace pas ce matériau
 	add_child(sol)
 	var corps := StaticBody3D.new()
 	var forme := CollisionShape3D.new()
@@ -98,13 +137,13 @@ func _terrain() -> void:
 	corps.add_child(forme)
 	sol.add_child(corps)
 	# Des murs invisibles au large : on ne part pas à la nage.
-	for k in 24:
-		var a := k * TAU / 24.0
+	for k in 28:
+		var a := k * TAU / 28.0
 		var mur := StaticBody3D.new()
 		var f := CollisionShape3D.new()
 		var b := BoxShape3D.new(); b.size = Vector3(12, 20, 1)
 		f.shape = b; mur.add_child(f)
-		mur.position = CENTRE + Vector3(cos(a), 0, sin(a)) * 46.0
+		mur.position = CENTRE + Vector3(cos(a), 0, sin(a)) * 50.0
 		mur.rotation.y = -a + PI / 2
 		add_child(mur)
 
@@ -132,7 +171,10 @@ func trouver(mots: Array) -> String:
 
 
 ## Place un modèle (ou une forme simple s'il manque), posé sur le sol, à la hauteur voulue.
-func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Callable = Callable(), collision := true) -> Node3D:
+## Place un modèle (ou une forme simple s'il manque) à la hauteur voulue, le bas sur le sol.
+## enfonce : part de la hauteur sous le sol (un rocher s'enfonce de 30 à 45 %, une caisse de 5 %).
+## pente : 0 = bien droit, 1 = suit la pente du sol (rochers, dalles).
+func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Callable = Callable(), collision := true, enfonce := 0.0, pente := 0.0) -> Node3D:
 	var chemin := trouver(mots)
 	var n: Node3D
 	if chemin != "":
@@ -143,10 +185,21 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		n = Node3D.new()
 	add_child(n)
 	mettre_a_la_taille(n, hauteur_m)
+	# Les rochers prennent la roche de l'île (la même que le sol des falaises) : ils se raccordent.
+	if str(mots[0]).begins_with("rock_medium"):
+		var mr := ShaderMaterial.new(); mr.shader = _shader_roche
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).material_override = mr
+			mi.set_meta("navigx_garder", true)
 	# Le bas du modèle touche le sol (beaucoup de modèles ont leur point d'origine au milieu : sinon ils sont à moitié enterrés).
 	var bas := boite(n).position.y * n.scale.y
-	n.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) - bas, ou.z)
-	n.rotation.y = rot_y
+	# Sur une pente, on prend le point le plus bas sous l'objet : il ne flotte pas d'un côté.
+	var r := maxf(0.3, minf(boite(n).size.x, boite(n).size.z) * n.scale.x * 0.35)
+	var sol_bas := minf(hauteur(ou.x, ou.z), minf(minf(hauteur(ou.x + r, ou.z), hauteur(ou.x - r, ou.z)), minf(hauteur(ou.x, ou.z + r), hauteur(ou.x, ou.z - r))))
+	var sol_y := lerpf(hauteur(ou.x, ou.z), sol_bas, 0.7)
+	n.global_position = Vector3(ou.x, sol_y - bas - hauteur_m * enfonce, ou.z)
+	var haut := Vector3.UP.lerp(normale(ou.x, ou.z), clampf(pente, 0.0, 1.0)).normalized()
+	n.basis = Basis(Quaternion(Vector3.UP, haut)) * Basis(Vector3.UP, rot_y) * Basis().scaled(n.scale)
 	if collision:
 		var aabb := boite(n)
 		var corps := StaticBody3D.new()
@@ -260,49 +313,221 @@ func forme_rocher() -> Node3D:
 # ---------- L'île ----------
 
 func _peupler() -> void:
-	# Le phare sur la colline, la cabane à côté.
+	# Tout vient du plan de level design (res://plan/plan-ile.json) : rien n'est posé au hasard sans règle.
+	# Le phare sur la colline, la cabane à mi-chemin du sentier.
 	phare = poser(["phare"], COLLINE, 15.0, 0.0, forme_phare)
-	_porte_phare = COLLINE + Vector3(0, 0, 3.2)
-	poser(["cabane"], COLLINE + Vector3(-9, 0, 4), 4.0, 0.6, forme_cabane)
-	poser(["bonfire_lit"], COLLINE + Vector3(-5.5, 0, 7.5), 1.0, 0.0, Callable(), false)
+	_porte_phare = _v3(plan["porte_phare"])
+	# Le phare est bâti sur un affleurement rocheux : des rochers enfoncés autour du pied (sauf devant la porte).
+	for k in 9:
+		var a := k * TAU / 9.0 + 0.3
+		var d := Vector3(cos(a), 0, sin(a))
+		if d.dot((_porte_phare - COLLINE).normalized()) > 0.6:
+			continue
+		poser(["rock_medium_" + str(1 + k % 3)], COLLINE + d * rng.randf_range(4.5, 6.0), rng.randf_range(2.0, 3.4), rng.randf() * TAU, forme_rocher, true, 0.45, 0.5)
+	var cab: Dictionary = plan["cabane"]
+	var cabane := _v3(cab["ou"])
+	poser(["cabane"], cabane, 4.0, cab["tourne"], forme_cabane)
+	var feu_ou := cabane + Vector3(2.8, 0, 2.2)
+	poser(["bonfire_lit"], feu_ou, 1.0, 0.0, Callable(), false, 0.1)
 	var feu := OmniLight3D.new(); feu.light_color = Color(1, 0.55, 0.25); feu.light_energy = 2.5; feu.omni_range = 9
-	feu.position = Vector3(COLLINE.x - 5.5, hauteur(COLLINE.x - 5.5, COLLINE.z + 7.5) + 1.0, COLLINE.z + 7.5); add_child(feu)
-	for k in 4:
-		poser(["barrel"], COLLINE + Vector3(-11 + k * 0.9, 0, 6.5 + (k % 2) * 0.8), 1.0, rng.randf() * TAU)
-	poser(["crate"], COLLINE + Vector3(-6.5, 0, 1.0), 0.9, 0.3)
-	# Le sentier de la plage au phare est peint dans le sol (voir sentier()).
-	# Palmiers autour de la plage.
-	for k in 26:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(20, 31)
-		var p := CENTRE + Vector3(cos(a), 0, sin(a)) * r
-		if p.distance_to(COLLINE) < 12 or p.distance_to(DEPART) < 10 or sentier(p.x, p.z) > 0.0:
-			continue
-		poser(["palmier"], p, rng.randf_range(5.5, 8.0), rng.randf() * TAU, forme_palmier)
-	# Rochers au bord de l'eau et sur la colline, plantes à l'intérieur.
+	feu.position = Vector3(feu_ou.x, hauteur(feu_ou.x, feu_ou.z) + 1.0, feu_ou.z); add_child(feu)
+	for k in 3:
+		poser(["barrel"], cabane + Vector3(-2.6 + k * 0.85, 0, 1.6 + (k % 2) * 0.6), 1.0, rng.randf() * TAU, Callable(), true, 0.05)
+	poser(["crate"], cabane + Vector3(1.9, 0, -1.4), 0.9, 0.3, Callable(), true, 0.05)
+	_falaises()
+	_rives_rocheuses()
+	_grotte()
+	_ruines()
+	_quai()
+	_rochers_du_sentier()
+	_palmiers()
+	_plantes()
+
+
+## Les falaises : de gros rochers ENFONCÉS et serrés le long de la ligne du plan, qui forment la paroi côté mer.
+func _falaises() -> void:
 	var rochers := ["rock_medium_1", "rock_medium_2", "rock_medium_3"]
-	for k in 40:
-		var a := rng.randf() * TAU
-		var r := rng.randf_range(27, 37) if k < 28 else rng.randf_range(4, 10)
-		var base := CENTRE if k < 28 else COLLINE
-		var p := base + Vector3(cos(a), 0, sin(a)) * r
-		if p.distance_to(_porte_phare) < 4 or p.distance_to(DEPART) < 6 or sentier(p.x, p.z) > 0.0:
+	for fa in plan["falaises"]:
+		var pts: Array = fa["points"]
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+			var long := a.distance_to(b)
+			# Côté mer : celui des deux côtés de la ligne où le sol est le plus bas.
+			var perp := Vector2(b.y - a.y, -(b.x - a.x)).normalized()
+			var m := a.lerp(b, 0.5)
+			var vers_mer := perp if hauteur(m.x + perp.x * 6.0, m.y + perp.y * 6.0) < hauteur(m.x - perp.x * 6.0, m.y - perp.y * 6.0) else -perp
+			var n_roc := int(long / 3.2)
+			for k in n_roc:
+				var t := (k + rng.randf_range(0.1, 0.9)) / n_roc
+				var p := a.lerp(b, t) + vers_mer * rng.randf_range(1.5, 3.5)
+				var h := rng.randf_range(5.5, 9.0)
+				poser([rochers[rng.randi() % 3]], Vector3(p.x, 0, p.y), h, rng.randf() * TAU, forme_rocher, true, 0.35, 0.4)
+				# Un plus petit devant, au pied, pour casser la ligne.
+				if rng.randf() < 0.5:
+					var q := p + vers_mer * rng.randf_range(2.5, 4.0)
+					poser([rochers[rng.randi() % 3]], Vector3(q.x, 0, q.y), rng.randf_range(1.5, 3.0), rng.randf() * TAU, forme_rocher, true, 0.4, 0.6)
+
+
+## Le rivage ordinaire (ni plage ni falaise) : des rochers à moitié dans l'eau.
+func _rives_rocheuses() -> void:
+	var rochers := ["rock_medium_1", "rock_medium_2", "rock_medium_3"]
+	var cote: Array = plan["cote"]
+	for i in cote.size():
+		var a := Vector2(cote[i][0], cote[i][1]); var b := Vector2(cote[(i + 1) % cote.size()][0], cote[(i + 1) % cote.size()][1])
+		var n_roc := int(a.distance_to(b) / 4.0)
+		for k in n_roc:
+			var p := a.lerp(b, (k + rng.randf()) / maxf(n_roc, 1))
+			if plage(p.x, p.y) > 0.5 or falaise(p.x, p.y) > 0.3 or Vector3(p.x, 0, p.y).distance_to(_v3(plan["quai"]["depart"])) < 4.0:
+				continue
+			poser([rochers[rng.randi() % 3]], Vector3(p.x, 0, p.y), rng.randf_range(1.2, 3.2), rng.randf() * TAU, forme_rocher, true, 0.45, 0.7)
+
+
+## La grotte : deux murs de rochers et un toit, au pied des falaises ; le coffre est dedans, dans l'ombre.
+func _grotte() -> void:
+	var g: Dictionary = plan["grotte"]
+	var o := _v3(g["ou"])
+	var vers := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()     # l'entrée regarde par là
+	var cote := Vector3(-vers.z, 0, vers.x)
+	poser(["rock_medium_2"], o + cote * 2.6, 5.0, 0.4, forme_rocher, true, 0.25, 0.1)
+	poser(["rock_medium_3"], o - cote * 2.6, 5.5, 2.1, forme_rocher, true, 0.25, 0.1)
+	poser(["rock_medium_1"], o - vers * 2.8, 6.5, 1.0, forme_rocher, true, 0.3, 0.1)
+	# Le toit : un rocher aplati qui repose sur les deux murs (il les chevauche, il ne flotte pas).
+	var toit := poser(["rock_medium_1"], o - vers * 0.5, 2.2, 0.7, forme_rocher, false)
+	toit.scale = Vector3(toit.scale.x * 2.8, toit.scale.y, toit.scale.z * 2.4)
+	toit.global_position.y = hauteur(o.x, o.z) + 2.7
+	# Dedans, il fait sombre ; une lueur bleue sort du coffre (voir _coffres).
+
+
+## Les ruines sur la butte ouest : un sol de dalles, des bouts de murets, des pierres tombées.
+func _ruines() -> void:
+	var o := _v3(plan["ruines"]["ou"])
+	var dalles := ["rockpath_square_wide", "rockpath_square_thin", "rockpath_square_small_1", "rockpath_square_small_2"]
+	for k in 9:
+		var a := k * TAU / 9.0 + rng.randf() * 0.3
+		var p := o + Vector3(cos(a), 0, sin(a)) * rng.randf_range(0.8, 3.2)
+		poser([dalles[k % dalles.size()]], p, 0.25, rng.randf() * TAU, Callable(), false, 0.4, 1.0)
+	for k in 4:
+		var a := k * TAU / 4.0 + 0.4
+		var p := o + Vector3(cos(a), 0, sin(a)) * 4.2
+		var m := poser(["fence"], p, rng.randf_range(0.9, 1.5), a + PI / 2, Callable(), true, 0.15, 0.6)
+		m.rotation.z += rng.randf_range(-0.25, 0.25)    # murets de travers : c'est une ruine
+	for k in 5:
+		var p := o + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
+		poser(["rock_medium_" + str(1 + k % 3)], p, rng.randf_range(0.6, 1.3), rng.randf() * TAU, forme_rocher, true, 0.3, 0.8)
+
+
+## Le vieux quai de la crique, en planches sur pilotis ; le bout est cassé et penche dans l'eau.
+func _quai() -> void:
+	var q: Dictionary = plan["quai"]
+	var a := _v3(q["depart"]); var b := _v3(q["fin"])
+	var dir := (b - a).normalized()
+	var cote := Vector3(-dir.z, 0, dir.x)
+	var long := a.distance_to(b)
+	var largeur: float = q["largeur"]
+	var casse: float = q["casse_a"]
+	var bois := StandardMaterial3D.new(); bois.albedo_color = Color(0.42, 0.3, 0.2)
+	var bois_fonce := StandardMaterial3D.new(); bois_fonce.albedo_color = Color(0.26, 0.19, 0.13)
+	var quai := Node3D.new(); quai.name = "Quai"; add_child(quai)
+	var niveau := maxf(hauteur(a.x, a.z), 0.0) + 0.55
+	var n_pl := int(long / 0.32)
+	for k in n_pl:
+		var t := (k + 0.5) / n_pl
+		if t > casse and rng.randf() < 0.45:
+			continue                                   # planches manquantes au bout
+		if t < casse and rng.randf() < 0.06:
 			continue
-		poser([rochers[k % 3]], p, rng.randf_range(0.8, 2.6), rng.randf() * TAU, forme_rocher)
-	# Chaque plante a sa taille (en m) : les fleurs restent petites.
+		var pl := MeshInstance3D.new(); var bm := BoxMesh.new()
+		bm.size = Vector3(largeur * rng.randf_range(0.92, 1.0), 0.06, 0.27)
+		pl.mesh = bm; pl.material_override = bois
+		var p := a.lerp(b, t) + cote * rng.randf_range(-0.05, 0.05)
+		var y := niveau
+		if t > casse:
+			y -= (t - casse) / (1.0 - casse) * 1.1    # le bout s'affaisse
+		pl.position = Vector3(p.x, y, p.z)
+		pl.rotation.y = atan2(dir.x, dir.z) + rng.randf_range(-0.04, 0.04)
+		pl.rotation.z = rng.randf_range(-0.03, 0.03) + (0.18 if t > casse else 0.0)
+		quai.add_child(pl)
+	# Les pilotis, deux par deux tous les 2 m ; quelques-uns cassés au bout.
+	var n_pi := int(long / 2.0) + 1
+	for k in n_pi:
+		var t := float(k) / (n_pi - 1)
+		for s in [-1, 1]:
+			var p: Vector3 = a.lerp(b, t) + cote * float(s) * (largeur * 0.5 - 0.1)
+			var bas := minf(hauteur(p.x, p.z), 0.0) - 0.4
+			var haut := niveau - 0.05 if t <= casse else niveau - 0.6 - rng.randf() * 0.4
+			var pi := MeshInstance3D.new(); var cm := CylinderMesh.new()
+			cm.top_radius = 0.12; cm.bottom_radius = 0.14; cm.height = haut - bas
+			pi.mesh = cm; pi.material_override = bois_fonce
+			pi.position = Vector3(p.x, (haut + bas) / 2.0, p.z)
+			pi.rotation.z = rng.randf_range(-0.05, 0.05)
+			quai.add_child(pi)
+	# On peut marcher sur le quai (jusqu'à la cassure).
+	var corps := StaticBody3D.new(); var f := CollisionShape3D.new(); var bx := BoxShape3D.new()
+	bx.size = Vector3(largeur, 0.2, long * casse)
+	f.shape = bx; corps.add_child(f)
+	corps.position = a.lerp(b, casse / 2.0) + Vector3(0, niveau - 0.1, 0)
+	corps.rotation.y = atan2(dir.x, dir.z)
+	quai.add_child(corps)
+
+
+## Le sentier passe entre des rochers (des « portes » qui cadrent le phare).
+func _rochers_du_sentier() -> void:
+	var s: Array = plan["sentier"]
+	for i in range(1, s.size() - 1, 2):
+		var p := Vector2(s[i][0], s[i][1])
+		var d := (Vector2(s[i + 1][0], s[i + 1][1]) - Vector2(s[i - 1][0], s[i - 1][1])).normalized()
+		var cote := Vector2(-d.y, d.x)
+		for sg in [-1.0, 1.0]:
+			if rng.randf() < 0.25:
+				continue
+			var q: Vector2 = p + cote * float(sg) * rng.randf_range(2.4, 3.4)
+			poser(["rock_medium_" + str(1 + rng.randi() % 3)], Vector3(q.x, 0, q.y), rng.randf_range(1.4, 2.6), rng.randf() * TAU, forme_rocher, true, 0.35, 0.6)
+
+
+## Les palmiers : en bosquets de 2 à 4, au bord de l'herbe derrière les plages (jamais sur le sentier).
+func _palmiers() -> void:
+	var places := 0
+	var essais := 0
+	while places < 9 and essais < 400:
+		essais += 1
+		var p := Vector2(rng.randf_range(-36, 38), rng.randf_range(-44, 24))
+		var h := hauteur(p.x, p.y)
+		if h < 0.6 or h > 3.5 or plage(p.x, p.y) < 0.4 or falaise(p.x, p.y) > 0.2 or sentier(p.x, p.y) > 0.0:
+			continue
+		if Vector3(p.x, 0, p.y).distance_to(DEPART) < 6.0:
+			continue
+		places += 1
+		for k in rng.randi_range(2, 4):
+			var q := p + Vector2(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5))
+			if sentier(q.x, q.y) > 0.0:
+				continue
+			poser(["palmier"], Vector3(q.x, 0, q.y), rng.randf_range(5.5, 8.0), rng.randf() * TAU, forme_palmier, true, 0.05)
+
+
+## Les plantes : en touffes, là où pousse l'herbe, plus denses le long des rochers et des bords.
+func _plantes() -> void:
 	var plantes := [["fern_1", 0.6, 1.0], ["bush_common", 0.8, 1.3], ["plant_1", 0.5, 0.8], ["plant_7", 0.5, 0.8],
 		["grass_common_tall", 0.4, 0.7], ["flower_3_group", 0.25, 0.4]]
-	for k in 110:
-		var p := CENTRE + Vector3(rng.randf_range(-26, 26), 0, rng.randf_range(-30, 22))
-		if plage(p.x, p.z) > 0.3 or sentier(p.x, p.z) > 0.0 or p.distance_to(_porte_phare) < 3 or p.distance_to(DEPART) < 3:
+	var touffes := 0
+	var essais := 0
+	while touffes < 34 and essais < 800:
+		essais += 1
+		var p := Vector2(rng.randf_range(-34, 38), rng.randf_range(-44, 22))
+		if hauteur(p.x, p.y) < 0.8 or plage(p.x, p.y) > 0.2 or sentier(p.x, p.y) > 0.0 or normale(p.x, p.y).y < 0.8:
 			continue
-		var pl: Array = plantes[k % plantes.size()]
-		poser([pl[0]], p, rng.randf_range(pl[1], pl[2]), rng.randf() * TAU, Callable(), false)
+		if Vector3(p.x, 0, p.y).distance_to(_porte_phare) < 3.0 or Vector3(p.x, 0, p.y).distance_to(DEPART) < 3.0:
+			continue
+		touffes += 1
+		var sorte: Array = plantes[rng.randi() % plantes.size()]
+		for k in rng.randi_range(3, 6):
+			var q := p + Vector2(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.6, 1.6))
+			if sentier(q.x, q.y) > 0.0 or plage(q.x, q.y) > 0.3:
+				continue
+			poser([sorte[0]], Vector3(q.x, 0, q.y), rng.randf_range(sorte[1], sorte[2]), rng.randf() * TAU, Callable(), false, 0.05, 1.0)
 
 
 # ---------- Coffres et éclats ----------
 
-const COFFRES := [Vector3(-20, 0, -14), Vector3(22, 0, 4), Vector3(-6, 0, -34)]
 
 
 func _coffres() -> void:
@@ -486,10 +711,14 @@ func _process(delta: float) -> void:
 
 func _ready() -> void:
 	rng.seed = 2611
+	_charger_plan()
 	_lister("res://modeles")
 	_lister("res://animations")
 	_terrain()
-	NavigxOcean.creer(self, 0.0, "nuit")
+	var ocean := NavigxOcean.creer(self, 0.0, "nuit")
+	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.7)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.5)
 	_peupler()
 	_faisceau()
 	joueur = preload("res://scripts/joueur.gd").new()
@@ -513,9 +742,17 @@ func _apercu(n: int) -> void:
 	var decale := 0.0   # la caméra regarde un peu à côté pour que le gardien ne cache pas le sujet
 	match n:
 		2:
-			ou = COFFRES[0] + Vector3(3, 0, 3.5)
+			var g: Dictionary = plan["grotte"]
+			var entree := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()
+			ou = COFFRES[0] + entree * 7.0 + Vector3(entree.z, 0, -entree.x) * 1.5
 			vers = COFFRES[0]
-			decale = 0.4
+			decale = 0.35
+		4:
+			# La crique et le vieux quai, avec le phare au loin.
+			var q: Dictionary = plan["quai"]
+			ou = _v3(q["depart"]) + Vector3(4.5, 0, -3.0)
+			vers = _v3(q["fin"])
+			decale = -0.25
 		3:
 			ou = Vector3(-4, 0, 8)
 			vers = COLLINE
@@ -532,11 +769,11 @@ func _apercu(n: int) -> void:
 		cr.set_physics_process(false)
 		if n == 2 and cr.global_position.distance_to(COFFRES[0]) < 7.0:
 			# De chaque côté du coffre, un peu derrière (vu du gardien).
-			var vers_j := (ou - COFFRES[0]).normalized()
+			var vers_j: Vector3 = (ou - COFFRES[0]).normalized()
 			var cote := Vector3(-vers_j.z, 0, vers_j.x) * (2.3 if gardes == 0 else -2.3)
-			var p := COFFRES[0] + cote - vers_j * 0.6
+			var p: Vector3 = COFFRES[0] + cote - vers_j * 0.6
 			cr.global_position = Vector3(p.x, hauteur(p.x, p.z), p.z)
-			var vj := ou - p
+			var vj: Vector3 = ou - p
 			cr.rotation.y = atan2(vj.x, vj.z)
 			gardes += 1
 		elif cr.global_position.distance_to(ou) < 8.0:

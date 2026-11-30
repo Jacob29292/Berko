@@ -1,0 +1,42 @@
+{
+	"_lisez_moi": "Plan de level design de L'île du phare. Coordonnées en mètres, vue de dessus : x vers l'est, z vers le SUD (le nord est en -z). Le relief (hauteurs.bin) est cuit à partir de ce fichier par outils/cuire_ile.gd. Retoucher ce fichier, puis recuire.",
+	"taille": 160,
+	"centre": [0, -10],
+	"pas": 0.5,
+	"cote": [
+		[2, 24], [12, 23], [21, 19], [28, 12], [33, 3], [38, -8], [40, -18], [37, -29], [30, -37], [20, -43],
+		[8, -46], [-4, -45], [-15, -41], [-25, -34], [-31, -25], [-34, -15], [-33, -7], [-27, -4], [-25, 1],
+		[-29, 7], [-34, 9], [-36, 13], [-31, 18], [-22, 21], [-11, 24]
+	],
+	"_cote": "Le rivage, dans l'ordre. L'encoche à l'ouest (x -25 à -36, z -7 à 13) est la crique abritée.",
+	"plages": [
+		{ "nom": "plage du sud (en croissant)", "points": [[-24, 20], [-12, 23], [2, 23], [14, 22], [24, 16]], "largeur": 13 },
+		{ "nom": "crique", "points": [[-26, -3], [-25, 2], [-28, 6]], "largeur": 6 }
+	],
+	"falaises": [
+		{ "nom": "falaises du nord-est, sous le phare", "points": [[29, 11], [35, 0], [39, -10], [39, -20], [35, -31], [26, -40], [15, -45]], "hauteur": 9, "largeur": 9 }
+	],
+	"collines": [
+		{ "nom": "colline du phare", "centre": [14, -26], "hauteur": 8, "rayon": 16, "plateau": 0.35 },
+		{ "nom": "butte ouest (ruines)", "centre": [-19, -21], "hauteur": 5, "rayon": 8 },
+		{ "nom": "plateau du nord", "centre": [2, -32], "hauteur": 3.5, "rayon": 12 }
+	],
+	"dunes": { "le_long_de": "plage du sud (en croissant)", "de": 7, "a": 14, "hauteur": 0.7 },
+	"sentier": [[1, 15], [-2, 9], [-5, 3], [-4, -3], [1, -8], [6, -12], [9, -17], [12, -20], [14, -21.5]],
+	"_sentier": "De la plage d'arrivée à la porte du phare. Il serpente entre des rochers ; 3 points de vue dégagés sur le phare.",
+	"largeur_sentier": 1.6,
+	"phare": [14, -26],
+	"porte_phare": [14, -22.2],
+	"cabane": { "ou": [-8, -1], "tourne": 0.9, "_note": "À mi-chemin. Intérieur prévu (chantier D)." },
+	"quai": { "depart": [-27.5, 4], "fin": [-40, 6], "largeur": 2.2, "casse_a": 0.72, "_note": "Vieux quai cassé de la crique : le bout est effondré." },
+	"grotte": { "ou": [33, -19], "vers": [-1, 0.2], "_note": "Petite grotte au pied des falaises, faite de gros rochers assemblés." },
+	"ruines": { "ou": [-19, -21] },
+	"coffres": [
+		{ "nom": "grotte", "ou": [31.5, -19] },
+		{ "nom": "bout du quai", "ou": [-37.5, 5.6] },
+		{ "nom": "ruines", "ou": [-19.5, -22] }
+	],
+	"points_de_vue": [[-2, 9], [-4, -3], [6, -12]],
+	"depart": [1, 15],
+	"crabes": { "zones": ["plage du sud (en croissant)", "crique", "pied des falaises"] }
+}

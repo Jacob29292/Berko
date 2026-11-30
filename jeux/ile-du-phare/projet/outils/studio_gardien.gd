@@ -2,7 +2,7 @@ extends SceneTree
 # Banc d'essai du gardien (outil de développement, pas utilisé en jeu).
 # Lance le jeu, fait faire une action au gardien et enregistre des images sous un angle choisi.
 #   godot --path . -s res://outils/studio_gardien.gd -- --plan=cote --action=marche --images=8 --sortie=C:/dossier
-# plan : face, cote, dos, trois_quarts, main (gros plan sur la main droite), pieds (de face, au ras du sol)
+# plan : face, cote, dos, trois_quarts, main (gros plan sur la main droite), pieds (de face, au ras du sol), haut (toute l'île)
 # action : repos, marche, course, attaque, coup
 
 var n := 0
@@ -54,6 +54,10 @@ func _placer_camera() -> void:
 			var mainp := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("RightHand")).origin
 			vise = mainp
 			ou = mainp + (droite * 0.9 + avant * 0.6) + Vector3(0, 0.25, 0)
+		"haut":
+			var c: Vector3 = j.get_parent().CENTRE
+			vise = c + Vector3(2, 0, -2)
+			ou = c + Vector3(-18, 62, 52)
 		"pieds":
 			vise = p + Vector3(0, 0.15, 0)
 			ou = p + avant * 2.0 + Vector3(0, 0.35, 0)

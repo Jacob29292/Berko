@@ -14,6 +14,7 @@ uniform float vitesse = 1.0;
 uniform float ecume = 1.0;
 uniform float largeur_rivage = 2.5;
 uniform float lueur = 0.6;
+uniform float transparence_rivage = 0.45;   // 0 = opaque, 1 = on voit bien le fond près du bord
 uniform sampler2D profondeur : hint_depth_texture, filter_linear;
 uniform sampler2D ecran : hint_screen_texture, filter_linear;
 
@@ -93,7 +94,7 @@ void fragment() {
 
 	// Un peu de transparence près du bord pour voir le sable.
 	vec3 dessous = texture(ecran, SCREEN_UV + NORMAL.xz * 0.01).rgb;
-	c = mix(c, dessous * couleur_claire.rgb * 1.6, rivage * 0.45 * (1.0 - e));
+	c = mix(c, dessous * couleur_claire.rgb * 1.6, rivage * transparence_rivage * (1.0 - e));
 
 	ALBEDO = c;
 	EMISSION = couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08;
