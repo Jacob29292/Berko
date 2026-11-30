@@ -50,6 +50,12 @@ func estomper(noeud: Node, quantite: float) -> void:
 			continue
 		mi.set_meta("navigx_fondu", q)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if q >= 0.95 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if mi.material_override != null or mi.has_meta("navigx_mat_o"):
+			if not mi.has_meta("navigx_mat_o"):
+				mi.set_meta("navigx_mat_o", mi.material_override)
+			var base_o: Material = mi.get_meta("navigx_mat_o")
+			mi.material_override = base_o if q <= 0.0 else _version_estompee(base_o, q)
+			continue
 		for i in mi.mesh.get_surface_count():
 			var cle := "navigx_mat_%d" % i
 			if not mi.has_meta(cle):
@@ -107,6 +113,11 @@ func _appliquer() -> void:
 		# Les petites choses (herbe, fleurs, cailloux) restent sans contour : sinon elles deviennent des taches noires.
 		var taille := (mi.get_aabb().size * mi.global_transform.basis.get_scale()).length()
 		var petit := taille < 1.2
+		# Un material_override passe avant tout le reste : on le convertit lui aussi.
+		if mi.material_override != null:
+			if not (mi.material_override is ShaderMaterial):
+				mi.material_override = _convertir(mi.material_override, petit)
+			continue
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i)
 			if m == null or m is ShaderMaterial:
