@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { creerServeur } from "../serveur/serveur.js";
-import { REGLAGES_PAR_DEFAUT, ficheVide, nouvellePartie, promptImageCible, lireImageChoisie } from "../cerveau/index.js";
+import { existsSync } from "node:fs";
+import { REGLAGES_PAR_DEFAUT, ficheVide, nouvellePartie, promptImageCible, promptRetoucheImageCible, directionImageCible, fichierMaquette, lireImageChoisie } from "../cerveau/index.js";
 import { nouveauChantier } from "../mains/unity/chantier.js";
 
 const STYLE = {
@@ -25,14 +26,25 @@ function ficheAvecStyle() {
 }
 
 test("le prompt de l'image cible reprend le concept et le style, sans texte ni jeu existant", () => {
-  const p = promptImageCible(ficheAvecStyle(), 2);
+  const p = promptImageCible(ficheAvecStyle(), 0);
   assert.match(p, /Deleverything/);
   assert.match(p, /Cartoon chaud/);
   assert.match(p, /#ff8844/);
   assert.match(p, /outline shader/);
-  assert.match(p, /la course finale/);
   assert.match(p, /NOT a children's book/);
   assert.notEqual(promptImageCible(ficheAvecStyle(), 0), promptImageCible(ficheAvecStyle(), 1));
+});
+
+test("les 3 images proposent 3 directions artistiques différentes et repeignent une maquette grise", () => {
+  const sansStyle = { ...ficheAvecStyle(), style: null };
+  const noms = [0, 1, 2].map((i) => directionImageCible(sansStyle, i).nom);
+  assert.equal(new Set(noms).size, 3);
+  assert.equal(directionImageCible(ficheAvecStyle(), 0).nom, "Cartoon chaud", "la 1re suit le style choisi");
+  const r = promptRetoucheImageCible(sansStyle, 1);
+  assert.match(r, /greybox/);
+  assert.match(r, /Low poly|low-poly/);
+  assert.match(r, /Tone of the game \(not the visual style\)/);
+  for (const i of [0, 1, 2]) assert.ok(existsSync(fichierMaquette(i)), `maquette ${i + 1} livrée`);
 });
 
 test("le serveur dessine 3 images, les sert, et garde le choix", async () => {

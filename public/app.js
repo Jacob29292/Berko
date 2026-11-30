@@ -364,7 +364,8 @@ function blocImagesCibles(x) {
   fichiers.forEach((f, i) => {
     if (!f) return;
     html += `<button type="button" class="ic-image${i === choisie ? " choisie" : ""}" data-ic="${i}">` +
-      `<img src="/api/parties/${partie.id}/images-cibles/${encodeURIComponent(f)}" alt="" loading="lazy"></button>`;
+      `<img src="/api/parties/${partie.id}/images-cibles/${encodeURIComponent(f)}" alt="" loading="lazy">` +
+      (partie.images_cibles_directions?.[i] ? `<span>${echapper(partie.images_cibles_directions[i])}</span>` : "") + `</button>`;
   });
   html += `</div>`;
   if (dessinEnCours) html += `<p><small>${echapper(x.ic_attente)}</small></p>`;

@@ -25,6 +25,8 @@ export interface ServiceImage {
   nom: string;
   /** taille : ex. « 1536x1024 » pour du paysage ; format jpeg = fichier plus léger (OpenAI seulement). */
   image(demande: string, taille?: string, format?: "png" | "jpeg"): Promise<Resultat>;
+  /** Repeint une image de départ (ex. une maquette grise) selon la demande, en gardant son cadrage. */
+  retoucher?(depart: Buffer, typeDepart: "image/png" | "image/jpeg", demande: string, taille?: string, format?: "png" | "jpeg"): Promise<Resultat>;
 }
 
 export interface Service3D {

@@ -22,7 +22,10 @@ import {
   NOM_IMAGE_CIBLE,
   SERIES_MAX,
   dossierImagesCibles,
+  directionImageCible,
+  fichierMaquette,
   promptImageCible,
+  promptRetoucheImageCible,
   sauverImageCible,
 } from "../cerveau/index.js";
 import type { ServiceImage } from "../cerveau/atelier/types.js";
@@ -58,6 +61,7 @@ function vuePartie(p: Partie) {
   return {
     id: p.id, etape: p.etape, langue: p.langue, fiche: p.fiche, affichage: p.affichage, usage: p.usage, modele: p.modele,
     images_cibles: (p.images_cibles ?? []).map((im) => im.fichier),
+    images_cibles_directions: (p.images_cibles ?? []).map((im) => im.direction ?? ""),
     image_cible: p.image_cible ?? null,
   };
 }
@@ -211,9 +215,12 @@ export function creerServeur(options: Options): Server {
         const dossier = dossierImagesCibles(dossierParties, p.id);
         const resultats = await Promise.allSettled(
           Array.from({ length: IMAGES_PAR_SERIE }, async (_, i) => {
-            const r = await images.image(promptImageCible(p.fiche, i), "1536x1024", "jpeg");
+            // On repeint une vraie scène 3D grise (caméra de jeu à la 3e personne) : ça donne une vraie capture de gameplay, pas une illustration.
+            const r = images.retoucher
+              ? await images.retoucher(await readFile(fichierMaquette(i)), "image/jpeg", promptRetoucheImageCible(p.fiche, i), "1536x1024", "jpeg")
+              : await images.image(promptImageCible(p.fiche, i), "1536x1024", "jpeg");
             const fichier = await sauverImageCible(dossier, `${serie + 1}-${i + 1}`, r.url);
-            return { fichier, cout_usd: r.cout_usd };
+            return { fichier, cout_usd: r.cout_usd, direction: directionImageCible(p.fiche, i).nom };
           }),
         );
         const reussies = resultats.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
