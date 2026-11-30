@@ -71,11 +71,11 @@ function envoyerJson(res: ServerResponse, code: number, donnees: unknown) {
   res.end(JSON.stringify(donnees));
 }
 
-async function lireCorps(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function lireCorps(req: IncomingMessage, max = 20_000): Promise<Record<string, unknown>> {
   let corps = "";
   for await (const morceau of req) {
     corps += morceau;
-    if (corps.length > 20_000) throw new ErreurNavigx("Message trop long.");
+    if (corps.length > max) throw new ErreurNavigx(max > 20_000 ? "Image trop grosse (3 Mo maximum)." : "Message trop long.");
   }
   if (!corps) return {};
   try {
@@ -179,10 +179,17 @@ export function creerServeur(options: Options): Server {
         return envoyerJson(res, 200, await construction.demarrer(p, etape));
       }
       if (morceaux[3] === "message" && methode === "POST") {
-        const corps = await lireCorps(req);
+        const corps = await lireCorps(req, 4_200_000);
         const texte = typeof corps.texte === "string" ? corps.texte : "";
         if (texte.length > 4000) throw new ErreurNavigx("Message trop long (4000 caractères maximum).");
-        return envoyerJson(res, 200, await construction.message(p.id, texte, p.fiche.style));
+        let image: { media_type: "image/png" | "image/jpeg"; data: string } | null = null;
+        if (typeof corps.image === "string" && corps.image) {
+          const m = /^data:(image\/png|image\/jpeg);base64,([A-Za-z0-9+/=]+)$/.exec(corps.image);
+          if (!m) throw new ErreurNavigx("L'image doit être un PNG ou un JPEG.");
+          if (m[2].length > 4_000_000) throw new ErreurNavigx("Image trop grosse (3 Mo maximum).");
+          image = { media_type: m[1] as "image/png" | "image/jpeg", data: m[2] };
+        }
+        return envoyerJson(res, 200, await construction.message(p.id, texte, p.fiche.style, image));
       }
       if (morceaux[3] === "continuer" && methode === "POST") return envoyerJson(res, 200, await construction.continuer(p.id));
       if (morceaux[3] === "sauvegardes" && methode === "GET") return envoyerJson(res, 200, await construction.sauvegardes(p.id));

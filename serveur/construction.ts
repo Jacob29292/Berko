@@ -2,7 +2,7 @@
 // le sauvegarde après chaque action, et laisse la page le suivre en direct.
 import { readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
-import { type ClientClaude, ErreurNavigx, type Partie, type Reglages, lireImageChoisie } from "../cerveau/index.js";
+import { type ClientClaude, ErreurNavigx, type ImageEnBase64, type Partie, type Reglages, lireImageChoisie } from "../cerveau/index.js";
 import {
   type Chantier,
   ajouterMessageAdo,
@@ -193,7 +193,7 @@ export function creerConstruction(o: OptionsConstruction) {
       return vueChantier(ch);
     },
 
-    async message(id: string, texte: string, style?: Style | null) {
+    async message(id: string, texte: string, style?: Style | null, image: ImageEnBase64 | null = null) {
       const ch = await charger(id);
       if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
       if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
@@ -201,7 +201,15 @@ export function creerConstruction(o: OptionsConstruction) {
       if (ch.racine === "{{RACINE}}") throw new ErreurNavigx("Le projet Unity n'a pas été créé. Recommence la construction.");
       if (style !== undefined) ch.style = style;
       try {
-        ajouterMessageAdo(ch, texte);
+        ajouterMessageAdo(ch, texte, image);
+        if (image) {
+          // On garde la capture annotée pour l'afficher dans le fil.
+          const dossier = path.join(o.dossierParties, "captures", ch.partie_id);
+          await mkdir(dossier, { recursive: true });
+          const n = (await readdir(dossier)).length + 1;
+          await writeFile(path.join(dossier, `${n}.png`), Buffer.from(image.data, "base64"));
+          ch.journal.push({ quand: new Date().toISOString(), type: "image", texte: `/api/parties/${ch.partie_id}/construction/captures/${n}.png` });
+        }
       } catch (e) {
         if (e instanceof ErreurOutil) throw new ErreurNavigx(e.message);
         throw e;

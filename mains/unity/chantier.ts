@@ -148,7 +148,8 @@ function resumeOutil(nom: string, entree: Record<string, unknown>): string {
 }
 
 /** Le créateur répond : après une étape terminée, une question de Claude ou un arrêt. */
-export function ajouterMessageAdo(ch: Chantier, texte: string) {
+/** image : une capture annotée par le créateur (flèches, cercles), montrée à Claude avec le message. */
+export function ajouterMessageAdo(ch: Chantier, texte: string, image: ImageEnBase64 | null = null) {
   const message = texte.trim();
   if (!message) throw new ErreurOutil("Le message est vide.");
   if (ch.statut === "en_cours") throw new ErreurOutil("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
@@ -161,12 +162,20 @@ export function ajouterMessageAdo(ch: Chantier, texte: string) {
       : [];
   for (const id of enAttente) {
     if (id === ch.attente_outil_id) {
-      contenu.push({ type: "tool_result", tool_use_id: id, content: `Retour du créateur après avoir joué : ${message}` });
+      const retour = `Retour du créateur après avoir joué : ${message}${image ? "\n(Il a joint une capture annotée : ses dessins montrent ce dont il parle.)" : ""}`;
+      contenu.push({
+        type: "tool_result",
+        tool_use_id: id,
+        content: image ? [{ type: "text", text: retour }, { type: "image", source: { type: "base64", media_type: image.media_type, data: image.data } }] : retour,
+      });
     } else {
       contenu.push({ type: "tool_result", tool_use_id: id, is_error: true, content: "Interrompu avant d'être exécuté." });
     }
   }
-  if (!enAttente.includes(ch.attente_outil_id ?? "")) contenu.push({ type: "text", text: message });
+  if (!enAttente.includes(ch.attente_outil_id ?? "")) {
+    if (image) contenu.push({ type: "image", source: { type: "base64", media_type: image.media_type, data: image.data } });
+    contenu.push({ type: "text", text: image ? `${message}\n(Capture annotée ci-dessus : ses dessins montrent ce dont il parle.)` : message });
+  }
   ch.attente_outil_id = null;
   // Chaque nouvelle demande du créateur reçoit son propre budget (après une étape finie, une erreur ou un arrêt).
   if (ch.resultat || ch.statut === "erreur" || ch.statut === "arrete") {

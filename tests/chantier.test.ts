@@ -219,3 +219,15 @@ test("la version web : demande, état et fichiers servis sans sortir du dossier"
     await rm(racine, { recursive: true, force: true });
   }
 });
+
+test("une capture annotée par le créateur est montrée à Claude avec son message", () => {
+  const ch = nouveauChantier(partieAvecPlan(), 1, "/projet");
+  ch.statut = "attente_ado";
+  ch.historique.push({ role: "assistant", content: [{ type: "tool_use", id: "fin", name: "etape_terminee", input: {} }] } as any);
+  ch.attente_outil_id = "fin";
+  ajouterMessageAdo(ch, "Ce coffre est trop gros", { media_type: "image/jpeg", data: "AAAA" });
+  const bloc = (ch.historique.at(-1) as any).content[0];
+  assert.equal(bloc.tool_use_id, "fin");
+  assert.match(bloc.content[0].text, /trop gros/);
+  assert.equal(bloc.content[1].type, "image");
+});

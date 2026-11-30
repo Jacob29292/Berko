@@ -616,10 +616,90 @@ async function montrerSauvegardes() {
   }
 }
 
+/* ---------- Capture annotée : le créateur dessine sur une image pour montrer ce qui cloche ---------- */
+
+let imageJointe = null;   // data:image/jpeg;base64,…
+let imageAnnotee = null;  // l'image de départ (sans les traits)
+
+function ouvrirAnnotation(source) {
+  const img = new Image();
+  img.onload = () => {
+    imageAnnotee = img;
+    const toile = $("annoter-toile");
+    const echelle = Math.min(1, 1600 / img.naturalWidth);
+    toile.width = Math.round(img.naturalWidth * echelle);
+    toile.height = Math.round(img.naturalHeight * echelle);
+    toile.getContext("2d").drawImage(img, 0, 0, toile.width, toile.height);
+    $("annoter").hidden = false;
+  };
+  img.src = source;
+}
+
+function brancherAnnotation() {
+  const toile = $("annoter-toile");
+  const ctx = toile.getContext("2d");
+  let dessine = false;
+  const point = (e) => {
+    const r = toile.getBoundingClientRect();
+    return [(e.clientX - r.left) * (toile.width / r.width), (e.clientY - r.top) * (toile.height / r.height)];
+  };
+  toile.addEventListener("pointerdown", (e) => {
+    dessine = true;
+    toile.setPointerCapture(e.pointerId);
+    ctx.strokeStyle = "#ff2d55";
+    ctx.lineWidth = Math.max(4, toile.width / 220);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(...point(e));
+  });
+  toile.addEventListener("pointermove", (e) => {
+    if (!dessine) return;
+    ctx.lineTo(...point(e));
+    ctx.stroke();
+  });
+  toile.addEventListener("pointerup", () => (dessine = false));
+  $("annoter-effacer").onclick = () => imageAnnotee && ctx.drawImage(imageAnnotee, 0, 0, toile.width, toile.height);
+  $("annoter-annuler").onclick = () => ($("annoter").hidden = true);
+  $("annoter-garder").onclick = () => {
+    imageJointe = toile.toDataURL("image/jpeg", 0.85);
+    $("jointe-img").src = imageJointe;
+    $("jointe").hidden = false;
+    $("annoter").hidden = true;
+    $("texte-chantier").focus();
+  };
+  $("jointe-retirer").onclick = () => {
+    imageJointe = null;
+    $("jointe").hidden = true;
+  };
+  $("joindre-chantier").onclick = () => $("fichier-capture").click();
+  $("fichier-capture").onchange = () => {
+    const f = $("fichier-capture").files?.[0];
+    if (f) ouvrirAnnotation(URL.createObjectURL(f));
+    $("fichier-capture").value = "";
+  };
+  // Coller une capture d'écran (Ctrl+V) dans la boîte de message.
+  $("texte-chantier").addEventListener("paste", (e) => {
+    const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith("image/"));
+    if (!item) return;
+    e.preventDefault();
+    ouvrirAnnotation(URL.createObjectURL(item.getAsFile()));
+  });
+  // Cliquer sur une capture de Navigx dans le fil : on peut dessiner dessus.
+  $("fil-chantier").addEventListener("click", (e) => {
+    const img = e.target.closest("img.capture");
+    if (img) ouvrirAnnotation(img.src);
+  });
+}
+
 async function envoyerChantier() {
   const texte = $("texte-chantier").value.trim();
   if (!texte || !partie) return;
-  if (await actionChantier("/message", { texte }, $("envoyer-chantier"))) $("texte-chantier").value = "";
+  if (await actionChantier("/message", { texte, ...(imageJointe ? { image: imageJointe } : {}) }, $("envoyer-chantier"))) {
+    $("texte-chantier").value = "";
+    imageJointe = null;
+    $("jointe").hidden = true;
+  }
 }
 
 /* ---------- Branchements ---------- */
@@ -650,6 +730,7 @@ document.querySelectorAll(".mode").forEach((b) => {
 });
 $("chantier-arreter").onclick = () => actionChantier("/arreter", null, $("chantier-arreter"));
 $("chantier-revenir").onclick = montrerSauvegardes;
+brancherAnnotation();
 $("liste-sauvegardes").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-sauvegarde]");
   if (!b) return;

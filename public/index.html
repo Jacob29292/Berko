@@ -74,9 +74,23 @@
           <div class="liste-sauvegardes" id="liste-sauvegardes" hidden></div>
           <div class="fil" id="fil-chantier"></div>
           <form class="saisie" id="saisie-chantier">
+            <div class="jointe" id="jointe" hidden><img id="jointe-img" alt=""><button type="button" id="jointe-retirer" aria-label="Retirer">✕</button></div>
             <textarea id="texte-chantier" rows="2" maxlength="4000" placeholder="Dis à Navigx ce que tu as vu en jouant…"></textarea>
+            <button type="button" class="bouton-secondaire" id="joindre-chantier" title="Joindre une capture et dessiner dessus">🖍️</button>
+            <input type="file" id="fichier-capture" accept="image/png,image/jpeg" hidden>
             <button class="bouton-principal" id="envoyer-chantier" type="submit">Envoyer</button>
           </form>
+          <div class="annoter" id="annoter" hidden>
+            <div class="annoter-boite">
+              <p id="annoter-aide">Dessine sur l'image pour montrer ce qui cloche (une flèche, un cercle), puis écris ton message.</p>
+              <canvas id="annoter-toile"></canvas>
+              <div class="annoter-boutons">
+                <button type="button" class="bouton-secondaire" id="annoter-effacer">Effacer mes traits</button>
+                <button type="button" class="bouton-secondaire" id="annoter-annuler">Annuler</button>
+                <button type="button" class="bouton-principal petit" id="annoter-garder">Joindre au message</button>
+              </div>
+            </div>
+          </div>
         </div>
         <p class="erreur" id="erreur-chantier" hidden></p>
       </div>
