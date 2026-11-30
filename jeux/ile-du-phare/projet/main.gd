@@ -365,7 +365,9 @@ void vertex() {
 }
 void fragment() {
 	float bord = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 1.5);   // doux sur les côtés
-	float fondu = pow(1.0 - loin, 1.6) * smoothstep(0.0, 0.04, loin);
+	// clamp : au bout du faisceau, loin dépasse 1 d'un poil ; pow(négatif) = NaN, et le flou lumineux (glow)
+	// étalait ces NaN en grosses taches blanches avec un bord en pointillés (la « lune cassée »).
+	float fondu = pow(clamp(1.0 - loin, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.04, loin);
 	ALBEDO = couleur.rgb * force * bord * fondu;
 }
 """
