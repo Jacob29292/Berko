@@ -7,6 +7,8 @@ import { REGLAGES_PAR_DEFAUT, ficheVide, nouvellePartie } from "../cerveau/index
 import { ajouterMessageAdo, augmenterPlafond, avancer, nouveauChantier } from "../mains/unity/chantier.js";
 import { type Lanceur, cheminSur, executerOutil } from "../mains/unity/outils.js";
 
+const SANS_RELECTURE = { ...REGLAGES_PAR_DEFAUT, relecteur: null };
+
 /** Un faux Claude pour le constructeur : renvoie des listes de blocs prévues, dans l'ordre. */
 function fauxConstructeur(tours: any[][]) {
   const requetes: any[] = [];
@@ -64,7 +66,7 @@ test("un chantier écrit, vérifie dans Unity, puis attend le créateur", async 
     ]);
     const { lanceur, appels } = fauxLanceur();
     const ctx = { racine, executableUnity: "unity", lanceur };
-    await avancer(client, ch, ctx, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
+    await avancer(client, ch, ctx, SANS_RELECTURE, async () => {}, () => false);
 
     assert.equal(ch.statut, "attente_ado");
     assert.equal(ch.attente_outil_id, "t3");
@@ -84,7 +86,7 @@ test("un chantier écrit, vérifie dans Unity, puis attend le créateur", async 
     assert.equal(dernier.content[0].tool_use_id, "t3");
     assert.match(dernier.content[0].content, /trop lent/);
     assert.equal(ch.statut, "en_cours");
-    await avancer(client, ch, ctx, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
+    await avancer(client, ch, ctx, SANS_RELECTURE, async () => {}, () => false);
     assert.equal(ch.statut, "attente_ado");
   } finally {
     await rm(racine, { recursive: true, force: true });
@@ -102,7 +104,7 @@ test("Navigx refuse de dire « fini » quand une vérification oui/non répond n
       [{ type: "tool_use", id: "t2", name: "etape_terminee", input: { resume: "Fini.", a_tester: "WASD", verifications: [oui] } }],
     ]);
     const { lanceur } = fauxLanceur();
-    await avancer(client, ch, { racine, executableUnity: "unity", lanceur }, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
+    await avancer(client, ch, { racine, executableUnity: "unity", lanceur }, SANS_RELECTURE, async () => {}, () => false);
     const refus = requetes[1].messages.at(-1).content[0];
     assert.equal(refus.is_error, true);
     assert.match(refus.content, /W fait-il avancer/);
@@ -118,7 +120,7 @@ test("le plafond arrête le chantier jusqu'à la permission du créateur", async
   ch.usage.cout_usd = 5;
   const { client, requetes } = fauxConstructeur([]);
   const { lanceur } = fauxLanceur();
-  await avancer(client, ch, { racine: "/projet", executableUnity: "unity", lanceur }, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
+  await avancer(client, ch, { racine: "/projet", executableUnity: "unity", lanceur }, SANS_RELECTURE, async () => {}, () => false);
   assert.equal(ch.statut, "plafond");
   assert.equal(requetes.length, 0, "aucun appel payant après le plafond");
   augmenterPlafond(ch);
@@ -130,7 +132,7 @@ test("arrêter coupe avant le prochain appel", async () => {
   const ch = nouveauChantier(partieAvecPlan(), 1, "/projet");
   const { client, requetes } = fauxConstructeur([]);
   const { lanceur } = fauxLanceur();
-  await avancer(client, ch, { racine: "/projet", executableUnity: "unity", lanceur }, REGLAGES_PAR_DEFAUT, async () => {}, () => true);
+  await avancer(client, ch, { racine: "/projet", executableUnity: "unity", lanceur }, SANS_RELECTURE, async () => {}, () => true);
   assert.equal(ch.statut, "arrete");
   assert.equal(requetes.length, 0);
 });
@@ -230,4 +232,34 @@ test("une capture annotée par le créateur est montrée à Claude avec son mess
   assert.equal(bloc.tool_use_id, "fin");
   assert.match(bloc.content[0].text, /trop gros/);
   assert.equal(bloc.content[1].type, "image");
+});
+
+test("le 2e vérificateur renvoie l'étape quand il trouve un problème, avec les captures", async () => {
+  const racine = await mkdtemp(path.join(tmpdir(), "navigx-relecture-"));
+  try {
+    const ch = nouveauChantier(partieAvecPlan(), 1, racine);
+    ch.historique.push({ role: "assistant", content: [{ type: "tool_use", id: "j", name: "jouer", input: {} }] } as any);
+    ch.historique.push({ role: "user", content: [{ type: "tool_result", tool_use_id: "j", content: [{ type: "text", text: "ok" }, { type: "image", source: { type: "base64", media_type: "image/png", data: "QUJD" } }] }] } as any);
+    const oui = { question: "WASD bouge ?", reponse: "oui", preuve: "capture" };
+    const { client, requetes } = fauxConstructeur([
+      [{ type: "tool_use", id: "f1", name: "etape_terminee", input: { resume: "Fini.", a_tester: "WASD", verifications: [oui] } }],
+      [{ type: "text", text: '{"fini": false, "problemes": ["Le joueur reste dans le sol sur la capture."]}' }],
+      [{ type: "tool_use", id: "f2", name: "etape_terminee", input: { resume: "Corrigé.", a_tester: "WASD", verifications: [oui] } }],
+      [{ type: "text", text: '{"fini": true, "problemes": []}' }],
+    ]);
+    const { lanceur } = fauxLanceur();
+    await avancer(client, ch, { racine, executableUnity: "unity", lanceur }, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
+    assert.equal(requetes.length, 4);
+    assert.equal(requetes[1].model, "claude-sonnet-5-5");
+    const images = requetes[1].messages[0].content.filter((b: any) => b.type === "image");
+    assert.equal(images.length, 1);
+    const renvoi = requetes[2].messages.at(-1).content[0];
+    assert.equal(renvoi.is_error, true);
+    assert.match(renvoi.content, /dans le sol/);
+    assert.equal(ch.statut, "attente_ado");
+    assert.equal(ch.resultat?.resume, "Corrigé.");
+    assert.equal(ch.refus_relecture, 0);
+  } finally {
+    await rm(racine, { recursive: true, force: true });
+  }
 });

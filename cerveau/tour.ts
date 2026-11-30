@@ -36,9 +36,11 @@ export interface Partie {
 export interface Reglages {
   modele: string;
   effort: "low" | "medium" | "high" | "xhigh" | "max";
+  /** Le 2e vérificateur (un autre Claude, moins cher) qui relit chaque étape « finie ». null = pas de relecture. */
+  relecteur?: string | null;
 }
 
-export const REGLAGES_PAR_DEFAUT: Reglages = { modele: "claude-opus-5-5", effort: "medium" };
+export const REGLAGES_PAR_DEFAUT: Reglages = { modele: "claude-opus-5-5", effort: "medium", relecteur: "claude-sonnet-5-5" };
 
 export function nouvellePartie(id: string, modele: string): Partie {
   return {

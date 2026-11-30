@@ -61,6 +61,8 @@ export interface Chantier {
   resultat: { resume: string; a_tester: string; verifications?: Verification[] } | null;
   /** Combien de fois on a refusé « fini » parce qu'une vérification répondait non (on refuse 2 fois au plus). */
   refus_verifs?: number;
+  /** Combien de fois le 2e vérificateur a renvoyé l'étape (2 fois au plus par étape). */
+  refus_relecture?: number;
   /** Coût total au début de la demande en cours : chaque demande a son propre plafond. */
   debut_demande_usd?: number;
   /** Style de la fiche (la DA choisie par le créateur), et la dernière version déposée dans le projet. */
@@ -205,6 +207,73 @@ export function augmenterPlafond(ch: Chantier, montant = PLAFOND_PAR_DEFAUT_USD)
 }
 
 const AVEC_REPLI = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"]);
+export const RELECTEUR_PAR_DEFAUT = "claude-sonnet-5-5";
+
+function texteDe(m: BetaMessageParam | undefined): string {
+  if (!m) return "";
+  if (typeof m.content === "string") return m.content;
+  return (m.content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
+}
+
+/** Les dernières captures que le constructeur a vues (dans les résultats d'outils). */
+function dernieresCaptures(ch: Chantier, combien: number): { type: "image"; source: { type: "base64"; media_type: "image/png"; data: string } }[] {
+  const images: any[] = [];
+  for (let i = ch.historique.length - 1; i >= 0 && images.length < combien; i--) {
+    const m = ch.historique[i];
+    if (m.role !== "user" || typeof m.content === "string") continue;
+    for (const b of [...m.content].reverse()) {
+      if (b.type !== "tool_result" || !Array.isArray(b.content)) continue;
+      for (const c of [...b.content].reverse()) {
+        if (c.type === "image" && c.source.type === "base64" && images.length < combien) images.push({ type: "image", source: c.source });
+      }
+    }
+  }
+  return images.reverse();
+}
+
+/**
+ * Le 2e vérificateur : un autre Claude (moins cher) relit l'étape avant qu'elle soit déclarée finie,
+ * avec l'objectif, les vérifications, le résumé et les dernières captures. Il ne voit pas le raisonnement du constructeur.
+ * Renvoie les problèmes trouvés (vide = OK). En cas de panne, on ne bloque pas.
+ */
+export async function relire(
+  client: ClientClaude,
+  ch: Chantier,
+  modele: string,
+  fin: { resume: string; a_tester: string; verifications: Verification[] },
+): Promise<string[]> {
+  const objectif = texteDe(ch.historique[0]).slice(0, 4000);
+  const captures = dernieresCaptures(ch, 2);
+  const premier = ch.historique[0];
+  const cible = premier && Array.isArray(premier.content) ? premier.content.find((b) => b.type === "image") : undefined;
+  const demande =
+    `Tu es le 2e vérificateur de Navigx. Un autre Claude dit avoir fini une étape d'un jeu vidéo 3D. Sois sévère mais juste : ` +
+    `cherche seulement ce qui est clairement faux, manquant ou cassé par rapport à l'objectif. Ne demande pas d'améliorations en plus.\n\n` +
+    `OBJECTIF DE L'ÉTAPE :\n${objectif}\n\n` +
+    `CE QU'IL DIT AVOIR FAIT :\n${fin.resume}\n\nÀ ESSAYER PAR LE CRÉATEUR : ${fin.a_tester}\n\n` +
+    `SES VÉRIFICATIONS :\n${fin.verifications.map((v) => `- ${v.question} → ${v.reponse} (preuve : ${v.preuve})`).join("\n") || "(aucune)"}\n\n` +
+    (cible ? `La 1re image jointe est l'IMAGE CIBLE (le look visé par le créateur).\n` : "") +
+    (captures.length ? `Les ${captures.length} dernières captures du jeu sont jointes.\n\n` : `Aucune capture du jeu n'a été prise : c'est un problème si l'étape touche ce qu'on voit.\n\n`) +
+    `Réponds SEULEMENT avec ce JSON : {"fini": true ou false, "problemes": ["phrase courte", ...]}. ` +
+    `Mets fini à false seulement si un problème est sûr (preuve manquante ou fausse, capture qui contredit, morceau de l'objectif oublié).`;
+  try {
+    const r = await client.beta.messages.create({
+      model: modele,
+      max_tokens: 1500,
+      messages: [{ role: "user", content: [...(cible ? [cible as any] : []), ...captures, { type: "text", text: demande }] }],
+    });
+    ch.usage = ajouterUsage(ch.usage, modele, r.usage);
+    const texte = r.content.map((b: any) => (b.type === "text" ? b.text : "")).join("");
+    const json = texte.match(/\{[\s\S]*\}/);
+    if (!json) return [];
+    const avis = JSON.parse(json[0]) as { fini?: boolean; problemes?: unknown };
+    if (avis.fini !== false) return [];
+    const problemes = Array.isArray(avis.problemes) ? avis.problemes.map(String).filter((p) => p.trim()) : [];
+    return problemes.length ? problemes.slice(0, 5) : ["Le 2e vérificateur n'est pas convaincu que l'étape est finie."];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * Fait travailler Claude jusqu'à ce qu'il ait besoin du créateur, atteigne le plafond, ou soit arrêté.
@@ -325,12 +394,28 @@ export async function avancer(
         termine = null;
       }
     }
+    const relecteur = reglages.relecteur === undefined ? RELECTEUR_PAR_DEFAUT : reglages.relecteur;
+    if (termine && resultats.length === 0 && relecteur && (ch.refus_relecture ?? 0) < 2) {
+      const problemes = await relire(client, ch, relecteur, termine);
+      if (problemes.length) {
+        ch.refus_relecture = (ch.refus_relecture ?? 0) + 1;
+        noter(ch, "info", `Le 2e vérificateur a trouvé : ${problemes.join(" ; ")}`);
+        resultats.push({
+          type: "tool_result",
+          tool_use_id: termine.id,
+          is_error: true,
+          content: `Un 2e vérificateur a relu ton étape et a trouvé ces problèmes :\n${problemes.map((p) => `- ${p}`).join("\n")}\nRegarde s'ils sont vrais (avec jouer et une capture), corrige ce qui l'est, puis rappelle etape_terminee. S'il se trompe, explique pourquoi dans les preuves.`,
+        });
+        termine = null;
+      }
+    }
     if (termine) {
       if (resultats.length === 0) {
         // Étape finie : on attend que le créateur joue. Sa réponse ira à cet appel.
         ch.attente_outil_id = termine.id;
         ch.resultat = { resume: termine.resume, a_tester: termine.a_tester, verifications: termine.verifications };
         ch.refus_verifs = 0;
+        ch.refus_relecture = 0;
         ch.statut = "attente_ado";
         const liste = termine.verifications.map((v) => `${v.reponse === "oui" ? "✓" : "✗"} ${v.question}`).join("\n");
         noter(ch, "fini", `${termine.resume}${liste ? `\n\nVérifié par Navigx :\n${liste}` : ""}\n\nÀ essayer : ${termine.a_tester}`);
