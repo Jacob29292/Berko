@@ -138,7 +138,9 @@ export function ficheEnMarkdown(partie: Partie): string {
     const etapes = [...f.plan].sort((a, b) => a.numero - b.numero);
     for (const e of etapes) {
       l.push(`### ${e.numero}. ${e.titre} (${e.semaines} ${t.semaines})`, "");
-      l.push(`- **${t.objectif}** : ${e.objectif}`, `- **${t.tester}** : ${e.comment_tester}`, "");
+      l.push(`- **${t.objectif}** : ${e.objectif}`, `- **${t.tester}** : ${e.comment_tester}`);
+      for (const v of e.verifications ?? []) l.push(`  - [ ] ${v}`);
+      l.push("");
     }
     const total = etapes.reduce((s, e) => s + e.semaines, 0);
     l.push(`**${t.total}** : ${total} ${t.semaines}`, "");

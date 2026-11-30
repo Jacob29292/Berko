@@ -44,7 +44,7 @@ function partieAvecPlan() {
   const p = nouvellePartie("p1", "claude-opus-5-5");
   p.fiche = {
     ...ficheVide(),
-    plan: [{ numero: 1, titre: "Prototype en cubes", objectif: "Bouger un cube", comment_tester: "Appuie sur WASD", semaines: 2 }],
+    plan: [{ numero: 1, titre: "Prototype en cubes", objectif: "Bouger un cube", comment_tester: "Appuie sur WASD", verifications: [], semaines: 2 }],
   };
   return p;
 }
@@ -68,7 +68,7 @@ test("un chantier écrit, vérifie dans Unity, puis attend le créateur", async 
 
     assert.equal(ch.statut, "attente_ado");
     assert.equal(ch.attente_outil_id, "t3");
-    assert.deepEqual(ch.resultat, { resume: "Le cube bouge.", a_tester: "WASD" });
+    assert.deepEqual(ch.resultat, { resume: "Le cube bouge.", a_tester: "WASD", verifications: [] });
     assert.equal(await readFile(path.join(racine, "Assets/Jeu/Joueur.cs"), "utf8"), "class Joueur {}");
     assert.deepEqual(appels[0], ["command", "--project-path", racine, "--result-only", "editor.playmode.start"]);
     assert.ok(ch.usage.cout_usd > 0);
@@ -86,6 +86,28 @@ test("un chantier écrit, vérifie dans Unity, puis attend le créateur", async 
     assert.equal(ch.statut, "en_cours");
     await avancer(client, ch, ctx, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
     assert.equal(ch.statut, "attente_ado");
+  } finally {
+    await rm(racine, { recursive: true, force: true });
+  }
+});
+
+test("Navigx refuse de dire « fini » quand une vérification oui/non répond non", async () => {
+  const racine = await mkdtemp(path.join(tmpdir(), "navigx-unity-"));
+  try {
+    const ch = nouveauChantier(partieAvecPlan(), 1, racine);
+    const non = { question: "W fait-il avancer ?", reponse: "non", preuve: "la position ne change pas" };
+    const oui = { ...non, reponse: "oui", preuve: "x passe de 0 à 3" };
+    const { client, requetes } = fauxConstructeur([
+      [{ type: "tool_use", id: "t1", name: "etape_terminee", input: { resume: "Fini.", a_tester: "WASD", verifications: [non] } }],
+      [{ type: "tool_use", id: "t2", name: "etape_terminee", input: { resume: "Fini.", a_tester: "WASD", verifications: [oui] } }],
+    ]);
+    const { lanceur } = fauxLanceur();
+    await avancer(client, ch, { racine, executableUnity: "unity", lanceur }, REGLAGES_PAR_DEFAUT, async () => {}, () => false);
+    const refus = requetes[1].messages.at(-1).content[0];
+    assert.equal(refus.is_error, true);
+    assert.match(refus.content, /W fait-il avancer/);
+    assert.equal(ch.attente_outil_id, "t2");
+    assert.ok(ch.journal.some((l) => l.type === "fini" && /✓ W fait-il avancer/.test(l.texte)));
   } finally {
     await rm(racine, { recursive: true, force: true });
   }

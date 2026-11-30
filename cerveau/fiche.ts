@@ -55,6 +55,9 @@ export const EtapeProduction = z.object({
   titre: z.string(),
   objectif: z.string().describe("Ce qui marche à la fin de cette étape"),
   comment_tester: z.string().describe("Comment le créateur vérifie, en jouant, que c'est réussi"),
+  verifications: z
+    .array(z.string())
+    .describe("3 à 6 questions oui/non qu'on vérifie en jouant, précises et mesurables, ex. « La touche W fait-elle avancer le personnage ? », « Y a-t-il un écran de fin ? »"),
   semaines: z.number().describe("Durée estimée en semaines, à environ 10 h par semaine"),
 });
 

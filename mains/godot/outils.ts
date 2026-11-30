@@ -8,7 +8,7 @@ import { z } from "zod";
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { chercherModeles, importerModele } from "../unity/bibliotheque.js";
 import { verifierCarte } from "../unity/carte.js";
-import { ErreurOutil, type Lanceur, cheminSur } from "../unity/outils.js";
+import { ErreurOutil, type Lanceur, Verification, cheminSur } from "../unity/outils.js";
 import { verifierStyle } from "../unity/style.js";
 import { deposerKitGodot, importer } from "./projet.js";
 
@@ -80,7 +80,7 @@ export const Entrees = {
   importer_modele: z.object({ source: z.string(), destination: z.string() }),
   ecrire_carte: z.object({ nom: z.string(), carte_json: z.string() }),
   ecrire_style: z.object({ style_json: z.string() }),
-  etape_terminee: z.object({ resume: z.string(), a_tester: z.string() }),
+  etape_terminee: z.object({ resume: z.string(), a_tester: z.string(), verifications: z.array(Verification).default([]) }),
 };
 export type NomOutilGodot = keyof typeof Entrees;
 
@@ -201,8 +201,23 @@ export const OUTILS: BetaToolUnion[] = [
       "À appeler quand l'étape est construite, que verifier ne montre aucune erreur et que tu as vérifié avec jouer que ça marche. Explique au créateur, simplement, ce qui a été fait et quoi tester.",
     input_schema: {
       type: "object",
-      properties: { resume: { type: "string" }, a_tester: { type: "string" } },
-      required: ["resume", "a_tester"],
+      properties: { resume: { type: "string" }, a_tester: { type: "string" },
+        verifications: {
+          type: "array",
+          description: "Chaque vérification oui/non de l'étape, testée avec tes outils (jouer, captures, print)",
+          items: {
+            type: "object",
+            properties: {
+              question: { type: "string" },
+              reponse: { type: "string", enum: ["oui", "non"] },
+              preuve: { type: "string", description: "Ce que tu as vu qui le prouve (print, capture), en une phrase" },
+            },
+            required: ["question", "reponse", "preuve"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["resume", "a_tester", "verifications"],
       additionalProperties: false,
     },
     strict: true,

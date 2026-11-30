@@ -59,6 +59,10 @@ function couper(texte: string): string {
   return `[… début coupé …]\n${texte.slice(-MAX_SORTIE)}`;
 }
 
+/** Une vérification oui/non de l'étape, testée par Claude avant de dire « fini ». */
+export const Verification = z.object({ question: z.string(), reponse: z.enum(["oui", "non"]), preuve: z.string() });
+export type Verification = z.infer<typeof Verification>;
+
 export const Entrees = {
   lister_fichiers: z.object({ dossier: z.string() }),
   lire_fichier: z.object({ chemin: z.string() }),
@@ -73,7 +77,7 @@ export const Entrees = {
   vue_de_haut: z.object({}),
   voir_le_jeu: z.object({}),
   attendre: z.object({ secondes: z.number() }),
-  etape_terminee: z.object({ resume: z.string(), a_tester: z.string() }),
+  etape_terminee: z.object({ resume: z.string(), a_tester: z.string(), verifications: z.array(Verification).default([]) }),
 };
 export type NomOutil = keyof typeof Entrees;
 
@@ -219,8 +223,22 @@ export const OUTILS: BetaToolUnion[] = [
       properties: {
         resume: { type: "string", description: "Ce qui a été construit, en 2 à 4 phrases simples" },
         a_tester: { type: "string", description: "Ce que le créateur doit essayer en jouant, et les touches" },
+        verifications: {
+          type: "array",
+          description: "Chaque vérification oui/non de l'étape, testée avec tes outils (jouer, captures, print)",
+          items: {
+            type: "object",
+            properties: {
+              question: { type: "string" },
+              reponse: { type: "string", enum: ["oui", "non"] },
+              preuve: { type: "string", description: "Ce que tu as vu qui le prouve (print, capture), en une phrase" },
+            },
+            required: ["question", "reponse", "preuve"],
+            additionalProperties: false,
+          },
+        },
       },
-      required: ["resume", "a_tester"],
+      required: ["resume", "a_tester", "verifications"],
       additionalProperties: false,
     },
     strict: true,

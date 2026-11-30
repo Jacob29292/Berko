@@ -84,8 +84,8 @@ test("le plan lisible contient toutes les sections et le total des semaines", ()
       { nom: "Requin", categorie: "personnage", priorite: "coupe", note: "Trop long pour la v1." },
     ],
     plan: [
-      { numero: 2, titre: "Coop en ligne", objectif: "Deux amis sur le radeau", comment_tester: "Jouer sur deux PC", semaines: 3 },
-      { numero: 1, titre: "Prototype en cubes", objectif: "Pêcher un poisson", comment_tester: "Jouer 5 minutes", semaines: 2 },
+      { numero: 2, titre: "Coop en ligne", objectif: "Deux amis sur le radeau", comment_tester: "Jouer sur deux PC", verifications: [], semaines: 3 },
+      { numero: 1, titre: "Prototype en cubes", objectif: "Pêcher un poisson", comment_tester: "Jouer 5 minutes", verifications: [], semaines: 2 },
     ],
   };
   const md = ficheEnMarkdown(partie);

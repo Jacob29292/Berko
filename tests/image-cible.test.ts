@@ -21,7 +21,7 @@ function ficheAvecStyle() {
     concept: { titre: "Deleverything", pitch: "Un facteur qui livre tout", joueurs: "1", plateforme: "PC", ambiance: "drôle", genres_inspirants: [], ce_qui_le_rend_unique: "x" },
     moments: { surprises: ["un chien vole le colis"], moments_forts: ["livrer un piano", "le pont casse", "la course finale"], interactions: [] },
     style: STYLE,
-    plan: [{ numero: 1, titre: "Bouger", objectif: "On bouge", comment_tester: "WASD", semaines: 1 }],
+    plan: [{ numero: 1, titre: "Bouger", objectif: "On bouge", comment_tester: "WASD", verifications: [], semaines: 1 }],
   };
 }
 

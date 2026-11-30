@@ -10,7 +10,7 @@ import { type Usage, ajouterUsage, usageVide } from "../../cerveau/cout.js";
 import type { Style } from "../../cerveau/fiche.js";
 import { CONSIGNES_CONSTRUCTEUR } from "./consignes.js";
 import type { BetaToolUnion } from "@anthropic-ai/sdk/resources/beta/messages/messages";
-import { type Contexte, Entrees, ErreurOutil, type NomOutil, OUTILS, executerOutil } from "./outils.js";
+import { type Contexte, Entrees, ErreurOutil, type NomOutil, OUTILS, type Verification, executerOutil } from "./outils.js";
 
 /** Ce qui change d'un moteur de jeu à l'autre : les consignes et les outils. */
 export interface Moteur {
@@ -56,7 +56,9 @@ export interface Chantier {
   historique: BetaMessageParam[];
   /** Si Claude a appelé etape_terminee, la réponse du créateur ira à cet appel. */
   attente_outil_id: string | null;
-  resultat: { resume: string; a_tester: string } | null;
+  resultat: { resume: string; a_tester: string; verifications?: Verification[] } | null;
+  /** Combien de fois on a refusé « fini » parce qu'une vérification répondait non (on refuse 2 fois au plus). */
+  refus_verifs?: number;
   /** Coût total au début de la demande en cours : chaque demande a son propre plafond. */
   debut_demande_usd?: number;
   /** Style de la fiche (la DA choisie par le créateur), et la dernière version déposée dans le projet. */
@@ -78,7 +80,10 @@ export function nouveauChantier(
   const depart =
     `Voici le plan du jeu (format Navigx), puis l'étape à construire maintenant.\n\n` +
     `<plan>\n${JSON.stringify(partie.fiche, null, 2)}\n</plan>\n\n` +
-    `Étape à construire : ${cible.numero}. ${cible.titre}\nObjectif : ${cible.objectif}\nComment le créateur testera : ${cible.comment_tester}\n\n` +
+    `Étape à construire : ${cible.numero}. ${cible.titre}\nObjectif : ${cible.objectif}\nComment le créateur testera : ${cible.comment_tester}\n` +
+    (cible.verifications?.length
+      ? `Vérifications oui/non à réussir avant etape_terminee (teste-les toi-même avec tes outils) :\n${cible.verifications.map((v) => `- ${v}`).join("\n")}\n\n`
+      : `Écris toi-même 3 à 5 vérifications oui/non précises pour cette étape (une touche, un chiffre, un écran) et teste-les avant etape_terminee.\n\n`) +
     (moteur === "godot"
       ? `Le projet Godot 4.7 est ici : ${racine}\nIl contient déjà main.tscn, main.gd (vide) et le kit Navigx (navigx/). Commence.`
       : `Le projet Unity est ici : ${racine}\nL'éditeur Unity 6 est ouvert sur ce projet. Commence.`);
@@ -252,7 +257,7 @@ export async function avancer(
     }
 
     const resultats: BetaToolResultBlockParam[] = [];
-    let termine: { id: string; resume: string; a_tester: string } | null = null;
+    let termine: { id: string; resume: string; a_tester: string; verifications: Verification[] } | null = null;
     for (const appel of appelsOutils) {
       const nom = appel.name;
       const entree = (appel.input ?? {}) as Record<string, unknown>;
@@ -294,13 +299,29 @@ export async function avancer(
       await sauver();
     }
 
+    if (termine && resultats.length === 0) {
+      const non = termine.verifications.filter((v) => v.reponse === "non");
+      if (non.length && (ch.refus_verifs ?? 0) < 2) {
+        ch.refus_verifs = (ch.refus_verifs ?? 0) + 1;
+        noter(ch, "info", `Navigx corrige d'abord : ${non.map((v) => v.question).join(" ; ")}`);
+        resultats.push({
+          type: "tool_result",
+          tool_use_id: termine.id,
+          is_error: true,
+          content: `Ces vérifications répondent non : ${non.map((v) => `« ${v.question} »`).join(", ")}. Corrige-les, revérifie avec jouer, puis rappelle etape_terminee. Si c'est vraiment impossible, explique pourquoi au créateur dans a_tester.`,
+        });
+        termine = null;
+      }
+    }
     if (termine) {
       if (resultats.length === 0) {
         // Étape finie : on attend que le créateur joue. Sa réponse ira à cet appel.
         ch.attente_outil_id = termine.id;
-        ch.resultat = { resume: termine.resume, a_tester: termine.a_tester };
+        ch.resultat = { resume: termine.resume, a_tester: termine.a_tester, verifications: termine.verifications };
+        ch.refus_verifs = 0;
         ch.statut = "attente_ado";
-        noter(ch, "fini", `${termine.resume}\n\nÀ essayer : ${termine.a_tester}`);
+        const liste = termine.verifications.map((v) => `${v.reponse === "oui" ? "✓" : "✗"} ${v.question}`).join("\n");
+        noter(ch, "fini", `${termine.resume}${liste ? `\n\nVérifié par Navigx :\n${liste}` : ""}\n\nÀ essayer : ${termine.a_tester}`);
         noter(ch, "info", `Coût de cette demande : ${(ch.usage.cout_usd - (ch.debut_demande_usd ?? 0)).toFixed(2)} $ US.`);
         return sauver();
       }

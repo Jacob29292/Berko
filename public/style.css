@@ -216,3 +216,5 @@ button, textarea { font: inherit; color: inherit; }
 .ic-choisie { color: var(--accent); font-weight: 600; margin: 4px 0; }
 .ic-image { position: relative; }
 .ic-image span { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 12px; padding: 2px 6px; border-radius: 6px; }
+.etape-plan .verifs { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--texte-doux); }
+.etape-plan .verifs li::marker { content: "☐ "; }

@@ -332,7 +332,7 @@ function dessinerFiche() {
     const etapes = [...f.plan].sort((a, b) => a.numero - b.numero);
     const total = etapes.reduce((s, e) => s + e.semaines, 0);
     const pct = Math.min(100, (total / SEMAINES_VISEES) * 100);
-    plan = etapes.map((e) => `<div class="etape-plan"><strong>${e.numero}. ${echapper(e.titre)} · ${echapper(x.semaines(e.semaines))}</strong>${echapper(e.objectif)}<small>${echapper(x.tester)} : ${echapper(e.comment_tester)}</small></div>`).join("");
+    plan = etapes.map((e) => `<div class="etape-plan"><strong>${e.numero}. ${echapper(e.titre)} · ${echapper(x.semaines(e.semaines))}</strong>${echapper(e.objectif)}<small>${echapper(x.tester)} : ${echapper(e.comment_tester)}</small>${(e.verifications ?? []).length ? `<ul class="verifs">${e.verifications.map((v) => `<li>${echapper(v)}</li>`).join("")}</ul>` : ""}</div>`).join("");
     plan += `<div class="jauge${total > SEMAINES_VISEES ? " trop" : ""}"><div style="width:${pct}%"></div></div><small>${echapper(x.total(total))}</small>`;
   }
   html += section(x.s_plan, plan);
