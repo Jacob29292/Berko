@@ -29,9 +29,9 @@ test("le prompt de l'image cible reprend le concept et le style, sans texte ni j
   assert.match(p, /Deleverything/);
   assert.match(p, /Cartoon chaud/);
   assert.match(p, /#ff8844/);
-  assert.match(p, /ink outlines/);
+  assert.match(p, /outline shader/);
   assert.match(p, /la course finale/);
-  assert.match(p, /No text, no UI/);
+  assert.match(p, /NOT a children's book/);
   assert.notEqual(promptImageCible(ficheAvecStyle(), 0), promptImageCible(ficheAvecStyle(), 1));
 });
 

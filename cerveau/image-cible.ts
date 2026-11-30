@@ -15,9 +15,9 @@ export const IMAGES_PAR_SERIE = 3;
 export const SERIES_MAX = 3;
 
 const ANGLES = [
-  "Third-person gameplay view from behind and slightly above the main character, who is mid-action in the main place of the game.",
-  "Wide establishing gameplay view of the main place of the game, showing the layout, props and atmosphere, a small player character visible.",
-  "Dynamic gameplay moment from the game's most memorable situation, camera close to the action, lots going on.",
+  "Third-person over-the-shoulder game camera about 4 meters behind and slightly above the player character (seen from behind), mid-action in the main place of the game.",
+  "Third-person game camera pulled back and higher, the player character small in the lower third, showing the layout of the main place, props and paths to explore.",
+  "Third-person game camera during the most chaotic gameplay moment, slight motion blur, several moving objects and characters around the player.",
 ];
 
 const ECLAIRAGES: Record<string, string> = {
@@ -42,16 +42,17 @@ export function promptImageCible(fiche: Fiche, i: number): string {
   const s = fiche.style;
   const moment = fiche.moments?.moments_forts?.[i % Math.max(1, fiche.moments?.moments_forts?.length ?? 1)] ?? fiche.moments?.surprises?.[0];
   const morceaux = [
-    "A screenshot of an original 3D video game for PC, in-game footage, 16:9 framing.",
+    "In-game screenshot captured from a real-time 3D video game running on PC (Unreal Engine or Unity look), 16:9, as seen by the player while playing.",
     ANGLES[i % ANGLES.length],
     c ? `Game: "${c.titre}". ${c.pitch}. Mood: ${c.ambiance}.` : "",
     moment && i === 2 ? `The moment shown: ${moment}.` : "",
     s ? `Art direction: ${s.direction}. ${s.description}` : "",
     s ? `${RENDUS[s.rendu] ?? ""}; ${ECLAIRAGES[s.eclairage] ?? ""}.` : "",
     s?.palette?.length ? `Main colors: ${s.palette.join(", ")}.` : "",
-    s?.contour ? "Thin dark ink outlines around objects." : "",
-    "Looks like a real indie game made in a modern 3D engine, readable shapes, believable scale.",
-    "No text, no UI, no HUD, no logos, no watermark. Original design, not resembling any existing game, character or brand.",
+    s?.contour ? "Thin dark outlines around 3D objects (outline shader)." : "",
+    "Real 3D geometry with perspective, polygonal models, PBR or stylized shaders, real-time shadows, ambient occlusion, depth of field and fog in the distance, like a modern indie game on Steam made for adults and young adults.",
+    "Even if the style is cartoon or colorful, it must look like 3D game graphics, NOT a drawing, NOT a painting, NOT concept art, NOT a children's book illustration, NOT a 2D image.",
+    "A minimal game HUD with small icons in the corners (no readable words). No logos, no watermark. Original design, not resembling any existing game, character or brand.",
   ];
   return morceaux.filter(Boolean).join(" ");
 }
