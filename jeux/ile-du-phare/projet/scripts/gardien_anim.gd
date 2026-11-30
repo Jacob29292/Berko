@@ -13,10 +13,26 @@ extends Node3D
 # Vitesses du jeu (m/s). La cadence des pas en découle : les pieds ne glissent pas.
 const VITESSE_MARCHE := 2.2
 const VITESSE_COURSE := 5.0
-# Le coup de sabre : « taillade » (Meshy Left_Slash, coup d'une main) ; « attaque » (Meshy Attack) est un saut à deux mains.
-const ATTAQUE := "taillade"
+# Quelle animation (fichier dans modeles/gardien) pour quelle action. Choisies en les mesurant (outils/mesure_anims.gd)
+# et en les regardant (outils/studio_gardien.gd). « attaque » = Meshy Left_Slash (coup d'une main) : Meshy Attack est un
+# saut avec un coup à deux mains (la lanterne passait au-dessus de la tête).
+var FICHIERS := {
+	"repos": "anim-repos",
+	"marcher": "anim-marcher",
+	"courir": "anim-courir",
+	"attaque": "anim-taillade",
+	"coup-recu": "anim-coup-recu",
+	"mort": "anim-mort",
+}
 const ACCELERE_ATTAQUE := 1.7   # l'animation d'attaque Meshy est lente (2,8 s) : on la joue plus vite
 const ACCELERE_COUP := 1.4
+# Posture (mesurée avec outils/mesure_anims.gd) : les animations Meshy plient beaucoup les genoux (environ 145° en marche,
+# 105° en course) : le gardien avait l'air de se faufiler. On remonte le bassin (les pieds restent au sol grâce à l'IK),
+# on lève moins les pieds, et le bassin se balance vers le pied posé.
+const REDRESSE_MARCHE := 0.06     # m de bassin en plus en marche
+const REDRESSE_COURSE := 0.07
+const MONTEE_PIED := 0.7          # le pied qui avance monte à 70 % de la hauteur de l'animation
+const BALANCE_BASSIN := 0.03      # m vers le pied posé
 
 var jeu: Node3D
 var modele: Node3D
@@ -26,6 +42,13 @@ var arbre: AnimationTree
 var anims := {}                 # repos, marcher, courir, attaque, coup, mort → nom dans le lecteur
 var vitesse_naturelle := {}     # vitesse des pieds au sol dans chaque animation (m/s), mesurée au départ
 var attaque_touche := 0.5       # moment du coup (fraction de l'animation), mesuré : la main droite va le plus vite
+var redresse := 0.0             # m : de combien le bassin remonte en ce moment (voir REDRESSE_*)
+var longueur_jambe := 0.8       # m (cuisse + tibia), mesurée au départ
+var cadence_corr := 1.0         # réglage fin de la cadence (essais : -- --gardien-cadence=1.2)
+# Verrou des pieds posés : DÉSACTIVÉ. Mesuré (outils/mesure_glisse.gd) : sans verrou, glisse médiane 0,3 m/s en marche
+# et 0,5 m/s en course, sans à-coups ; avec verrou, 0,05 à 0,14 m/s mais le pied saute de 30 cm quand l'appui lâche.
+# Un saut se voit plus qu'une petite glisse. À reprendre avec une animation dont les pieds sont vraiment immobiles au sol.
+var verrou_pieds := false       # essais : -- --gardien-verrou
 var _roulis := 0.0
 var _cap_avant := 0.0
 var _pieds: PiedsAuSol
@@ -47,10 +70,18 @@ func preparer(le_jeu: Node3D, le_modele: Node3D) -> bool:
 	lier(le_jeu, le_modele)
 	if sk == null:
 		return false
-	for a in ["repos", "marcher", "courir", ATTAQUE, "coup-recu", "mort"]:
-		var f: String = jeu.trouver(["gardien", "anim-" + a + "."])
+	# Essai d'une autre animation sans toucher au code : -- --gardien-anim=repos:essais/anim-12
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--gardien-cadence="):
+			cadence_corr = float(arg.substr(18))
+		if arg == "--gardien-verrou":
+			verrou_pieds = true
+		if arg.begins_with("--gardien-anim="):
+			FICHIERS[arg.substr(15).get_slice(":", 0)] = arg.substr(15).get_slice(":", 1)
+	for cle in FICHIERS:
+		var f: String = jeu.trouver(["gardien", FICHIERS[cle] + "."])
 		if f != "":
-			NavigxPerso.animations(modele, f, "attaque" if a == ATTAQUE else a)
+			NavigxPerso.animations(modele, f, cle)
 	lecteur = NavigxPerso.lecteur(modele)
 	for n in lecteur.get_animation_list():
 		var lib := n.get_slice("/", 0)
@@ -104,6 +135,8 @@ func _vitesse_pas(nom: String) -> float:
 
 
 func _mesurer() -> void:
+	var c := sk.find_bone("LeftUpperLeg"); var g := sk.find_bone("LeftLowerLeg"); var pi := sk.find_bone("LeftFoot")
+	longueur_jambe = (sk.get_bone_global_rest(c).origin.distance_to(sk.get_bone_global_rest(g).origin) + sk.get_bone_global_rest(g).origin.distance_to(sk.get_bone_global_rest(pi).origin)) * sk.global_transform.basis.get_scale().y
 	for k in ["marcher", "courir"]:
 		if anims.has(k):
 			vitesse_naturelle[k] = maxf(0.3, _vitesse_pas(anims[k]))
@@ -187,7 +220,7 @@ func _melange(v: float) -> Vector2:
 		pos = lerpf(vm, vc, clampf((v - VITESSE_MARCHE) / (VITESSE_COURSE - VITESSE_MARCHE), 0.0, 1.0))
 	# Cadence = vitesse voulue / vitesse des pieds de l'animation à ce point du mélange.
 	var cadence := v / maxf(pos, 0.05) if pos >= vm * 0.5 else v / maxf(vm * 0.5, 0.05)
-	return Vector2(pos, clampf(cadence, 0.6, 2.6))
+	return Vector2(pos, clampf(cadence * cadence_corr, 0.6, 3.0))
 
 
 func mettre_a_jour(vitesse: float, au_sol: bool, delta: float) -> void:
@@ -197,6 +230,10 @@ func mettre_a_jour(vitesse: float, au_sol: bool, delta: float) -> void:
 	var actuel: float = arbre.get("parameters/loco/blend_position")
 	arbre.set("parameters/loco/blend_position", lerpf(actuel, m.x, 1.0 - exp(-10.0 * delta)))
 	arbre.set("parameters/cadence/scale", m.y)
+	var r := 0.0
+	if vitesse > 0.3:
+		r = lerpf(REDRESSE_MARCHE, REDRESSE_COURSE, clampf((vitesse - VITESSE_MARCHE) / (VITESSE_COURSE - VITESSE_MARCHE), 0.0, 1.0))
+	redresse = lerpf(redresse, r if au_sol else 0.0, 1.0 - exp(-6.0 * delta))
 	# Il se penche dans les virages (roulis), plus fort quand il court.
 	var cap := modele.rotation.y
 	var tourne := wrapf(cap - _cap_avant, -PI, PI) / maxf(delta, 0.001)
@@ -283,8 +320,12 @@ class PiedsAuSol extends SkeletonModifier3D:
 	var _verrou := [false, false]
 	var _ou := [Vector3.ZERO, Vector3.ZERO]
 	var _poids := [0.0, 0.0]
+	var _monte := 0.0
+	var _libre := [true, true]
+	var _bascule := 0.0
 	const LACET_VOULU := 14.0         # degrés (os cheville → orteils) ; vu sur le maillage : environ 4° vers l'extérieur
 	const CONTACT := 0.035            # m au-dessus du plus bas : le pied est posé
+	const LEVE := 0.07                # m au-dessus du plus bas : le pied est levé
 
 	func _lacet(sq: Skeleton3D, b: int, orteil: int) -> float:
 		var d := sq.get_bone_global_pose(orteil).origin - sq.get_bone_global_pose(b).origin
@@ -318,23 +359,48 @@ class PiedsAuSol extends SkeletonModifier3D:
 			var pose: bool = h < float(_min[i]) + CONTACT
 			var sol_ici: float = corps.sol(monde.x, monde.z)
 			var e: float = clampf(sol_ici - base, -0.45, 0.45)
-			var cible := monde + Vector3(0, e, 0)
+			# Pas lourds : le pied qui avance se lève moins haut que dans l'animation (MONTEE_PIED).
+			var leve: float = maxf(0.0, h - float(_min[i])) * (1.0 - corps.MONTEE_PIED)
+			var cible := monde + Vector3(0, e - leve, 0)
 			# 3) Verrou : le pied posé reste où il s'est posé, jusqu'à ce qu'il se lève (ou s'éloigne trop).
-			if pose and not _verrou[i]:
+			# Hystérésis : posé sous CONTACT, levé seulement au-dessus de LEVE (sinon le verrou clignote et le pied saute).
+			var leve_pied: bool = h > float(_min[i]) + LEVE
+			var loin: bool = Vector2(cible.x - _ou[i].x, cible.z - _ou[i].z).length() > 0.35
+			if leve_pied:
+				_libre[i] = true                     # il s'est levé : il pourra se reposer
+			if pose and not _verrou[i] and _libre[i] and corps.verrou_pieds:
 				_verrou[i] = true
+				_libre[i] = false
 				_ou[i] = cible
-			elif not pose or Vector2(cible.x - _ou[i].x, cible.z - _ou[i].z).length() > 0.35:
+			elif _verrou[i] and (leve_pied or loin):
+				# Lâché : il ne se reverrouille qu'après s'être levé (sinon l'appui saute d'un coup).
 				_verrou[i] = false
 			_poids[i] = lerpf(_poids[i], 1.0 if _verrou[i] else 0.0, 1.0 - exp(-(25.0 if _verrou[i] else 12.0) * delta))
 			var fixe := Vector3(_ou[i].x, cible.y, _ou[i].z)
-			cibles[i].global_position = cible.lerp(fixe, _poids[i])
+			cibles[i].global_position = cible.lerp(fixe, float(_poids[i]))
 			ecarts.append(e)
-		# 4) Le bassin descend pour que le pied le plus bas atteigne son sol (sinon la jambe ne peut pas s'allonger).
+		# 4) Le bassin : il descend si un pied doit aller plus bas que le corps (pente) ; il REMONTE pour redresser
+		#    les genoux (corps.redresse) tant que les jambes peuvent encore atteindre leurs pieds ; et il se balance
+		#    vers le pied posé (un gardien lourd passe son poids d'un pied à l'autre).
 		var voulu := minf(0.0, minf(ecarts[0], ecarts[1]))
 		_bas = lerpf(_bas, voulu, 1.0 - exp(-10.0 * delta))
+		var monte: float = corps.redresse
+		for i in 2:
+			var cuisse := sq.find_bone(["LeftUpperLeg", "RightUpperLeg"][i])
+			var u: Vector3 = sq.global_transform * sq.get_bone_global_pose(cuisse).origin
+			var t: Vector3 = cibles[i].global_position
+			var horiz := Vector2(t.x - u.x, t.z - u.z).length()
+			var l: float = corps.longueur_jambe * 0.97
+			if horiz < l:
+				monte = minf(monte, (t.y - u.y) + sqrt(l * l - horiz * horiz) - _bas)
+		monte = maxf(0.0, monte)
+		_monte = lerpf(_monte, monte, 1.0 - exp(-8.0 * delta))
+		var bascule: float = (float(_poids[0]) - float(_poids[1])) * corps.BALANCE_BASSIN
+		_bascule = lerpf(_bascule, bascule, 1.0 - exp(-8.0 * delta))
 		var hb := sq.find_bone("Hips")
 		var echelle := sq.global_transform.basis.get_scale().y
-		sq.set_bone_pose_position(hb, sq.get_bone_pose_position(hb) + Vector3(0, _bas / maxf(echelle, 0.0001), 0))
+		var gauche: Vector3 = (sq.global_transform.basis.inverse() * (corps.modele.global_transform.basis.x.normalized())).normalized()
+		sq.set_bone_pose_position(hb, sq.get_bone_pose_position(hb) + (haut * (_bas + _monte) + gauche * _bascule) / maxf(echelle, 0.0001))
 
 
 # ---------------------------------------------------------------- Les objets en main

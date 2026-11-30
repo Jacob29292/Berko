@@ -58,13 +58,13 @@ func _modele() -> void:
 		add_child(corps)
 		corps.preparer(jeu, modele)
 		# Les objets en main : la lanterne pend (elle reste droite, voir corps._balancer_lanterne) ;
-		# le sabre, lame vers l'avant et le haut quand il est au repos.
+		# le sabre, porté comme un vrai sabre : lame vers le bas et l'arrière, le long de la jambe (lisible de dos).
 		var lan_p := _poignee(lan, false, 0.0)
 		corps.tenir(lan_p, "LeftHand", Vector3.UP)
 		corps.lanterne_porteur = lan_p
 		lan_p.add_child(lanterne)
 		lanterne.position = Vector3(0, -0.2, 0.25)   # au milieu de la lanterne, un peu devant (pour éclairer dehors)
-		corps.tenir(_poignee(sabre, true, 0.85), "RightHand", Vector3(-0.3, 0.6, 0.75))
+		corps.tenir(_poignee(sabre, true, 0.85), "RightHand", Vector3(-0.12, -0.85, -0.5))
 	else:
 		modele.add_child(lan); lan.position = Vector3(-0.45, 0.85, 0.1)
 		modele.add_child(lanterne); lanterne.position = Vector3(-0.45, 0.9, 0.1)

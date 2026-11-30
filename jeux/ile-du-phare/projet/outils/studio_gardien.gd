@@ -74,10 +74,11 @@ func _process(_d: float) -> bool:
 		if sans_ik and j != null:
 			j.corps._ik.active = false
 			j.corps._pieds.active = false
-		cam = Camera3D.new()
+		# On prend la caméra du jeu elle-même (son ciel, sa lumière) et on l'empêche de suivre le joueur.
+		cam = root.get_viewport().get_camera_3d()
+		cam.set_process(false)
+		cam.set_physics_process(false)
 		cam.fov = 40
-		root.add_child(cam)
-		cam.current = true
 	if j == null:
 		return false
 	_placer_camera()
