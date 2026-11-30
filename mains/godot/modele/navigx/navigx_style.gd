@@ -108,8 +108,8 @@ func _appliquer() -> void:
 		return
 	for n in racine.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		if mi.mesh == null:
-			continue
+		if mi.mesh == null or mi.has_meta("navigx_garder"):
+			continue   # navigx_garder : le jeu garde ce matériau tel quel (une lampe qui brille, par exemple)
 		# Les petites choses (herbe, fleurs, cailloux) restent sans contour : sinon elles deviennent des taches noires.
 		var taille := (mi.get_aabb().size * mi.global_transform.basis.get_scale()).length()
 		var petit := taille < 1.2

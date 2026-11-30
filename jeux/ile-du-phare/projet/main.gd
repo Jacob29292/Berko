@@ -143,17 +143,20 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		n = Node3D.new()
 	add_child(n)
 	mettre_a_la_taille(n, hauteur_m)
-	n.global_position = Vector3(ou.x, hauteur(ou.x, ou.z), ou.z)
+	# Le bas du modèle touche le sol (beaucoup de modèles ont leur point d'origine au milieu : sinon ils sont à moitié enterrés).
+	var bas := boite(n).position.y * n.scale.y
+	n.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) - bas, ou.z)
 	n.rotation.y = rot_y
 	if collision:
 		var aabb := boite(n)
 		var corps := StaticBody3D.new()
 		var f := CollisionShape3D.new()
 		var cyl := CylinderShape3D.new()
-		cyl.radius = maxf(0.2, minf(aabb.size.x, aabb.size.z) * 0.35)
-		cyl.height = aabb.size.y
+		# corps annule l'échelle du modèle : ici on compte en vrais mètres.
+		cyl.radius = maxf(0.2, minf(aabb.size.x, aabb.size.z) * n.scale.x * 0.35)
+		cyl.height = aabb.size.y * n.scale.y
 		f.shape = cyl
-		f.position.y = aabb.size.y / 2.0
+		f.position.y = (aabb.position.y + aabb.size.y / 2.0) * n.scale.y
 		corps.add_child(f)
 		n.add_child(corps)
 		corps.scale = Vector3.ONE / n.scale
@@ -370,7 +373,10 @@ void fragment() {
 
 func _faisceau() -> void:
 	faisceau = Node3D.new()
-	faisceau.position = phare.global_position + Vector3(0, HAUT_LAMPE, 0)
+	# La lampe est dans la lanterne du phare, vers 82 % de sa hauteur.
+	var b := boite(phare)
+	var haut := (b.position.y + b.size.y * 0.82) * phare.scale.y if b.size.y > 0.01 else HAUT_LAMPE
+	faisceau.position = phare.global_position + Vector3(0, haut, 0)
 	add_child(faisceau)
 	var spot := SpotLight3D.new()
 	spot.name = "Spot"
@@ -407,6 +413,7 @@ func _faisceau() -> void:
 	lm.emission = Color(1.0, 0.85, 0.55)
 	lm.emission_energy_multiplier = 0.0
 	lampe.material_override = lm
+	lampe.set_meta("navigx_garder", true)
 	faisceau.add_child(lampe)
 	var coeur := OmniLight3D.new()
 	coeur.name = "Coeur"
@@ -495,7 +502,10 @@ func _apercu(n: int) -> void:
 		var cr := c as Node3D
 		cr.set_physics_process(false)
 		if n == 2 and cr.global_position.distance_to(COFFRES[0]) < 7.0:
-			var p := COFFRES[0] + Vector3(-1.8 + gardes * 3.4, 0, 0.8 + gardes * 0.6)
+			# De chaque côté du coffre, un peu derrière (vu du gardien).
+			var vers_j := (ou - COFFRES[0]).normalized()
+			var cote := Vector3(-vers_j.z, 0, vers_j.x) * (2.3 if gardes == 0 else -2.3)
+			var p := COFFRES[0] + cote - vers_j * 0.6
 			cr.global_position = Vector3(p.x, hauteur(p.x, p.z), p.z)
 			var vj := ou - p
 			cr.rotation.y = atan2(vj.x, vj.z)

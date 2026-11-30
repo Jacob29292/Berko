@@ -197,8 +197,10 @@ func _faire_briller(objet: Node3D) -> void:
 			if d.albedo_texture != null:
 				d.emission_texture = d.albedo_texture
 				d.emission = Color(1.0, 0.75, 0.45)
-			d.emission_energy_multiplier = 0.35
+			d.emission_energy_multiplier = 1.2
+			d.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED   # le verre transparent la rendait pâle
 			m.set_surface_override_material(k, d)
+		m.set_meta("navigx_garder", true)   # le style peint ne doit pas éteindre la lampe
 
 
 ## Une image figée de l'animation `nom` : les mains près des hanches (de face) et les deux pieds au sol.

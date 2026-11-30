@@ -70,8 +70,8 @@ void sky() {
 		if (nuit > 0.5) {
 			// La lune : un gros disque doux et un large halo.
 			float rayon = 0.9993 - 0.0006 * taille_astre;
-			float disque = smoothstep(rayon, rayon + 0.0002, s);
-			float tache = fbm(d.xz * 300.0) * 0.25;
+			float disque = smoothstep(rayon - 0.0001, rayon + 0.0003, s);   // bord large : pas de pointillés
+			float tache = smoothstep(0.45, 0.8, fbm(d.xz * 90.0)) * 0.15;   // mers de la lune, très douces
 			c = mix(c, soleil.rgb * (1.25 - tache), disque);
 			c += soleil.rgb * (pow(s, 40.0) * 0.35 + pow(s, 6.0) * 0.12);
 		} else {
