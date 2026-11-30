@@ -4,6 +4,10 @@
 # Utilisation :
 #   NavigxPerso.attacher(perso, preload("res://modeles/livreur/sac.glb").instantiate(), "dos")
 #   NavigxPerso.attacher(perso, chapeau, "tete", Vector3(0, 0.12, 0))
+#   NavigxPerso.animations(perso, "res://animations/marche.glb")   # ajoute les animations d'un autre fichier
+#   perso_lecteur.play("communes/Walk")
+# Navigx relie tous les personnages au même squelette humanoïde à l'import (os Hips, Head, LeftHand…,
+# squelette %GeneralSkeleton) : une animation de n'importe quel fichier marche donc sur tous les persos.
 # Os connus (n'importe quel squelette : Meshy, Mixamo, Quaternius…) : tete, cou, dos, hanches,
 # main_droite, main_gauche, pied_droit, pied_gauche. On peut aussi donner le vrai nom d'un os.
 class_name NavigxPerso
@@ -83,3 +87,46 @@ static func attacher(perso: Node, objet: Node3D, os_voulu: String, decalage := V
 	objet.rotation_degrees = rotation_deg
 	objet.scale = objet.scale / echelle
 	return b
+
+
+## L'AnimationPlayer du personnage (créé s'il n'y en a pas).
+static func lecteur(perso: Node) -> AnimationPlayer:
+	var t := perso.find_children("*", "AnimationPlayer", true, false)
+	if not t.is_empty():
+		return t[0]
+	var ap := AnimationPlayer.new()
+	ap.name = "Animations"
+	perso.add_child(ap)
+	ap.root_node = NodePath("..")
+	return ap
+
+
+## Ajoute au personnage toutes les animations d'un autre fichier (.glb/.fbx d'animations, ou AnimationLibrary .tres).
+## Elles vont dans la bibliothèque « nom » : lecteur(perso).play("communes/Walk").
+static func animations(perso: Node, source: String, nom := "communes") -> AnimationPlayer:
+	var ap := lecteur(perso)
+	var res := load(source)
+	var biblio: AnimationLibrary
+	if res is AnimationLibrary:
+		biblio = res
+	elif res is PackedScene:
+		biblio = AnimationLibrary.new()
+		var r := (res as PackedScene).instantiate()
+		for src in r.find_children("*", "AnimationPlayer", true, false):
+			for lib_nom in (src as AnimationPlayer).get_animation_library_list():
+				var lib := (src as AnimationPlayer).get_animation_library(lib_nom)
+				for a in lib.get_animation_list():
+					if a != "RESET" and not biblio.has_animation(a):
+						biblio.add_animation(a, lib.get_animation(a))
+		r.free()
+	else:
+		push_warning("NavigxPerso : pas d'animations dans %s" % source)
+		return ap
+	if ap.has_animation_library(nom):
+		var deja := ap.get_animation_library(nom)
+		for a in biblio.get_animation_list():
+			if not deja.has_animation(a):
+				deja.add_animation(a, biblio.get_animation(a))
+	else:
+		ap.add_animation_library(nom, biblio)
+	return ap

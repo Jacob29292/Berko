@@ -152,9 +152,28 @@ export async function deposerKitGodot(racine: string, style: Style | null): Prom
   return change;
 }
 
-/** Fait importer les fichiers par Godot (nouveaux modèles, scripts). */
+/**
+ * Fait importer les fichiers par Godot (nouveaux modèles, scripts).
+ * Puis relie chaque nouveau personnage au squelette humanoïde commun (navigx_os_communs.gd) et réimporte :
+ * toutes les animations marchent alors sur tous les personnages.
+ */
 export async function importer(lanceur: Lanceur, executableGodot: string, racine: string) {
-  return lanceur.lancer(executableGodot, ["--headless", "--path", racine, "--import"], { cwd: racine, delaiMs: 600_000 });
+  const r = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "--import"], { cwd: racine, delaiMs: 600_000 });
+  if (r.code !== 0 || !existsSync(path.join(racine, "navigx", "navigx_os_communs.gd"))) return r;
+  const os = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "--script", "res://navigx/navigx_os_communs.gd"], { cwd: racine, delaiMs: 300_000 });
+  const m = os.sortie.match(/NAVIGX_OS: (.*)/);
+  let relies: { fichier: string }[] = [];
+  try {
+    relies = m ? (JSON.parse(m[1]).relies ?? []) : [];
+  } catch {
+    relies = [];
+  }
+  if (!relies.length) return r;
+  const r2 = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "--import"], { cwd: racine, delaiMs: 600_000 });
+  return {
+    code: r2.code,
+    sortie: `${r.sortie}\n${r2.sortie}\nNAVIGX: personnages reliés au squelette commun (os Hips, Head, LeftHand…) : ${relies.map((x) => x.fichier).join(", ")}`,
+  };
 }
 
 export async function preparerProjetGodot(o: OptionsProjetGodot, titre: string | null | undefined, style: Style | null): Promise<string> {
