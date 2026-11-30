@@ -38,7 +38,7 @@ export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, at
 
   const service3d: Service3D = {
     nom: "meshy",
-    async modele3d(image) {
+    async modele3d(image, budget) {
       const id = await lancer("image-to-3d", {
         image_url: image,
         ai_model: modele,
@@ -46,7 +46,7 @@ export function meshy(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, at
         enable_pbr: false,
         should_remesh: true,
         topology: "triangle",
-        target_polycount: polygones,
+        target_polycount: budget ? Math.min(budget, polygones) : polygones,
       });
       const t = await suivre("image-to-3d", id);
       const url = t.model_urls?.glb;

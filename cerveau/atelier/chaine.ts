@@ -217,7 +217,7 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
       const d = demandeAccessoire(acc, o.demande, o.hauteur_m ?? 1.7);
       const base = `accessoire-${slug(acc.nom)}`;
       const img = await etape("image", `${base}-concept`, (_n, corr) => faireImage(demandeImage({ ...d, corrections: corr }, o.style)), acc.nom, undefined, "objet", d);
-      await etape("modele3d", base, (n) => service3d(n).modele3d(img.url), acc.nom, (n) => service3d(n).nom, "objet");
+      await etape("modele3d", base, (n) => service3d(n).modele3d(img.url, 3000), acc.nom, (n) => service3d(n).nom, "objet");
       const garde = rapport.fichiers.at(-1)!;
       (rapport.accessoires ??= []).push({ nom: acc.nom, fichier: garde, os: acc.os });
     }

@@ -32,7 +32,8 @@ export interface ServiceImage {
 export interface Service3D {
   nom: string;
   /** Transforme une image de concept en modèle 3D texturé (.glb). */
-  modele3d(image: string): Promise<Resultat>;
+  /** budget : triangles voulus (3 000 pour un objet ; défaut du service sinon). */
+  modele3d(image: string, budget?: number): Promise<Resultat>;
 }
 
 export interface ServiceRig {
