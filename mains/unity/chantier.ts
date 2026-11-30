@@ -46,6 +46,8 @@ export interface LigneJournal {
 export interface Chantier {
   version: 1;
   partie_id: string;
+  /** Le moteur du jeu (absent = Unity, pour les vieux chantiers). */
+  moteur?: "unity" | "godot";
   etape: number;
   racine: string;
   statut: Statut;
@@ -90,6 +92,7 @@ export function nouveauChantier(
   return {
     version: 1,
     partie_id: partie.id,
+    moteur,
     etape,
     racine,
     statut: "en_cours",

@@ -323,6 +323,12 @@ export function creerServeur(options: Options): Server {
   });
 }
 
+/** Godot (moteur principal de Navigx) : NAVIGX_GODOT, sinon l'endroit où Navigx l'installe. */
+function godotInstalle(accueil: string): string | undefined {
+  const choix = process.env.NAVIGX_GODOT?.trim() || path.join(accueil, "godot", "Godot_v4.7.2-stable_win64_console.exe");
+  return existsSync(choix) ? choix : undefined;
+}
+
 // Lancement direct : `npm start`
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
@@ -353,6 +359,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     versionEditeur: process.env.NAVIGX_UNITY_VERSION?.trim() || "6000.5.10f1",
     lanceur: lanceurReel,
     bibliotheque: process.env.NAVIGX_BIBLIOTHEQUE?.trim() || path.join(accueil, "navigx-bibliotheque"),
+    executableGodot: godotInstalle(accueil),
+    moteur: process.env.NAVIGX_MOTEUR?.trim() === "unity" ? "unity" : undefined,
   });
   const serveur = creerServeur({ client, reglages, dossierParties, construction, images: aLaCle("openai") ? openaiImage() : null });
   serveur.listen(port, "127.0.0.1", () => {

@@ -17,6 +17,9 @@ import { demanderVersionWeb, etatVersionWeb, fichierJeu } from "../mains/unity/w
 import { deposerStyle, renduDuProjet, verifierStyle } from "../mains/unity/style.js";
 import { deposerInterface } from "../mains/unity/interface.js";
 import type { Style } from "../cerveau/fiche.js";
+import { deposerKitGodot, preparerProjetGodot } from "../mains/godot/projet.js";
+import { moteurGodot } from "../mains/godot/moteur.js";
+import { etatWebGodot, fabriquerWebGodot, fichierJeuGodot } from "../mains/godot/web.js";
 
 export interface OptionsConstruction {
   client: ClientClaude | null;
@@ -27,6 +30,10 @@ export interface OptionsConstruction {
   versionEditeur: string;
   lanceur: Lanceur;
   bibliotheque?: string;
+  /** Godot (le moteur principal de Navigx). Absent = on construit avec Unity. */
+  executableGodot?: string;
+  /** Le moteur des nouvelles constructions (par défaut : Godot s'il est installé, sinon Unity). */
+  moteur?: "unity" | "godot";
 }
 
 export function vueChantier(ch: Chantier | null) {
@@ -40,12 +47,19 @@ export function vueChantier(ch: Chantier | null) {
     debut_demande_usd: ch.debut_demande_usd ?? 0,
     journal: ch.journal.slice(-200),
     resultat: ch.resultat,
+    moteur: ch.moteur ?? "unity",
   };
 }
 
 export function creerConstruction(o: OptionsConstruction) {
   const actifs = new Map<string, { arret: boolean }>();
   const fichier = (id: string) => path.join(o.dossierParties, `${id}.chantier.json`);
+  const moteurNeuf: "unity" | "godot" = o.moteur ?? (o.executableGodot ? "godot" : "unity");
+  const estGodot = (ch: Chantier) => ch.moteur === "godot";
+  function exeGodot(): string {
+    if (!o.executableGodot) throw new ErreurNavigx("Godot est introuvable. Mets son chemin dans NAVIGX_GODOT (fichier .env).");
+    return o.executableGodot;
+  }
 
   async function charger(id: string): Promise<Chantier | null> {
     try {
@@ -64,6 +78,12 @@ export function creerConstruction(o: OptionsConstruction) {
   }
 
   async function lancerVersionWeb(ch: Chantier) {
+    if (estGodot(ch)) {
+      const w = await fabriquerWebGodot(o.lanceur, exeGodot(), ch.racine);
+      ch.journal.push({ quand: new Date().toISOString(), type: w.jouable && w.etat === "pret" ? "info" : "erreur", texte: w.etat === "pret" ? "Version web prête : clique sur ▶ Jouer." : w.message });
+      await sauver(ch);
+      return;
+    }
     const nouveauScript = await demanderVersionWeb(ch.racine);
     // Un nouveau script doit être compilé par Unity avant de pouvoir agir.
     if (nouveauScript) {
@@ -74,7 +94,7 @@ export function creerConstruction(o: OptionsConstruction) {
   }
 
   async function webOccupe(ch: Chantier) {
-    if (ch.racine === "{{RACINE}}") return false;
+    if (ch.racine === "{{RACINE}}" || estGodot(ch)) return false;
     const w = await etatVersionWeb(ch.racine);
     return w.etat === "demandee" || w.etat === "en_cours";
   }
@@ -82,6 +102,25 @@ export function creerConstruction(o: OptionsConstruction) {
   /** Dépose le kit d'interface et le style de la fiche (sans écraser un style changé pendant la construction). */
   async function deposerKit(ch: Chantier) {
     if (ch.racine === "{{RACINE}}") return;
+    if (estGodot(ch)) {
+      // Le kit Godot à jour, et le style de la fiche s'il a changé.
+      const texte = ch.style ? JSON.stringify(ch.style) : null;
+      let style: Style | null = null;
+      if (ch.style && texte !== ch.style_depose) {
+        try {
+          style = verifierStyle(ch.style);
+        } catch {
+          style = null;
+        }
+      }
+      await deposerKitGodot(ch.racine, style);
+      if (style) {
+        ch.style_depose = texte;
+        ch.journal.push({ quand: new Date().toISOString(), type: "info", texte: `Style visuel appliqué : ${style.direction}.` });
+      }
+      await sauver(ch);
+      return;
+    }
     let nouveauCode = false;
     let style: Style | null = null;
     const texte = ch.style ? JSON.stringify(ch.style) : null;
@@ -118,11 +157,26 @@ export function creerConstruction(o: OptionsConstruction) {
     };
     (async () => {
       try {
-        if (preparer) {
+        if (preparer && estGodot(ch)) {
+          let style: Style | null = null;
+          try {
+            style = preparer.fiche.style ? verifierStyle(preparer.fiche.style) : null;
+          } catch {
+            style = null;
+          }
+          ch.racine = await preparerProjetGodot(
+            { lanceur: o.lanceur, executableGodot: exeGodot(), dossierJeux: o.dossierJeux, noter, suffixe: "-Godot" },
+            preparer.fiche.concept?.titre,
+            style,
+          );
+          if (style) ch.style_depose = JSON.stringify(preparer.fiche.style);
+        } else if (preparer) {
           ch.racine = await preparerProjet(
             { lanceur: o.lanceur, executableUnity: o.executableUnity, dossierJeux: o.dossierJeux, versionEditeur: o.versionEditeur, noter },
             preparer.fiche.concept?.titre,
           );
+        }
+        if (preparer) {
           // Claude reçoit le vrai chemin du projet dans son premier message.
           const premier = ch.historique[0];
           if (premier && typeof premier.content === "string") {
@@ -152,6 +206,9 @@ export function creerConstruction(o: OptionsConstruction) {
             await writeFile(path.join(dossier, `${n}.png`), png);
             return `/api/parties/${ch.partie_id}/construction/captures/${n}.png`;
           },
+          estGodot(ch)
+            ? moteurGodot({ racine: ch.racine, executableGodot: exeGodot(), lanceur: o.lanceur, bibliotheque: o.bibliotheque })
+            : undefined,
         );
         // Étape finie : on fabrique tout de suite la version web pour que le créateur joue dans la page.
         if (ch.statut === "attente_ado" && ch.resultat) {
@@ -183,7 +240,7 @@ export function creerConstruction(o: OptionsConstruction) {
       }
       let ch: Chantier;
       try {
-        ch = nouveauChantier(partie, etape, "{{RACINE}}", "unity", await lireImageChoisie(o.dossierParties, partie));
+        ch = nouveauChantier(partie, etape, "{{RACINE}}", moteurNeuf, await lireImageChoisie(o.dossierParties, partie));
       } catch (e) {
         if (e instanceof ErreurOutil) throw new ErreurNavigx(e.message);
         throw e;
@@ -198,7 +255,7 @@ export function creerConstruction(o: OptionsConstruction) {
       if (!ch) throw new ErreurNavigx("Aucune construction en cours.");
       if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. Attends qu'il ait fini ou arrête-le.");
       if (await webOccupe(ch)) throw new ErreurNavigx("Unity fabrique la version web. Attends qu'elle soit prête (quelques minutes).");
-      if (ch.racine === "{{RACINE}}") throw new ErreurNavigx("Le projet Unity n'a pas été créé. Recommence la construction.");
+      if (ch.racine === "{{RACINE}}") throw new ErreurNavigx("Le projet du jeu n'a pas été créé. Recommence la construction.");
       if (style !== undefined) ch.style = style;
       try {
         ajouterMessageAdo(ch, texte, image);
@@ -260,7 +317,7 @@ export function creerConstruction(o: OptionsConstruction) {
     async web(id: string) {
       const ch = await charger(id);
       if (!ch || ch.racine === "{{RACINE}}") return { etat: "aucune", message: "", jouable: false, quand: null };
-      return etatVersionWeb(ch.racine);
+      return estGodot(ch) ? etatWebGodot(ch.racine) : etatVersionWeb(ch.racine);
     },
 
     async fabriquerWeb(id: string) {
@@ -269,13 +326,13 @@ export function creerConstruction(o: OptionsConstruction) {
       if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. La version web se fera quand il aura fini.");
       if (await webOccupe(ch)) return etatVersionWeb(ch.racine);
       await lancerVersionWeb(ch);
-      return etatVersionWeb(ch.racine);
+      return estGodot(ch) ? etatWebGodot(ch.racine) : etatVersionWeb(ch.racine);
     },
 
     async fichierJeu(id: string, relatif: string) {
       const ch = await charger(id);
       if (!ch || ch.racine === "{{RACINE}}") return null;
-      return fichierJeu(ch.racine, relatif);
+      return estGodot(ch) ? fichierJeuGodot(ch.racine, relatif) : fichierJeu(ch.racine, relatif);
     },
 
     async capture(id: string, nom: string): Promise<Buffer | null> {

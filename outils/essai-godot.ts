@@ -8,10 +8,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
 import { type Partie, REGLAGES_PAR_DEFAUT, type Reglages, lireImageChoisie } from "../cerveau/index.js";
-import { type Chantier, type Moteur, ajouterMessageAdo, avancer, nouveauChantier } from "../mains/unity/chantier.js";
+import { type Chantier, ajouterMessageAdo, avancer, nouveauChantier } from "../mains/unity/chantier.js";
 import { type Contexte, lanceurReel } from "../mains/unity/outils.js";
-import { CONSIGNES_GODOT } from "../mains/godot/consignes.js";
-import { type ContexteGodot, Entrees, OUTILS, executerOutil, type NomOutilGodot } from "../mains/godot/outils.js";
+import { moteurGodot } from "../mains/godot/moteur.js";
+import type { ContexteGodot } from "../mains/godot/outils.js";
 import { preparerProjetGodot } from "../mains/godot/projet.js";
 
 const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -20,16 +20,6 @@ const PLAFOND_ETAPE_USD = 8;
 const PLAFOND_TOTAL_USD = Number(process.env.NAVIGX_ESSAI_MAX_USD) || 15;
 const REPONSE_AUTO =
   "Le créateur n'est pas disponible pendant cet essai. Choisis l'option la plus simple et la plus fidèle au plan, dis-la en une phrase, et continue sans attendre.";
-
-function moteurGodot(ctx: ContexteGodot): Moteur {
-  return {
-    nom: "Godot",
-    consignes: CONSIGNES_GODOT,
-    outils: OUTILS,
-    connait: (nom) => nom in Entrees && nom !== "etape_terminee",
-    executer: (nom, entree) => executerOutil(ctx, nom as Exclude<NomOutilGodot, "etape_terminee">, entree),
-  };
-}
 
 /** Compte les outils qui ont échoué et les vérifications avec erreurs dans l'historique. */
 function compterErreurs(ch: Chantier) {
