@@ -119,6 +119,21 @@ func _process(delta: float) -> void:
 	_bras.position = Vector3(epaule, 0, 0)
 	if estomper_obstacles:
 		_estomper_obstacles(delta)
+	_estomper_joueur()
+
+
+var _fondu_joueur := 0.0
+
+## Collée contre un mur, la caméra frôle le joueur : on l'estompe un peu pour voir devant.
+func _estomper_joueur() -> void:
+	var style := get_node_or_null("/root/NavigxStyle")
+	if style == null or camera == null or not camera.is_inside_tree():
+		return
+	var d := camera.global_position.distance_to(cible.global_position + Vector3.UP * hauteur)
+	var q := snappedf(clampf((1.5 - d) / 0.8, 0.0, 0.7), 0.1)
+	if q != _fondu_joueur:
+		_fondu_joueur = q
+		style.estomper(cible, q)
 
 
 ## Estompe ce qui cache le joueur (rayons de la caméra vers sa tête et son ventre), et remet le reste.
