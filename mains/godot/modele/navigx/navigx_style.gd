@@ -426,7 +426,7 @@ func _ambiance() -> void:
 	# Une teinte d'ensemble selon l'heure (ombres mauves et lumière chaude au coucher de soleil).
 	var teinte := {
 		"matin": [Color(0.04, 0.02, 0.06), Color(0.53, 0.48, 0.5), Color(1, 0.96, 0.92)],
-		"soir": [Color(0.05, 0.0, 0.08), Color(0.58, 0.46, 0.44), Color(1, 0.94, 0.82)],
+		"soir": [Color(0.04, 0.01, 0.07), Color(0.54, 0.49, 0.46), Color(1, 0.95, 0.86)],
 		"nuit": [Color(0.0, 0.01, 0.05), Color(0.4, 0.45, 0.6), Color(0.85, 0.9, 1)],
 	}
 	if teinte.has(ecl) and rendu != "realiste":
