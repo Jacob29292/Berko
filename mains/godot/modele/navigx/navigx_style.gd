@@ -168,6 +168,10 @@ func _convertir_base(m: Material) -> Material:
 		n.set_shader_parameter("uv_echelle", Vector2(b.uv1_scale.x, b.uv1_scale.y))
 		n.set_shader_parameter("uv_decalage", Vector2(b.uv1_offset.x, b.uv1_offset.y))
 	_regler(n)
+	# Les écorces et le bois rougissent sous un soleil chaud : on leur enlève un peu de couleur.
+	var nom := b.resource_name.to_lower()
+	if ["bark", "trunk", "tronc", "ecorce", "écorce", "wood", "bois", "log"].any(func(x): return nom.contains(x)):
+		n.set_shader_parameter("desature", 0.45 if str(style.get("eclairage", "jour")) in ["soir", "matin"] else 0.2)
 	if style.get("contour", false) and not decoupe and not deux_faces:
 		var c := ShaderMaterial.new()
 		c.shader = CONTOUR

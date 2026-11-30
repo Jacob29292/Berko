@@ -15,6 +15,7 @@ uniform float bord = 0.15;          // lumière de bord
 uniform vec4 ombre : source_color = vec4(0.5, 0.52, 0.62, 1.0);
 uniform vec3 palette[8];
 uniform int palette_n = 0;
+uniform float desature = 0.0;     // 0 à 1 : enlève de la couleur (écorces trop rouges au coucher de soleil)
 
 // Estompé en trame (NavigxStyle.estomper) : on voit à travers sans les défauts du vrai transparent.
 uniform float fondu = 0.0;
@@ -47,6 +48,7 @@ void fragment() {
 	if (estompe(FRAGCOORD.xy)) discard;
 	vec4 t = a_texture ? texture(texture_albedo, UV * uv_echelle + uv_decalage) : vec4(1.0);
 	vec3 c = vers_palette(t.rgb * albedo.rgb);
+	c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), desature);
 	if (niveaux >= 2.0) c = floor(c * niveaux + 0.5) / niveaux;
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
