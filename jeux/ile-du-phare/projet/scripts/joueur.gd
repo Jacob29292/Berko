@@ -62,13 +62,21 @@ func _modele() -> void:
 				_anim["repos"] = n
 			if _anim_attaque == "" and (n.to_lower().contains("attack") or n.to_lower().contains("punch")):
 				_anim_attaque = n
+		# Repos : une image figée de « marcher » (bras le long du corps). Les idle de la bibliothèque Quaternius
+		# passent mal sur le squelette Meshy (mains croisées devant le ventre).
+		if _anim.has("marcher"):
+			var lib := AnimationLibrary.new()
+			lib.add_animation("repos", _repos_depuis(_anim["marcher"]))
+			lecteur.add_animation_library("gardien", lib)
+			_anim["repos"] = "gardien/repos"
 		for k in ["marcher", "courir", "repos"]:
 			if _anim.has(k):
 				lecteur.get_animation(_anim[k]).loop_mode = Animation.LOOP_LINEAR
 	# La lanterne (main gauche) et le sabre (main droite).
 	var lan_chemin: String = jeu.trouver(["gardien", "lanterne"])
 	var lan: Node3D = (load(lan_chemin) as PackedScene).instantiate() if lan_chemin != "" else _forme_lanterne()
-	jeu.mettre_a_la_taille(lan, 0.35)
+	jeu.mettre_a_la_taille(lan, 0.42)
+	_faire_briller(lan)
 	lanterne = OmniLight3D.new()
 	lanterne.light_color = Color(1.0, 0.62, 0.28)
 	lanterne.omni_range = 9.0
@@ -78,17 +86,158 @@ func _modele() -> void:
 	sabre = (load(sab_chemin) as PackedScene).instantiate() if sab_chemin != "" else _forme_sabre()
 	jeu.mettre_a_la_taille(sabre, 0.8)
 	if NavigxPerso.squelette(modele) != null:
-		var b := NavigxPerso.attacher(modele, lan, "main_gauche", Vector3(0, -0.12, 0))
-		if b != null:
-			b.add_child(lanterne)
-			lanterne.position = Vector3(0, -0.2, 0) / NavigxPerso.squelette(modele).global_transform.basis.get_scale()
-		NavigxPerso.attacher(modele, sabre, "main_droite", Vector3(0, 0.05, 0), Vector3(90, 0, 0))
+		# On place les objets sur la pose de repos (bras le long du corps), pas sur la pose en T du modèle.
+		if _anim.has("repos"):
+			lecteur.play(_anim["repos"])
+			lecteur.seek(0.0, true)
+		# Lanterne : tenue par sa poignée (le haut), qui pend droite, bien à côté de la cuisse (visible de dos).
+		var lan_p := _poignee(lan, false, 0.0)
+		if _tenir(lan_p, "main_gauche", Vector3.UP, Vector3(0.14, -0.02, 0.02)):
+			lan_p.add_child(lanterne)
+			lanterne.position = Vector3(0.1, -0.15, 0.3)   # au milieu de la lanterne, un peu devant (pour éclairer dehors)
+		else:
+			lan_p.free()
+		# Sabre : tenu par la poignée, lame vers l'avant et le haut.
+		var sab_p := _poignee(sabre, true, 0.85)
+		if not _tenir(sab_p, "main_droite", Vector3(0, 0.75, 0.66).normalized(), Vector3(0, 0, 0.03)):
+			sab_p.free()
 	else:
 		modele.add_child(lan); lan.position = Vector3(-0.45, 0.85, 0.1)
 		modele.add_child(lanterne); lanterne.position = Vector3(-0.45, 0.9, 0.1)
 		modele.add_child(sabre); sabre.position = Vector3(0.45, 0.9, -0.2); sabre.rotation.x = -0.6
 	if lanterne.get_parent() == null:
 		add_child(lanterne); lanterne.position = Vector3(-0.45, 1.0, 0.1)
+
+
+## Met `objet` dans un porteur dont l'origine est la prise en main et l'axe +Y la direction de l'objet.
+## allonge = false : prise en haut au centre (lanterne), axe vertical.
+## allonge = true : objet long (sabre) ; axe = sa plus grande longueur, de la poignée (le bout le plus bas) vers la pointe,
+## remis à la longueur `longueur` (m) ; prise à 8 % depuis la poignée.
+func _poignee(objet: Node3D, allonge: bool, longueur: float) -> Node3D:
+	var pts: Array[Vector3] = []
+	for mi in objet.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var t: Transform3D = objet.transform * jeu._relatif(objet, m)
+		for k in m.mesh.get_surface_count():
+			for v in m.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+				pts.append(t * v)
+	if objet is MeshInstance3D and pts.is_empty() and (objet as MeshInstance3D).mesh != null:
+		var bm := (objet as MeshInstance3D).mesh.get_aabb()
+		for c in 8:
+			pts.append(objet.transform * bm.get_endpoint(c))
+	var porteur := Node3D.new()
+	porteur.name = "Prise_" + objet.name
+	porteur.add_child(objet)
+	if pts.is_empty():
+		return porteur
+	var centre := Vector3.ZERO
+	for p in pts:
+		centre += p
+	centre /= pts.size()
+	var prise: Vector3
+	var axe := Vector3.UP
+	if not allonge:
+		var haut := -INF
+		for p in pts:
+			haut = maxf(haut, p.y)
+		prise = Vector3(centre.x, haut, centre.z)
+	else:
+		# Le grand axe : le point le plus loin du centre, puis le plus loin de celui-là.
+		var a := centre
+		for p in pts:
+			if p.distance_squared_to(centre) > a.distance_squared_to(centre): a = p
+		var b := a
+		for p in pts:
+			if p.distance_squared_to(a) > b.distance_squared_to(a): b = p
+		var poignee := a if a.y < b.y else b
+		var pointe := b if a.y < b.y else a
+		axe = (pointe - poignee).normalized()
+		var l := poignee.distance_to(pointe)
+		if longueur > 0.0 and l > 0.01:
+			var e := longueur / l
+			objet.transform = Transform3D(Basis().scaled(Vector3.ONE * e), Vector3.ZERO) * objet.transform
+			poignee *= e
+			pointe *= e
+		prise = poignee.lerp(pointe, 0.08)
+	var r := Basis(Quaternion(axe, Vector3.UP))
+	objet.transform = Transform3D(r, -(r * prise)) * objet.transform
+	return porteur
+
+
+## Colle le porteur à l'os de la main ; son axe +Y suit `direction` et sa prise est à `decalage` de la main
+## (les deux dans le repère du gardien : devant = +Z, sa gauche = +X), sur la pose actuelle. Vrai si c'est fait.
+func _tenir(porteur: Node3D, os: String, direction: Vector3, decalage: Vector3) -> bool:
+	var sk := NavigxPerso.squelette(modele)
+	var b := NavigxPerso.attacher(modele, porteur, os)
+	if b == null:
+		return false
+	var i := sk.find_bone(b.bone_name)
+	var main_g := sk.global_transform * sk.get_bone_global_pose(i)
+	var base := modele.global_transform.basis.orthonormalized()
+	var voulu := Transform3D(base * Basis(Quaternion(Vector3.UP, direction.normalized())), main_g.origin + base * decalage)
+	porteur.transform = main_g.affine_inverse() * voulu
+	return true
+
+
+## Un peu de lueur propre sur l'objet (lanterne) : il se voit même loin de la lumière.
+func _faire_briller(objet: Node3D) -> void:
+	for mi in objet.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		for k in m.mesh.get_surface_count():
+			var mat := m.get_active_material(k) as StandardMaterial3D
+			if mat == null:
+				continue
+			var d := mat.duplicate() as StandardMaterial3D
+			d.emission_enabled = true
+			d.emission = Color(1.0, 0.6, 0.25)
+			if d.albedo_texture != null:
+				d.emission_texture = d.albedo_texture
+				d.emission = Color(1.0, 0.75, 0.45)
+			d.emission_energy_multiplier = 0.35
+			m.set_surface_override_material(k, d)
+
+
+## Une image figée de l'animation `nom` : les mains près des hanches (de face) et les deux pieds au sol.
+func _repos_depuis(nom: String) -> Animation:
+	var a := lecteur.get_animation(nom)
+	var sk := NavigxPerso.squelette(modele)
+	var mains := [sk.find_bone("LeftHand"), sk.find_bone("RightHand")]
+	var pieds := [sk.find_bone("LeftFoot"), sk.find_bone("RightFoot")]
+	var hanches := sk.find_bone("Hips")
+	var meilleur_t := 0.0
+	var meilleur := INF
+	if mains[0] >= 0 and mains[1] >= 0 and hanches >= 0:
+		for k in 24:
+			var t := a.length * k / 24.0
+			lecteur.play(nom)
+			lecteur.seek(t, true)
+			var hz := sk.get_bone_global_pose(hanches).origin.z
+			var e := absf(sk.get_bone_global_pose(mains[0]).origin.z - hz) + absf(sk.get_bone_global_pose(mains[1]).origin.z - hz)
+			if pieds[0] >= 0 and pieds[1] >= 0:
+				e += 3.0 * absf(sk.get_bone_global_pose(pieds[0]).origin.y - sk.get_bone_global_pose(pieds[1]).origin.y)
+			if e < meilleur:
+				meilleur = e
+				meilleur_t = t
+	var f := Animation.new()
+	f.length = 0.1
+	for t in a.get_track_count():
+		var type := a.track_get_type(t)
+		if type not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
+			continue
+		var i := f.add_track(type)
+		f.track_set_path(i, a.track_get_path(t))
+		match type:
+			Animation.TYPE_POSITION_3D:
+				f.position_track_insert_key(i, 0.0, a.position_track_interpolate(t, meilleur_t))
+			Animation.TYPE_ROTATION_3D:
+				f.rotation_track_insert_key(i, 0.0, a.rotation_track_interpolate(t, meilleur_t))
+			Animation.TYPE_SCALE_3D:
+				f.scale_track_insert_key(i, 0.0, a.scale_track_interpolate(t, meilleur_t))
+	return f
 
 
 func _forme_lanterne() -> Node3D:
