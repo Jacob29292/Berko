@@ -125,6 +125,9 @@ export function creerConstruction(o: OptionsConstruction) {
           const premier = ch.historique[0];
           if (premier && typeof premier.content === "string") {
             premier.content = premier.content.replace("{{RACINE}}", ch.racine);
+          } else if (premier && Array.isArray(premier.content)) {
+            // Avec une image cible, le premier message est [image, texte].
+            for (const b of premier.content) if (b.type === "text") b.text = b.text.replace("{{RACINE}}", ch.racine);
           }
         }
         await deposerKit(ch);
