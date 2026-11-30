@@ -44,6 +44,10 @@ const TEXTES = {
     c_explication: "Navigx peut construire ton jeu dans Unity, une étape du plan à la fois. Unity 6 doit être installé sur ton ordinateur. Chaque étape a un plafond de 5 $ US : rendu là, Navigx te demande avant de continuer.",
     c_pas_de_plan: "Ton plan n'a pas encore d'étapes. Finis-le dans « Planifier » d'abord.",
     c_construire: "Construire cette étape",
+    c_revenir: "Revenir en arrière",
+    c_sauv_titre: "Revenir à une sauvegarde (ton jeu actuel est aussi gardé, tu peux y revenir) :",
+    c_sauv_vide: "Pas encore de sauvegarde : Navigx en fait une avant chaque demande.",
+    c_sauv_bouton: "Revenir ici",
     c_statut: { en_cours: "Navigx construit…", plafond: "Plafond atteint", attente_ado: "À toi de jouer", erreur: "Problème", arrete: "Arrêté" },
     c_depense: (d, b, tot) => `Cette demande : ${d.toFixed(2)} $ US sur ${b.toFixed(2)} $ · total du jeu : ${tot.toFixed(2)} $`,
     c_arreter: "Arrêter", c_continuer: "Continuer (+5 $)",
@@ -95,6 +99,10 @@ const TEXTES = {
     c_explication: "Navigx can build your game in Unity, one plan step at a time. Unity 6 must be installed on your computer. Each step has a US$5 cap: when it is reached, Navigx asks you before going on.",
     c_pas_de_plan: "Your plan has no steps yet. Finish it in “Plan” first.",
     c_construire: "Build this step",
+    c_revenir: "Go back",
+    c_sauv_titre: "Go back to a save (your current game is saved too, you can come back to it):",
+    c_sauv_vide: "No save yet: Navigx makes one before each request.",
+    c_sauv_bouton: "Go back here",
     c_statut: { en_cours: "Navigx is building…", plafond: "Cap reached", attente_ado: "Your turn to play", erreur: "Problem", arrete: "Stopped" },
     c_depense: (d, b, tot) => `This request: US$${d.toFixed(2)} of US$${b.toFixed(2)} · game total: US$${tot.toFixed(2)}`,
     c_arreter: "Stop", c_continuer: "Continue (+$5)",
@@ -227,6 +235,7 @@ function appliquerLangue() {
   $("t-mode-construction").textContent = x.mode_construction;
   $("t-chantier-explication").textContent = x.c_explication;
   $("chantier-arreter").textContent = x.c_arreter;
+  $("chantier-revenir").textContent = x.c_revenir;
   $("chantier-continuer").textContent = x.c_continuer;
   $("texte-chantier").placeholder = x.c_placeholder;
   $("envoyer-chantier").textContent = x.envoyer;
@@ -500,6 +509,7 @@ function dessinerChantier() {
   const occupeCh = ch.statut === "en_cours";
   $("chantier-arreter").hidden = !occupeCh;
   $("chantier-continuer").hidden = ch.statut !== "plafond";
+  $("chantier-revenir").hidden = occupeCh || !ch.racine;
   $("envoyer-chantier").disabled = occupeCh;
   $("texte-chantier").disabled = occupeCh;
 
@@ -588,6 +598,24 @@ async function actionChantier(chemin, corps, bouton) {
   }
 }
 
+async function montrerSauvegardes() {
+  const boite = $("liste-sauvegardes");
+  if (!boite.hidden) {
+    boite.hidden = true;
+    return;
+  }
+  const x = t();
+  try {
+    const liste = await api(`parties/${partie.id}/construction/sauvegardes`);
+    boite.innerHTML = `<p><small>${echapper(liste.length ? x.c_sauv_titre : x.c_sauv_vide)}</small></p>` +
+      liste.map((s) => `<div class="sauvegarde"><span><strong>${echapper(new Date(s.quand).toLocaleString())}</strong> · ${echapper(s.message)}</span>` +
+        `<button type="button" class="bouton-secondaire" data-sauvegarde="${s.id}">${echapper(x.c_sauv_bouton)}</button></div>`).join("");
+    boite.hidden = false;
+  } catch (e) {
+    montrerErreur("erreur-chantier", e.message);
+  }
+}
+
 async function envoyerChantier() {
   const texte = $("texte-chantier").value.trim();
   if (!texte || !partie) return;
@@ -621,6 +649,12 @@ document.querySelectorAll(".mode").forEach((b) => {
   };
 });
 $("chantier-arreter").onclick = () => actionChantier("/arreter", null, $("chantier-arreter"));
+$("chantier-revenir").onclick = montrerSauvegardes;
+$("liste-sauvegardes").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-sauvegarde]");
+  if (!b) return;
+  if (await actionChantier("/revenir", { sauvegarde: b.dataset.sauvegarde }, b)) $("liste-sauvegardes").hidden = true;
+});
 $("chantier-continuer").onclick = () => actionChantier("/continuer", null, $("chantier-continuer"));
 $("web-jouer").onclick = ouvrirJeu;
 $("jeu-fermer").onclick = fermerJeu;

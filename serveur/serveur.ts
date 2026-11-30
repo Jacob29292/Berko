@@ -185,6 +185,11 @@ export function creerServeur(options: Options): Server {
         return envoyerJson(res, 200, await construction.message(p.id, texte, p.fiche.style));
       }
       if (morceaux[3] === "continuer" && methode === "POST") return envoyerJson(res, 200, await construction.continuer(p.id));
+      if (morceaux[3] === "sauvegardes" && methode === "GET") return envoyerJson(res, 200, await construction.sauvegardes(p.id));
+      if (morceaux[3] === "revenir" && methode === "POST") {
+        const corps = await lireCorps(req);
+        return envoyerJson(res, 200, await construction.revenir(p.id, String(corps.sauvegarde ?? "")));
+      }
       if (morceaux[3] === "arreter" && methode === "POST") return envoyerJson(res, 200, await construction.arreter(p.id));
       if (morceaux[3] === "web" && methode === "GET") return envoyerJson(res, 200, await construction.web(p.id));
       if (morceaux[3] === "web" && methode === "POST") return envoyerJson(res, 200, await construction.fabriquerWeb(p.id));

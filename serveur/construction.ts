@@ -12,6 +12,7 @@ import {
 } from "../mains/unity/chantier.js";
 import { type Lanceur, ErreurOutil } from "../mains/unity/outils.js";
 import { preparerProjet } from "../mains/unity/projet.js";
+import { listeSauvegardes, revenir, sauvegarder } from "../mains/unity/sauvegarde.js";
 import { demanderVersionWeb, etatVersionWeb, fichierJeu } from "../mains/unity/web.js";
 import { deposerStyle, renduDuProjet, verifierStyle } from "../mains/unity/style.js";
 import { deposerInterface } from "../mains/unity/interface.js";
@@ -105,7 +106,8 @@ export function creerConstruction(o: OptionsConstruction) {
     await sauver(ch);
   }
 
-  function lancerTravail(ch: Chantier, preparer: Partie | null) {
+  /** avant : le nom de la sauvegarde faite juste avant que Navigx touche au jeu (null = pas de sauvegarde). */
+  function lancerTravail(ch: Chantier, preparer: Partie | null, avant: string | null) {
     if (!o.client) throw new ErreurNavigx("Il manque la clé API. Relance Lancer-Navigx.bat pour l'entrer.");
     const client = o.client;
     const controle = { arret: false };
@@ -131,6 +133,11 @@ export function creerConstruction(o: OptionsConstruction) {
           }
         }
         await deposerKit(ch);
+        if (avant) {
+          await sauvegarder(o.lanceur, ch.racine, avant).catch((e) =>
+            noter(`Sauvegarde pas faite : ${e instanceof Error ? e.message : String(e)}`),
+          );
+        }
         await avancer(
           client,
           ch,
@@ -147,7 +154,10 @@ export function creerConstruction(o: OptionsConstruction) {
           },
         );
         // Étape finie : on fabrique tout de suite la version web pour que le créateur joue dans la page.
-        if (ch.statut === "attente_ado" && ch.resultat) await lancerVersionWeb(ch);
+        if (ch.statut === "attente_ado" && ch.resultat) {
+          await sauvegarder(o.lanceur, ch.racine, `Étape ${ch.etape} : ${ch.resultat.resume}`).catch(() => null);
+          await lancerVersionWeb(ch);
+        }
       } catch (e) {
         ch.statut = "erreur";
         const message = e instanceof Error ? e.message : String(e);
@@ -179,7 +189,7 @@ export function creerConstruction(o: OptionsConstruction) {
         throw e;
       }
       await sauver(ch);
-      lancerTravail(ch, partie);
+      lancerTravail(ch, partie, `Avant l'étape ${etape}`);
       return vueChantier(ch);
     },
 
@@ -197,7 +207,7 @@ export function creerConstruction(o: OptionsConstruction) {
         throw e;
       }
       await sauver(ch);
-      lancerTravail(ch, null);
+      lancerTravail(ch, null, `Avant ta demande : ${texte.replace(/\s+/g, " ").slice(0, 80)}`);
       return vueChantier(ch);
     },
 
@@ -214,7 +224,28 @@ export function creerConstruction(o: OptionsConstruction) {
         throw e;
       }
       await sauver(ch);
-      lancerTravail(ch, null);
+      lancerTravail(ch, null, null);
+      return vueChantier(ch);
+    },
+
+    async sauvegardes(id: string) {
+      const ch = await charger(id);
+      if (!ch || ch.racine === "{{RACINE}}") return [];
+      return listeSauvegardes(o.lanceur, ch.racine);
+    },
+
+    async revenir(id: string, sauvegarde: string) {
+      const ch = await charger(id);
+      if (!ch || ch.racine === "{{RACINE}}") throw new ErreurNavigx("Aucun jeu à remettre en arrière.");
+      if (actifs.has(id)) throw new ErreurNavigx("Navigx construit encore. Arrête-le d'abord.");
+      if (await webOccupe(ch)) throw new ErreurNavigx("Attends que la version web soit prête, puis réessaie.");
+      try {
+        await revenir(o.lanceur, ch.racine, sauvegarde);
+      } catch (e) {
+        throw new ErreurNavigx(e instanceof Error ? e.message : String(e));
+      }
+      ch.journal.push({ quand: new Date().toISOString(), type: "info", texte: "Le jeu est revenu à une sauvegarde. (L'état d'avant est sauvegardé aussi.)" });
+      await sauver(ch);
       return vueChantier(ch);
     },
 

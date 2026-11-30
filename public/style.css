@@ -218,3 +218,6 @@ button, textarea { font: inherit; color: inherit; }
 .ic-image span { position: absolute; left: 6px; bottom: 6px; background: rgba(0,0,0,0.6); color: #fff; font-size: 12px; padding: 2px 6px; border-radius: 6px; }
 .etape-plan .verifs { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--texte-doux); }
 .etape-plan .verifs li::marker { content: "☐ "; }
+.liste-sauvegardes { max-height: 260px; overflow-y: auto; border: 1px solid var(--bordure); border-radius: 12px; padding: 8px 12px; margin: 8px 0; background: var(--surface-2); }
+.liste-sauvegardes .sauvegarde { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--bordure); font-size: 14px; }
+.liste-sauvegardes .sauvegarde:last-child { border-bottom: none; }
