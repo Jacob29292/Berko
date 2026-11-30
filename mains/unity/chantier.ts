@@ -85,7 +85,7 @@ export function nouveauChantier(
       ? `Vérifications oui/non à réussir avant etape_terminee (teste-les toi-même avec tes outils) :\n${cible.verifications.map((v) => `- ${v}`).join("\n")}\n\n`
       : `Écris toi-même 3 à 5 vérifications oui/non précises pour cette étape (une touche, un chiffre, un écran) et teste-les avant etape_terminee.\n\n`) +
     (moteur === "godot"
-      ? `Le projet Godot 4.7 est ici : ${racine}\nIl contient déjà main.tscn, main.gd (vide) et le kit Navigx (navigx/). Commence.`
+      ? `Le projet Godot 4.7 est ici : ${racine}\nIl contient déjà main.tscn, main.gd, le kit Navigx (navigx/) et lecons.md (lis-le d'abord). Commence.`
       : `Le projet Unity est ici : ${racine}\nL'éditeur Unity 6 est ouvert sur ce projet. Commence.`);
   return {
     version: 1,

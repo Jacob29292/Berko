@@ -109,6 +109,14 @@ const SCRIPT_DEPART = `extends Node3D
 # Scène de départ créée par Navigx. Le constructeur la remplace par le vrai jeu.
 `;
 
+/** La mémoire du projet : Navigx y note les pièges rencontrés et les relit à chaque étape. */
+export const LECONS_DEPART = `# Leçons de ce jeu
+
+Navigx écrit ici ce qu'il a appris en construisant ce jeu (un piège, puis la solution), et le relit au début de chaque étape.
+Tu peux aussi y écrire toi-même (ex. « le saut doit rester court »).
+
+`;
+
 /** Dépose le kit Navigx, le style et les polices. Renvoie vrai si quelque chose a changé. */
 export async function deposerKitGodot(racine: string, style: Style | null): Promise<boolean> {
   let change = false;
@@ -158,6 +166,7 @@ export async function preparerProjetGodot(o: OptionsProjetGodot, titre: string |
     await writeFile(path.join(racine, "main.gd"), SCRIPT_DEPART, "utf8");
   }
   await ecrireSiDifferent(path.join(racine, "export_presets.cfg"), EXPORT_PRESETS);
+  if (!existsSync(path.join(racine, "lecons.md"))) await writeFile(path.join(racine, "lecons.md"), LECONS_DEPART, "utf8");
   await mkdir(path.join(racine, "web"), { recursive: true });
   await ecrireSiDifferent(path.join(racine, "web", ".gdignore"), "");
   await deposerKitGodot(racine, style);

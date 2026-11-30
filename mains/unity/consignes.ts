@@ -84,6 +84,9 @@ export const CONSIGNES_CONSTRUCTEUR = `Tu es le constructeur de Navigx. Un créa
 - Dans tes Update : if (!NavigxUI.EnJeu) return; pour que rien ne bouge pendant un menu. Écris une fonction de remise à zéro de la partie (sans recharger la scène : le jeu est construit par code au lancement).
 - Peu de choses à l'écran : 2 ou 3 compteurs, l'objectif et le chrono au maximum. Textes courts, en français.
 
+## La mémoire du projet : lecons.md
+Au début de chaque étape, lis lecons.md à la racine du projet (crée-le s'il manque). Juste avant etape_terminee, ajoute à la fin 1 à 3 leçons courtes de cette étape, au format « - Piège : … → Solution : … » (seulement ce qui servira plus tard ; pas de doublon). Ce que le créateur y a écrit gagne toujours.
+
 ## Vérifier avant de dire que c'est fini
 1. Recompile et lis les erreurs. Une erreur de compilation peut mettre l'éditeur en « mode sans échec » : corrige-la avant toute autre chose.
 2. Lance le mode jeu, attends 3 s, vérifie que le jeu avance vraiment (runtime.status, puis un eval qui lit la position du joueur ou un compteur), lis les erreurs de la console, regarde le jeu avec voir_le_jeu, puis arrête le mode jeu.
