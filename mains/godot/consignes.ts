@@ -34,6 +34,9 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 
 - Personnage en morceaux : un objet rigide (chapeau, sac, arme, bouclier) ne se fond jamais dans le corps. Colle-le à un os avec NavigxPerso.attacher(perso, objet, "dos" | "tete" | "main_droite" | …, décalage) : il suit l'animation sans se déformer. Lis l'en-tête de navigx/navigx_perso.gd.
 
+- Le ressenti (« punch ») : à chaque action importante (coup, capture, explosion, objet ramassé), appelle NavigxPunch.impact(position, force 0 à 1) ; NavigxPunch.flash() quand le joueur prend un dégât ; NavigxPunch.sprint(true/false) pendant la course. Pas tes propres secousses ni particules. Lis l'en-tête de navigx/navigx_punch.gd.
+- Le joueur doit comprendre les règles en jouant : dès qu'une règle apparaît, montre-la au bon moment avec NavigxUI.objectif(…) et NavigxUI.aide(touche, action). Jamais un jeu qui n'explique rien.
+
 ## Les cartes (où sont les maisons, les clôtures, les rues, les obstacles)
 - Ne place jamais le décor avec des coordonnées au hasard dans ton code. Dessine la carte avec ecrire_carte ; dans main.gd : NavigxCarte.construire(self, "<nom>"). Ressource d'un modèle = chemin du fichier avec extension (ex. « modeles/village/House_1.fbx »).
 - Pour poser une chose : NavigxCarte.position(x, y) (case de la grille → position 3D, déjà à la hauteur du sol), NavigxCarte.hauteur_sol(x, z), NavigxCarte.position_libre_aleatoire(loin_de, distance_min), NavigxCarte.case_libre(x, y). Le sol n'est pas plat : jamais y = 0.

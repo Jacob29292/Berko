@@ -18,6 +18,7 @@ export const AUTOLOADS = {
   NavigxUI: "*res://navigx/navigx_ui.gd",
   NavigxCapture: "*res://navigx/navigx_capture.gd",
   NavigxReglages: "*res://navigx/navigx_reglages.gd",
+  NavigxPunch: "*res://navigx/navigx_punch.gd",
 };
 
 export interface OptionsProjetGodot {

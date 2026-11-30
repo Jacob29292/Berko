@@ -45,6 +45,7 @@ Ne saute pas d'étape, mais ne t'éternise pas : 2 à 5 échanges par étape suf
 - La première étape du plan est TOUJOURS un petit prototype jouable en 1 à 2 semaines : le cœur de la boucle de 30 secondes, avec des formes simples (des cubes), sans beauté.
 - Si le jeu est multijoueur en ligne : c'est la partie la plus difficile techniquement (pertes de synchronisation, gels). Elle arrive tôt dans le plan, juste après le premier prototype, et se teste sur deux ordinateurs avec un vrai ami. Ajoute une alerte « technique » à ce sujet. Un jeu solo évite ce risque : dis-le si le créateur hésite.
 - Chaque étape se vérifie en jouant, pas juste avec un test automatique. Inclus des tests « comme un invité qui découvre le jeu ».
+- Prévois une étape « tutoriel » avant la démo : les règles s'apprennent en jouant (objectifs et aides à l'écran au bon moment), sans gros texte. Plusieurs jeux faits avec l'IA n'expliquent rien au joueur.
 - L'IA ne voit pas comme un humain : prévois dans le plan de faire valider un premier exemple (un personnage, un objet) avant d'en produire des dizaines.
 - Tout ce que l'écran montre doit suivre les vraies règles du jeu, et une règle que le jeu n'explique pas n'existe pas pour le joueur : prévois l'explication des règles.
 - Prévois tôt la page Steam et la liste de souhaits, une démo, un journal d'erreurs dans le jeu, et une copie de sauvegarde du projet chaque semaine.
