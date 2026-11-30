@@ -19,6 +19,7 @@ import {
   type Resultat,
 } from "../cerveau/atelier/index.js";
 import type { Style } from "../cerveau/index.js";
+import { tripo } from "../cerveau/atelier/tripo.js";
 
 const style: Style = {
   direction: "Cartoon chaud",
@@ -378,4 +379,32 @@ test("l'image cible sert de référence de style pour les images de l'atelier", 
   } finally {
     await rm(dossier, { recursive: true, force: true });
   }
+});
+
+test("Tripo : image envoyée en fichier, modèle série P, vérif du rig, rig mixamo, animation marcher", async () => {
+  const { f, appels } = fauxFetch({
+    "/v3/files": () => ({ code: 0, data: { file_token: "file_1" } }),
+    "tasks/g1": () => ({ code: 0, data: { status: "success", output: { model_url: "https://t/modele.glb" } } }),
+    "tasks/c1": () => ({ code: 0, data: { status: "success", output: { riggable: true, rig_type: "biped" } } }),
+    "tasks/r1": () => ({ code: 0, data: { status: "success", output: { model_url: "https://t/rig.glb" } } }),
+    "tasks/a1": () => ({ code: 0, data: { status: "success", output: { model_url: "https://t/walk.glb" } } }),
+    "image-to-model": () => ({ code: 0, data: { task_id: "g1" } }),
+    "rig-check": () => ({ code: 0, data: { task_id: "c1" } }),
+    "animations/rig": () => ({ code: 0, data: { task_id: "r1" } }),
+    "retarget": () => ({ code: 0, data: { task_id: "a1" } }),
+  });
+  const t = tripo(f, { TRIPO_API_KEY: "tsk_test_123456" }, vite);
+  const m = await t.service3d.modele3d("data:image/png;base64,aGVsbG8=", 3000);
+  assert.equal(m.url, "https://t/modele.glb");
+  const gen = JSON.parse(String(appels.find((a) => a.url.endsWith("image-to-model"))!.init!.body));
+  assert.equal(gen.input, "file_1");
+  assert.equal(gen.model, "P2-20260801");
+  assert.equal(gen.face_limit, 3000);
+  const rig = await t.rig.rig(m, 1.7);
+  assert.equal(rig.url, "https://t/rig.glb");
+  assert.equal(JSON.parse(String(appels.find((a) => a.url.endsWith("animations/rig"))!.init!.body)).spec, "mixamo");
+  const marche = await t.animation.animer(rig, "marcher");
+  assert.equal(JSON.parse(String(appels.find((a) => a.url.endsWith("retarget"))!.init!.body)).animation, "preset:walk");
+  assert.ok(Math.abs(m.cout_usd + rig.cout_usd + marche.cout_usd - 0.65) < 1e-9);
+  assert.equal(String((appels[0].init!.headers as any).Authorization), "Bearer tsk_test_123456");
 });

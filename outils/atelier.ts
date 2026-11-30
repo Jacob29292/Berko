@@ -45,9 +45,11 @@ if (!nom || !description) {
   process.exit(1);
 }
 const style: Style = option("style") ? JSON.parse(await readFile(option("style")!, "utf8")) : STYLE_DELEVERYTHING;
+// --service tripo : 3D, rig et animations chez Tripo (TRIPO_API_KEY), pour comparer avec Meshy.
+if (option("service")) process.env.NAVIGX_3D = option("service");
 const svc = servicesReels();
 if (!svc.modeles3d.length) {
-  console.log("Pas de FAL_KEY (TRELLIS.2) ni de MESHY_API_KEY dans .env : on teste seulement l'image de concept.");
+  console.log("Pas de clé 3D (FAL_KEY, MESHY_API_KEY ou TRIPO_API_KEY) dans .env : on teste seulement l'image de concept.");
 }
 
 const imageExistante = option("image")
