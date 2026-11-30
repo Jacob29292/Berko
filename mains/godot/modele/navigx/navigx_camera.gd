@@ -78,6 +78,25 @@ func _actions() -> void:
 			InputMap.action_add_event(a[0], k)
 
 
+## Pendant un test de Navigx (captures, touches simulées), on ne prend jamais la souris de la personne.
+var _test: bool = Array(OS.get_cmdline_user_args()).any(func(a): return str(a).begins_with("--navigx-"))
+var _focus := true
+var _attendre_clic := false     # après être sorti de la fenêtre : on reprend la souris seulement sur un clic
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_focus = false
+		_attendre_clic = true
+		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif quoi == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_focus = true
+
+
+func _peut_capturer() -> bool:
+	return not _test and _focus and DisplayServer.window_is_focused()
+
+
 func _en_jeu() -> bool:
 	var ui := get_node_or_null("/root/NavigxUI")
 	return ui == null or ui.en_jeu
@@ -96,7 +115,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			_distance_voulue = maxf(distance_min, _distance_voulue - 0.5)
 		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_distance_voulue = minf(distance_max, _distance_voulue + 0.5)
-		elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		elif Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and _peut_capturer():
+			_attendre_clic = false
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -105,7 +125,7 @@ func _process(delta: float) -> void:
 		return
 	if _en_jeu():
 		# Sur le web, le navigateur exige un clic avant de capturer la souris (voir _unhandled_input).
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not OS.has_feature("web"):
+		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not OS.has_feature("web") and not _attendre_clic and _peut_capturer():
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		lacet += (Input.get_action_strength("camera_gauche") - Input.get_action_strength("camera_droite")) * vitesse_touches * delta
 		tangage += (Input.get_action_strength("camera_haut") - Input.get_action_strength("camera_bas")) * vitesse_touches * delta
