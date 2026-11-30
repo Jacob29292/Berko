@@ -172,6 +172,9 @@ func _convertir_base(m: Material) -> Material:
 	var nom := b.resource_name.to_lower()
 	if ["bark", "trunk", "tronc", "ecorce", "écorce", "wood", "bois", "log"].any(func(x): return nom.contains(x)):
 		n.set_shader_parameter("desature", 0.6 if str(style.get("eclairage", "jour")) in ["soir", "matin"] else 0.2)
+	# Les écorces de la bibliothèque sont rouge-brun : on retire du rouge (vert et bleu ≥ rouge) pour un vrai brun.
+	if ["bark", "trunk", "tronc", "ecorce", "écorce"].any(func(x): return nom.contains(x)):
+		n.set_shader_parameter("albedo", b.albedo_color * Color(0.55, 0.62, 0.58))
 	if style.get("contour", false) and not decoupe and not deux_faces:
 		var c := ShaderMaterial.new()
 		c.shader = CONTOUR
