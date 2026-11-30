@@ -3,6 +3,7 @@
 // Usage : npm run atelier -- --nom "Livreur" --description "Un livreur pressé en scooter" [--style style.json] [--animations marcher,courir] [--hauteur 1.7] [--dossier C:\Users\berge\navigx-atelier] [--image concept.png] [--oui]
 // --accessoires "sac à dos:dos:Un gros sac de livraison carré|casquette:tete:Une casquette rouge" : faits à part,
 //   le corps ne les porte pas ; morceaux.json dit à quel os les coller dans Godot (NavigxPerso.attacher).
+// --reference image-cible.jpg : l'image cible du jeu sert de référence de style pour chaque image (même DA partout).
 // --image : réutilise une image de concept déjà faite (on ne la repaie pas).
 // --oui : garde chaque résultat sans poser de question (revue après).
 // Les clés viennent du fichier .env (OPENAI_API_KEY, FAL_KEY, MESHY_API_KEY). Elles ne sont jamais affichées.
@@ -69,6 +70,9 @@ const rapport = await fabriquerPersonnage({
   animations: (option("animations") ?? "marcher,courir").split(",").map((s) => s.trim()).filter(Boolean),
   hauteur_m: Number(option("hauteur") ?? 1.7),
   image_existante: imageExistante,
+  reference: option("reference")
+    ? { octets: await readFile(option("reference")!), type: /\.jpe?g$/i.test(option("reference")!) ? "image/jpeg" : "image/png" }
+    : undefined,
   valider: async (etape, r, fichier, essai, verif) => {
     console.log(`\n[${etape}, essai ${essai}] ${r.service} (${r.modele}), ${r.cout_usd.toFixed(2)} $${r.cout_estime ? " (estimé)" : ""}`);
     console.log(`Ouvre ce fichier pour le regarder : ${fichier}`);

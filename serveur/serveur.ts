@@ -340,6 +340,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const reglages: Reglages = {
     modele: process.env.NAVIGX_MODELE?.trim() || REGLAGES_PAR_DEFAUT.modele,
     effort: (process.env.NAVIGX_EFFORT?.trim() as Reglages["effort"]) || REGLAGES_PAR_DEFAUT.effort,
+    // NAVIGX_RELECTEUR=aucun enlève le 2e vérificateur.
+    relecteur: process.env.NAVIGX_RELECTEUR?.trim() === "aucun" ? null : process.env.NAVIGX_RELECTEUR?.trim() || REGLAGES_PAR_DEFAUT.relecteur,
   };
   const port = Number(process.env.NAVIGX_PORT) || 5317;
   const client = cle ? new Anthropic({ apiKey: cle }) : null;

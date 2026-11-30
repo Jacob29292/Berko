@@ -315,3 +315,67 @@ test("personnage en morceaux : le corps sans le sac, puis le sac fait à part av
     await rm(dossier, { recursive: true, force: true });
   }
 });
+
+test("vérif de l'image avant la 3D : une image ratée est refaite sans payer la 3D", async () => {
+  const dossier = await mkdtemp(path.join(tmpdir(), "atelier-"));
+  try {
+    const demandes: string[] = [];
+    let modeles = 0;
+    let verifs = 0;
+    const rapport = await fabriquerPersonnage({
+      demande: { nom: "Livreur", description: "Un livreur.", categorie: "personnage" },
+      style,
+      dossier,
+      image: { nom: "openai", image: async (d: string) => (demandes.push(d), { url: "data:image/png;base64,aGVsbG8=", service: "openai", modele: "g", cout_usd: 0.05, cout_estime: true }) },
+      modeles3d: [{ nom: "meshy", modele3d: async () => (modeles++, { url: "data:x;base64,aGVsbG8=", service: "meshy", modele: "m", cout_usd: 0.3, cout_estime: true }) }],
+      verifierImage: async () => (verifs++ === 0 ? { problemes: ["Are both hands visible, open and empty: no (hands behind back)"], cout_usd: 0.01 } : { problemes: [], cout_usd: 0.01 }),
+      valider: async () => ({ aime: true }),
+    });
+    assert.equal(demandes.length, 2);
+    assert.match(demandes[1], /hands behind back/);
+    assert.equal(modeles, 1);
+    assert.equal(rapport.essais[0].aime, false);
+    assert.ok(Math.abs(rapport.cout_total_usd - (0.05 * 2 + 0.02 + 0.3)) < 1e-9);
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});
+
+test("vérif de l'image par Claude : lit les réponses non", async () => {
+  const { verifImageClaude, questionsImage } = await import("../cerveau/atelier/index.js");
+  const d = { nom: "L", description: "x", categorie: "personnage" as const, accessoires: [{ nom: "sac", description: "s", os: "dos" }] };
+  assert.equal(questionsImage(d).length, 7);
+  let corps: any;
+  const f = async (_url: string, init?: RequestInit) => {
+    corps = JSON.parse(String(init!.body));
+    return new Response(JSON.stringify({ content: [{ type: "text", text: '{"answers":[{"n":1,"yes":true},{"n":5,"yes":false,"why":"fists"}]}' }], usage: { input_tokens: 1000, output_tokens: 100 } }));
+  };
+  const r = await verifImageClaude(f, { ANTHROPIC_API_KEY: "k" })(Buffer.from("png"), d);
+  assert.equal(corps.messages[0].content[0].type, "image");
+  assert.deepEqual(r.problemes, ["Are both hands visible, open and empty: no (fists)"]);
+  assert.ok(Math.abs(r.cout_usd - 0.003) < 1e-9);
+});
+
+test("l'image cible sert de référence de style pour les images de l'atelier", async () => {
+  const dossier = await mkdtemp(path.join(tmpdir(), "atelier-"));
+  try {
+    const refs: string[] = [];
+    await fabriquerPersonnage({
+      demande: { nom: "Livreur", description: "Un livreur.", categorie: "personnage" },
+      style,
+      dossier,
+      reference: { octets: Buffer.from("cible"), type: "image/jpeg" },
+      image: {
+        nom: "openai",
+        image: async () => assert.fail("doit passer par retoucher"),
+        retoucher: async (depart: Buffer, _t: string, d: string) => (refs.push(depart.toString() + "|" + d), { url: "data:image/png;base64,aGVsbG8=", service: "openai", modele: "g", cout_usd: 0.05, cout_estime: true }),
+      },
+      modeles3d: [],
+      valider: async () => ({ aime: true }),
+    });
+    assert.equal(refs.length, 1);
+    assert.match(refs[0], /^cible\|The attached image is ONLY an art style reference/);
+  } finally {
+    await rm(dossier, { recursive: true, force: true });
+  }
+});

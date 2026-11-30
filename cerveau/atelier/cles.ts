@@ -6,6 +6,7 @@ export const CLES = {
   openai: "OPENAI_API_KEY",
   meshy: "MESHY_API_KEY",
   fal: "FAL_KEY",
+  anthropic: "ANTHROPIC_API_KEY",
 } as const;
 export type Service = keyof typeof CLES;
 

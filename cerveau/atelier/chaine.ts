@@ -1,7 +1,7 @@
 // La chaîne complète pour un personnage : image → 3D → squelette → animations.
 // À chaque étape, le client dit J'aime / J'aime pas (avec une raison s'il veut).
 // Environ 1 modèle IA sur 2 ou 3 est à refaire : c'est prévu ici, et tout est compté.
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Style } from "../fiche.js";
 import { masquer } from "./cles.js";
@@ -64,6 +64,10 @@ export interface OptionsChaine {
   /** verif : les vérifications automatiques du modèle 3D (absent pour une image). */
   valider: (etape: Etape, r: Resultat, fichier: string, essai: number, verif?: Verif3D) => Promise<Avis>;
   max_essais?: number;
+  /** L'image cible du jeu (ou une image d'ambiance) : sert de référence de style pour chaque image de concept. */
+  reference?: { octets: Buffer; type: "image/png" | "image/jpeg" };
+  /** Vérif oui/non de l'image de concept avant de payer la 3D (problèmes trouvés ; vide = OK). */
+  verifierImage?: (png: Buffer, d: DemandeAsset) => Promise<{ problemes: string[]; cout_usd: number }>;
   /** Une image de concept déjà faite (data: URL) : on saute l'étape image, sans la repayer. */
   image_existante?: string;
   fetch?: Fetch;
@@ -120,6 +124,7 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     detail?: string,
     serviceDe?: (essai: number) => string,
     categorie: "personnage" | "objet" = o.demande.categorie,
+    demandeVerif: DemandeAsset = o.demande,
   ) {
     const corrections: string[] = [];
     for (let n = 1; n <= max; n++) {
@@ -154,6 +159,18 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
           (e) => ({ triangles: 0, taille_m: [0, 0, 0] as [number, number, number], bas_m: 0, textures: 0, problemes: [`Fichier illisible : ${(e as Error).message}`] }),
         );
       }
+      if (ext === ".png" && o.verifierImage && n < max) {
+        // Image ratée = 3D ratée : on la refait tout de suite, sans payer la 3D ni déranger le client.
+        const vi = await o.verifierImage(await readFile(fichier), demandeVerif);
+        rapport.cout_total_usd += vi.cout_usd;
+        if (vi.problemes.length) {
+          essai.aime = false;
+          essai.raison = `Vérif auto de l'image : ${vi.problemes.join("; ")}`;
+          rapport.refaits++;
+          corrections.push(...vi.problemes);
+          continue;
+        }
+      }
       const avis = await o.valider(nom, r, fichier, n, essai.verif);
       essai.aime = avis.aime;
       essai.raison = avis.raison;
@@ -169,11 +186,15 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     throw new ErreurAtelier(`${nom} : pas réussi en ${max} essais. On arrête pour ne pas gaspiller.`);
   }
 
+  const REF = "The attached image is ONLY an art style reference for this game (colors, brushwork, shading, proportions, level of detail). " +
+    "Do NOT copy its scene, framing, camera or characters: make a brand new image as described below.\n";
+  const faireImage = (demande: string) =>
+    o.reference && o.image.retoucher ? o.image.retoucher(o.reference.octets, o.reference.type, REF + demande) : o.image.image(demande);
   try {
     const image: Resultat = o.image_existante
       ? { url: o.image_existante, service: "openai", modele: "image existante", cout_usd: 0, cout_estime: false }
       : await etape("image", "concept", (_n, corr) =>
-      o.image.image(demandeImage({ ...o.demande, corrections: [...(o.demande.corrections ?? []), ...corr] }, o.style)),
+      faireImage(demandeImage({ ...o.demande, corrections: [...(o.demande.corrections ?? []), ...corr] }, o.style)),
     );
     if (!o.modeles3d.length) {
       // Pas encore de service 3D (clé manquante) : on s'arrête à l'image, c'est déjà un test utile.
@@ -195,7 +216,7 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
     for (const acc of o.demande.categorie === "personnage" ? o.demande.accessoires ?? [] : []) {
       const d = demandeAccessoire(acc, o.demande, o.hauteur_m ?? 1.7);
       const base = `accessoire-${slug(acc.nom)}`;
-      const img = await etape("image", `${base}-concept`, (_n, corr) => o.image.image(demandeImage({ ...d, corrections: corr }, o.style)), acc.nom, undefined, "objet");
+      const img = await etape("image", `${base}-concept`, (_n, corr) => faireImage(demandeImage({ ...d, corrections: corr }, o.style)), acc.nom, undefined, "objet", d);
       await etape("modele3d", base, (n) => service3d(n).modele3d(img.url), acc.nom, (n) => service3d(n).nom, "objet");
       const garde = rapport.fichiers.at(-1)!;
       (rapport.accessoires ??= []).push({ nom: acc.nom, fichier: garde, os: acc.os });
