@@ -6,8 +6,9 @@ import { attendreTache, json, type OptionsAttente } from "./http.js";
 import { ErreurAtelier, type Fetch, type Resultat, type Service3D, type ServiceAnimation, type ServiceRig } from "./types.js";
 
 const BASE = "https://openapi.tripo3d.ai/v3";
-/** Crédits par opération (page des prix, 30 nov. 2026). Estimés : la série P n'a pas son propre tarif affiché. */
-export const CREDITS_TRIPO = { image_vers_3d_texture: 30, verif_rig: 0, rig: 25, animation: 10 };
+/** Crédits par opération, mesurés sur le compte (GET /v3/account/usage, 30 nov. 2026) :
+ *  image vers 3D série P (P2-20260801, texture, ~10 000 faces) = 110, et non 30 comme la page des prix générale. */
+export const CREDITS_TRIPO = { image_vers_3d_texture: 110, verif_rig: 0, rig: 25, animation: 10 };
 const ANIMS: Record<string, string> = { marcher: "preset:walk", courir: "preset:run", sauter: "preset:jump", repos: "preset:idle" };
 
 export function tripo(f: Fetch = fetch, env: NodeJS.ProcessEnv = process.env, attente: OptionsAttente = {}) {
