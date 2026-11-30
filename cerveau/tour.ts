@@ -1,4 +1,4 @@
-// Un « tour » : l'ado écrit, Navigx répond et met la fiche à jour.
+// Un « tour » : le créateur écrit, Navigx répond et met la fiche à jour.
 import type Anthropic from "@anthropic-ai/sdk";
 import type { BetaContentBlockParam, BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages/messages";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
@@ -24,7 +24,7 @@ export interface Partie {
   fiche: Fiche;
   /** L'historique exact envoyé à l'API. On ne fait qu'y ajouter, jamais modifier. */
   historique: BetaMessageParam[];
-  /** Ce que l'ado voit dans la jasette. */
+  /** Ce que le créateur voit dans la jasette. */
   affichage: LigneAffichee[];
   usage: Usage;
 }
@@ -59,7 +59,7 @@ export class ErreurNavigx extends Error {}
 export type ClientClaude = Pick<Anthropic, "beta">;
 
 /**
- * Envoie le message de l'ado à Claude et applique la réponse à la partie.
+ * Envoie le message du créateur à Claude et applique la réponse à la partie.
  * La partie n'est modifiée que si tout a marché.
  */
 export async function jouerTour(

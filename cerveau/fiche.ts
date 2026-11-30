@@ -1,4 +1,4 @@
-// La « fiche du jeu » : tout ce que Navigx sait du jeu de l'ado.
+// La « fiche du jeu » : tout ce que Navigx sait du jeu du créateur.
 // Ce fichier ne connaît ni Unity ni Godot : c'est le cerveau, pas les mains.
 import { z } from "zod";
 
@@ -9,7 +9,7 @@ export type Etape = (typeof ETAPES)[number];
 
 export const Concept = z.object({
   titre: z.string().describe("Titre provisoire du jeu"),
-  pitch: z.string().describe("Le jeu en une phrase, dans les mots de l'ado"),
+  pitch: z.string().describe("Le jeu en une phrase, dans les mots du créateur"),
   joueurs: z.string().describe("Combien de joueurs, ex. « 2 à 4 en coop en ligne »"),
   plateforme: z.string().describe("Plateforme visée, ex. « PC, Steam »"),
   ambiance: z.string().describe("Le style visuel et le ton"),
@@ -31,7 +31,7 @@ export const Moments = z.object({
 });
 
 export const Style = z.object({
-  direction: z.string().describe("Nom court de la direction artistique choisie par l'ado, ex. « Cartoon coloré », « Low poly à couleurs plates », « Sombre et réaliste »"),
+  direction: z.string().describe("Nom court de la direction artistique choisie par le créateur, ex. « Cartoon coloré », « Low poly à couleurs plates », « Sombre et réaliste »"),
   description: z.string().describe("À quoi le jeu ressemble, en 1 ou 2 phrases, avec des références de style (pas de jeux à copier)"),
   rendu: z.enum(["realiste", "doux", "toon", "plat", "retro"]).describe(
     "Façon de peindre les objets : realiste (garde les matériaux), doux (lumière douce), toon (ombres en aplats), plat (couleurs plates, presque sans ombre), retro (peu de couleurs, effet pixel)",
@@ -54,7 +54,7 @@ export const EtapeProduction = z.object({
   numero: z.number().int(),
   titre: z.string(),
   objectif: z.string().describe("Ce qui marche à la fin de cette étape"),
-  comment_tester: z.string().describe("Comment l'ado vérifie, en jouant, que c'est réussi"),
+  comment_tester: z.string().describe("Comment le créateur vérifie, en jouant, que c'est réussi"),
   semaines: z.number().describe("Durée estimée en semaines, à environ 10 h par semaine"),
 });
 
@@ -76,12 +76,12 @@ export type Fiche = z.infer<typeof Fiche>;
 
 /** Ce que Claude renvoie à chaque tour. */
 export const ReponseNavigx = z.object({
-  message: z.string().describe("Ce que Navigx dit à l'ado. Court, chaleureux, une seule question."),
+  message: z.string().describe("Ce que Navigx dit au créateur. Court, chaleureux, une seule question."),
   choix: z
     .array(z.string())
-    .describe("0 à 4 réponses toutes faites que l'ado peut cliquer. Vide si la question est ouverte."),
+    .describe("0 à 4 réponses toutes faites que le créateur peut cliquer. Vide si la question est ouverte."),
   etape: z.enum(ETAPES).describe("L'étape où on est rendu APRÈS ce message"),
-  langue: z.enum(["fr", "en"]).describe("La langue de l'ado"),
+  langue: z.enum(["fr", "en"]).describe("La langue du créateur"),
   mise_a_jour: Fiche.describe(
     "Seulement les sections qui changent, au complet. Mettre null pour une section qui ne change pas.",
   ),

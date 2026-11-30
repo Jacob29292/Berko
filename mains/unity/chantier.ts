@@ -1,5 +1,5 @@
 // Un « chantier » : Claude construit une étape du plan dans Unity, avec ses outils,
-// jusqu'à ce que l'étape marche, que le plafond de dépense soit atteint, ou que l'ado arrête.
+// jusqu'à ce que l'étape marche, que le plafond de dépense soit atteint, ou que le créateur arrête.
 import type {
   BetaContentBlockParam,
   BetaMessageParam,
@@ -54,12 +54,12 @@ export interface Chantier {
   journal: LigneJournal[];
   /** Historique exact envoyé à l'API : on ne fait qu'y ajouter. */
   historique: BetaMessageParam[];
-  /** Si Claude a appelé etape_terminee, la réponse de l'ado ira à cet appel. */
+  /** Si Claude a appelé etape_terminee, la réponse du créateur ira à cet appel. */
   attente_outil_id: string | null;
   resultat: { resume: string; a_tester: string } | null;
   /** Coût total au début de la demande en cours : chaque demande a son propre plafond. */
   debut_demande_usd?: number;
-  /** Style de la fiche (la DA choisie par l'ado), et la dernière version déposée dans le projet. */
+  /** Style de la fiche (la DA choisie par le créateur), et la dernière version déposée dans le projet. */
   style?: Style | null;
   style_depose?: string | null;
 }
@@ -71,7 +71,7 @@ export function nouveauChantier(partie: Partie, etape: number, racine: string, m
   const depart =
     `Voici le plan du jeu (format Navigx), puis l'étape à construire maintenant.\n\n` +
     `<plan>\n${JSON.stringify(partie.fiche, null, 2)}\n</plan>\n\n` +
-    `Étape à construire : ${cible.numero}. ${cible.titre}\nObjectif : ${cible.objectif}\nComment l'ado testera : ${cible.comment_tester}\n\n` +
+    `Étape à construire : ${cible.numero}. ${cible.titre}\nObjectif : ${cible.objectif}\nComment le créateur testera : ${cible.comment_tester}\n\n` +
     (moteur === "godot"
       ? `Le projet Godot 4.7 est ici : ${racine}\nIl contient déjà main.tscn, main.gd (vide) et le kit Navigx (navigx/). Commence.`
       : `Le projet Unity est ici : ${racine}\nL'éditeur Unity 6 est ouvert sur ce projet. Commence.`);
@@ -118,7 +118,7 @@ function resumeOutil(nom: string, entree: Record<string, unknown>): string {
   }
 }
 
-/** L'ado répond : après une étape terminée, une question de Claude ou un arrêt. */
+/** Le créateur répond : après une étape terminée, une question de Claude ou un arrêt. */
 export function ajouterMessageAdo(ch: Chantier, texte: string) {
   const message = texte.trim();
   if (!message) throw new ErreurOutil("Le message est vide.");
@@ -132,14 +132,14 @@ export function ajouterMessageAdo(ch: Chantier, texte: string) {
       : [];
   for (const id of enAttente) {
     if (id === ch.attente_outil_id) {
-      contenu.push({ type: "tool_result", tool_use_id: id, content: `Retour de l'ado après avoir joué : ${message}` });
+      contenu.push({ type: "tool_result", tool_use_id: id, content: `Retour du créateur après avoir joué : ${message}` });
     } else {
       contenu.push({ type: "tool_result", tool_use_id: id, is_error: true, content: "Interrompu avant d'être exécuté." });
     }
   }
   if (!enAttente.includes(ch.attente_outil_id ?? "")) contenu.push({ type: "text", text: message });
   ch.attente_outil_id = null;
-  // Chaque nouvelle demande de l'ado reçoit son propre budget (après une étape finie, une erreur ou un arrêt).
+  // Chaque nouvelle demande du créateur reçoit son propre budget (après une étape finie, une erreur ou un arrêt).
   if (ch.resultat || ch.statut === "erreur" || ch.statut === "arrete") {
     ch.debut_demande_usd = ch.usage.cout_usd;
     ch.plafond_usd = Math.max(ch.plafond_usd, ch.usage.cout_usd + PLAFOND_PAR_DEFAUT_USD);
@@ -166,7 +166,7 @@ export function augmenterPlafond(ch: Chantier, montant = PLAFOND_PAR_DEFAUT_USD)
 const AVEC_REPLI = new Set(["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"]);
 
 /**
- * Fait travailler Claude jusqu'à ce qu'il ait besoin de l'ado, atteigne le plafond, ou soit arrêté.
+ * Fait travailler Claude jusqu'à ce qu'il ait besoin du créateur, atteigne le plafond, ou soit arrêté.
  * `sauver` est appelé après chaque action, pour que la page voie le progrès en direct.
  */
 export async function avancer(
@@ -176,7 +176,7 @@ export async function avancer(
   reglages: Reglages,
   sauver: () => Promise<void>,
   doitArreter: () => boolean,
-  /** Garde une capture pour que l'ado la voie ; renvoie son adresse dans la page. */
+  /** Garde une capture pour que le créateur la voie ; renvoie son adresse dans la page. */
   garderImage?: (png: Buffer) => Promise<string>,
   /** Le moteur (Unity par défaut). Avec un autre moteur, ctx n'est pas utilisé. */
   moteur: Moteur = moteurUnity(ctx),
@@ -222,7 +222,7 @@ export async function avancer(
 
     const appelsOutils = reponse.content.filter((b) => b.type === "tool_use");
     if (appelsOutils.length === 0) {
-      // Claude parle à l'ado (question ou explication) : on attend sa réponse.
+      // Claude parle au créateur (question ou explication) : on attend sa réponse.
       ch.statut = "attente_ado";
       return sauver();
     }
@@ -272,7 +272,7 @@ export async function avancer(
 
     if (termine) {
       if (resultats.length === 0) {
-        // Étape finie : on attend que l'ado joue. Sa réponse ira à cet appel.
+        // Étape finie : on attend que le créateur joue. Sa réponse ira à cet appel.
         ch.attente_outil_id = termine.id;
         ch.resultat = { resume: termine.resume, a_tester: termine.a_tester };
         ch.statut = "attente_ado";

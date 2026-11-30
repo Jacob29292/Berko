@@ -124,7 +124,7 @@ export const OUTILS: BetaToolUnion[] = [
     name: "jouer",
     description:
       "Lance le vrai jeu dans une fenêtre, appuie sur les touches demandées, et prend une capture après `secondes` (1 à 30). Renvoie la capture, ce que le jeu a affiché avec print(), et les erreurs. " +
-      "L'ado voit aussi la capture. touches : JSON, par ex. [{\"t\": 0.5, \"clic\": true}, {\"t\": 1, \"touche\": \"W\", \"duree\": 2}, {\"t\": 3.5, \"touche\": \"Space\"}] (t = moment en secondes ; noms de touches Godot : W, A, S, D, Space, Shift, E, Escape, Up…), ou [] pour aucune. " +
+      "Le créateur voit aussi la capture. touches : JSON, par ex. [{\"t\": 0.5, \"clic\": true}, {\"t\": 1, \"touche\": \"W\", \"duree\": 2}, {\"t\": 3.5, \"touche\": \"Space\"}] (t = moment en secondes ; noms de touches Godot : W, A, S, D, Space, Shift, E, Escape, Up…), ou [] pour aucune. " +
       "La touche Enter (ou Space) passe l'écran titre du kit, comme le bouton Jouer.",
     input_schema: {
       type: "object",
@@ -190,7 +190,7 @@ export const OUTILS: BetaToolUnion[] = [
   {
     name: "ecrire_style",
     description:
-      "Change le style visuel (la DA) de tout le jeu, seulement si l'ado le demande. Format : {\"direction\", \"description\", \"rendu\": \"realiste|doux|toon|plat|retro\", \"palette\": [\"#RRGGBB\", …], " +
+      "Change le style visuel (la DA) de tout le jeu, seulement si le créateur le demande. Format : {\"direction\", \"description\", \"rendu\": \"realiste|doux|toon|plat|retro\", \"palette\": [\"#RRGGBB\", …], " +
       "\"eclairage\": \"matin|jour|soir|nuit|interieur\", \"contour\": true|false, \"unifier\": 0 à 1}.",
     input_schema: { type: "object", properties: { style_json: { type: "string" } }, required: ["style_json"], additionalProperties: false },
     strict: true,
@@ -198,7 +198,7 @@ export const OUTILS: BetaToolUnion[] = [
   {
     name: "etape_terminee",
     description:
-      "À appeler quand l'étape est construite, que verifier ne montre aucune erreur et que tu as vérifié avec jouer que ça marche. Explique à l'ado, simplement, ce qui a été fait et quoi tester.",
+      "À appeler quand l'étape est construite, que verifier ne montre aucune erreur et que tu as vérifié avec jouer que ça marche. Explique au créateur, simplement, ce qui a été fait et quoi tester.",
     input_schema: {
       type: "object",
       properties: { resume: { type: "string" }, a_tester: { type: "string" } },

@@ -59,7 +59,7 @@ export async function indexer(bibliotheque: string, forcer = false) {
   const packs = new Map<string, FichePack | null>();
   const fichiers: Entree[] = [];
   const dossiers = await readdir(bibliotheque, { withFileTypes: true }).catch(() => {
-    throw new ErreurOutil(`La bibliothèque Navigx est introuvable (${bibliotheque}). Dis à l'ado qu'il faut d'abord y ajouter des packs.`);
+    throw new ErreurOutil(`La bibliothèque Navigx est introuvable (${bibliotheque}). Dis au créateur qu'il faut d'abord y ajouter des packs.`);
   });
   for (const d of dossiers) {
     if (!d.isDirectory()) continue;

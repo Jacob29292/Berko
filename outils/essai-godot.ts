@@ -1,5 +1,5 @@
 // Essai Godot : fait bâtir un jeu déjà planifié dans Navigx, de zéro, dans Godot 4.7,
-// étape par étape, sans l'ado (les questions reçoivent une réponse automatique), et mesure
+// étape par étape, sans le créateur (les questions reçoivent une réponse automatique), et mesure
 // le temps, le coût et les erreurs pour comparer avec Unity.
 // Utilisation : npm run essai-godot -- <id de la partie> [première étape] [dernière étape]
 import { existsSync } from "node:fs";
@@ -19,7 +19,7 @@ const PLAFOND_ETAPE_USD = 8;
 /** Plafond de tout l'essai (NAVIGX_ESSAI_MAX_USD pour le changer). */
 const PLAFOND_TOTAL_USD = Number(process.env.NAVIGX_ESSAI_MAX_USD) || 15;
 const REPONSE_AUTO =
-  "L'ado n'est pas disponible pendant cet essai. Choisis l'option la plus simple et la plus fidèle au plan, dis-la en une phrase, et continue sans attendre.";
+  "Le créateur n'est pas disponible pendant cet essai. Choisis l'option la plus simple et la plus fidèle au plan, dis-la en une phrase, et continue sans attendre.";
 
 function moteurGodot(ctx: ContexteGodot): Moteur {
   return {

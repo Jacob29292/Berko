@@ -1,11 +1,11 @@
 # Navigx
 
-Navigx aide un ado qui ne sait pas programmer à faire un vrai jeu 3D vendu sur Steam, avec l'IA.
+Navigx aide un créateur qui ne sait pas programmer à faire un vrai jeu 3D vendu sur Steam, avec l'IA.
 
-Ce premier prototype est **l'assistant de planification** : avant de construire quoi que ce soit, Navigx jase avec l'ado
+Ce premier prototype est **l'assistant de planification** : avant de construire quoi que ce soit, Navigx jase avec le créateur
 et transforme son idée en plan de jeu, peu importe le genre. S'il n'a pas d'idée, Navigx l'aide à en trouver une.
 
-## Ce que l'ado voit
+## Ce que le créateur voit
 
 Une page avec la jasette à gauche et la **fiche de son jeu** à droite, qui se remplit en direct. Navigx pose une
 question à la fois, souvent avec des choix cliquables, en 5 étapes :
@@ -16,7 +16,7 @@ question à la fois, souvent avec des choix cliquables, en 5 étapes :
 4. **Le contenu** : tout ce qu'il faut construire, classé « essentiel », « plus tard » ou « coupé ».
 5. **Le plan** : les étapes de production, chacune testable en jouant, pour sortir en 4 à 6 mois à 10 h/semaine.
 
-À la fin, l'ado télécharge :
+À la fin, le créateur télécharge :
 - `plan-navigx.md` : son plan, lisible ;
 - `navigx-plan.json` : le même plan en données, que la future partie Unity de Navigx lira.
 
@@ -65,7 +65,7 @@ l'éditeur 6000.5.10f1 installés.
 ### Jouer directement dans Navigx
 
 Après chaque étape finie, Navigx demande à Unity de fabriquer une **version web** du jeu (dans
-`<projet>\Builds\NavigxWeb`). Le bouton **▶ Jouer** l'ouvre dans la page : l'ado n'a jamais à toucher Unity.
+`<projet>\Builds\NavigxWeb`). Le bouton **▶ Jouer** l'ouvre dans la page : le créateur n'a jamais à toucher Unity.
 Ça prend quelques minutes à chaque fois, ça ne coûte rien en IA, et il faut le module **Web Build Support** de
 Unity 6000.5.10f1. La version vendue sur Steam reste une version Windows à part.
 
@@ -80,7 +80,7 @@ de licence. Chaque fichier copié dans le jeu est noté dans `Assets/NavigxCredi
 npm run ajouter-pack -- C:\Users\<toi>\Downloads\pack.zip --nom "Nom du pack" --auteur "Quaternius" --licence CC0 --source https://quaternius.com
 ```
 
-Chaque nouvelle demande de l'ado après une étape finie a son propre plafond de 5 $ US, et Navigx affiche son coût.
+Chaque nouvelle demande du créateur après une étape finie a son propre plafond de 5 $ US, et Navigx affiche son coût.
 
 ## Comment c'est bâti
 
@@ -90,7 +90,7 @@ Chaque nouvelle demande de l'ado après une étape finie a son propre plafond de
 - **`mains/unity/`** : les « mains » pour Unity. Les outils de Claude (`outils.ts`), ses consignes de constructeur
   (`consignes.ts`), la boucle de construction (`chantier.ts`) et la création du projet (`projet.ts`).
 - **`serveur/`** : un petit serveur local qui sert la page et branche le cerveau.
-- **`public/`** : la page que l'ado voit.
+- **`public/`** : la page que le créateur voit.
 - **`tests/`** : des vérifications automatiques, avec un faux Claude (elles ne coûtent rien).
 
 Commandes utiles (dans un terminal, dans ce dossier) :

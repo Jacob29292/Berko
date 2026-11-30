@@ -152,7 +152,7 @@ export const OUTILS: BetaToolUnion[] = [
   {
     name: "ecrire_style",
     description:
-      "Change le style visuel (la DA) de tout le jeu, seulement si l'ado le demande. Navigx le vérifie, puis l'applique tout seul à tous les modèles, à la lumière, au ciel, au brouillard et aux effets de caméra. " +
+      "Change le style visuel (la DA) de tout le jeu, seulement si le créateur le demande. Navigx le vérifie, puis l'applique tout seul à tous les modèles, à la lumière, au ciel, au brouillard et aux effets de caméra. " +
       "Format : {\"direction\": \"Nom court\", \"description\": \"phrase\", \"rendu\": \"realiste|doux|toon|plat|retro\", \"palette\": [\"#RRGGBB\", …] (3 à 8, de la plus foncée à la plus claire de préférence), " +
       "\"eclairage\": \"matin|jour|soir|nuit|interieur\", \"contour\": true|false, \"unifier\": 0 à 1 (à quel point les couleurs des modèles sont ramenées vers la palette)}.",
     input_schema: {
@@ -200,7 +200,7 @@ export const OUTILS: BetaToolUnion[] = [
   {
     name: "voir_le_jeu",
     description:
-      "Prend une capture de la vue du jeu (Game view) et te la montre. Marche en mode jeu et hors mode jeu. L'ado voit aussi la capture. Utilise-la pour vérifier ce que le joueur voit vraiment.",
+      "Prend une capture de la vue du jeu (Game view) et te la montre. Marche en mode jeu et hors mode jeu. Le créateur voit aussi la capture. Utilise-la pour vérifier ce que le joueur voit vraiment.",
     input_schema: { type: "object", properties: {}, additionalProperties: false },
     strict: true,
   },
@@ -213,12 +213,12 @@ export const OUTILS: BetaToolUnion[] = [
   {
     name: "etape_terminee",
     description:
-      "À appeler quand l'étape est construite, que le projet compile sans erreur et que tu as vérifié en mode jeu que ça marche. Explique à l'ado, simplement, ce qui a été fait et quoi tester en jouant.",
+      "À appeler quand l'étape est construite, que le projet compile sans erreur et que tu as vérifié en mode jeu que ça marche. Explique au créateur, simplement, ce qui a été fait et quoi tester en jouant.",
     input_schema: {
       type: "object",
       properties: {
         resume: { type: "string", description: "Ce qui a été construit, en 2 à 4 phrases simples" },
-        a_tester: { type: "string", description: "Ce que l'ado doit essayer en jouant, et les touches" },
+        a_tester: { type: "string", description: "Ce que le créateur doit essayer en jouant, et les touches" },
       },
       required: ["resume", "a_tester"],
       additionalProperties: false,
@@ -253,7 +253,7 @@ export interface Contexte {
 
 export interface ResultatOutil {
   texte: string;
-  /** Image PNG (capture du jeu), à montrer à Claude et à l'ado. */
+  /** Image PNG (capture du jeu), à montrer à Claude et au créateur. */
   imagePng?: Buffer;
 }
 

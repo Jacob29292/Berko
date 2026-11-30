@@ -1,4 +1,4 @@
-// Le style visuel du jeu (sa « DA ») : choisi par l'ado pendant la planification, appliqué à tout le jeu.
+// Le style visuel du jeu (sa « DA ») : choisi par le créateur pendant la planification, appliqué à tout le jeu.
 // Navigx dépose dans le projet :
 // - NavigxStyle.json : le style (palette, rendu, éclairage, contour) ;
 // - NavigxStylise.shader : une façon de peindre qui unifie tous les modèles (ombres en aplats ou douces,

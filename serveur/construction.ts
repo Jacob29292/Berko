@@ -143,7 +143,7 @@ export function creerConstruction(o: OptionsConstruction) {
             return `/api/parties/${ch.partie_id}/construction/captures/${n}.png`;
           },
         );
-        // Étape finie : on fabrique tout de suite la version web pour que l'ado joue dans la page.
+        // Étape finie : on fabrique tout de suite la version web pour que le créateur joue dans la page.
         if (ch.statut === "attente_ado" && ch.resultat) await lancerVersionWeb(ch);
       } catch (e) {
         ch.statut = "erreur";

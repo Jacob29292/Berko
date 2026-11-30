@@ -49,7 +49,7 @@ function partieAvecPlan() {
   return p;
 }
 
-test("un chantier écrit, vérifie dans Unity, puis attend l'ado", async () => {
+test("un chantier écrit, vérifie dans Unity, puis attend le créateur", async () => {
   const racine = await mkdtemp(path.join(tmpdir(), "navigx-unity-"));
   try {
     const ch = nouveauChantier(partieAvecPlan(), 1, racine);
@@ -78,7 +78,7 @@ test("un chantier écrit, vérifie dans Unity, puis attend l'ado", async () => {
     assert.deepEqual(resultats.map((r: any) => r.tool_use_id), ["t1", "t2"]);
     assert.ok(requetes[0].fallbacks, "le repli de modèle est demandé pour Opus");
 
-    // L'ado répond : sa réponse va à l'appel etape_terminee.
+    // Le créateur répond : sa réponse va à l'appel etape_terminee.
     ajouterMessageAdo(ch, "Le cube est trop lent");
     const dernier = ch.historique.at(-1) as any;
     assert.equal(dernier.content[0].tool_use_id, "t3");
@@ -91,7 +91,7 @@ test("un chantier écrit, vérifie dans Unity, puis attend l'ado", async () => {
   }
 });
 
-test("le plafond arrête le chantier jusqu'à la permission de l'ado", async () => {
+test("le plafond arrête le chantier jusqu'à la permission du créateur", async () => {
   const ch = nouveauChantier(partieAvecPlan(), 1, "/projet");
   ch.usage.cout_usd = 5;
   const { client, requetes } = fauxConstructeur([]);

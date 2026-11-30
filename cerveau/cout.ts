@@ -1,4 +1,4 @@
-// Calcule ce que coûte une partie, pour savoir combien Navigx coûte par ado.
+// Calcule ce que coûte une partie, pour savoir combien Navigx coûte par créateur.
 // Prix en dollars US par million de tokens, vérifiés le 28 novembre 2026
 // sur https://platform.claude.com/docs/en/about-claude/pricing
 // (cache_ecriture = écriture en cache de 5 minutes, 1,25 fois le prix d'entrée).

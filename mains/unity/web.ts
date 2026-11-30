@@ -1,4 +1,4 @@
-// La version web du jeu : Unity la fabrique pour que l'ado joue directement dans la page de Navigx.
+// La version web du jeu : Unity la fabrique pour que le créateur joue directement dans la page de Navigx.
 // Navigx dépose un petit script d'éditeur dans le projet. Ce script surveille un fichier « demande »
 // et lance la fabrication dans l'éditeur déjà ouvert (pas besoin de fermer Unity), puis écrit son état
 // dans un fichier que Navigx lit. Comme ça, une fabrication de plusieurs minutes ne bloque rien.
