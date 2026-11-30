@@ -25,6 +25,8 @@ var _shader_roche: Shader = preload("res://scripts/ile_roche.gdshader")
 # cuit en grille par outils/cuire_ile.gd dans res://plan/ile.bin (hauteurs + masques sable, sentier, humide, falaise).
 
 var plan: Dictionary = {}
+var _niveau_quai := -100.0
+var dispo: Dictionary = {}     # res://plan/disposition.json : où va chaque objet (édité à la main)
 var _n := 0
 var _pas := 0.5
 var _origine := Vector2.ZERO
@@ -41,6 +43,7 @@ func _charger_plan() -> void:
 	_h = f.get_buffer(_n * _n * 4).to_float32_array()
 	_m = f.get_buffer(_n * _n * 4)
 	f.close()
+	dispo = JSON.parse_string(FileAccess.get_file_as_string("res://plan/disposition.json"))
 	CENTRE = _v3(plan["centre"])
 	COLLINE = _v3(plan["phare"])
 	DEPART = _v3(plan["depart"])
@@ -190,6 +193,7 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 	else:
 		n = Node3D.new()
 	add_child(n)
+	n.set_meta("pose", str(mots[0]))
 	mettre_a_la_taille(n, hauteur_m)
 	# Les rochers prennent la roche de l'île (la même que le sol des falaises) : ils se raccordent.
 	if str(mots[0]).begins_with("rock_medium"):
@@ -338,22 +342,26 @@ func _peupler() -> void:
 	var feu := OmniLight3D.new(); feu.light_color = Color(1, 0.55, 0.25); feu.light_energy = 2.5; feu.omni_range = 9
 	feu.position = Vector3(feu_ou.x, hauteur(feu_ou.x, feu_ou.z) + 1.0, feu_ou.z); add_child(feu)
 	for k in 3:
-		poser(["barrel"], cabane + Vector3(-2.6 + k * 0.85, 0, 1.6 + (k % 2) * 0.6), 1.0, rng.randf() * TAU, Callable(), true, 0.05)
-	poser(["crate"], cabane + Vector3(1.9, 0, -1.4), 0.9, 0.3, Callable(), true, 0.05)
+		poser_type("tonneau", ["barrel"], cabane + Vector3(-2.6 + k * 0.85, 0, 1.6 + (k % 2) * 0.6), 1.0, rng.randf() * TAU)
+	poser_type("caisse", ["crate"], cabane + Vector3(1.9, 0, -1.4), 0.9, 0.3)
 	_falaises()
 	_rives_rocheuses()
 	_grotte()
+	_arche()
 	_ruines()
 	_quai()
-	_rochers_du_sentier()
-	_palmiers()
-	_plantes()
+	_groupes_rochers()
+	_bosquets_palmiers()
+	_touffes()
 	_herbes_du_bord()
 
 
-## Les falaises : de gros rochers ENFONCÉS et serrés le long de la ligne du plan, qui forment la paroi côté mer.
+## Les falaises : des pans de roche stratifiée (atelier) serrés le long de la ligne du plan, face à la mer,
+## enfoncés d'un quart dans le relief : ils PORTENT la forme de la côte. Des rochers au pied cassent la ligne.
 func _falaises() -> void:
 	var rochers := ["rock_medium_1", "rock_medium_2", "rock_medium_3"]
+	var pans := ["falaise-a", "falaise-b"]
+	var avec_pans := trouver(["falaise-a"]) != ""
 	for fa in plan["falaises"]:
 		var pts: Array = fa["points"]
 		for i in pts.size() - 1:
@@ -363,16 +371,30 @@ func _falaises() -> void:
 			var perp := Vector2(b.y - a.y, -(b.x - a.x)).normalized()
 			var m := a.lerp(b, 0.5)
 			var vers_mer := perp if hauteur(m.x + perp.x * 6.0, m.y + perp.y * 6.0) < hauteur(m.x - perp.x * 6.0, m.y - perp.y * 6.0) else -perp
-			var n_roc := int(long / 3.2)
+			var face := atan2(vers_mer.x, vers_mer.y)          # le devant du modèle (+Z) regarde la mer
+			var ecart := 4.2 if avec_pans else 3.2
+			var n_roc := maxi(1, int(long / ecart))
 			for k in n_roc:
-				var t := (k + rng.randf_range(0.1, 0.9)) / n_roc
-				var p := a.lerp(b, t) + vers_mer * rng.randf_range(1.5, 3.5)
-				var h := rng.randf_range(5.5, 9.0)
-				poser([rochers[rng.randi() % 3]], Vector3(p.x, 0, p.y), h, rng.randf() * TAU, forme_rocher, true, 0.35, 0.4)
-				# Un plus petit devant, au pied, pour casser la ligne.
-				if rng.randf() < 0.5:
-					var q := p + vers_mer * rng.randf_range(2.5, 4.0)
-					poser([rochers[rng.randi() % 3]], Vector3(q.x, 0, q.y), rng.randf_range(1.5, 3.0), rng.randf() * TAU, forme_rocher, true, 0.4, 0.6)
+				var t := (k + rng.randf_range(0.3, 0.7)) / n_roc
+				var p := a.lerp(b, t) + vers_mer * rng.randf_range(1.0, 2.2)
+				if avec_pans:
+					var sorte: String = pans[rng.randi() % 2]
+					var n := poser([sorte], Vector3(p.x, 0, p.y), rng.randf_range(7.5, 10.5), face + rng.randf_range(-0.35, 0.35), forme_rocher, true, 0.4, 0.0)
+					_roche_commune(n)
+				else:
+					poser([rochers[rng.randi() % 3]], Vector3(p.x, 0, p.y), rng.randf_range(5.5, 9.0), rng.randf() * TAU, forme_rocher, true, 0.35, 0.4)
+				# Des éboulis au pied, côté mer.
+				if rng.randf() < 0.6:
+					var q := p + vers_mer * rng.randf_range(2.5, 4.0) + Vector2(-vers_mer.y, vers_mer.x) * rng.randf_range(-1.5, 1.5)
+					poser([rochers[rng.randi() % 3]], Vector3(q.x, 0, q.y), rng.randf_range(1.2, 2.6), rng.randf() * TAU, forme_rocher, true, 0.4, 0.6)
+
+
+## Un modèle de roche de l'atelier prend la roche commune de l'île (strates, mousse, algues) : même style partout.
+func _roche_commune(n: Node3D) -> void:
+	var mr := ShaderMaterial.new(); mr.shader = _shader_roche
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mr
+		mi.set_meta("navigx_garder", true)
 
 
 ## Le rivage ordinaire (ni plage ni falaise) : des rochers à moitié dans l'eau.
@@ -389,20 +411,49 @@ func _rives_rocheuses() -> void:
 			poser([rochers[rng.randi() % 3]], Vector3(p.x, 0, p.y), rng.randf_range(1.2, 3.2), rng.randf() * TAU, forme_rocher, true, 0.45, 0.7)
 
 
-## La grotte : deux murs de rochers et un toit, au pied des falaises ; le coffre est dedans, dans l'ombre.
+## La grotte : une entrée de grotte (atelier) adossée au pied des falaises, l'ouverture tournée vers la plage ;
+## deux pans de falaise de chaque côté la raccordent à la paroi. Le coffre est juste à l'entrée, dans l'ombre.
 func _grotte() -> void:
 	var g: Dictionary = plan["grotte"]
-	var o := _v3(g["ou"])
 	var vers := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()     # l'entrée regarde par là
+	var o := _pied_de_falaise(_v3(g["ou"]), vers)
 	var cote := Vector3(-vers.z, 0, vers.x)
-	poser(["rock_medium_2"], o + cote * 2.6, 5.0, 0.4, forme_rocher, true, 0.25, 0.1)
-	poser(["rock_medium_3"], o - cote * 2.6, 5.5, 2.1, forme_rocher, true, 0.25, 0.1)
-	poser(["rock_medium_1"], o - vers * 2.8, 6.5, 1.0, forme_rocher, true, 0.3, 0.1)
-	# Le toit : un rocher aplati qui repose sur les deux murs (il les chevauche, il ne flotte pas).
-	var toit := poser(["rock_medium_1"], o - vers * 0.5, 2.2, 0.7, forme_rocher, false)
-	toit.scale = Vector3(toit.scale.x * 2.8, toit.scale.y, toit.scale.z * 2.4)
-	toit.global_position.y = hauteur(o.x, o.z) + 2.7
-	# Dedans, il fait sombre ; une lueur bleue sort du coffre (voir _coffres).
+	var face := atan2(vers.x, vers.z)
+	var tourne_modele := float(g.get("tourne_modele", 0.0))   # le devant du modèle de l'atelier (mesuré en le regardant)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--grotte-tourne="):
+			tourne_modele = float(arg.substr(16)) * PI / 2.0
+	if trouver(["grotte"]) != "":
+		# La grotte garde SA texture : son ouverture sombre est peinte dans la texture (le modèle n'a pas de vrai trou).
+		poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, true, 0.24, 0.0)
+		for s in [-1.0, 1.0]:
+			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
+			_roche_commune(pan)
+		var fond := poser(["falaise-a"], o - vers * 5.5, 9.0, face, forme_rocher, true, 0.25, 0.0)
+		_roche_commune(fond)
+	else:
+		poser(["rock_medium_2"], o + cote * 2.6, 5.0, 0.4, forme_rocher, true, 0.25, 0.1)
+		poser(["rock_medium_3"], o - cote * 2.6, 5.5, 2.1, forme_rocher, true, 0.25, 0.1)
+
+
+## Depuis un point du plan, avance dans la direction donnée jusqu'au pied de la paroi (sol bas, plage) :
+## c'est là que s'ouvre la grotte, adossée à la falaise et visible depuis le sable.
+func _pied_de_falaise(depart: Vector3, vers: Vector3) -> Vector3:
+	var p := depart
+	for k in 40:
+		if hauteur(p.x, p.z) < 1.6:
+			return p - vers * 0.8
+		p += vers * 0.5
+	return depart
+
+
+## Le rocher-arche à l'entrée de la crique, les pieds dans l'eau.
+func _arche() -> void:
+	if trouver(["arche-rocheuse"]) == "" or not plan.has("arche"):
+		return
+	var a: Dictionary = plan["arche"]
+	var n := poser(["arche-rocheuse"], _v3(a["ou"]), a["hauteur"], a["tourne"], forme_rocher, true, 0.2, 0.0)
+	_roche_commune(n)
 
 
 ## Les ruines sur la butte ouest : un sol de dalles, des bouts de murets, des pierres tombées.
@@ -416,7 +467,7 @@ func _ruines() -> void:
 	for k in 4:
 		var a := k * TAU / 4.0 + 0.4
 		var p := o + Vector3(cos(a), 0, sin(a)) * 4.2
-		var m := poser(["fence"], p, rng.randf_range(0.9, 1.5), a + PI / 2, Callable(), true, 0.15, 0.6)
+		var m := poser(["fence"], p, rng.randf_range(0.9, 1.5), a + PI / 2, Callable(), true, 0.28, 0.6)
 		m.rotation.z += rng.randf_range(-0.25, 0.25)    # murets de travers : c'est une ruine
 	for k in 5:
 		var p := o + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-5, 5))
@@ -436,6 +487,7 @@ func _quai() -> void:
 	var bois_fonce := StandardMaterial3D.new(); bois_fonce.albedo_color = Color(0.26, 0.19, 0.13)
 	var quai := Node3D.new(); quai.name = "Quai"; add_child(quai)
 	var niveau := maxf(hauteur(a.x, a.z), 0.0) + 0.55
+	_niveau_quai = niveau
 	var n_pl := int(long / 0.32)
 	for k in n_pl:
 		var t := (k + 0.5) / n_pl
@@ -475,40 +527,6 @@ func _quai() -> void:
 	corps.position = a.lerp(b, casse / 2.0) + Vector3(0, niveau - 0.1, 0)
 	corps.rotation.y = atan2(dir.x, dir.z)
 	quai.add_child(corps)
-
-
-## Le sentier passe entre des rochers (des « portes » qui cadrent le phare).
-func _rochers_du_sentier() -> void:
-	var s: Array = plan["sentier"]
-	for i in range(1, s.size() - 1, 2):
-		var p := Vector2(s[i][0], s[i][1])
-		var d := (Vector2(s[i + 1][0], s[i + 1][1]) - Vector2(s[i - 1][0], s[i - 1][1])).normalized()
-		var cote := Vector2(-d.y, d.x)
-		for sg in [-1.0, 1.0]:
-			if rng.randf() < 0.25:
-				continue
-			var q: Vector2 = p + cote * float(sg) * rng.randf_range(2.4, 3.4)
-			poser(["rock_medium_" + str(1 + rng.randi() % 3)], Vector3(q.x, 0, q.y), rng.randf_range(1.4, 2.6), rng.randf() * TAU, forme_rocher, true, 0.35, 0.6)
-
-
-## Les palmiers : en bosquets de 2 à 4, au bord de l'herbe derrière les plages (jamais sur le sentier).
-func _palmiers() -> void:
-	var places := 0
-	var essais := 0
-	while places < 9 and essais < 400:
-		essais += 1
-		var p := Vector2(rng.randf_range(-36, 38), rng.randf_range(-44, 24))
-		var h := hauteur(p.x, p.y)
-		if h < 0.6 or h > 3.5 or plage(p.x, p.y) < 0.4 or falaise(p.x, p.y) > 0.2 or sentier(p.x, p.y) > 0.0:
-			continue
-		if Vector3(p.x, 0, p.y).distance_to(DEPART) < 6.0:
-			continue
-		places += 1
-		for k in rng.randi_range(2, 4):
-			var q := p + Vector2(rng.randf_range(-2.5, 2.5), rng.randf_range(-2.5, 2.5))
-			if sentier(q.x, q.y) > 0.0:
-				continue
-			poser(["palmier"], Vector3(q.x, 0, q.y), rng.randf_range(5.5, 8.0), rng.randf() * TAU, forme_palmier, true, 0.05)
 
 
 ## Des centaines de touffes d'herbe 3D (une seule MultiMesh, peu coûteuse) le long du bord de l'herbe :
@@ -557,26 +575,97 @@ func _herbes_du_bord() -> void:
 	add_child(mmi)
 
 
-## Les plantes : en touffes, là où pousse l'herbe, plus denses le long des rochers et des bords.
-func _plantes() -> void:
-	var plantes := [["fern_1", 0.6, 1.0], ["bush_common", 0.8, 1.3], ["plant_1", 0.5, 0.8], ["plant_7", 0.5, 0.8],
-		["grass_common_tall", 0.4, 0.7], ["flower_3_group", 0.25, 0.4]]
-	var touffes := 0
-	var essais := 0
-	while touffes < 34 and essais < 800:
-		essais += 1
-		var p := Vector2(rng.randf_range(-34, 38), rng.randf_range(-44, 22))
-		if hauteur(p.x, p.y) < 0.8 or plage(p.x, p.y) > 0.2 or sentier(p.x, p.y) > 0.0 or normale(p.x, p.y).y < 0.8:
-			continue
-		if Vector3(p.x, 0, p.y).distance_to(_porte_phare) < 3.0 or Vector3(p.x, 0, p.y).distance_to(DEPART) < 3.0:
-			continue
-		touffes += 1
-		var sorte: Array = plantes[rng.randi() % plantes.size()]
-		for k in rng.randi_range(3, 6):
-			var q := p + Vector2(rng.randf_range(-1.6, 1.6), rng.randf_range(-1.6, 1.6))
-			if sentier(q.x, q.y) > 0.0 or plage(q.x, q.y) > 0.3:
+## Pose un objet selon la règle de son type (disposition.json → regles) : enfoncement et pente.
+func poser_type(type: String, mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Callable = Callable(), collision := true) -> Node3D:
+	var r: Dictionary = dispo["regles"].get(type, {})
+	var n := poser(mots, ou, hauteur_m, rot_y, secours, collision, float(r.get("enfonce", 0.0)), float(r.get("pente", 0.0)))
+	n.set_meta("dispo_type", type)
+	return n
+
+
+## Les groupes de rochers : un gros, 2 à 4 petits au pied (du côté qui descend), des buissons autour.
+func _groupes_rochers() -> void:
+	var rochers := ["rock_medium_1", "rock_medium_2", "rock_medium_3"]
+	for g in dispo["groupes_rochers"]:
+		var o := _v3(g["ou"])
+		var t: float = g["taille"]
+		poser_type("rocher", [rochers[rng.randi() % 3]], o, t, rng.randf() * TAU, forme_rocher)
+		var bas := Vector3(-normale(o.x, o.z).x, 0, -normale(o.x, o.z).z)
+		bas = bas.normalized() if bas.length() > 0.01 else Vector3(1, 0, 0)
+		for k in rng.randi_range(2, 4):
+			var a := rng.randf_range(-1.4, 1.4)
+			var d := bas.rotated(Vector3.UP, a) * t * rng.randf_range(0.55, 0.85)
+			poser_type("petit_rocher", [rochers[rng.randi() % 3]], o - d, t * rng.randf_range(0.25, 0.45), rng.randf() * TAU, forme_rocher)
+		for k in rng.randi_range(2, 3):
+			var a := rng.randf() * TAU
+			var q := o + Vector3(cos(a), 0, sin(a)) * t * rng.randf_range(0.6, 0.9)
+			if sentier(q.x, q.z) > 0.05 or plage(q.x, q.z) > 0.6:
 				continue
-			poser([sorte[0]], Vector3(q.x, 0, q.y), rng.randf_range(sorte[1], sorte[2]), rng.randf() * TAU, Callable(), false, 0.05, 1.0)
+			poser_type("buisson", [["fern_1", "bush_common", "plant_7"][k % 3]], q, rng.randf_range(0.6, 1.0), rng.randf() * TAU, Callable(), false)
+
+
+## Les bosquets de palmiers : 2 à 4 troncs serrés ; chaque tronc courbé est tourné pour pencher vers la mer.
+func _bosquets_palmiers() -> void:
+	for b in dispo["bosquets_palmiers"]:
+		var o := _v3(b["ou"])
+		var poses: Array[Vector3] = []
+		for k in int(b["nombre"]) * 4:
+			if poses.size() >= int(b["nombre"]):
+				break
+			var q := o + Vector3(rng.randf_range(-2.8, 2.8), 0, rng.randf_range(-2.8, 2.8))
+			# Deux troncs jamais à moins de 1,8 m, jamais sur le sentier ni dans l'eau.
+			if sentier(q.x, q.z) > 0.05 or hauteur(q.x, q.z) < 0.4 or poses.any(func(x): return x.distance_to(q) < 1.8):
+				continue
+			poses.append(q)
+			var n := poser_type("palmier", ["palmier"], q, rng.randf_range(6.0, 8.0), 0.0, forme_palmier)
+			_pencher_vers_la_mer(n, q)
+
+
+## Le palmier Meshy a un tronc très courbé : vu de travers, il faisait un anneau. On le redresse un peu
+## (plus haut, moins large) et on tourne sa courbe vers la mer (la pente qui descend), comme un vrai palmier de plage.
+func _pencher_vers_la_mer(n: Node3D, ou: Vector3) -> void:
+	var pts := []
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var t := _relatif(n, m)
+		for v in m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			pts.append(t * v)
+	if pts.is_empty():
+		return
+	var bas_y := INF; var haut_y := -INF
+	for v in pts:
+		bas_y = minf(bas_y, v.y); haut_y = maxf(haut_y, v.y)
+	var pied := Vector2.ZERO; var tete := Vector2.ZERO; var np := 0; var nt := 0
+	for v in pts:
+		if v.y < bas_y + (haut_y - bas_y) * 0.15: pied += Vector2(v.x, v.z); np += 1
+		elif v.y > bas_y + (haut_y - bas_y) * 0.7: tete += Vector2(v.x, v.z); nt += 1
+	if np == 0 or nt == 0:
+		return
+	var penche := tete / nt - pied / np               # la direction de la courbe, dans le repère du modèle
+	var mer := Vector2(-normale(ou.x, ou.z).x, -normale(ou.x, ou.z).z)
+	if mer.length() < 0.02:
+		mer = Vector2(ou.x - CENTRE.x, ou.z - CENTRE.z)
+	var lacet := atan2(mer.x, mer.y) - atan2(penche.x, penche.y) + rng.randf_range(-0.5, 0.5)
+	var e := n.scale.x
+	n.basis = Basis(Vector3.UP, lacet) * Basis().scaled(Vector3(e * 0.62, e * 1.45, e * 0.62))   # courbe du tronc divisée par 2,3
+	# On repose le pied sur le sol après l'étirement.
+	n.global_position.y = hauteur(ou.x, ou.z) - boite(n).position.y * n.basis.get_scale().y - 0.3
+
+
+## Les touffes de plantes : une sorte par touffe, 3 à 6 pieds serrés.
+func _touffes() -> void:
+	var tailles := {"fern_1": [0.6, 1.0], "bush_common": [0.8, 1.3], "plant_1": [0.5, 0.8], "plant_7": [0.5, 0.8], "flower_3_group": [0.25, 0.4]}
+	for t in dispo["touffes_plantes"]:
+		var o := _v3(t["ou"])
+		var sorte: String = t["sorte"]
+		var tl: Array = tailles.get(sorte, [0.5, 0.9])
+		for k in rng.randi_range(3, 6):
+			var q := o + Vector3(rng.randf_range(-1.5, 1.5), 0, rng.randf_range(-1.5, 1.5))
+			if sentier(q.x, q.z) > 0.05 or plage(q.x, q.z) > 0.4:
+				continue
+			poser_type("buisson", [sorte], q, rng.randf_range(tl[0], tl[1]), rng.randf() * TAU, Callable(), false)
 
 
 # ---------- Coffres et éclats ----------
@@ -584,22 +673,39 @@ func _plantes() -> void:
 
 
 func _coffres() -> void:
+	# Le coffre de la grotte est à l'entrée de la grotte, là où elle s'ouvre vraiment.
+	var g: Dictionary = plan["grotte"]
+	var vg := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()
+	COFFRES[0] = _pied_de_falaise(_v3(g["ou"]), vg) - vg * 0.6
 	for i in COFFRES.size():
-		var c := poser(["coffre"], COFFRES[i], 0.9, rng.randf() * TAU, forme_coffre)
+		var c := poser_type("caisse", ["coffre"], COFFRES[i], 0.9, rng.randf() * TAU, forme_coffre)
+		c.set_meta("dispo_type", "coffre")
+		# Le coffre du bout du quai est posé SUR les planches (pas au fond de l'eau).
+		if hauteur(COFFRES[i].x, COFFRES[i].z) < 0.3 and _niveau_quai > -50.0:
+			c.global_position.y = _niveau_quai + 0.03
+			c.set_meta("sur_quai", true)
+		elif i == 0:
+			c.global_position.y = hauteur(COFFRES[0].x, COFFRES[0].z) - 0.12   # à l'entrée de la grotte, posé sur son sol
+			c.set_meta("dans_grotte", true)
 		c.set_meta("coffre", true)
 		c.add_to_group("coffres")
 		var lueur := OmniLight3D.new()
 		lueur.light_color = Color(0.4, 0.75, 1.0); lueur.light_energy = 1.2; lueur.omni_range = 3.5
 		lueur.position = Vector3(0, 1.0, 0) / c.scale
 		c.add_child(lueur)
-		# Deux crabes gardent chaque coffre.
-		for k in 2:
+		# Deux crabes gardent chaque coffre, sur la terre ferme la plus proche (jamais dans l'eau).
+		var gardes := 0
+		for essai in 48:
+			if gardes >= 2:
+				break
 			var a := rng.randf() * TAU
-			_crabe(COFFRES[i] + Vector3(cos(a), 0, sin(a)) * 4.0)
-	# Quelques crabes qui errent sur la plage.
-	for k in 3:
-		var a := rng.randf() * TAU
-		_crabe(CENTRE + Vector3(cos(a), 0, sin(a)) * 24.0)
+			var q: Vector3 = COFFRES[i] + Vector3(cos(a), 0, sin(a)) * rng.randf_range(3.0, 4.0 + essai * 0.25)
+			if hauteur(q.x, q.z) > 0.25 and sentier(q.x, q.z) < 0.1:
+				_crabe(q)
+				gardes += 1
+	# Les crabes des plages, de la crique et du pied des falaises (disposition.json).
+	for c in dispo["crabes"]:
+		_crabe(Vector3(c[0], 0, c[1]))
 
 
 func _crabe(ou: Vector3) -> void:
@@ -782,12 +888,22 @@ func _ready() -> void:
 	joueur.rotation.y = 0.0
 	_coffres()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
+	_ciel_de_l_ile.call_deferred()
 	# Aperçus pour les captures de test : -- --ile-vue=1 (plage), 2 (coffre et crabes), 3 (phare rallumé).
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ile-vue="):
 			_apercu(int(a.substr(10)))
 			return
 	NavigxUI.ecran_titre("L'île du phare", "Retrouve les 3 éclats de lentille et rallume le phare", func(): pass)
+
+
+## Le haut du ciel de nuit du style est presque noir : vu de haut, ça faisait un trou. Un bleu nuit un peu plus clair.
+func _ciel_de_l_ile() -> void:
+	await get_tree().process_frame
+	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		var e: Environment = (we as WorldEnvironment).environment
+		if e != null and e.sky != null and e.sky.sky_material is ShaderMaterial:
+			(e.sky.sky_material as ShaderMaterial).set_shader_parameter("haut", Color(0.07, 0.13, 0.3))
 
 
 func _apercu(n: int) -> void:
@@ -798,8 +914,9 @@ func _apercu(n: int) -> void:
 		2:
 			var g: Dictionary = plan["grotte"]
 			var entree := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()
-			ou = _v3(g["ou"]) + entree * 8.0 + Vector3(entree.z, 0, -entree.x) * 2.0
-			vers = COFFRES[0]
+			var bouche := _pied_de_falaise(_v3(g["ou"]), entree)
+			ou = bouche + entree * 9.0 + Vector3(entree.z, 0, -entree.x) * 2.5
+			vers = bouche
 			decale = 0.35
 		4:
 			# La crique et le vieux quai, avec le phare au loin.

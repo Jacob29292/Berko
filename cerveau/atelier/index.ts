@@ -11,6 +11,7 @@ export { openaiImage } from "./openai.js";
 export { meshy, ANIMATIONS_DE_BASE } from "./meshy.js";
 export { trellis } from "./trellis.js";
 export { tripo, CREDITS_TRIPO } from "./tripo.js";
+export { uthana, TEXTES_UTHANA } from "./uthana.js";
 
 import { aLaCle } from "./cles.js";
 import { meshy } from "./meshy.js";

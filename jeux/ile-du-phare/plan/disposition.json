@@ -1,0 +1,47 @@
+{
+	"_lisez_moi": "Disposition des objets de l'île (édité à la main, d'après plan-ile.json). Coordonnées en mètres (x = est, z = sud). Chaque type a sa règle d'enfoncement et de pente (voir « regles »). Les groupes « rocher » posent un gros rocher, 2 à 4 petits au pied et des buissons autour. Vérifier avec : godot --headless --path . -s res://outils/verif_placement.gd",
+	"regles": {
+		"rocher": { "enfonce": 0.35, "pente": 0.6, "_note": "un rocher a toujours une bonne part sous terre" },
+		"petit_rocher": { "enfonce": 0.4, "pente": 0.8 },
+		"palmier": { "enfonce": 0.06, "pente": 0.0, "_note": "le tronc part droit du sol ; la courbe du tronc est tournée vers la mer" },
+		"buisson": { "enfonce": 0.12, "pente": 0.8 },
+		"caisse": { "enfonce": 0.08, "pente": 0.4 },
+		"tonneau": { "enfonce": 0.04, "pente": 0.2 }
+	},
+	"groupes_rochers": [
+		{ "ou": [-6, 9.5], "taille": 2.2, "_note": "porte du sentier, côté ouest" },
+		{ "ou": [3.2, 7.5], "taille": 1.8, "_note": "porte du sentier, côté est" },
+		{ "ou": [-8.5, -4.5], "taille": 2.4, "_note": "derrière la cabane" },
+		{ "ou": [4.5, -6.5], "taille": 2.0, "_note": "virage du sentier" },
+		{ "ou": [3.5, -14.5], "taille": 2.6, "_note": "cadre le phare au 3e point de vue" },
+		{ "ou": [11, -14], "taille": 1.8 },
+		{ "ou": [-14, -9], "taille": 2.8, "_note": "seuil de la butte ouest" },
+		{ "ou": [-26, -14], "taille": 2.4 },
+		{ "ou": [-6, -30], "taille": 3.0, "_note": "plateau du nord" },
+		{ "ou": [6, -38], "taille": 2.6 },
+		{ "ou": [16, 6], "taille": 2.2, "_note": "fin de la plage, vers les falaises" },
+		{ "ou": [22, -6], "taille": 2.6 },
+		{ "ou": [-30, -5], "taille": 2.0, "_note": "pointe nord de la crique" },
+		{ "ou": [-22, 10], "taille": 1.6, "_note": "pointe sud de la crique" }
+	],
+	"bosquets_palmiers": [
+		{ "ou": [-17, 13.5], "nombre": 3 },
+		{ "ou": [-7, 15.5], "nombre": 2 },
+		{ "ou": [9, 14.5], "nombre": 3 },
+		{ "ou": [19, 9], "nombre": 2 },
+		{ "ou": [-22, 3.5], "nombre": 3, "_note": "au fond de la crique" },
+		{ "ou": [-27, 13], "nombre": 2 }
+	],
+	"touffes_plantes": [
+		{ "ou": [-3, 5], "sorte": "fern_1" }, { "ou": [2, 2], "sorte": "bush_common" }, { "ou": [-9, 2], "sorte": "plant_7" },
+		{ "ou": [-12, -2], "sorte": "fern_1" }, { "ou": [7, -3], "sorte": "plant_1" }, { "ou": [12, -8], "sorte": "bush_common" },
+		{ "ou": [-2, -12], "sorte": "plant_7" }, { "ou": [-15, -15], "sorte": "fern_1" }, { "ou": [17, -18], "sorte": "bush_common" },
+		{ "ou": [7, -20], "sorte": "flower_3_group" }, { "ou": [-4, -22], "sorte": "plant_1" }, { "ou": [-12, -28], "sorte": "fern_1" },
+		{ "ou": [10, -33], "sorte": "plant_7" }, { "ou": [20, -24], "sorte": "fern_1" }, { "ou": [-20, -4], "sorte": "bush_common" },
+		{ "ou": [14, 2], "sorte": "flower_3_group" }, { "ou": [-25, -20], "sorte": "plant_1" }, { "ou": [26, -16], "sorte": "plant_7" }
+	],
+	"crabes": [
+		[-11, 19.5], [11, 19], [24, 12.5], [-25, 5], [-29, 9], [33, -3], [30, -14]
+	],
+	"_crabes": "Plages, crique et pied des falaises. En plus, 2 crabes gardent chaque coffre (placés par le jeu de part et d'autre)."
+}

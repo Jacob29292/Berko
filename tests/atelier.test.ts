@@ -20,6 +20,7 @@ import {
 } from "../cerveau/atelier/index.js";
 import type { Style } from "../cerveau/index.js";
 import { tripo } from "../cerveau/atelier/tripo.js";
+import { uthana } from "../cerveau/atelier/uthana.js";
 
 const style: Style = {
   direction: "Cartoon chaud",
@@ -407,4 +408,32 @@ test("Tripo : image envoyée en fichier, modèle série P, vérif du rig, rig mi
   assert.equal(JSON.parse(String(appels.find((a) => a.url.endsWith("retarget"))!.init!.body)).animation, "preset:walk");
   assert.ok(Math.abs(m.cout_usd + rig.cout_usd + marche.cout_usd - 1.45) < 1e-9);
   assert.equal(String((appels[0].init!.headers as any).Authorization), "Bearer tsk_test_123456");
+});
+
+test("Uthana : clé en HTTP Basic, personnage envoyé en multipart, mouvement court sur place, coût à la seconde", async () => {
+  const { f, appels } = fauxFetch({
+    "/graphql": (init) => {
+      if (init?.body instanceof FormData) return { data: { create_character: { character: { id: "c1", name: "Gardien" }, auto_rig_confidence: null } } };
+      const q = JSON.parse(String(init!.body));
+      if (q.query.includes("payg_total_usd")) return { data: { org: { payg_enabled: true, payg_total_usd: "15.0000" } } };
+      if (q.query.includes("create_text_to_motion")) return { data: { create_text_to_motion: { motion: { id: "m1", name: "marche" } } } };
+      return { errors: [{ message: "inconnu" }] };
+    },
+    "/motion/file/": () => new Uint8Array([1, 2, 3]),
+  });
+  const u = uthana(f, { UTHANA_API_KEY: "uth_test_123456" });
+  assert.equal(await u.solde(), 15);
+  const auth = String((appels[0].init!.headers as any).Authorization);
+  assert.equal(auth, "Basic " + Buffer.from("uth_test_123456:").toString("base64"));
+  const p = await u.envoyerPersonnage(new Uint8Array([9]), "Gardien");
+  assert.equal(p.id, "c1");
+  const anim = await u.animation.animer({ url: "", service: "uthana", modele: "", cout_usd: 0, cout_estime: true, tache: "c1" }, "marcher");
+  const demande = JSON.parse(String(appels.find((a) => typeof a.init?.body === "string" && String(a.init.body).includes("create_text_to_motion"))!.init!.body));
+  assert.equal(demande.variables.character_id, "c1");
+  assert.equal(demande.variables.length, 2);
+  assert.match(demande.variables.prompt, /heavy/);
+  assert.match(anim.url, /motion_viewer\/c1\/m1\/glb\/.*in_place=true/);
+  assert.ok(Math.abs(anim.cout_usd - 0.2) < 1e-9);
+  assert.deepEqual([...(await u.telecharger(anim.url))], [1, 2, 3]);
+  assert.ok(!JSON.stringify(appels.map((a) => a.url)).includes("uth_test_123456"));
 });

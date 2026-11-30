@@ -119,6 +119,10 @@ void fragment() {
 	float roche = smoothstep(0.32, 0.42, pente + (fbm(p.xz * 0.7) - 0.5) * 0.15 + m_falaise * 0.18);
 	c = mix(c, c_roche, roche);
 
+	// Sous l'eau : sable clair et doux (vu à travers l'eau claire), pas la bande sombre du sable mouillé
+	// (vue de haut, elle faisait comme un rebord de gâteau).
+	float sous_eau = 1.0 - smoothstep(-0.25, 0.0, p.y);
+	c = mix(c, mix(sable_sec.rgb, vec3(0.62, 0.66, 0.55), 0.35) * (0.9 - clamp(-p.y * 0.06, 0.0, 0.4)), sous_eau);
 	ALBEDO = c;
 	float mouille = laisse * est_sable * m_humide;
 	ROUGHNESS = mix(0.95, 0.18, mouille);   // le sable mouillé brille (il reflète la lune)

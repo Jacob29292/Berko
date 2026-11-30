@@ -8,6 +8,7 @@ export const CLES = {
   fal: "FAL_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   tripo: "TRIPO_API_KEY",
+  uthana: "UTHANA_API_KEY",
 } as const;
 export type Service = keyof typeof CLES;
 
