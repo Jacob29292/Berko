@@ -371,12 +371,39 @@ void fragment() {
 """
 
 
+## Le milieu des sommets de `n` dont la hauteur est entre `de` et `a` (fractions de sa boîte), dans le repère de `n`.
+func _centre_tranche(n: Node3D, b: AABB, de: float, a: float) -> Vector3:
+	var y0 := b.position.y + b.size.y * de
+	var y1 := b.position.y + b.size.y * a
+	var somme := Vector3.ZERO
+	var nb := 0
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null:
+			continue
+		var t := _relatif(n, m)
+		for k in m.mesh.get_surface_count():
+			for v in m.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+				var p: Vector3 = t * v
+				if p.y >= y0 and p.y <= y1:
+					somme += p
+					nb += 1
+	if nb == 0:
+		return Vector3(b.get_center().x, (y0 + y1) / 2.0, b.get_center().z)
+	var c := somme / nb
+	return Vector3(c.x, (y0 + y1) / 2.0, c.z)
+
+
 func _faisceau() -> void:
 	faisceau = Node3D.new()
-	# La lampe est dans la lanterne du phare, vers 82 % de sa hauteur.
+	# La lampe est dans la cage vitrée du phare : entre 66 % et 76 % de sa hauteur sur le modèle Meshy
+	# (mesuré : la cage est la partie étroite entre le parapet de pierre et le toit vert ; à 82 % on est dans le toit).
+	# On prend le milieu des sommets de cette tranche : le phare est un peu tordu, son haut n'est pas au-dessus du pied.
 	var b := boite(phare)
-	var haut := (b.position.y + b.size.y * 0.82) * phare.scale.y if b.size.y > 0.01 else HAUT_LAMPE
-	faisceau.position = phare.global_position + Vector3(0, haut, 0)
+	if b.size.y > 0.01:
+		faisceau.position = phare.global_transform * _centre_tranche(phare, b, 0.66, 0.76)
+	else:
+		faisceau.position = phare.global_position + Vector3(0, HAUT_LAMPE, 0)
 	add_child(faisceau)
 	var spot := SpotLight3D.new()
 	spot.name = "Spot"
