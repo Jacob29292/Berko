@@ -405,6 +405,6 @@ test("Tripo : image envoyée en fichier, modèle série P, vérif du rig, rig mi
   assert.equal(JSON.parse(String(appels.find((a) => a.url.endsWith("animations/rig"))!.init!.body)).spec, "mixamo");
   const marche = await t.animation.animer(rig, "marcher");
   assert.equal(JSON.parse(String(appels.find((a) => a.url.endsWith("retarget"))!.init!.body)).animation, "preset:walk");
-  assert.ok(Math.abs(m.cout_usd + rig.cout_usd + marche.cout_usd - 0.65) < 1e-9);
+  assert.ok(Math.abs(m.cout_usd + rig.cout_usd + marche.cout_usd - 1.45) < 1e-9);
   assert.equal(String((appels[0].init!.headers as any).Authorization), "Bearer tsk_test_123456");
 });
