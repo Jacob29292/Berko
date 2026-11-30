@@ -42,3 +42,25 @@ test("les vérifications trouvent les problèmes de la recherche", () => {
   const flotte = verifierGltf(faux([-0.3, 0.8, -0.2], [0.3, 2.5, 0.2], 8000), { categorie: "personnage" });
   assert.match(flotte.problemes.join(" "), /pieds/);
 });
+
+test("un personnage riggé et animé : os humains trouvés, animations lues", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { jsonDuGlb } = await import("../cerveau/atelier/verif3d.js");
+  const g = jsonDuGlb(await readFile(new URL("./fixtures/perso-rig.glb", import.meta.url)));
+  const v = verifierGltf(g, { categorie: "objet", squelette: true, animations: true });
+  assert.equal(v.os?.nombre, 22);
+  assert.deepEqual(v.os?.manquants, []);
+  assert.deepEqual(v.animations, ["Saluer"]);
+  assert.ok(!v.problemes.some((p) => /os|squelette|animation|peau/i.test(p)), v.problemes.join(" "));
+
+  const sansOs = verifierGltf({ ...g, skins: [] }, { categorie: "objet", squelette: true });
+  assert.match(sansOs.problemes.join(" "), /Pas de squelette/);
+
+  const renomme = JSON.parse(JSON.stringify(g));
+  for (const n of renomme.nodes) if (/Hand/.test(n.name ?? "")) n.name = "Bone_" + Math.random();
+  const mains = verifierGltf(renomme, { categorie: "objet", squelette: true, animations: true });
+  assert.match(mains.problemes.join(" "), /main gauche, main droite/);
+
+  const sansAnim = verifierGltf({ ...g, animations: [] }, { categorie: "objet", animations: true });
+  assert.match(sansAnim.problemes.join(" "), /Aucune animation/);
+});

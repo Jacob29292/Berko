@@ -142,7 +142,12 @@ export async function fabriquerPersonnage(o: OptionsChaine): Promise<Rapport> {
       essai.fichier = path.relative(o.dossier, fichier).split(path.sep).join("/");
       essai.secondes = (horloge() - debut) / 1000;
       if (ext === ".glb") {
-        essai.verif = await verifierGlb(fichier, { categorie: o.demande.categorie, hauteur_m: nom === "modele3d" ? undefined : o.hauteur_m ?? 1.7 }).catch(
+        essai.verif = await verifierGlb(fichier, {
+          categorie: o.demande.categorie,
+          hauteur_m: nom === "modele3d" ? undefined : o.hauteur_m ?? 1.7,
+          squelette: nom === "rig" || nom === "animation",
+          animations: nom === "animation",
+        }).catch(
           (e) => ({ triangles: 0, taille_m: [0, 0, 0] as [number, number, number], bas_m: 0, textures: 0, problemes: [`Fichier illisible : ${(e as Error).message}`] }),
         );
       }

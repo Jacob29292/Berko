@@ -12,6 +12,30 @@ export interface Verif3D {
   textures: number;
   /** Problèmes trouvés, en mots simples (vide = tout est correct). */
   problemes: string[];
+  /** Le squelette (si on en attendait un) : nombre d'os et os humains essentiels introuvables. */
+  os?: { nombre: number; manquants: string[] };
+  /** Les noms des animations du fichier. */
+  animations?: string[];
+}
+
+/** Les os qu'il faut pour relier un personnage au squelette humanoïde commun (même liste que navigx_os_communs.gd). */
+const OS_ESSENTIELS: Record<string, string[]> = {
+  "hanches": ["hips", "pelvis", "hip"],
+  "tête": ["head"],
+  "bras gauche": ["leftarm", "upperarm_l", "leftupperarm", "l_upperarm", "upper_arm.l", "arm_l"],
+  "main gauche": ["lefthand", "hand_l", "l_hand", "hand.l"],
+  "bras droit": ["rightarm", "upperarm_r", "rightupperarm", "r_upperarm", "upper_arm.r", "arm_r"],
+  "main droite": ["righthand", "hand_r", "r_hand", "hand.r"],
+  "cuisse gauche": ["leftupleg", "thigh_l", "leftupperleg", "l_thigh", "thigh.l", "upperleg_l"],
+  "pied gauche": ["leftfoot", "foot_l", "l_foot", "foot.l"],
+  "cuisse droite": ["rightupleg", "thigh_r", "rightupperleg", "r_thigh", "thigh.r", "upperleg_r"],
+  "pied droit": ["rightfoot", "foot_r", "r_foot", "foot.r"],
+};
+
+function nomSimple(nom: string): string {
+  let n = nom.toLowerCase();
+  for (const p of ["mixamorig:", "mixamorig_", "mixamorig", "armature_", "bip01_", "bip01 ", "def-", "def_"]) if (n.startsWith(p)) n = n.slice(p.length);
+  return n.replace(/ /g, "").replace(/-/g, "_");
 }
 
 type M4 = number[];
@@ -54,6 +78,47 @@ export interface AttentesVerif {
   budget?: number;
   /** Hauteur voulue en mètres (perso : 1,7). */
   hauteur_m?: number;
+  /** On attend un squelette (après le rig) et des animations (après l'animation). */
+  squelette?: boolean;
+  animations?: boolean;
+}
+
+function verifierOs(g: any, a: AttentesVerif, problemes: string[]): Pick<Verif3D, "os" | "animations"> {
+  const r: Pick<Verif3D, "os" | "animations"> = {};
+  const noeuds = g.nodes ?? [];
+  const skins = g.skins ?? [];
+  if (a.squelette || a.animations) {
+    if (!skins.length) {
+      problemes.push("Pas de squelette : le personnage ne pourra pas bouger.");
+    } else {
+      const joints: number[] = [...new Set<number>(skins.flatMap((s: any) => s.joints ?? []))];
+      const noms = new Set(joints.map((j) => nomSimple(String(noeuds[j]?.name ?? ""))));
+      const manquants = Object.entries(OS_ESSENTIELS).filter(([, syn]) => !syn.some((x) => noms.has(x))).map(([k]) => k);
+      r.os = { nombre: joints.length, manquants };
+      if (manquants.length) problemes.push(`Os introuvables (${manquants.join(", ")}) : les animations partagées ne marcheront pas sur ce personnage.`);
+      const lies = noeuds.some((n: any) => n.skin !== undefined && n.mesh !== undefined &&
+        (g.meshes?.[n.mesh]?.primitives ?? []).some((p: any) => p.attributes?.JOINTS_0 !== undefined && p.attributes?.WEIGHTS_0 !== undefined));
+      if (!lies) problemes.push("La peau n'est pas liée aux os : le corps ne suivra pas les animations.");
+    }
+  }
+  if (a.animations) {
+    const anims = g.animations ?? [];
+    r.animations = anims.map((x: any, i: number) => String(x.name ?? `animation ${i + 1}`));
+    if (!anims.length) problemes.push("Aucune animation dans le fichier.");
+    const joints = new Set<number>(skins.flatMap((s: any) => s.joints ?? []));
+    for (const [i, an] of anims.entries()) {
+      const nom = r.animations![i];
+      const canaux = an.channels ?? [];
+      if (!canaux.length) {
+        problemes.push(`L'animation « ${nom} » est vide.`);
+        continue;
+      }
+      const duree = Math.max(0, ...canaux.map((c: any) => Number(g.accessors?.[an.samplers?.[c.sampler]?.input]?.max?.[0] ?? 0)));
+      if (duree < 0.1) problemes.push(`L'animation « ${nom} » dure moins de 0,1 s.`);
+      if (joints.size && !canaux.some((c: any) => joints.has(c.target?.node))) problemes.push(`L'animation « ${nom} » ne bouge aucun os du squelette.`);
+    }
+  }
+  return r;
 }
 
 export function verifierGltf(g: any, a: AttentesVerif): Verif3D {
@@ -122,7 +187,8 @@ export function verifierGltf(g: any, a: AttentesVerif): Verif3D {
     if (!pbr.baseColorTexture && f[0] + f[1] + f[2] < 0.05) problemes.push(`Le matériau « ${m.name ?? "sans nom"} » est tout noir.`);
     if (pbr.baseColorTexture && f[0] + f[1] + f[2] < 0.05) problemes.push(`La couleur du matériau « ${m.name ?? "sans nom"} » est réglée à noir : sa texture sera noire.`);
   }
-  return { triangles, taille_m: taille, bas_m: bas, textures, problemes: [...new Set(problemes)] };
+  const os = verifierOs(g, a, problemes);
+  return { triangles, taille_m: taille, bas_m: bas, textures, problemes: [...new Set(problemes)], ...os };
 }
 
 export async function verifierGlb(fichier: string, a: AttentesVerif): Promise<Verif3D> {
@@ -131,6 +197,7 @@ export async function verifierGlb(fichier: string, a: AttentesVerif): Promise<Ve
 
 /** Une phrase pour le client. */
 export function resumeVerif(v: Verif3D): string {
-  const base = `${v.triangles} triangles, ${v.taille_m[1].toFixed(2)} m de haut`;
+  const base = `${v.triangles} triangles, ${v.taille_m[1].toFixed(2)} m de haut` +
+    (v.os ? `, ${v.os.nombre} os` : "") + (v.animations?.length ? `, animations : ${v.animations.join(", ")}` : "");
   return v.problemes.length ? `${base}. À corriger : ${v.problemes.join(" ")}` : `${base}. Vérifications OK.`;
 }
