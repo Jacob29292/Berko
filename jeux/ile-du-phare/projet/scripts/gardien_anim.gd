@@ -17,12 +17,14 @@ const VITESSE_COURSE := 5.0
 # et en les regardant (outils/studio_gardien.gd). « attaque » = Meshy Left_Slash (coup d'une main) : Meshy Attack est un
 # saut avec un coup à deux mains (la lanterne passait au-dessus de la tête).
 # Chantier A étape 3 : animations SUR MESURE d'Uthana (texte → mouvement, sur notre squelette) pour ce qui se fait
-# sur place : repos (bouclé par Uthana), coup de sabre, coup reçu. Marche et course restent celles de Meshy :
-# mesuré (outils/mesure_glisse.gd), les marches/courses Uthana « sur place » font glisser les pieds (1,2 à 4 m/s
-# quelle que soit la cadence) ; celles de Meshy, 0,3 m/s. Pour comparer : -- --gardien-anim=marcher:uthana/anim-u-marcher-boucle
+# sur place : repos (bouclé par Uthana), coup de sabre, coup reçu.
+# Étape 4 : la marche vient d'Uthana AVEC son vrai déplacement (anim-r-…) : _cycle_racine() en tire un cycle bouclé
+# et sa vraie vitesse (1,19 m/s) ; glisse mesurée 0,27-0,33 m/s à 2,2 m/s, comme Meshy, mais le buste est droit.
+# La course reste celle de Meshy (Uthana avec déplacement : 1,0-1,1 m/s de glisse contre 0,55-0,67 pour Meshy).
+# Les versions Uthana « sur place » (anim-u-…-boucle) faisaient glisser les pieds de 1,2 à 4 m/s : abandonnées.
 var FICHIERS := {
 	"repos": "uthana/anim-u-repos-boucle",
-	"marcher": "anim-marcher",
+	"marcher": "uthana/anim-r-marcher_droit",
 	"courir": "anim-courir",
 	"attaque": "uthana/anim-u-attaque",
 	"coup-recu": "uthana/anim-u-coup",
@@ -48,6 +50,8 @@ var vitesse_naturelle := {}     # vitesse des pieds au sol dans chaque animation
 var attaque_touche := 0.5       # moment du coup (fraction de l'animation), mesuré : la main droite va le plus vite
 var redresse := 0.0             # m : de combien le bassin remonte en ce moment (voir REDRESSE_*)
 var longueur_jambe := 0.8       # m (cuisse + tibia), mesurée au départ
+var cycles := {}               # infos des cycles tirés des animations avec déplacement
+var vitesse_racine := {}       # m/s : avance réelle du bassin dans une animation « avec déplacement » (mesurée)
 var cadence_corr := 1.0         # réglage fin de la cadence (essais : -- --gardien-cadence=1.2)
 # Verrou des pieds posés : DÉSACTIVÉ. Mesuré (outils/mesure_glisse.gd) : sans verrou, glisse médiane 0,3 m/s en marche
 # et 0,5 m/s en course, sans à-coups ; avec verrou, 0,05 à 0,14 m/s mais le pied saute de 30 cm quand l'appui lâche.
@@ -92,6 +96,11 @@ func preparer(le_jeu: Node3D, le_modele: Node3D) -> bool:
 		var cle: String = {"coup-recu": "coup"}.get(lib, lib)
 		if n.contains("/") and not anims.has(cle):
 			anims[cle] = n
+	# Marche / course « avec vrai déplacement » (fichiers uthana/anim-r-…) : on en tire un cycle qui boucle,
+	# et on retire l'avance du bassin (sa tendance) : la vitesse du perso = la vitesse de l'animation.
+	for k in ["marcher", "courir"]:
+		if anims.has(k) and str(FICHIERS.get(k, "")).contains("anim-r-"):
+			_cycle_racine(k)
 	for k in ["repos", "marcher", "courir"]:
 		if anims.has(k):
 			lecteur.get_animation(anims[k]).loop_mode = Animation.LOOP_LINEAR
@@ -138,12 +147,84 @@ func _vitesse_pas(nom: String) -> float:
 	return somme / nb if nb > 0 else 0.0
 
 
+## Animation avec vrai déplacement (root motion) → cycle bouclé sur place :
+##  1) on cherche deux instants t1 < t2 où la pose des jambes et des bras est la même (un cycle de 2 pas) ;
+##  2) on recopie l'animation entre t1 et t2 ;
+##  3) on retire du bassin son avance moyenne (la droite qui va de t1 à t2) : il reste le balancement, sans dérive.
+## La vitesse réelle de l'animation (avance du bassin / durée) est gardée dans vitesse_racine : c'est à cette
+## vitesse-là que les pieds posés ne glissent pas.
+func _cycle_racine(cle: String) -> void:
+	var nom: String = anims[cle]
+	var a := lecteur.get_animation(nom)
+	var os_pose := ["LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftUpperArm", "RightUpperArm", "Spine"]
+	var pistes := {}
+	for t in a.get_track_count():
+		if a.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			var b := str(a.track_get_path(t)).get_slice(":", 1)
+			if b in os_pose:
+				pistes[b] = t
+	var fps := 30.0
+	var n := int(a.length * fps)
+	var poses := []
+	for i in n + 1:
+		var q := []
+		for b in os_pose:
+			q.append(a.rotation_track_interpolate(pistes[b], i / fps) if pistes.has(b) else Quaternion())
+		poses.append(q)
+	var cycle_min := 0.7 if cle == "marcher" else 0.45
+	var meilleur := INF; var i1 := 0; var i2 := n
+	for i in range(int(0.1 * fps), int(n * 0.5)):
+		for j in range(i + int(cycle_min * fps), n - 1):
+			var d := 0.0
+			for k in os_pose.size():
+				d += poses[i][k].angle_to(poses[j][k])
+			if d < meilleur:
+				meilleur = d; i1 = i; i2 = j
+	var t1 := i1 / fps; var t2 := i2 / fps
+	# Vitesse réelle : avance du bassin entre t1 et t2, en vrais mètres.
+	lecteur.play(nom); lecteur.seek(t1, true); var h1 := _pos_os("Hips")
+	lecteur.play(nom); lecteur.seek(t2, true); var h2 := _pos_os("Hips")
+	lecteur.stop()
+	vitesse_racine[cle] = maxf(0.3, Vector2(h2.x - h1.x, h2.z - h1.z).length() / (t2 - t1))
+	# Le nouveau cycle.
+	var c := Animation.new()
+	c.length = t2 - t1
+	c.loop_mode = Animation.LOOP_LINEAR
+	for t in a.get_track_count():
+		var type := a.track_get_type(t)
+		if type not in [Animation.TYPE_POSITION_3D, Animation.TYPE_ROTATION_3D, Animation.TYPE_SCALE_3D]:
+			continue
+		var k := c.add_track(type)
+		c.track_set_path(k, a.track_get_path(t))
+		var p0 := Vector3.ZERO; var p1 := Vector3.ZERO
+		if type == Animation.TYPE_POSITION_3D:
+			p0 = a.position_track_interpolate(t, t1); p1 = a.position_track_interpolate(t, t2)
+		for i in range(i1, i2 + 1):
+			var temps := i / fps
+			var u := (temps - t1) / (t2 - t1)
+			match type:
+				Animation.TYPE_POSITION_3D:
+					var v := a.position_track_interpolate(t, temps)
+					# On retire l'avance (x et z) : le cycle revient à son point de départ, le balancement reste.
+					var tendance := (p1 - p0) * u
+					c.position_track_insert_key(k, temps - t1, v - Vector3(tendance.x, 0.0, tendance.z))
+				Animation.TYPE_ROTATION_3D:
+					c.rotation_track_insert_key(k, temps - t1, a.rotation_track_interpolate(t, temps))
+				Animation.TYPE_SCALE_3D:
+					c.scale_track_insert_key(k, temps - t1, a.scale_track_interpolate(t, temps))
+	var lib := lecteur.get_animation_library(nom.get_slice("/", 0))
+	lib.add_animation("cycle", c)
+	anims[cle] = nom.get_slice("/", 0) + "/cycle"
+	print_verbose("cycle %s : %.2f-%.2f s, écart de pose %.1f rad, vitesse réelle %.2f m/s" % [cle, t1, t2, meilleur, vitesse_racine[cle]])
+	cycles[cle] = {"debut": t1, "fin": t2, "ecart": meilleur, "vitesse": vitesse_racine[cle]}
+
+
 func _mesurer() -> void:
 	var c := sk.find_bone("LeftUpperLeg"); var g := sk.find_bone("LeftLowerLeg"); var pi := sk.find_bone("LeftFoot")
 	longueur_jambe = (sk.get_bone_global_rest(c).origin.distance_to(sk.get_bone_global_rest(g).origin) + sk.get_bone_global_rest(g).origin.distance_to(sk.get_bone_global_rest(pi).origin)) * sk.global_transform.basis.get_scale().y
 	for k in ["marcher", "courir"]:
 		if anims.has(k):
-			vitesse_naturelle[k] = maxf(0.3, _vitesse_pas(anims[k]))
+			vitesse_naturelle[k] = vitesse_racine[k] if vitesse_racine.has(k) else maxf(0.3, _vitesse_pas(anims[k]))
 	# Le moment du coup : quand la main droite va le plus vite.
 	if anims.has("attaque"):
 		var a := lecteur.get_animation(anims["attaque"])
