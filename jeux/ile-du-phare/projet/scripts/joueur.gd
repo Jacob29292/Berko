@@ -279,6 +279,7 @@ func _physics_process(delta: float) -> void:
 		corps.mettre_a_jour(Vector3(velocity.x, 0, velocity.z).length(), is_on_floor(), delta)
 	_lanterne(delta)
 	_aide()
+	_camera_interieur(delta)
 
 
 func _coup(delta: float) -> void:
@@ -298,6 +299,21 @@ func _coup(delta: float) -> void:
 			d.y = 0
 			if d.length() < 2.4 and avant.dot(d.normalized()) > 0.2:
 				c.toucher(global_position)
+
+
+## Dans un lieu étroit (le phare, la cabane), la caméra se rapproche et remonte un peu : on voit le gardien et l'escalier
+## au lieu d'un mur. Dehors, elle reprend sa distance.
+func _camera_interieur(delta: float) -> void:
+	var dedans := false
+	if jeu.phare != null and jeu.phare.has_meta("lampe"):
+		var d := Vector2(global_position.x - jeu.phare.global_position.x, global_position.z - jeu.phare.global_position.z).length()
+		dedans = d < 2.2
+	for b in jeu.get_children():
+		if b.has_meta("dispo_type") and b.get_meta("dispo_type") == "batiment":
+			var local: Vector3 = (b as Node3D).global_transform.affine_inverse() * global_position
+			if local.x > 0.0 and local.z > 0.0 and local.x < 6.0 and local.z < 4.0 and local.y > -0.5 and local.y < 2.5:
+				dedans = true
+	camera._distance_voulue = 1.8 if dedans else 5.0
 
 
 func _lanterne(delta: float) -> void:

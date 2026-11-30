@@ -337,7 +337,14 @@ func forme_rocher() -> Node3D:
 func _peupler() -> void:
 	# Tout vient du plan de level design (res://plan/plan-ile.json) : rien n'est posé au hasard sans règle.
 	# Le phare sur la colline, la cabane à mi-chemin du sentier.
-	phare = poser(["phare"], COLLINE, 15.0, 0.0, forme_phare)
+	if plan.get("phare_creux", false):
+		# Le phare est bâti en pierre, creux : on entre et on monte jusqu'à la lampe (scripts/kit_pierre.gd).
+		phare = KitPierre.phare(11.0)
+		add_child(phare)
+		phare.global_position = Vector3(COLLINE.x, hauteur(COLLINE.x, COLLINE.z) - 0.15, COLLINE.z)
+		phare.set_meta("pose", "phare")
+	else:
+		phare = poser(["phare"], COLLINE, 15.0, 0.0, forme_phare)
 	_porte_phare = _v3(plan["porte_phare"])
 	# Le phare est bâti sur un affleurement rocheux : des rochers enfoncés autour du pied (sauf devant la porte).
 	for k in 9:
@@ -348,14 +355,22 @@ func _peupler() -> void:
 		poser(["rock_medium_" + str(1 + k % 3)], COLLINE + d * rng.randf_range(4.5, 6.0), rng.randf_range(2.0, 3.4), rng.randf() * TAU, forme_rocher, true, 0.45, 0.5)
 	var cab: Dictionary = plan["cabane"]
 	var cabane := _v3(cab["ou"])
-	poser(["cabane"], cabane, 4.0, cab["tourne"], forme_cabane)
-	var feu_ou := cabane + Vector3(2.8, 0, 2.2)
+	if cab.has("plan") and FileAccess.file_exists(cab["plan"]):
+		# La cabane est assemblée en kit (on peut y entrer) : scripts/batisseur.gd + plan/batiments/cabane.json.
+		var pb: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(cab["plan"]))
+		var bat := Batisseur.construire(self, pb, cabane, float(cab["tourne"]))
+		bat.set_meta("pose", "cabane")
+		bat.set_meta("dispo_type", "batiment")
+	else:
+		poser(["cabane"], cabane, 4.0, cab["tourne"], forme_cabane)
+	# Le feu de camp devant la porte (la porte est du côté +Z de la cabane).
+	var devant := Basis(Vector3.UP, float(cab["tourne"])) * Vector3(0, 0, 1)
+	var feu_ou := cabane + devant * 4.6 + Vector3(devant.z, 0, -devant.x) * 1.8
 	poser(["bonfire_lit"], feu_ou, 1.0, 0.0, Callable(), false, 0.1)
-	var feu := OmniLight3D.new(); feu.light_color = Color(1, 0.55, 0.25); feu.light_energy = 2.5; feu.omni_range = 9
+	var feu := OmniLight3D.new(); feu.light_color = Color(1, 0.6, 0.32); feu.light_energy = 2.0; feu.omni_range = 8; feu.omni_attenuation = 1.5
 	feu.position = Vector3(feu_ou.x, hauteur(feu_ou.x, feu_ou.z) + 1.0, feu_ou.z); add_child(feu)
-	for k in 3:
-		poser_type("tonneau", ["barrel"], cabane + Vector3(-2.6 + k * 0.85, 0, 1.6 + (k % 2) * 0.6), 1.0, rng.randf() * TAU)
-	poser_type("caisse", ["crate"], cabane + Vector3(1.9, 0, -1.4), 0.9, 0.3)
+	for k in 2:
+		poser_type("tonneau", ["barrel"], cabane + devant * 3.2 - Vector3(devant.z, 0, -devant.x) * (2.6 + k * 0.85), 1.0, rng.randf() * TAU)
 	_falaises()
 	_rives_rocheuses()
 	_grotte()
@@ -822,7 +837,9 @@ func _faisceau() -> void:
 	# (mesuré : la cage est la partie étroite entre le parapet de pierre et le toit vert ; à 82 % on est dans le toit).
 	# On prend le milieu des sommets de cette tranche : le phare est un peu tordu, son haut n'est pas au-dessus du pied.
 	var b := boite(phare)
-	if b.size.y > 0.01:
+	if phare.has_meta("lampe"):
+		faisceau.position = phare.global_transform * (phare.get_meta("lampe") as Vector3)
+	elif b.size.y > 0.01:
 		faisceau.position = phare.global_transform * _centre_tranche(phare, b, 0.66, 0.76)
 	else:
 		faisceau.position = phare.global_position + Vector3(0, HAUT_LAMPE, 0)
@@ -960,11 +977,26 @@ func _apercu(n: int) -> void:
 			ou = _v3(q["depart"]) + Vector3(4.5, 0, -3.0)
 			vers = _v3(q["fin"])
 			decale = -0.25
+		7, 8:
+			# Dans le phare : en bas, face à l'escalier (7) ; en haut, sur le palier, près de la lampe (8).
+			ou = COLLINE + (Vector3(-0.3, 0, 1.6) if n == 7 else Vector3(1.6, 0, -0.9))
+			vers = COLLINE + (Vector3(1.6, 0, -0.6) if n == 7 else Vector3(-2.0, 0, 1.5))
+		5, 6:
+			# Devant la cabane (5) ou dedans (6).
+			var cab: Dictionary = plan["cabane"]
+			var devant := Basis(Vector3.UP, float(cab["tourne"])) * Vector3(0, 0, 1)
+			var c := _v3(cab["ou"])
+			ou = c + devant * (5.5 if n == 5 else -0.6) + Vector3(devant.z, 0, -devant.x) * (1.2 if n == 5 else 0.0)
+			vers = c - devant * (0.0 if n == 5 else 3.0)
 		3:
 			ou = Vector3(-4, 0, 8)
 			vers = COLLINE
 			eclats = 3
-	joueur.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) + 0.2, ou.z)
+	joueur.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) + (1.2 if n == 6 else 0.2), ou.z)
+	if n == 7:
+		joueur.global_position.y = phare.global_position.y + 0.4
+	if n == 8:
+		joueur.global_position.y = phare.global_position.y + 11.5
 	var d := vers - ou
 	joueur.camera.lacet = atan2(-d.x, -d.z) + decale
 	joueur.camera.tangage = deg_to_rad(-6.0)
