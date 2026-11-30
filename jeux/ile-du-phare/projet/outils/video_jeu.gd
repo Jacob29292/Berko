@@ -54,7 +54,7 @@ func _process(_d: float) -> bool:
 		crabe = proche
 		if crabe != null:
 			crabe.global_position = Vector3(cible.x, jeu.hauteur(cible.x, cible.z) + 0.3, cible.z)
-			crabe.set_physics_process(false)
+			crabe._origine = crabe.global_position   # il garde ce coin de sentier ; il est bien vivant (il charge, recule, fuit)
 		vise = 1
 		_touche(KEY_W, true)
 	if j == null:
@@ -76,19 +76,23 @@ func _process(_d: float) -> bool:
 	if etape == 1 and crabe != null and j.global_position.distance_to(crabe.global_position) < 6.0:
 		etape = 2
 		_touche(KEY_SHIFT, false)
-	if etape == 2 and crabe != null:
+	if etape == 2 and is_instance_valid(crabe):
 		var d := crabe.global_position - j.global_position
 		d.y = 0
-		j.camera.lacet = lerp_angle(j.camera.lacet, atan2(-d.x, -d.z), 0.1)
-		if d.length() < 2.0:
+		j.camera.lacet = lerp_angle(j.camera.lacet, atan2(-d.x, -d.z), 0.035)   # caméra posée : elle suit le combat sans tourner sec
+		j.camera.tangage = lerpf(j.camera.tangage, deg_to_rad(-8.0), 0.05)
+		if d.length() < 2.6:
 			_touche(KEY_W, false)
-			etape = 3
+		elif d.length() > 3.2 and not crabe._fuite:
+			_touche(KEY_W, true)
+		# On frappe dès que le sabre est prêt, jusqu'à ce que le crabe s'enfuie vers la mer.
+		if d.length() < 2.4 and j.pret_a_frapper():
 			j._frapper()
-			fin_frappe = n + 70
-	if etape == 3 and n == fin_frappe:
-		j._frapper()
-		fin_frappe = n + 80
-		etape = 4
+		if crabe._fuite and fin_frappe == 0:
+			fin_frappe = n + 90
+			_touche(KEY_W, false)
+	if not is_instance_valid(crabe) and fin_frappe == 0:
+		fin_frappe = n + 30
 	if images != "" and n % 3 == 0 and n > 25:
 		root.get_viewport().get_texture().get_image().save_png(images.path_join("img-%04d.png" % (n / 3)))
-	return (etape == 4 and n > fin_frappe) or n > 1100
+	return (fin_frappe > 0 and n > fin_frappe) or n > 1300

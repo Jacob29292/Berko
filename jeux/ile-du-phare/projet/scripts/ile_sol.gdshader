@@ -116,7 +116,7 @@ void fragment() {
 	float est_sentier = smoothstep(0.35, 0.55, m_sentier + (bruit(p.xz * 2.5) - 0.5) * 0.3);
 	c = mix(c, c_terre, est_sentier);
 	// La roche : pentes fortes, et partout où le plan dit « falaise » si ça monte.
-	float roche = smoothstep(0.32, 0.42, pente + (fbm(p.xz * 0.7) - 0.5) * 0.15 + m_falaise * 0.18);
+	float roche = smoothstep(0.32, 0.42, pente + (fbm(p.xz * 0.7) - 0.5) * 0.15 + m_falaise * 0.05);
 	c = mix(c, c_roche, roche);
 
 	// Sous l'eau : sable clair et doux (vu à travers l'eau claire), pas la bande sombre du sable mouillé

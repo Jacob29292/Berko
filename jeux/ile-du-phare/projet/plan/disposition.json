@@ -4,7 +4,7 @@
 		"rocher": { "enfonce": 0.35, "pente": 0.6, "_note": "un rocher a toujours une bonne part sous terre" },
 		"petit_rocher": { "enfonce": 0.4, "pente": 0.8 },
 		"palmier": { "enfonce": 0.06, "pente": 0.0, "_note": "le tronc part droit du sol ; la courbe du tronc est tournée vers la mer" },
-		"buisson": { "enfonce": 0.12, "pente": 0.8 },
+		"buisson": { "enfonce": 0.25, "pente": 0.8 },
 		"caisse": { "enfonce": 0.08, "pente": 0.4 },
 		"tonneau": { "enfonce": 0.04, "pente": 0.2 }
 	},
@@ -33,15 +33,16 @@
 		{ "ou": [-27, 13], "nombre": 2 }
 	],
 	"touffes_plantes": [
-		{ "ou": [-3, 5], "sorte": "fern_1" }, { "ou": [2, 2], "sorte": "bush_common" }, { "ou": [-9, 2], "sorte": "plant_7" },
-		{ "ou": [-12, -2], "sorte": "fern_1" }, { "ou": [7, -3], "sorte": "plant_1" }, { "ou": [12, -8], "sorte": "bush_common" },
-		{ "ou": [-2, -12], "sorte": "plant_7" }, { "ou": [-15, -15], "sorte": "fern_1" }, { "ou": [17, -18], "sorte": "bush_common" },
-		{ "ou": [7, -20], "sorte": "flower_3_group" }, { "ou": [-4, -22], "sorte": "plant_1" }, { "ou": [-12, -28], "sorte": "fern_1" },
-		{ "ou": [10, -33], "sorte": "plant_7" }, { "ou": [20, -24], "sorte": "fern_1" }, { "ou": [-20, -4], "sorte": "bush_common" },
-		{ "ou": [14, 2], "sorte": "flower_3_group" }, { "ou": [-25, -20], "sorte": "plant_1" }, { "ou": [26, -16], "sorte": "plant_7" }
+		{ "ou": [-3, 5], "sorte": "fern_1" }, { "ou": [2, 2], "sorte": "fern_1" }, { "ou": [-9, 2], "sorte": "fern_1" },
+		{ "ou": [-12, -2], "sorte": "fern_1" }, { "ou": [7, -3], "sorte": "grass_common_tall" }, { "ou": [12, -8], "sorte": "fern_1" },
+		{ "ou": [-2, -12], "sorte": "fern_1" }, { "ou": [-15, -15], "sorte": "fern_1" }, { "ou": [17, -18], "sorte": "fern_1" },
+		{ "ou": [7, -20], "sorte": "grass_common_tall" }, { "ou": [-4, -22], "sorte": "grass_common_tall" }, { "ou": [-12, -28], "sorte": "fern_1" },
+		{ "ou": [10, -33], "sorte": "fern_1" }, { "ou": [20, -24], "sorte": "fern_1" }, { "ou": [-20, -4], "sorte": "fern_1" },
+		{ "ou": [14, 2], "sorte": "grass_common_tall" }, { "ou": [-25, -20], "sorte": "grass_common_tall" }, { "ou": [26, -16], "sorte": "fern_1" }
 	],
 	"crabes": [
 		[-11, 19.5], [11, 19], [24, 12.5], [-25, 5], [-29, 9], [33, -3], [30, -14]
 	],
+	"_plantes": "Seulement des fougères et de hautes herbes : les autres plantes du pack ont des feuilles bleues, rouges ou violettes, criardes la nuit.",
 	"_crabes": "Plages, crique et pied des falaises. En plus, 2 crabes gardent chaque coffre (placés par le jeu de part et d'autre)."
 }

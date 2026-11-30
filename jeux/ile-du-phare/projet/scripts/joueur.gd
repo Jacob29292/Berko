@@ -45,9 +45,10 @@ func _modele() -> void:
 	jeu.mettre_a_la_taille(lan, 0.42)
 	_faire_briller(lan)
 	lanterne = OmniLight3D.new()
-	lanterne.light_color = Color(1.0, 0.62, 0.28)
-	lanterne.omni_range = 9.0
-	lanterne.light_energy = 2.0
+	lanterne.light_color = Color(1.0, 0.76, 0.52)   # orange doux (moins saturé)
+	lanterne.omni_range = 11.0
+	lanterne.light_energy = 1.2
+	lanterne.omni_attenuation = 1.6                 # la lumière s'éteint doucement : pas de cercle net au sol
 	lanterne.shadow_enabled = false  # ombres de lampe : trop coûteuses et laides en rendu web
 	var sab_chemin: String = jeu.trouver(["gardien", "sabre"])
 	sabre = (load(sab_chemin) as PackedScene).instantiate() if sab_chemin != "" else _forme_sabre()
@@ -166,7 +167,7 @@ func _forme_sabre() -> Node3D:
 func recevoir_eclat(n: int) -> void:
 	# Chaque éclat redonne de la vie et rend la lanterne un peu bleutée.
 	vie = mini(VIE_MAX, vie + 2)
-	lanterne.light_color = Color(1.0, 0.62, 0.28).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
+	lanterne.light_color = Color(1.0, 0.76, 0.52).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
 
 
 func blesser(depuis: Vector3) -> void:
@@ -220,6 +221,10 @@ func _frapper() -> void:
 		_attaque = 0.45
 		_touche = 0.25
 		_recharge = 0.6
+
+
+func pret_a_frapper() -> bool:
+	return _recharge <= 0.0
 
 
 func _agir() -> void:
@@ -299,5 +304,5 @@ func _lanterne(delta: float) -> void:
 	# La vie se voit dans la lanterne : moins de portée, plus de vacillement.
 	var f := float(vie) / VIE_MAX
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
-	lanterne.light_energy = lerpf(lanterne.light_energy, (0.6 + 1.4 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
-	lanterne.omni_range = lerpf(lanterne.omni_range, 4.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))
+	lanterne.light_energy = lerpf(lanterne.light_energy, (0.45 + 0.85 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
+	lanterne.omni_range = lerpf(lanterne.omni_range, 7.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))

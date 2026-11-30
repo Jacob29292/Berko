@@ -14,7 +14,7 @@
 		{ "nom": "crique", "points": [[-26, -3], [-25, 2], [-28, 6]], "largeur": 6 }
 	],
 	"falaises": [
-		{ "nom": "falaises du nord-est, sous le phare", "points": [[29, 11], [35, 0], [39, -10], [39, -20], [35, -31], [26, -40], [15, -45]], "hauteur": 9, "largeur": 9 }
+		{ "nom": "falaises du nord-est, sous le phare", "points": [[29, 11], [35, 0], [39, -10], [39, -20], [35, -31], [26, -40], [15, -45]], "hauteur": 7, "largeur": 5 }
 	],
 	"collines": [
 		{ "nom": "colline du phare", "centre": [14, -26], "hauteur": 8, "rayon": 16, "plateau": 0.35 },

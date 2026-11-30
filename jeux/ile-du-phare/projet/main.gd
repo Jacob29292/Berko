@@ -210,7 +210,19 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 	n.global_position = Vector3(ou.x, sol_y - bas - hauteur_m * enfonce, ou.z)
 	var haut := Vector3.UP.lerp(normale(ou.x, ou.z), clampf(pente, 0.0, 1.0)).normalized()
 	n.basis = Basis(Quaternion(Vector3.UP, haut)) * Basis(Vector3.UP, rot_y) * Basis().scaled(n.scale)
-	if collision:
+	if collision and str(mots[0]) in ["cabane", "grotte", "falaise-a", "falaise-b", "arche-rocheuse"]:
+		# Les blocs (cabane, pans de roche) : une boîte à leur taille, sinon la caméra passe au travers des coins.
+		var ab := boite(n)
+		var cb := StaticBody3D.new()
+		var fb := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		# Le cœur du bloc seulement (sans l'avancée du toit ni la cheminée) : on ne bloque pas le sentier.
+		bx.size = Vector3(ab.size.x * 0.72, ab.size.y * 0.9, ab.size.z * 0.72)
+		fb.shape = bx
+		fb.position = ab.get_center()
+		cb.add_child(fb)
+		n.add_child(cb)
+	elif collision:
 		var aabb := boite(n)
 		var corps := StaticBody3D.new()
 		var f := CollisionShape3D.new()
@@ -446,7 +458,8 @@ func _grotte() -> void:
 			tourne_modele = float(arg.substr(16)) * PI / 2.0
 	if trouver(["grotte"]) != "":
 		# La grotte garde SA texture : son ouverture sombre est peinte dans la texture (le modèle n'a pas de vrai trou).
-		poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, true, 0.24, 0.0)
+		var gr := poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, true, 0.24, 0.0)
+		_ancrer(gr)
 		for s in [-1.0, 1.0]:
 			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
 			_ancrer(pan)
@@ -624,7 +637,7 @@ func _groupes_rochers() -> void:
 			var q := o + Vector3(cos(a), 0, sin(a)) * t * rng.randf_range(0.6, 0.9)
 			if sentier(q.x, q.z) > 0.05 or plage(q.x, q.z) > 0.6:
 				continue
-			poser_type("buisson", [["fern_1", "bush_common", "plant_7"][k % 3]], q, rng.randf_range(0.6, 1.0), rng.randf() * TAU, Callable(), false)
+			poser_type("buisson", [["fern_1", "grass_common_tall", "fern_1"][k % 3]], q, rng.randf_range(0.6, 1.0), rng.randf() * TAU, Callable(), false)
 
 
 ## Les bosquets de palmiers : 2 à 4 troncs serrés ; chaque tronc courbé est tourné pour pencher vers la mer.
