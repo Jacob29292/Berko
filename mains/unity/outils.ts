@@ -157,7 +157,7 @@ export const OUTILS: BetaToolUnion[] = [
     name: "ecrire_style",
     description:
       "Change le style visuel (la DA) de tout le jeu, seulement si le créateur le demande. Navigx le vérifie, puis l'applique tout seul à tous les modèles, à la lumière, au ciel, au brouillard et aux effets de caméra. " +
-      "Format : {\"direction\": \"Nom court\", \"description\": \"phrase\", \"rendu\": \"realiste|doux|toon|plat|retro\", \"palette\": [\"#RRGGBB\", …] (3 à 8, de la plus foncée à la plus claire de préférence), " +
+      "Format : {\"direction\": \"Nom court\", \"description\": \"phrase\", \"rendu\": \"realiste|doux|toon|plat|retro|peint\", \"palette\": [\"#RRGGBB\", …] (3 à 8, de la plus foncée à la plus claire de préférence), " +
       "\"eclairage\": \"matin|jour|soir|nuit|interieur\", \"contour\": true|false, \"unifier\": 0 à 1 (à quel point les couleurs des modèles sont ramenées vers la palette)}.",
     input_schema: {
       type: "object",

@@ -9,6 +9,7 @@ const RENDUS: Record<Style["rendu"], string> = {
   toon: "toon shading with flat shadow bands",
   plat: "flat colors, almost no shading",
   retro: "limited color palette, retro low-detail look",
+  peint: "hand-painted stylized look, soft painterly color variations, slightly exaggerated chunky proportions",
 };
 
 export interface DemandeAsset {
@@ -27,8 +28,11 @@ export function demandeImage(d: DemandeAsset, style: Style): string {
     `Art direction: ${style.direction}. ${style.description}`,
     `Rendering: ${RENDUS[style.rendu]}${style.contour ? ", dark outline around shapes" : ""}.`,
     `Main colors: ${style.palette.join(", ")}.`,
+    d.categorie === "personnage" && style.proportions ? `Character proportions for the whole game: ${style.proportions}.` : "",
+    // La texture doit être la couleur seule : le shader du jeu ajoute les ombres (sinon elles sonnent faux quand la lumière change).
+    "Flat even lighting on the subject, colors without baked shadows or highlights (albedo only).",
     d.categorie === "personnage"
-      ? "Single character only, full body from head to feet, front view, standing in a neutral A-pose with arms slightly away from the body, both hands fully visible with open relaxed fingers, empty hands, feet flat on the ground."
+      ? "Single character only, full body from head to feet, front view, standing in a neutral A-pose with arms slightly away from the body and legs slightly apart, both hands fully visible with open relaxed fingers with five fingers each, empty hands, feet flat on the ground, no weapon, no cape, no long skirt, no wide shoulder armor."
       : "Single object only, whole object visible, three-quarter view.",
     // Ce qui se déforme mal au rig ou en 3D (vidéos de la recherche) : pointes fines, pièces flottantes, cheveux en mèches.
     "Simple readable design with clear chunky shapes: no thin spikes, no floating or loose parts, no long thin hair strands, no tiny details; clothing close to the body.",
@@ -38,5 +42,5 @@ export function demandeImage(d: DemandeAsset, style: Style): string {
   ];
   if (d.corrections?.length) morceaux.push(`Fix these problems from the last try: ${d.corrections.join("; ")}.`);
   if (d.pas_voulu?.length) morceaux.push(`Avoid: ${d.pas_voulu.join(", ")}.`);
-  return morceaux.join("\n");
+  return morceaux.filter(Boolean).join("\n");
 }

@@ -11,7 +11,7 @@ import { nouveauChantier } from "../mains/unity/chantier.js";
 
 const STYLE = {
   direction: "Cartoon chaud", description: "Un village coloré au coucher du soleil.", rendu: "toon" as const,
-  palette: ["#ff8844", "#335577"], eclairage: "soir" as const, contour: true, unifier: 0.4,
+  palette: ["#ff8844", "#335577"], eclairage: "soir" as const, contour: true, proportions: null, unifier: 0.4,
 };
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==", "base64");
 

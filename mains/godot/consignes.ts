@@ -32,6 +32,8 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Personnage animé : l'AnimationPlayer est dans la scène importée (find_child("AnimationPlayer")). Joue les animations par leur nom (get_animation_list() pour les voir, avec print). Mets la boucle sur repos, marche, course (animation.loop_mode = Animation.LOOP_LINEAR).
 - Le registre des licences (NavigxCredits.json, CREDITS.md) se remplit tout seul : ne le modifie pas.
 
+- Personnage en morceaux : un objet rigide (chapeau, sac, arme, bouclier) ne se fond jamais dans le corps. Colle-le à un os avec NavigxPerso.attacher(perso, objet, "dos" | "tete" | "main_droite" | …, décalage) : il suit l'animation sans se déformer. Lis l'en-tête de navigx/navigx_perso.gd.
+
 ## Les cartes (où sont les maisons, les clôtures, les rues, les obstacles)
 - Ne place jamais le décor avec des coordonnées au hasard dans ton code. Dessine la carte avec ecrire_carte ; dans main.gd : NavigxCarte.construire(self, "<nom>"). Ressource d'un modèle = chemin du fichier avec extension (ex. « modeles/village/House_1.fbx »).
 - Pour poser une chose : NavigxCarte.position(x, y) (case de la grille → position 3D, déjà à la hauteur du sol), NavigxCarte.hauteur_sol(x, z), NavigxCarte.position_libre_aleatoire(loin_de, distance_min), NavigxCarte.case_libre(x, y). Le sol n'est pas plat : jamais y = 0.

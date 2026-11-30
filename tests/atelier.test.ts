@@ -27,6 +27,7 @@ const style: Style = {
   palette: ["#F4A261", "#E76F51", "#2A9D8F"],
   eclairage: "soir",
   contour: true,
+  proportions: null,
   unifier: 0.5,
 };
 const env = { OPENAI_API_KEY: "sk-test-1234567890", MESHY_API_KEY: "msy_test_1234567890", FAL_KEY: "fal-secret-123456" };

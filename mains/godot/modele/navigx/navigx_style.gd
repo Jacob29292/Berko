@@ -312,6 +312,7 @@ func _regler(n: ShaderMaterial) -> void:
 	var douceur := 0.05
 	var niveaux := 0.0
 	var bord := 0.25
+	var pinceau := 0.0
 	match str(style.get("rendu", "doux")):
 		"toon":
 			paliers = 2.0; douceur = 0.02; bord = 0.2
@@ -319,7 +320,10 @@ func _regler(n: ShaderMaterial) -> void:
 			paliers = 1.0; douceur = 0.45; bord = 0.0
 		"retro":
 			paliers = 2.0; douceur = 0.01; niveaux = 6.0; bord = 0.0
+		"peint":
+			paliers = 2.0; douceur = 0.22; bord = 0.35; pinceau = 1.0
 	n.set_shader_parameter("paliers", paliers)
+	n.set_shader_parameter("pinceau", pinceau)
 	n.set_shader_parameter("douceur", douceur)
 	n.set_shader_parameter("niveaux", niveaux)
 	n.set_shader_parameter("bord", bord)
@@ -339,7 +343,10 @@ func _couleur_ombre() -> Color:
 		"soir": return Color(0.42, 0.39, 0.5)
 		"nuit": return Color(0.12, 0.14, 0.25)
 		"interieur": return Color(0.4, 0.35, 0.35)
-	return Color(0.75, 0.75, 0.8) if str(style.get("rendu", "")) == "plat" else Color(0.5, 0.52, 0.62)
+	match str(style.get("rendu", "")):
+		"plat": return Color(0.75, 0.75, 0.8)
+		"peint": return Color(0.42, 0.46, 0.66)  # ombres colorées (bleu-violet), comme peintes
+	return Color(0.5, 0.52, 0.62)
 
 
 func _couleur_contour() -> Color:
@@ -356,7 +363,7 @@ func _ambiance() -> void:
 	var racine := get_tree().current_scene
 	if racine == null:
 		return
-	var hauteur := 50.0; var direction := 35.0; var energie := 1.1
+	var hauteur := 48.0; var direction := 125.0; var energie := 1.15
 	var lumiere := Color(1, 0.96, 0.9); var ciel := Color(0.45, 0.68, 0.95); var horizon := Color(0.82, 0.9, 1); var sol := Color(0.42, 0.42, 0.4)
 	match str(style.get("eclairage", "jour")):
 		"matin":
@@ -410,9 +417,9 @@ func _ambiance() -> void:
 	var ecl := str(style.get("eclairage", "jour"))
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Moins de lumière ambiante au matin, au soir et la nuit : sinon tout a l'air d'être en plein midi.
-	e.ambient_light_energy = {"jour": 0.9, "matin": 0.7, "soir": 0.6, "nuit": 0.5, "interieur": 0.8}.get(ecl, 0.9)
+	e.ambient_light_energy = {"jour": 0.6, "matin": 0.7, "soir": 0.6, "nuit": 0.5, "interieur": 0.8}.get(ecl, 0.9)
 	e.ambient_light_color = horizon.lerp(Color(0.5, 0.5, 0.55), 0.65) # pas trop rose : sinon tout ce qui est à l'ombre vire au mauve
-	e.ambient_light_sky_contribution = 1.0 if ecl in ["jour", "interieur"] else 0.55
+	e.ambient_light_sky_contribution = 0.75 if ecl == "jour" else (1.0 if ecl == "interieur" else 0.55)
 	if ecl == "soir":
 		_soleil.light_energy = 1.25
 	e.fog_enabled = true
@@ -423,6 +430,9 @@ func _ambiance() -> void:
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.0
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# En plein jour, la lumière dépasse vite le blanc : on garde de la marge, sinon les couleurs claires deviennent blanches.
+	if ecl == "jour":
+		e.tonemap_white = 3.0
 	e.glow_enabled = true
 	e.glow_intensity = 0.8 if str(style.get("eclairage", "")) == "nuit" else 0.35
 	e.glow_hdr_threshold = 0.95

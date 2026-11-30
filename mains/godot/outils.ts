@@ -190,7 +190,7 @@ export const OUTILS: BetaToolUnion[] = [
   {
     name: "ecrire_style",
     description:
-      "Change le style visuel (la DA) de tout le jeu, seulement si le créateur le demande. Format : {\"direction\", \"description\", \"rendu\": \"realiste|doux|toon|plat|retro\", \"palette\": [\"#RRGGBB\", …], " +
+      "Change le style visuel (la DA) de tout le jeu, seulement si le créateur le demande. Format : {\"direction\", \"description\", \"rendu\": \"realiste|doux|toon|plat|retro|peint\", \"palette\": [\"#RRGGBB\", …], " +
       "\"eclairage\": \"matin|jour|soir|nuit|interieur\", \"contour\": true|false, \"unifier\": 0 à 1}.",
     input_schema: { type: "object", properties: { style_json: { type: "string" } }, required: ["style_json"], additionalProperties: false },
     strict: true,

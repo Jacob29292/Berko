@@ -15,7 +15,9 @@ uniform float bord = 0.15;          // lumière de bord
 uniform vec4 ombre : source_color = vec4(0.5, 0.52, 0.62, 1.0);
 uniform vec3 palette[8];
 uniform int palette_n = 0;
-uniform float desature = 0.0;     // 0 à 1 : enlève de la couleur (écorces trop rouges au coucher de soleil)
+uniform float desature = 0.0;
+uniform float pinceau = 0.0;      // 0 à 1 : look peint à la main (coups de pinceau dans les couleurs et au bord des ombres)
+varying vec3 position_monde;     // 0 à 1 : enlève de la couleur (écorces trop rouges au coucher de soleil)
 
 // Estompé en trame (NavigxStyle.estomper) : on voit à travers sans les défauts du vrai transparent.
 uniform float fondu = 0.0;
@@ -25,6 +27,19 @@ bool estompe(vec2 px) {
 	int y = int(mod(px.y, 4.0));
 	int bayer[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
 	return fondu * 16.0 > float(bayer[y * 4 + x]) + 0.5;
+}
+
+float hasard(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float bruit(vec3 p) {
+	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hasard(i), hasard(i + vec3(1,0,0)), f.x), mix(hasard(i + vec3(0,1,0)), hasard(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(hasard(i + vec3(0,0,1)), hasard(i + vec3(1,0,1)), f.x), mix(hasard(i + vec3(0,1,1)), hasard(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+// Des traits allongés, comme un pinceau large : bruit étiré dans une direction.
+float trait(vec3 p) { return bruit(p * vec3(1.0, 5.0, 1.0)) * 0.6 + bruit(p * 2.3 + 7.1) * 0.4; }
+
+void vertex() {
+	position_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 vec3 vers_palette(vec3 c) {
@@ -50,6 +65,12 @@ void fragment() {
 	vec3 c = vers_palette(t.rgb * albedo.rgb);
 	c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), desature);
 	if (niveaux >= 2.0) c = floor(c * niveaux + 0.5) / niveaux;
+	if (pinceau > 0.0) {
+		// Variations peintes : un peu plus clair ou plus chaud par endroits, jamais de bruit fin (pas de grain).
+		float t1 = trait(position_monde * 1.7);
+		c *= 1.0 + (t1 - 0.5) * 0.16 * pinceau;
+		c = mix(c, c * vec3(1.06, 1.0, 0.92), smoothstep(0.55, 0.8, bruit(position_monde * 0.35)) * pinceau);
+	}
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 }
@@ -57,6 +78,8 @@ void fragment() {
 void light() {
 	// Paliers calculés sur la forme seulement ; les ombres portées sont adoucies à part (sinon : du grain).
 	float ndl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	// Bord d'ombre irrégulier, comme peint au pinceau (on bouge la limite, pas la couleur).
+	if (pinceau > 0.0) ndl = clamp(ndl + (trait(position_monde * 3.1) - 0.5) * 0.35 * pinceau, 0.0, 1.0);
 	float l = ndl;
 	if (paliers >= 1.0) {
 		float x = ndl * paliers;

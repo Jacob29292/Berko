@@ -33,12 +33,16 @@ export const Moments = z.object({
 export const Style = z.object({
   direction: z.string().describe("Nom court de la direction artistique choisie par le créateur, ex. « Cartoon coloré », « Low poly à couleurs plates », « Sombre et réaliste »"),
   description: z.string().describe("À quoi le jeu ressemble, en 1 ou 2 phrases, avec des références de style (pas de jeux à copier)"),
-  rendu: z.enum(["realiste", "doux", "toon", "plat", "retro"]).describe(
-    "Façon de peindre les objets : realiste (garde les matériaux), doux (lumière douce), toon (ombres en aplats), plat (couleurs plates, presque sans ombre), retro (peu de couleurs, effet pixel)",
+  rendu: z.enum(["realiste", "doux", "toon", "plat", "retro", "peint"]).describe(
+    "Façon de peindre les objets : realiste (garde les matériaux), doux (lumière douce), toon (ombres en aplats), plat (couleurs plates, presque sans ombre), retro (peu de couleurs, effet pixel), peint (peint à la main : ombres colorées douces, coups de pinceau, formes exagérées)",
   ),
   palette: z.array(z.string()).describe("5 à 8 couleurs principales du jeu, en hexadécimal #RRGGBB"),
   eclairage: z.enum(["matin", "jour", "soir", "nuit", "interieur"]).describe("Moment de la journée ou type de lumière"),
   contour: z.boolean().describe("Un contour foncé autour des objets (style BD)"),
+  proportions: z
+    .string()
+    .nullable()
+    .describe("Charte de proportions des personnages, ajoutée à chaque demande d'image, ex. « grosses mains et gros pieds, formes simples, peu de petits détails » (null si le créateur n'a pas de préférence)"),
   unifier: z.number().describe("0 à 1 : à quel point les couleurs des modèles sont ramenées vers la palette (0 = pas du tout, 0,5 = moyen)"),
 });
 export type Style = z.infer<typeof Style>;

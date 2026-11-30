@@ -44,6 +44,7 @@ const RENDUS: Record<string, string> = {
   toon: "cel-shaded toon rendering with flat shadow bands",
   plat: "flat colors, almost no shading, clean low-poly shapes",
   retro: "retro look with a limited color palette and slight pixelation",
+  peint: "hand-painted stylized 3D, painterly textures with visible soft brush strokes, colored shadows, exaggerated chunky shapes",
 };
 
 /** La direction artistique de l'image numéro i : la 1re suit le style de la fiche (s'il existe), les 2 autres proposent autre chose. */

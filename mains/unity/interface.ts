@@ -26,6 +26,7 @@ export const POLICES: Record<string, JeuPolices> = {
   doux: { titre: "LilitaOne-Regular.ttf", texte: "VarelaRound-Regular.ttf", licences: ["OFL-lilitaone.txt", "OFL-varelaround.txt"], echelle_titre: 1, echelle_texte: 1 },
   realiste: { titre: "BarlowCondensed-Bold.ttf", texte: "Barlow-Regular.ttf", licences: ["OFL-barlowcondensed.txt", "OFL-barlow.txt"], echelle_titre: 1.1, echelle_texte: 1 },
   plat: { titre: "RussoOne-Regular.ttf", texte: "Barlow-SemiBold.ttf", licences: ["OFL-russoone.txt", "OFL-barlow.txt"], echelle_titre: 0.95, echelle_texte: 1 },
+  peint: { titre: "LilitaOne-Regular.ttf", texte: "VarelaRound-Regular.ttf", licences: ["OFL-lilitaone.txt", "OFL-varelaround.txt"], echelle_titre: 1, echelle_texte: 1 },
   retro: { titre: "PressStart2P-Regular.ttf", texte: "VT323-Regular.ttf", licences: ["OFL-pressstart2p.txt", "OFL-vt323.txt"], echelle_titre: 0.6, echelle_texte: 1.35 },
 };
 

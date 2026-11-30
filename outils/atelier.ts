@@ -31,6 +31,7 @@ const STYLE_DELEVERYTHING: Style = {
   palette: ["#F4A261", "#E76F51", "#E9C46A", "#2A9D8F", "#264653", "#FFF3E0"],
   eclairage: "soir",
   contour: true,
+  proportions: null,
   unifier: 0.5,
 };
 

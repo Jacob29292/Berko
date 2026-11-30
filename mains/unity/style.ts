@@ -21,7 +21,8 @@ const FICHIERS = {
 
 /** Vérifie un style (palette en couleurs valides, 3 à 8 couleurs). */
 export function verifierStyle(brut: unknown): Style {
-  const p = Style.safeParse(brut);
+  // Les vieux styles n'ont pas de charte de proportions.
+  const p = Style.safeParse(brut && typeof brut === "object" ? { proportions: null, ...(brut as object) } : brut);
   if (!p.success) throw new ErreurOutil(`Style invalide : ${p.error.issues.map((i) => `${i.path.join(".")} : ${i.message}`).join(" ; ")}`);
   const s = p.data;
   const palette = s.palette.filter((c) => /^#[0-9a-fA-F]{6}$/.test(c));
@@ -667,6 +668,7 @@ namespace Navigx
                 case "toon": paliers = 2f; douceur = 0.07f; bord = 0.2f; break;
                 case "plat": paliers = 1f; douceur = 0.45f; bord = 0f; break;
                 case "retro": paliers = 2f; douceur = 0.01f; niveaux = 6f; bord = 0f; break;
+                case "peint": paliers = 2f; douceur = 0.25f; bord = 0.3f; break;
                 default: paliers = 0f; bord = 0.25f; break; // doux
             }
             n.SetFloat("_Paliers", paliers);
