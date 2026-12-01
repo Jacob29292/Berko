@@ -100,7 +100,7 @@ void fragment() {
 	float trainee = bruit(vec2(pos_monde.x * 0.9 + pos_monde.z * 0.3, pos_monde.z * 0.12) + TIME * 0.05);
 	float e_crete = smoothstep(0.9, 0.99, crete + trainee * 0.12) * smoothstep(0.35, 0.7, trainee);
 	float bande = sin((epaisseur - TIME * 0.6) * 4.0) * 0.5 + 0.5;
-	float e_rivage = rivage * smoothstep(0.55, 0.85, n + bande * 0.3 + rivage * 0.3) * 0.7;
+	float e_rivage = rivage * smoothstep(0.6, 0.9, n + bande * 0.3 + rivage * 0.2) * 0.35;
 	// La ligne d'écume du bord : là où l'eau touche le sable, les rochers ou les pilotis ; elle monte et redescend
 	// avec la vague qui arrive (pas une bande fixe).
 	float va_et_vient = 0.18 + 0.16 * sin(TIME * 0.55 + pos_monde.x * 0.08 + pos_monde.z * 0.05);
@@ -114,7 +114,7 @@ void fragment() {
 	vec3 dessous = texture(ecran, SCREEN_UV + NORMAL.xz * 0.012).rgb;
 	float profond = smoothstep(0.0, largeur_rivage * 1.6, epaisseur);
 	vec3 teinte_fond = mix(vec3(0.75, 0.95, 0.92), couleur_claire.rgb * 1.2, profond);
-	float transp = rivage * rivage * transparence_rivage * (1.0 - e);   // transparent seulement là où c'est vraiment peu profond
+	float transp = rivage * rivage * transparence_rivage * (1.0 - clamp(e_bord + e_crete, 0.0, 1.0));   // transparent seulement là où c'est vraiment peu profond
 	ALBEDO = c * (1.0 - transp);
 	EMISSION = dessous * teinte_fond * eclat_fond * transp * (1.0 - profond * 0.6)
 		+ (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - transp);
