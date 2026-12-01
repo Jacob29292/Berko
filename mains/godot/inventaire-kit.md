@@ -47,7 +47,7 @@ sur ces API : gros plans identiques (écart 0 ; gardien 2-3/255, son hasard), to
 ## Le bon look par défaut (3e lot, 1er décembre 2026)
 | Ajout du kit | Ce que ça garantit |
 |---|---|
-| NavigxIle.terrain(parent, hauteur, taille) + NavigxIle.plage(hauteur) | le bord de l'île entre dans l'eau en pente douce (sable mouillé, fond clair puis sombre, écume de NavigxOcean), jamais une marche nette |
+| NavigxIle.terrain(parent, hauteur, taille, pas, rochers) + NavigxIle.plage(hauteur) + navigx_sol.gdshader | le bord de l'île entre dans l'eau en pente douce (sable mouillé calculé au pixel, fond, écume de NavigxOcean), jamais une marche nette ; sol peint comme celui de l'île (taches de deux verts, coups de pinceau, bosses sèches, creux sombres, herbe sombre au pied des rochers) |
 | navigx_test_rives.gd : « bord de l'eau » | compte les cases du rivage plus raides que 30° (essai : 0 % ; île du phare : 27 %, ses falaises voulues) |
 | navigx_test_camera.gd : « textes plats » | tout Label3D visible qui n'est pas une indication NavigxMonde (ni la carte papier) est une faute ; consigne ajoutée dans consignes.ts |
 | navigx_camera.gd | plus de saut d'une image : tête recadrée tout de suite si elle sort du cadre, et dernier filet anti-mur (la caméra ne finit jamais dans un objet) |

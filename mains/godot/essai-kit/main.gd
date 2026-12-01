@@ -36,9 +36,9 @@ func _ready() -> void:
 	cabane.set_meta("navigx_pose", "cabane"); cabane.set_meta("navigx_solide", 6.0); cabane.set_meta("navigx_suspendu", true)
 	# Rochers du rivage et palmiers.
 	var rochers: Array[Vector3] = []
+	var places := _places_rochers()
 	for k in 5:
-		var a := 0.9 + k * 0.55
-		var p := Vector3(cos(a), 0, sin(a)) * (RAYON + 1.0)
+		var p: Vector3 = places[k]
 		var r := KitRoche.rocher("rocher_%d" % (1 + k % 3), k)
 		add_child(r)
 		r.scale = Vector3.ONE * rng.randf_range(1.6, 2.4)
@@ -101,8 +101,17 @@ func _dans_cabane(p: Vector3, marge := 0.0) -> bool:
 
 
 func _terrain() -> void:
-	# Le sol de l'île : kit NavigxIle (plage douce, sable mouillé, fond sous l'eau, herbe), shader peint.
-	NavigxIle.terrain(self, hauteur, 90.0)
+	# Le sol de l'île : kit NavigxIle (plage douce, sable mouillé, fond sous l'eau, herbe peinte), herbe plus sombre
+	# au pied des rochers du rivage.
+	NavigxIle.terrain(self, hauteur, 90.0, 1.0, _places_rochers())
+
+
+func _places_rochers() -> Array:
+	var r := []
+	for k in 5:
+		var a := 0.9 + k * 0.55
+		r.append(Vector3(cos(a), 0, sin(a)) * (RAYON + 1.0))
+	return r
 
 
 func _joueur() -> void:

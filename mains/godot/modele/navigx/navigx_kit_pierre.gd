@@ -279,7 +279,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			while y_b < y0 + porte_h + 0.05:
 				# Pierres plus petites et moins régulières (de près, l'encadrement faisait des gros blocs « Lego »).
 				var hb := minf(r.randf_range(0.32, 0.5), y0 + porte_h + 0.1 - y_b)
-				var lb := r.randf_range(0.32, 0.4) if k % 2 == 0 else r.randf_range(0.22, 0.3)
+				var lb := r.randf_range(0.27, 0.5) if k % 2 == 0 else r.randf_range(0.17, 0.33)   # longueurs bien inégales
 				# Usées et inégales (critique : « trop régulier ») : saillie et retrait de quelques cm, légère torsion,
 				# arêtes très cassées, teintes plus variées (certaines plus grises, d'autres plus chaudes).
 				var tb := Vector3(lb, hb - r.randf_range(0.03, 0.07), ep + 0.06 + r.randf_range(0.0, 0.16))
