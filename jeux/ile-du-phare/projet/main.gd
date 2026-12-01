@@ -191,7 +191,16 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		return vide
 	var chemin := trouver(mots)
 	var n: Node3D
-	if chemin != "":
+	# Les rochers et les pans de falaise sont faits en code (kit_roche.gd) : strates, fissures, mousse, pierre chaude.
+	var mot0 := str(mots[0])
+	var sorte_roche := ""
+	if mot0.begins_with("falaise-"):
+		sorte_roche = "falaise"
+	elif mot0.begins_with("rock_medium_"):
+		sorte_roche = "rocher_" + mot0.substr(12, 1)
+	if sorte_roche != "" and not OS.get_cmdline_user_args().has("--anciens-rochers"):
+		n = KitRoche.rocher(sorte_roche, rng.randi())
+	elif chemin != "":
 		n = (load(chemin) as PackedScene).instantiate()
 	elif secours.is_valid():
 		n = secours.call()
@@ -201,7 +210,7 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 	n.set_meta("pose", str(mots[0]))
 	mettre_a_la_taille(n, hauteur_m)
 	# Les rochers prennent la roche de l'île (la même que le sol des falaises) : ils se raccordent.
-	if str(mots[0]).begins_with("rock_medium"):
+	if str(mots[0]).begins_with("rock_medium") and not n.has_meta("kit_roche"):
 		var mr := ShaderMaterial.new(); mr.shader = _shader_roche
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			(mi as MeshInstance3D).material_override = mr
@@ -447,6 +456,8 @@ func _ancrer(n: Node3D) -> void:
 
 ## Un modèle de roche de l'atelier prend la roche commune de l'île (strates, mousse, algues) : même style partout.
 func _roche_commune(n: Node3D) -> void:
+	if n.has_meta("kit_roche"):
+		return
 	var mr := ShaderMaterial.new(); mr.shader = _shader_roche
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).material_override = mr

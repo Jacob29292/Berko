@@ -97,3 +97,13 @@ func _preparer() -> void:
 			vues.append([ctr + Vector3(-9.0, 3.0, 6.0), ctr + Vector3(0, 1.0, 0)])
 		else:
 			vues.append([ctr + Vector3(8.0, 3.5, 7.0), ctr + Vector3(0, 0.8, 0)])
+	# Les falaises (semaine 2) : chaque ligne de falaise vue depuis la mer, à 16 m.
+	for fa in jeu.plan["falaises"]:
+		var pts: Array = fa["points"]
+		var m := Vector3(pts[pts.size() / 2][0], 0, pts[pts.size() / 2][1])
+		var a2 := Vector3(pts[0][0], 0, pts[0][1]); var b2 := Vector3(pts[pts.size() - 1][0], 0, pts[pts.size() - 1][1])
+		var perp := Vector3(b2.z - a2.z, 0, -(b2.x - a2.x)).normalized()
+		if jeu.hauteur(m.x + perp.x * 8.0, m.z + perp.z * 8.0) > jeu.hauteur(m.x - perp.x * 8.0, m.z - perp.z * 8.0):
+			perp = -perp
+		m.y = jeu.hauteur(m.x, m.z)
+		vues.append([m + perp * 16.0 + Vector3(0, 3.0, 0), m + Vector3(0, 2.0, 0)])

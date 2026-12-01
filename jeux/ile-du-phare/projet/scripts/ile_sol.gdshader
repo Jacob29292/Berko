@@ -14,8 +14,8 @@ uniform vec4 herbe_fonce : source_color = vec4(0.2, 0.38, 0.2, 1.0);
 uniform vec4 herbe_clair : source_color = vec4(0.42, 0.58, 0.26, 1.0);
 uniform vec4 herbe_seche : source_color = vec4(0.62, 0.64, 0.3, 1.0);
 uniform vec4 terre : source_color = vec4(0.5, 0.38, 0.26, 1.0);
-uniform vec4 roche_clair : source_color = vec4(0.58, 0.58, 0.54, 1.0);
-uniform vec4 roche_fonce : source_color = vec4(0.33, 0.34, 0.33, 1.0);
+uniform vec4 roche_clair : source_color = vec4(0.66, 0.57, 0.45, 1.0);
+uniform vec4 roche_fonce : source_color = vec4(0.4, 0.35, 0.28, 1.0);
 uniform vec4 mousse : source_color = vec4(0.3, 0.42, 0.24, 1.0);
 
 varying vec3 pos_monde;
@@ -124,6 +124,7 @@ void fragment() {
 	float sous_eau = 1.0 - smoothstep(-0.25, 0.0, p.y);
 	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.6) * (0.85 - clamp(-p.y * 0.12, 0.0, 0.55)), sous_eau);   // le fond s'assombrit avec la profondeur
 	ALBEDO = c;
+	EMISSION = c * 0.04;
 	float mouille = laisse * est_sable * m_humide;
 	ROUGHNESS = mix(0.95, 0.18, mouille);   // le sable mouillé brille (il reflète la lune)
 	SPECULAR = mix(0.3, 0.6, mouille);

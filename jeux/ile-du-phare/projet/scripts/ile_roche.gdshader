@@ -2,8 +2,8 @@
 // projetée sur les 3 axes en coordonnées du monde : les rochers assemblés se raccordent entre eux et avec le sol.
 shader_type spatial;
 
-uniform vec4 roche_clair : source_color = vec4(0.52, 0.53, 0.5, 1.0);
-uniform vec4 roche_fonce : source_color = vec4(0.24, 0.26, 0.26, 1.0);
+uniform vec4 roche_clair : source_color = vec4(0.66, 0.56, 0.43, 1.0);
+uniform vec4 roche_fonce : source_color = vec4(0.36, 0.31, 0.25, 1.0);
 uniform vec4 mousse : source_color = vec4(0.3, 0.42, 0.24, 1.0);
 uniform vec4 algues : source_color = vec4(0.16, 0.2, 0.14, 1.0);
 
@@ -54,6 +54,7 @@ void fragment() {
 	c = mix(c, mousse.rgb, smoothstep(0.55, 0.8, n.y + (fbm(p.xz * 0.6) - 0.5) * 0.4) * 0.8);
 	c = mix(c, algues.rgb, (1.0 - smoothstep(0.1, 0.9, p.y + (bruit(p.xz * 2.0) - 0.5) * 0.4)) * 0.8);
 	ALBEDO = c;
+	EMISSION = c * 0.06;   // la pierre garde sa couleur chaude au clair de lune (bible)
 	ROUGHNESS = 0.9;
 	// Un peu de lumière de la lune qui accroche les arêtes : les rochers ne sont plus des blocs noirs la nuit.
 	RIM = 0.35;
