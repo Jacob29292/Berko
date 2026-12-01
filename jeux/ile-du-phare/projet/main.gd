@@ -927,6 +927,7 @@ func _coffres() -> void:
 			c.set_meta("dans_grotte", true)
 		c.set_meta("coffre", true)
 		c.add_to_group("coffres")
+		_couvercle(c)
 		var lueur := OmniLight3D.new()
 		lueur.light_color = Color(0.4, 0.75, 1.0); lueur.light_energy = 1.2; lueur.omni_range = 3.5
 		lueur.position = Vector3(0, 1.0, 0) / c.scale
@@ -961,9 +962,15 @@ func ouvrir_coffre(c: Node3D) -> void:
 	eclats += 1
 	NavigxPunch.impact(c.global_position + Vector3.UP, 0.4, Color(0.5, 0.85, 1.0))
 	NavigxPunch.flash(Color(0.6, 0.85, 1.0), 0.25)
+	# Le couvercle pivote sur ses charnières, la lueur jaillit puis s'éteint doucement.
+	if c.has_meta("couvercle"):
+		var piv: Node3D = c.get_meta("couvercle")
+		var tc := create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tc.tween_property(piv, "rotation:x", float(c.get_meta("ouvre_x")), 0.7)
 	for l in c.find_children("*", "OmniLight3D", true, false):
 		var t := create_tween()
-		t.tween_property(l, "light_energy", 0.0, 0.8)
+		t.tween_property(l, "light_energy", (l as OmniLight3D).light_energy * 3.0, 0.25)
+		t.tween_property(l, "light_energy", 0.0, 1.6)
 	joueur.recevoir_eclat(eclats)
 	if eclats < 3:
 		NavigxUI.annonce("Éclat de lentille %d / 3" % eclats, "#8fd3ff")
@@ -1381,3 +1388,47 @@ func _details() -> void:
 	if gr != null:
 		_poser_objet(KitObjets.casier(r), gr.global_transform * Vector3(2.6, 0, 3.8), gr.global_rotation.y + 0.4, 0.02)
 		_poser_objet(KitObjets.cordage(r, 0.3), gr.global_transform * Vector3(1.4, 0, 3.4), 0.0, 0.0)
+
+
+## Découpe le couvercle du coffre (le modèle est d'un seul morceau) : les triangles au-dessus de la jointure
+## (53 % de la hauteur) deviennent un couvercle séparé, posé sur un pivot à l'arrière (les charnières).
+func _couvercle(c: Node3D) -> void:
+	var mis := c.find_children("*", "MeshInstance3D", true, false)
+	if mis.is_empty():
+		return
+	var mi := mis[0] as MeshInstance3D
+	if mi.mesh == null or mi.mesh.get_surface_count() != 1:
+		return
+	var arr := mi.mesh.surface_get_arrays(0)
+	var mat := mi.get_active_material(0)
+	var ab := mi.mesh.get_aabb()
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	if idx.is_empty():
+		return
+	var coupe := ab.position.y + ab.size.y * 0.53
+	var charniere := Vector3(0, coupe, ab.position.z + ab.size.z * 0.08)
+	var corps := SurfaceTool.new(); corps.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cv := SurfaceTool.new(); cv.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for t in range(0, idx.size(), 3):
+		var cy := (vs[idx[t]].y + vs[idx[t + 1]].y + vs[idx[t + 2]].y) / 3.0
+		var haut := cy > coupe
+		for k in 3:
+			var i := idx[t + k]
+			var st := cv if haut else corps
+			st.set_normal(ns[i]); st.set_uv(uvs[i])
+			st.add_vertex(vs[i] - charniere if haut else vs[i])
+	mi.mesh = corps.commit()
+	if mat != null:
+		mi.set_surface_override_material(0, mat)
+	var piv := Node3D.new(); piv.name = "Couvercle"
+	mi.add_child(piv)
+	piv.position = charniere
+	var lm := MeshInstance3D.new(); lm.mesh = cv.commit()
+	if mat != null:
+		lm.set_surface_override_material(0, mat)
+	piv.add_child(lm)
+	c.set_meta("couvercle", piv)
+	c.set_meta("ouvre_x", -1.75)

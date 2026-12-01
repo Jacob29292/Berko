@@ -452,8 +452,7 @@ func _habiller() -> void:
 	var gourde := Vector3(rc * 0.95, -hd * 0.32, rc * 0.1)
 	KitObjets.cylindre(sc, Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), gourde + Vector3(hd * 0.1, 0, 0)), hd * 0.22, hd * 0.22, hd * 0.2, Color(0.5, 0.36, 0.2), 16, 0.2)
 	KitObjets.cylindre(sc, Transform3D(Basis(), gourde + Vector3(0, hd * 0.2, 0)), hd * 0.05, hd * 0.05, hd * 0.1, Color(0.2, 0.14, 0.1), 8, 0.0)
-	var corne := Vector3(rc * 0.3, -hd * 0.2, -rc * 0.85)
-	KitObjets.cylindre(sc, Transform3D(Basis(Vector3(0, 0, 1), -1.1), corne), hd * 0.12, hd * 0.03, hd * 0.6, Color(0.82, 0.76, 0.62), 12, 0.1)
+	# (La corne à poudre est retirée : de dos, elle faisait une corne blanche bizarre.)
 	var ceinture := Node3D.new(); ceinture.name = "Ceinture"
 	KitBois._fermer(ceinture, sc, "Ceinture")
 	poser_sur.call("Hips", ceinture, hanches + Vector3.UP * hd * 0.02)

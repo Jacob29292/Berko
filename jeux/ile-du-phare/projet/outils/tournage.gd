@@ -50,9 +50,15 @@ func _process(_d: float) -> bool:
 		t_plan = 0
 		duree_images = int(float(plans[i_plan][1]) * 30.0)
 		(plans[i_plan][2] as Callable).call()
+		var sty0 = root.get_node_or_null("NavigxStyle")
+		if sty0 != null:
+			sty0.estomper(jeu, 0.0)     # rien d'estompé au début d'un plan
 	var u := float(t_plan) / maxf(duree_images - 1, 1)
 	(plans[i_plan][3] as Callable).call(u)
 	# L'interface du jeu est cachée (les textes viennent du montage).
+	var sty = root.get_node_or_null("NavigxStyle")
+	if sty != null and j != null:
+		sty.estomper(j, 0.0)
 	var ui2 = root.get_node_or_null("NavigxUI")
 	if ui2 != null and ui2 is CanvasLayer:
 		ui2.visible = false
@@ -70,6 +76,10 @@ func _preparer() -> void:
 	# reçu, lanterne qui baisse) et l'image vire au violet par à-coups.
 	for cr in jeu.get_tree().get_nodes_in_group("crabes"):
 		cr.set_physics_process(false)
+	# La caméra du jeu ne doit plus estomper le gardien ni les obstacles (elle n'est pas celle qui filme).
+	j.camera.estomper_obstacles = false
+	j.camera.set_process(false)
+	j.camera.set_physics_process(false)
 	cam = Camera3D.new(); cam.fov = 55.0; cam.near = 0.05
 	jeu.add_child(cam); cam.current = true
 	var ph: Vector3 = jeu.phare.global_position
@@ -90,15 +100,17 @@ func _preparer() -> void:
 	# 2. Le gardien sort de la cabane et part sur le sentier (caméra derrière, plus basse).
 	var depart: Vector3 = tc * Vector3(4.5, 0, d_cab + 3.5)
 	var but: Vector3 = depart + (tc.basis * Vector3(0, 0, 1)).normalized() * 6.0
-	plans.append(["sortie", 3.5, func() -> void:
+	plans.append(["sortie", 2.0, func() -> void:
 		j.global_position = _sol(depart) + Vector3(0, 0.2, 0)
 		var dir := (but - depart).normalized()
 		j.camera.lacet = atan2(-dir.x, -dir.z)
 		j.modele.rotation.y = atan2(dir.x, dir.z)
 		_touche(KEY_W, true), func(u: float) -> void:
+		# Angle bas, de face, légèrement de côté : il marche vers nous, la lanterne à la main.
 		var dir := (but - depart).normalized()
-		cam.global_position = j.global_position - dir * 3.6 + Vector3(0.9, 1.9, 0)
-		cam.look_at(j.global_position + Vector3(0, 1.2, 0) + dir * 2.0, Vector3.UP)])
+		var cote := dir.cross(Vector3.UP)
+		cam.global_position = j.global_position + dir * 2.8 + cote * 0.7 + Vector3(0, 0.55, 0)
+		cam.look_at(j.global_position + Vector3(0, 1.45, 0), Vector3.UP)])
 	# 3. Montage rapide des lieux : grotte, ruines, quai et barque, épave (0,9 s chacun, en orbite).
 	var lieux := []
 	for nom in ["EntreeGrotte", "Ruines", "Quai", "Epave"]:
@@ -153,12 +165,26 @@ func _preparer() -> void:
 				crabe.corps.attaquer()
 		if is_equal_approx(snappedf(t, 1.0 / 30.0), 1.4):
 			j._recharge = 0.0; j._frapper()
-		if is_equal_approx(snappedf(t, 1.0 / 30.0), 2.2):
-			root.get_node("NavigxPunch").eclats(crabe.global_position + Vector3.UP * 0.6, Color(1.0, 0.75, 0.4), 14)
-		var mil := (j.global_position + crabe.global_position) * 0.5
-		var a := -0.35 + u * 0.5      # de profil : le gardien et le crabe face à face
-		cam.global_position = mil + Vector3(sin(a) * 3.8, 1.1, cos(a) * 3.8)
-		cam.look_at(mil + Vector3(0, 0.7, 0), Vector3.UP)])
+		if is_equal_approx(snappedf(t, 1.0 / 30.0), 1.85):
+			root.get_node("NavigxPunch").eclats(crabe.global_position + Vector3.UP * 0.6, Color(1.0, 0.75, 0.4), 18)
+		# Tout le corps accompagne le coup (rotation des épaules et des hanches) : élan en arrière, puis frappe.
+		var vers := crabe.global_position - j.global_position
+		var base_y := atan2(vers.x, vers.z)
+		var elan := 0.0
+		if t > 1.25 and t < 2.3:
+			var w := (t - 1.25) / 1.05
+			elan = -0.55 * sin(clampf(w * 2.2, 0.0, 1.0) * PI * 0.5) + 0.95 * smoothstep(0.35, 0.6, w) * (1.0 - smoothstep(0.75, 1.0, w))
+		j.modele.rotation.y = base_y + elan
+		# Caméra par-dessus l'épaule du gardien, petite secousse au moment de l'impact.
+		var dirc := vers.normalized()
+		var cote2 := dirc.cross(Vector3.UP)
+		var sec := Vector3.ZERO
+		if t > 1.85 and t < 2.15:
+			var f := 1.0 - (t - 1.85) / 0.3
+			sec = Vector3(sin(t * 90.0), cos(t * 77.0), 0) * 0.06 * f
+		var mil2 := j.global_position.lerp(crabe.global_position, 0.6)
+		cam.global_position = j.global_position - dirc * 1.6 + cote2 * 1.9 + Vector3(0, 1.75, 0) + sec
+		cam.look_at(mil2 + Vector3(0, 0.6, 0) + sec * 0.5, Vector3.UP)])
 	# 5. Le coffre s'ouvre : lueur bleue, l'éclat.
 	plans.append(["coffre", 2.5, func() -> void:
 		for e3 in tient:
