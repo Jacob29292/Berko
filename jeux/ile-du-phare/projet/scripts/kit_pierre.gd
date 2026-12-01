@@ -82,25 +82,31 @@ static var _mats_bloc := {}
 
 
 ## Le matériau d'un bloc : grain peint, dessous dans l'ombre, mousse sur les pierres (pas sur le bois ni le métal).
-static func _mat_bloc(c: Color) -> Material:
+static func _mat_bloc(c: Color, force_pierre := false, pied := false) -> Material:
 	# Pierre (peu saturée) : mousse, pas de veinage ; bois (brun saturé) : veinage ; métal sombre : ni l'un ni l'autre.
-	var pierre := c.s < 0.4 and c.v > 0.25
-	var bois := c.s >= 0.4 and c.h < 0.15
-	return KitBois.mat_peint(c, 1.0 if bois else 0.0, 1.0 if pierre else 0.0)
+	# force_pierre : une pierre chaude (ocre saturé) reste de la pierre (le socle du phare passait pour du bois).
+	var pierre := force_pierre or (c.s < 0.4 and c.v > 0.25)
+	var bois := not force_pierre and c.s >= 0.4 and c.h < 0.15
+	var m := KitBois.mat_peint(c, 1.0 if bois else 0.0, 1.0 if pierre else 0.0)
+	if pied:
+		# Mousse au pied (bas de la pierre, côté sol) : un matériau à part (les autres ne la portent pas).
+		m = m.duplicate()
+		m.set_shader_parameter("mousse_pied", 1.0)
+	return m
 
 
 static var _blocs := {}
 
 
 ## Le maillage d'un bloc à sa vraie taille : le biseau est en centimètres (arête un peu cassée), pas étiré.
-static func _maillage_bloc(taille: Vector3) -> ArrayMesh:
-	var cle := "%d_%d_%d" % [roundi(taille.x * 50.0), roundi(taille.y * 50.0), roundi(taille.z * 50.0)]
+static func _maillage_bloc(taille: Vector3, casse := 1.0) -> ArrayMesh:
+	var cle := "%d_%d_%d_%d" % [roundi(taille.x * 50.0), roundi(taille.y * 50.0), roundi(taille.z * 50.0), roundi(casse * 10.0)]
 	if not _blocs.has(cle):
 		var t := Vector3(roundi(taille.x * 50.0), roundi(taille.y * 50.0), roundi(taille.z * 50.0)) / 50.0
 		t = t.max(Vector3(0.02, 0.02, 0.02))
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var ch := clampf(minf(t.x, minf(t.y, t.z)) * 0.14, 0.012, 0.07)
+		var ch := clampf(minf(t.x, minf(t.y, t.z)) * 0.14 * casse, 0.012, 0.07 * casse)
 		KitBois.boite(st, Transform3D.IDENTITY, t, Color.WHITE, ch, 0.22)
 		_blocs[cle] = st.commit()
 	return _blocs[cle]
@@ -290,8 +296,16 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			for mc in morceaux:
 				var lm: float = mc[1] * larg_s
 				var cm: float = (float(mc[0]) + float(mc[1]) / 2.0) * larg_s
-				var hm := hs * r.randf_range(0.88, 1.0)
-				_bloc(n, Vector3(lm - 0.05, hm, av + 0.3 - r.randf_range(0.0, 0.12)), c0 + lat * cm + Vector3(0, (hm - hs) / 2.0, 0), a + r.randf_range(-0.02, 0.02), ton.darkened(r.randf_range(-0.05, 0.1)))
+				var hm := hs * r.randf_range(0.8, 1.0)
+				# 2e passe (critique : « des boîtes grises régulières ») : arêtes cassées (gros biseau irrégulier),
+				# pierres un peu penchées et de profondeurs inégales, mousse au pied de l'assise du bas.
+				var t_p := Vector3(lm - 0.05 - r.randf_range(0.0, 0.06), hm, av + 0.3 - r.randf_range(0.0, 0.2))
+				var bas_p := Basis(Vector3.UP, a + r.randf_range(-0.05, 0.05)) * Basis.from_euler(Vector3(r.randf_range(-0.04, 0.04), 0, r.randf_range(-0.04, 0.04)))
+				var mi_p := MeshInstance3D.new()
+				mi_p.mesh = _maillage_bloc(t_p, r.randf_range(1.15, 1.6))
+				mi_p.transform = Transform3D(bas_p, c0 + lat * cm + Vector3(0, (hm - hs) / 2.0, 0))
+				mi_p.material_override = _mat_bloc(ton.darkened(r.randf_range(-0.05, 0.1)), true, assise == 0)
+				n.add_child(mi_p)
 			if assise == 0:
 				_collision_box(n, Vector3(TAU * (rayon + av) / nb_s, hs, av + 0.3), Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1)), a)
 	# Bandeaux de pierre en relief : un à mi-hauteur, un gros sous le balcon (au-dessus des consoles).

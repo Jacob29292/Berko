@@ -155,8 +155,10 @@ void fragment() {
 		float c1 = 1.0 - abs(bruit(q1) - 0.5) * 2.0;
 		float c2 = 1.0 - abs(bruit(q2 + 4.0) - 0.5) * 2.0;
 		float caust = pow(clamp(c1 * c2, 0.0, 1.0), 6.0);
-		float pres_bord = sous_eau * (1.0 - smoothstep(0.3, 2.5, -p.y));
-		EMISSION += vec3(0.35, 0.6, 0.6) * caust * pres_bord * 0.5;
+		// Seulement là où l'eau a moins de 50 cm, et faibles : c'est la nuit, la lune éclaire peu (critique du tour :
+		// à 0,5 on aurait dit une piscine éclairée). ÷3 puis ÷1,5 pour la nuit.
+		float pres_bord = sous_eau * (1.0 - smoothstep(0.2, 0.5, -p.y));
+		EMISSION += vec3(0.3, 0.5, 0.55) * caust * pres_bord * 0.11;
 	}
 	float mouille = laisse * est_sable * m_humide;
 	ROUGHNESS = mix(0.95, 0.18, mouille);   // le sable mouillé brille (il reflète la lune)

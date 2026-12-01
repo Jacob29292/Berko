@@ -359,3 +359,94 @@ static func fuseau(st: SurfaceTool, a: Vector3, b: Vector3, r_a: float, r_b: flo
 		var z := x.cross(y)
 		var r := lerpf(r_a, r_b, (t0 + t1) * 0.5)
 		ellipsoide(st, Transform3D(Basis(x, y, z), p), Vector3(r, d.length() / n * 0.62, r), c, Color(-1, 0, 0), 6, 10)
+
+
+## Un ciré suspendu à un crochet (2e passe : avant, c'était trois planches jaunes plates, « du plastique »).
+## Un vrai volume de tissu : le col pincé par le crochet, les épaules qui tombent, le corps qui s'évase avec des plis
+## verticaux, deux manches pendantes, le dos plaqué au mur (z = -0.035) et plus sombre. Jaune ciré peu saturé.
+## Le point d'accroche est l'origine ; le ciré pend vers -Y, devant +Z.
+static func cire_pendu(r: RandomNumberGenerator) -> Node3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var jaune := Color(0.8, 0.67, 0.3)
+	var graine := r.randf() * TAU
+	var dos := -0.035
+	# Un tube déformé : anneaux de points (rangées), chaque point a une couleur (plis plus sombres dans les creux).
+	var tube := func(rangs: Array, cols: Array) -> void:
+		for i in rangs.size() - 1:
+			var a: Array = rangs[i]; var b: Array = rangs[i + 1]
+			var n := a.size()
+			for k in n:
+				var k2 := (k + 1) % n
+				for v in [[a[k], cols[i][k]], [b[k2], cols[i + 1][k2]], [b[k], cols[i + 1][k]], [a[k], cols[i][k]], [a[k2], cols[i][k2]], [b[k2], cols[i + 1][k2]]]:
+					st.set_color(v[1]); st.add_vertex(v[0])
+	var NU := 30; var NV := 26
+	var rangs := []; var cols := []
+	for iv in NV:
+		var t := float(iv) / (NV - 1)
+		var y := -0.05 - t * 1.0
+		var w := lerpf(0.06, 0.25, t / 0.13) if t < 0.13 else lerpf(0.25, 0.31, (t - 0.13) / 0.87)
+		var d := lerpf(0.025, 0.09, smoothstep(0.0, 0.35, t))
+		var pli := smoothstep(0.08, 0.55, t)
+		var anneau := []; var ca := []
+		for iu in NU:
+			var th := iu * TAU / NU
+			var avant := maxf(sin(th), 0.0)
+			var x := cos(th) * w
+			var onde := sin(x * 26.0 + t * 2.5 + graine) * 0.6 + sin(x * 11.0 - t * 1.5 + graine * 2.0) * 0.4
+			var z := sin(th) * d + d + dos + onde * 0.036 * pli * (0.3 + 0.7 * avant)
+			x += cos(th) * onde * 0.012 * pli
+			z = maxf(z, dos)
+			var yy := y + (sin(th * 5.0 + graine) * 0.018 if iv == NV - 1 else 0.0)
+			anneau.append(Vector3(x, yy, z))
+			# Creux des plis plus sombres, dos (contre le mur) sombre, bas un peu plus foncé (le tissu boit l'eau).
+			var f := (0.84 + 0.18 * onde * pli) * lerpf(0.62, 1.0, avant) * (1.0 - 0.12 * t)
+			ca.append(Color(jaune.r * f, jaune.g * f, jaune.b * f, 0.0))
+		rangs.append(anneau); cols.append(ca)
+	tube.call(rangs, cols)
+	# Dessous fermé (l'intérieur, sombre) et col pincé jusqu'au crochet.
+	var bas: Array = rangs[NV - 1]; var haut: Array = rangs[0]
+	var sombre := Color(jaune.r * 0.3, jaune.g * 0.28, jaune.b * 0.25, 0.0)
+	var c_bas := Vector3(0, -1.03, 0.02); var c_haut := Vector3(0, -0.005, -0.01)
+	for k in NU:
+		var k2 := (k + 1) % NU
+		for v in [c_bas, bas[k], bas[k2]]:
+			st.set_color(sombre); st.add_vertex(v)
+		for v in [c_haut, haut[k2], haut[k]]:
+			st.set_color(Color(jaune.r * 0.8, jaune.g * 0.8, jaune.b * 0.8, 0.0)); st.add_vertex(v)
+	# Les manches : des tubes qui pendent des épaules, plissés au coude, un peu devant le corps.
+	for s in [-1.0, 1.0]:
+		var mr := []; var mc := []
+		var NM := 12
+		for im in NM:
+			var t := float(im) / (NM - 1)
+			var centre := Vector3(s * (lerpf(0.2, 0.29, t) + 0.02 * sin(t * 5.0 + graine)), lerpf(-0.21, -0.8, t), dos + 0.07 + 0.03 * t + 0.015 * sin(t * 7.0))
+			var rad := lerpf(0.045, 0.08, sqrt(t)) * (1.0 + 0.16 * sin(t * 11.0 + graine))
+			var an := []; var cc := []
+			for iu in 14:
+				var th := iu * TAU / 14
+				var p := centre + Vector3(cos(th) * rad, 0, sin(th) * rad * 0.8)
+				p.z = maxf(p.z, dos)
+				an.append(p)
+				var f := lerpf(0.7, 1.0, maxf(sin(th), 0.0)) * (0.9 + 0.1 * sin(t * 9.0 + graine))
+				cc.append(Color(jaune.r * f * 0.95, jaune.g * f * 0.95, jaune.b * f * 0.95, 0.0))
+			mr.append(an); mc.append(cc)
+		tube.call(mr, mc)
+		var poignet: Array = mr[NM - 1]
+		var cp := Vector3(s * 0.29, -0.8, dos + 0.1)
+		for k in 14:
+			for v in [cp, poignet[k], poignet[(k + 1) % 14]]:
+				st.set_color(sombre); st.add_vertex(v)
+	st.index()
+	st.generate_normals()
+	var n := Node3D.new(); n.name = "Cire"
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = KitBois.mat_peint(Color.WHITE, 0.0, 0.0)
+	n.add_child(mi)
+	# Le crochet de fer forgé, planté dans le mur.
+	var sf := KitBois._lot()
+	cylindre(sf, _xf(Vector3(0, 0.0, dos), Vector3(PI / 2.0, 0, 0)), 0.014, 0.012, 0.09, FER, 8, 0.1)
+	cylindre(sf, _xf(Vector3(0, 0.0, dos + 0.085), Vector3(0, 0, 0)), 0.012, 0.01, 0.05, FER, 8, 0.1)
+	KitBois._fermer(n, sf, "Crochet")
+	return n

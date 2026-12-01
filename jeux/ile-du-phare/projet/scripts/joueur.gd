@@ -15,6 +15,13 @@ var _recharge := 0.0
 var _invincible := 0.0
 var _touche := 0.25         # moment du coup dans l'attaque (s avant la fin)
 var _coup_donne := false
+# Interface dans le monde (2e passe) : pas de barres ni de chiffres à l'écran.
+var _eclats_ceinture: Array = []   # [cristal, lumière] par attache de la ceinture
+var _indic: Label3D                # l'indication peinte près de l'objet (« E · ouvrir »)
+var _indic_voulu := ""
+var _indic_force := 0.0           # s : un message imposé (« il manque des éclats »)
+var carte: CartePapier
+var _mat_cristal: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -25,6 +32,24 @@ func _ready() -> void:
 	add_child(forme)
 	_modele()
 	camera = NavigxCamera.suivre(self, 5.0)
+	_indic = Label3D.new()
+	_indic.name = "IndicationPeinte"
+	_indic.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	if NavigxUI.police_texte != null:
+		_indic.font = NavigxUI.police_texte
+	_indic.font_size = 64
+	_indic.pixel_size = 0.0042
+	_indic.no_depth_test = true      # toujours lisible, même si un rocher passe devant
+	_indic.render_priority = 5
+	_indic.outline_size = 18
+	_indic.modulate = Color(0.96, 0.89, 0.72, 0.0)
+	_indic.outline_modulate = Color(0.24, 0.14, 0.07, 0.0)
+	_indic.top_level = true
+	_indic.visible = false
+	add_child(_indic)
+	carte = CartePapier.new()
+	carte.jeu = jeu
+	add_child(carte)
 
 
 var _v2 := false
@@ -199,6 +224,17 @@ func recevoir_eclat(n: int) -> void:
 	# Chaque éclat redonne de la vie et rend la lanterne un peu bleutée.
 	vie = mini(VIE_MAX, vie + 2)
 	lanterne.light_color = Color(1.0, 0.52, 0.24).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
+	# L'éclat va sur sa ceinture : un petit cristal qui luit (on compte les éclats en regardant le gardien).
+	if n >= 1 and n <= _eclats_ceinture.size():
+		var cr: Node3D = _eclats_ceinture[n - 1][0]
+		var lu: OmniLight3D = _eclats_ceinture[n - 1][1]
+		cr.visible = true
+		lu.visible = true
+		var echelle := cr.scale
+		cr.scale = echelle * 0.1
+		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cr, "scale", echelle, 0.6)
+	if corps != null:
+		corps.regard_ceinture = 1.6
 
 
 func blesser(depuis: Vector3) -> void:
@@ -237,6 +273,7 @@ func _input(e: InputEvent) -> void:
 		match (e as InputEventKey).physical_keycode:
 			KEY_F: _frapper()
 			KEY_E: _agir()
+			KEY_M, KEY_TAB: carte.basculer()
 
 
 func _frapper() -> void:
@@ -267,18 +304,45 @@ func _agir() -> void:
 		if jeu.eclats >= 3:
 			jeu.allumer_phare()
 		else:
-			NavigxUI.annonce("Il manque %d éclat(s) de lentille" % (3 - jeu.eclats), "#ffd27a")
+			# Pas de chiffre à l'écran : il regarde sa ceinture, et l'indication peinte de la porte le dit.
+			_indic_voulu = "Il manque des éclats"
+			_indic_force = 2.5
+			if corps != null:
+				corps.regard_ceinture = 1.8
 
 
-func _aide() -> void:
+func _haut_porte() -> Vector3:
+	var pp: Vector3 = jeu._porte_phare
+	return Vector3(pp.x, float(jeu.hauteur(pp.x, pp.z)) + 2.7, pp.z)
+
+
+func _aide(delta: float) -> void:
+	# Interface dans le monde : l'indication est peinte près de l'objet (texte crème, contour brun), elle apparaît en
+	# fondu quand on s'approche et s'efface quand on s'éloigne. Plus rien en bas de l'écran.
+	var ou := Vector3.INF
+	var texte := ""
 	for c in get_tree().get_nodes_in_group("coffres"):
-		if (c as Node3D).global_position.distance_to(global_position) < 2.5:
-			NavigxUI.aide("E", "Ouvrir le coffre")
-			return
-	if jeu.pres_du_phare(global_position) and not jeu.allume:
-		NavigxUI.aide("E", "Rallumer le phare" if jeu.eclats >= 3 else "Porte du phare")
-		return
-	NavigxUI.aide("", "")
+		if not c.get_meta("ouvert", false) and (c as Node3D).global_position.distance_to(global_position) < 2.8:
+			ou = (c as Node3D).global_position + Vector3(0, 1.35, 0)
+			texte = "E  ouvrir"
+	if texte == "" and jeu.pres_du_phare(global_position) and not jeu.allume:
+		ou = _haut_porte()
+		texte = "E  rallumer" if jeu.eclats >= 3 else "E  la porte"
+	_indic_force = maxf(0.0, _indic_force - delta)
+	if _indic_force > 0.0:
+		texte = _indic_voulu
+		if ou == Vector3.INF:
+			ou = _haut_porte()
+	if not NavigxUI.en_jeu or (carte != null and carte.ouverte):
+		texte = ""
+	if texte != "":
+		_indic.text = texte
+		_indic.global_position = ou + Vector3(0, 0.04 * sin(Time.get_ticks_msec() * 0.002), 0)
+	var cible := 1.0 if texte != "" else 0.0
+	var al := lerpf(_indic.modulate.a, cible, 1.0 - exp(-6.0 * delta))
+	_indic.modulate.a = al
+	_indic.outline_modulate.a = al
+	_indic.visible = al > 0.01
 
 
 func _physics_process(delta: float) -> void:
@@ -291,6 +355,8 @@ func _physics_process(delta: float) -> void:
 	var course := Input.is_physical_key_pressed(KEY_SHIFT) and entree.length() > 0.1
 	NavigxPunch.sprint(course)
 	var v: float = 5.0 if course else 2.2   # = VITESSE_COURSE / VITESSE_MARCHE de gardien_anim.gd
+	if carte != null and carte.ouverte:
+		v = 1.2      # il marche doucement, la carte dépliée devant lui
 	if _attaque > 0.0:
 		v *= 0.35
 	var dir := camera.direction(entree)
@@ -315,7 +381,7 @@ func _physics_process(delta: float) -> void:
 	if corps != null:
 		corps.mettre_a_jour(Vector3(velocity.x, 0, velocity.z).length(), is_on_floor(), delta)
 	_lanterne(delta)
-	_aide()
+	_aide(delta)
 	_camera_interieur(delta)
 
 
@@ -392,6 +458,8 @@ func _camera_interieur(delta: float) -> void:
 func _lanterne(delta: float) -> void:
 	# La vie se voit dans la lanterne : moins de portée, plus de vacillement.
 	var f := float(vie) / VIE_MAX
+	if corps != null:
+		corps.blessure = clampf((1.0 - f) * 1.25 - 0.1, 0.0, 1.0)   # se lit sur le corps (gardien_anim.gd, Vivant)
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
 	lanterne.light_energy = lerpf(lanterne.light_energy, (0.28 + 0.45 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
 	lanterne.omni_range = lerpf(lanterne.omni_range, 7.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))
@@ -467,6 +535,43 @@ func _habiller() -> void:
 	var ceinture := Node3D.new(); ceinture.name = "Ceinture"
 	KitBois._fermer(ceinture, sc, "Ceinture")
 	poser_sur.call("Hips", ceinture, hanches + Vector3.UP * hd * 0.02)
+	# Les 3 attaches des éclats de lentille, derrière à gauche sur la ceinture (on les voit de dos, caméra derrière) :
+	# un petit godet de cuir vide ; l'éclat trouvé y brille (interface dans le monde, voir recevoir_eclat).
+	var mat_cristal := StandardMaterial3D.new()
+	mat_cristal.albedo_color = Color(0.62, 0.86, 1.0)
+	mat_cristal.emission_enabled = true
+	mat_cristal.emission = Color(0.45, 0.78, 1.0)
+	mat_cristal.emission_energy_multiplier = 1.8
+	mat_cristal.roughness = 0.15
+	_mat_cristal = mat_cristal
+	for k in 3:
+		var th := deg_to_rad(205.0 + k * 24.0)
+		var pos := Vector3(sin(th) * rc * 1.04, -hd * 0.06, cos(th) * rc * 0.78 * 1.04)
+		var sg := KitBois._lot()
+		KitObjets.cylindre(sg, Transform3D(Basis(), Vector3(0, -hd * 0.07, 0)), hd * 0.06, hd * 0.075, hd * 0.11, cuir.darkened(0.15), 10, 0.25)
+		var godet := Node3D.new()
+		godet.name = "Godet%d" % k
+		KitBois._fermer(godet, sg, "Godet")
+		var cristal := MeshInstance3D.new()
+		cristal.name = "Eclat%d" % k
+		cristal.mesh = _cristal_mesh(hd * 0.24, hd * 0.06)
+		cristal.material_override = mat_cristal
+		cristal.position = Vector3(0, hd * 0.02, 0)
+		cristal.rotation = Vector3(0.15 * (k - 1), k * 0.7, 0.1)
+		cristal.visible = false
+		godet.add_child(cristal)
+		var lu := OmniLight3D.new()
+		lu.light_color = Color(0.5, 0.8, 1.0)
+		lu.light_energy = 0.35
+		lu.omni_range = 0.9
+		lu.shadow_enabled = false
+		lu.visible = false
+		lu.position = Vector3(0, hd * 0.1, 0)
+		godet.add_child(lu)
+		_eclats_ceinture.append([cristal, lu])
+		poser_sur.call("Hips", godet, hanches + Vector3.UP * hd * 0.02 + rot * pos)
+		for m in godet.find_children("*", "MeshInstance3D", true, false):
+			m.set_meta("navigx_garder", true)
 	for mi in [chapeau, echarpe, ceinture]:
 		for m in (mi as Node3D).find_children("*", "MeshInstance3D", true, false):
 			m.set_meta("navigx_garder", true)
@@ -498,3 +603,26 @@ func _sabre_peint() -> Node3D:
 	var mi := KitBois._fermer(n, st, "Sabre")
 	mi.set_meta("navigx_garder", true)
 	return n
+
+
+## Un éclat de lentille : un cristal à 6 faces, pointu aux deux bouts (plus long en haut).
+static func _cristal_mesh(h: float, r: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var haut := Vector3(0, h * 0.75, 0)
+	var bas := Vector3(0, -h * 0.25, 0)
+	for i in 6:
+		var a0 := i * TAU / 6.0
+		var a1 := (i + 1) * TAU / 6.0
+		var p0 := Vector3(cos(a0) * r, h * 0.1, sin(a0) * r)
+		var p1 := Vector3(cos(a1) * r, h * 0.1, sin(a1) * r)
+		for v in [haut, p1, p0, bas, p0, p1]:
+			st.add_vertex(v)
+	st.generate_normals()
+	return st.commit()
+
+
+func _process(_delta: float) -> void:
+	# Les éclats de la ceinture respirent doucement (lueur qui pulse).
+	if _mat_cristal != null:
+		_mat_cristal.emission_energy_multiplier = 1.5 + 0.6 * sin(Time.get_ticks_msec() * 0.003)

@@ -565,11 +565,8 @@ static func objet(nom: String, graine := 0) -> Node3D:
 			for i in 3:
 				_cyl(n, 0.035, 0.035, 0.03, Vector3(-0.3 + i * 0.3, -0.86, 0.02), Color(0.75, 0.45, 0.2), 8)   # flotteurs
 		"cire":
-			# Un vieux ciré jaune pendu à un clou.
-			_planche(n, Vector3(0.04, 0.04, 0.08), Vector3(0, 0, -0.03), BOIS_FONCE)
-			_planche(n, Vector3(0.5, 0.75, 0.08), Vector3(0, -0.42, 0), Color(0.78, 0.62, 0.18), Vector3(0, 0, r.randf_range(-0.05, 0.05)))
-			_planche(n, Vector3(0.18, 0.5, 0.07), Vector3(-0.28, -0.35, 0), Color(0.72, 0.57, 0.16), Vector3(0, 0, 0.15))
-			_planche(n, Vector3(0.18, 0.5, 0.07), Vector3(0.28, -0.35, 0), Color(0.72, 0.57, 0.16), Vector3(0, 0, -0.15))
+			# Un vieux ciré jaune pendu à un crochet : un vrai volume de tissu plissé (KitObjets.cire_pendu).
+			n.add_child(KitObjets.cire_pendu(r))
 		"livre":
 			_planche(n, Vector3(0.22, 0.05, 0.16), Vector3(0, 0.025, 0), Color(0.42, 0.22, 0.16), Vector3(0, r.randf_range(-0.4, 0.4), 0))
 		"bouteille":

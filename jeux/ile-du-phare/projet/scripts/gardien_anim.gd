@@ -62,6 +62,8 @@ var verrou_pieds := true        # verrou des pieds en course (mesuré : 2-8 % au
 var _roulis := 0.0
 var _cap_avant := 0.0
 var _pieds: PiedsAuSol
+var blessure := 0.0             # 0 = en pleine forme, 1 = presque évanoui (posé par joueur.gd) : se lit sur le corps
+var regard_ceinture := 0.0      # s : il baisse les yeux vers sa ceinture (éclats) pendant ce temps
 var _vivant: Vivant
 var vitesse_actuelle := 0.0
 var _ik: TwoBoneIK3D
@@ -441,6 +443,8 @@ class Vivant extends SkeletonModifier3D:
 	var _regard_lisse := Vector2.ZERO
 	var _prochain := 1.5
 	var _calme := 1.0
+	var _bl := 0.0
+	var _phase := 0.0
 
 	func _tourner(sq: Skeleton3D, nom: String, axe: Vector3, angle: float) -> void:
 		var b := sq.find_bone(nom)
@@ -459,16 +463,27 @@ class Vivant extends SkeletonModifier3D:
 		_t += delta
 		var v: float = corps.vitesse_actuelle
 		_calme = lerpf(_calme, 1.0 - clampf((v - 0.3) / 2.0, 0.0, 1.0), 1.0 - exp(-3.0 * delta))
-		if _calme < 0.02:
+		# La santé se lit sur le corps (interface dans le monde) : blessé, il souffle fort et vite, le dos voûté,
+		# la tête basse, même en marchant. Il se redresse quand il guérit.
+		_bl = lerpf(_bl, float(corps.blessure), 1.0 - exp(-2.0 * delta))
+		corps.regard_ceinture = maxf(0.0, float(corps.regard_ceinture) - delta)
+		if _calme < 0.02 and _bl < 0.02 and corps.regard_ceinture <= 0.0:
 			return
 		var m: Node3D = corps.modele
 		var haut := Vector3.UP
 		var droite := m.global_transform.basis.x.normalized()
-		# Respiration : 4,5 s par souffle, la poitrine se soulève, les épaules suivent.
-		var souffle := sin(_t * TAU / 4.5)
-		_tourner(sq, "Chest", droite, -0.025 * souffle * _calme)
-		_tourner(sq, "LeftShoulder", m.global_transform.basis.z, 0.03 * souffle * _calme)
-		_tourner(sq, "RightShoulder", m.global_transform.basis.z, -0.03 * souffle * _calme)
+		var fort := maxf(_calme, _bl * 0.8)
+		# Respiration : 4,5 s par souffle (1,6 s quand il est à bout), la poitrine se soulève, les épaules suivent.
+		_phase += delta * TAU / lerpf(4.5, 1.6, _bl)
+		var souffle := sin(_phase)
+		var ampl := 1.0 + 2.2 * _bl
+		_tourner(sq, "Chest", droite, -0.025 * ampl * souffle * fort)
+		_tourner(sq, "LeftShoulder", m.global_transform.basis.z, 0.03 * ampl * souffle * fort)
+		_tourner(sq, "RightShoulder", m.global_transform.basis.z, -0.03 * ampl * souffle * fort)
+		if _bl > 0.01:
+			_tourner(sq, "Spine", droite, 0.2 * _bl)
+			_tourner(sq, "Chest", droite, 0.1 * _bl)
+			_tourner(sq, "Head", droite, 0.1 * _bl)
 		# Regard : un nouveau point toutes les 1,5 à 4 s, la tête y va vite puis se pose (saccade + pause).
 		_prochain -= delta
 		if _prochain <= 0.0:
@@ -476,6 +491,10 @@ class Vivant extends SkeletonModifier3D:
 			_regard = Vector2(randf_range(-0.6, 0.6), randf_range(-0.12, 0.18))
 			if randf() < 0.25:
 				_regard = Vector2.ZERO          # revient regarder devant lui
+		if corps.regard_ceinture > 0.0:
+			_regard = Vector2(0.55, 0.5)       # il baisse les yeux vers les éclats de sa ceinture (côté gauche)
+			_prochain = 0.6
+			_calme = maxf(_calme, 0.9)
 		_regard_lisse = _regard_lisse.lerp(_regard, 1.0 - exp(-6.0 * delta))
 		_tourner(sq, "Neck", haut, _regard_lisse.x * 0.4 * _calme)
 		_tourner(sq, "Head", haut, _regard_lisse.x * 0.6 * _calme)

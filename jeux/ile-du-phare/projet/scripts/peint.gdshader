@@ -12,7 +12,8 @@ uniform float usure = 1.0;        // force de l'éclaircissement des arêtes
 uniform float veinage = 0.0;      // 1 = bois
 uniform float mousse = 0.0;       // 1 = pierre (mousse sur les dessus)
 uniform float pinceau = 1.0;
-uniform float rebond = 0.07;     // un peu de lumière « renvoyée » : la nuit, la matière garde sa couleur (bible §5)
+uniform float rebond = 0.07;
+uniform float mousse_pied = 0.0;   // 1 = mousse au pied de la pierre (bas du bloc, côté sol), par plaques     // un peu de lumière « renvoyée » : la nuit, la matière garde sa couleur (bible §5)
 
 varying vec3 p_monde;
 varying vec3 n_monde;
@@ -111,6 +112,12 @@ void fragment() {
 	float plaques = bruit(p_monde * 2.8 + 9.0) * 0.65 + bruit(p_monde * 7.0) * 0.35;
 	float m = mousse * smoothstep(0.55, 0.9, n_monde.y) * smoothstep(0.6, 0.78, plaques + COLOR.a * 0.15);
 	c = mix(c, vec3(0.22, 0.31, 0.15) * (0.8 + 0.4 * b2), m * 0.7);
+	if (mousse_pied > 0.0) {
+		float bas_bloc = 1.0 - smoothstep(NODE_POSITION_WORLD.y - 0.4, NODE_POSITION_WORLD.y + 0.2, p_monde.y);
+		float pl = bruit(p_monde * 3.5 + 2.0) * 0.6 + bruit(p_monde * 9.0) * 0.4;
+		float mp = mousse_pied * bas_bloc * smoothstep(0.38, 0.58, pl + bas_bloc * 0.3);
+		c = mix(c, vec3(0.2, 0.29, 0.13) * (0.75 + 0.5 * b2), mp * 0.8);
+	}
 	ALBEDO = c;
 	EMISSION = c * rebond;
 	ROUGHNESS = 0.9;

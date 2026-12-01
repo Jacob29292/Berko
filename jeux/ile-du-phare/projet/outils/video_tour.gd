@@ -123,3 +123,11 @@ func _preparer() -> void:
 	var dp: Vector3 = jeu._porte_phare - c; dp.y = 0; dp = dp.normalized()
 	var cab_pos := cab.global_position if cab != null else c + Vector3(-20, 0, 20)
 	plans.append(["pano", c + dp * 6.8 + Vector3(0, hs + 1.8, 0), cab_pos, qa.lerp(qb, 0.5)])
+	# --plans=4,8 : ne tourner que ces plans (numéros à partir de 0), pour revoir un lieu vite.
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--plans="):
+			var garde := []
+			for s in a.substr(8).split(","):
+				if int(s) < plans.size():
+					garde.append(plans[int(s)])
+			plans = garde

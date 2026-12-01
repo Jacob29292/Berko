@@ -132,5 +132,10 @@ void fragment() {
 	// Très loin, presque plus de reflet : la mer se fond dans le ciel à l'horizon (sinon une bande claire nette).
 	float tres_loin = smoothstep(300.0, 2500.0, length(VERTEX));
 	SPECULAR = mix(0.75, 0.15, tres_loin);
+	// Près du bord (eau peu profonde), les reflets de la lune sur les petites vagues faisaient un filet blanc
+	// « piscine éclairée » (critique du tour) : reflets plus doux et plus faibles là où l'eau est mince.
+	float mince = rivage * (1.0 - profond);
+	ROUGHNESS = mix(ROUGHNESS, 0.45, mince);
+	SPECULAR *= 1.0 - 0.7 * mince;
 	METALLIC = 0.0;
 }

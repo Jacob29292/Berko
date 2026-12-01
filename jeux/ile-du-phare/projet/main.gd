@@ -528,6 +528,22 @@ func _grotte() -> void:
 			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
 			_ancrer(pan)
 			_roche_commune(pan)
+		# Les piliers du modèle de grotte faisaient une « pile de pneus » brun foncé (critique du tour, 2e passe) :
+		# on les habille de gros rochers de la roche de l'île, comme les falaises (l'ouverture reste libre).
+		if not OS.get_cmdline_user_args().has("--anciens-piliers"):
+			var ppos := o + vers * float(g.get("pilier_avance", 1.2)) + cote * float(g.get("pilier_cote", 3.6))
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--pilier="):
+					var v := arg.substr(9).split(",")
+					ppos = o + vers * float(v[0]) + cote * float(v[1])
+			var taille_pil := float(g.get("pilier_taille", 5.0))
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--pilier-taille="):
+					taille_pil = float(arg.substr(16))
+			var pil := poser(["rock_medium_1"], ppos, taille_pil, face + 2.0, forme_rocher, true, 0.25, 0.0)
+			_ancrer(pil)
+			var pil2 := poser(["rock_medium_2"], ppos + vers * 1.3 - cote * 0.6, 2.4, face - 0.8, forme_rocher, true, 0.35, 0.3)
+			_ancrer(pil2)
 		var fond := poser(["falaise-a"], o - vers * 5.5, 9.0, face, forme_rocher, true, 0.25, 0.0)
 		_ancrer(fond)
 		_roche_commune(fond)
@@ -915,6 +931,9 @@ func _coffres() -> void:
 	var vg := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()
 	# Juste devant la bouche, sur le sable en pente douce (plus haut, le sol de la paroi est trop raide pour y monter).
 	COFFRES[0] = _pied_de_falaise(_v3(g["ou"]), vg) + vg * 1.4
+	# Décalé vers le milieu de l'ouverture du modèle : le pilier gauche est maintenant habillé d'un rocher (2e passe).
+	if not OS.get_cmdline_user_args().has("--anciens-piliers"):
+		COFFRES[0] -= Vector3(-vg.z, 0, vg.x) * 1.1
 	for i in COFFRES.size():
 		var c := poser_type("caisse", ["coffre"], COFFRES[i], 0.9, rng.randf() * TAU, forme_coffre)
 		c.set_meta("dispo_type", "coffre")
@@ -927,6 +946,7 @@ func _coffres() -> void:
 			c.set_meta("dans_grotte", true)
 		c.set_meta("coffre", true)
 		c.add_to_group("coffres")
+		c.add_to_group("coffres_tous")   # restent dans ce groupe une fois ouverts (la carte papier les barre)
 		_couvercle(c)
 		var lueur := OmniLight3D.new()
 		lueur.light_color = Color(0.4, 0.75, 1.0); lueur.light_energy = 1.2; lueur.omni_range = 3.5
@@ -972,10 +992,10 @@ func ouvrir_coffre(c: Node3D) -> void:
 		t.tween_property(l, "light_energy", (l as OmniLight3D).light_energy * 3.0, 0.25)
 		t.tween_property(l, "light_energy", 0.0, 1.6)
 	joueur.recevoir_eclat(eclats)
-	if eclats < 3:
-		NavigxUI.annonce("Éclat de lentille %d / 3" % eclats, "#8fd3ff")
-	else:
-		NavigxUI.annonce("Les 3 éclats ! Va au phare", "#ffd27a")
+	# Interface dans le monde : pas de « 1 / 3 » à l'écran, l'éclat va briller sur la ceinture du gardien.
+	c.set_meta("ouvert", true)
+	if eclats >= 3:
+		NavigxUI.annonce("La lentille est complète. Va au phare.", "#ffd27a")
 
 
 # ---------- Le phare ----------
