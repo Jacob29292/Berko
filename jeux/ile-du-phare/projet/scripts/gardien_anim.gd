@@ -26,7 +26,7 @@ var FICHIERS := {
 	"repos": "uthana/anim-u-repos-boucle",
 	"marcher": "uthana/anim-r-marcher_v2b",   # marche rapide Uthana (1er déc.) : 9 % de glissement sur sol plat, contre 12-15 %
 	"courir": "anim-courir",
-	"attaque": "uthana/anim-u-attaque",
+	"attaque": "uthana/anim-u-attaque_v2a",   # coup ample et horizontal (1er déc.), le corps tourne avec le sabre
 	"coup-recu": "uthana/anim-u-coup",
 	"mort": "anim-mort",
 }
@@ -209,6 +209,20 @@ func _cycle_racine(cle: String) -> void:
 		var p0 := Vector3.ZERO; var p1 := Vector3.ZERO
 		if type == Animation.TYPE_POSITION_3D:
 			p0 = a.position_track_interpolate(t, t1); p1 = a.position_track_interpolate(t, t2)
+		# Le bassin : on recentre aussi le cycle sur sa position de repos (x, z). Sans ça, une animation qui
+		# commence loin de l'origine laisse le corps à 2 m devant sa capsule (marche « lanterne levée »).
+		var recentre := Vector3.ZERO
+		var os_piste := str(a.track_get_path(t)).get_slice(":", 1)
+		if type == Animation.TYPE_POSITION_3D and os_piste == "Hips" and sk.find_bone("Hips") >= 0:
+			var somme := Vector3.ZERO
+			var nb := 0
+			for i in range(i1, i2 + 1):
+				var u0 := (i / fps - t1) / (t2 - t1)
+				somme += a.position_track_interpolate(t, i / fps) - (p1 - p0) * u0
+				nb += 1
+			var moy := somme / maxf(nb, 1)
+			var repos := sk.get_bone_rest(sk.find_bone("Hips")).origin
+			recentre = Vector3(moy.x - repos.x, 0.0, moy.z - repos.z)
 		for i in range(i1, i2 + 1):
 			var temps := i / fps
 			var u := (temps - t1) / (t2 - t1)
@@ -217,7 +231,7 @@ func _cycle_racine(cle: String) -> void:
 					var v := a.position_track_interpolate(t, temps)
 					# On retire l'avance (x et z) : le cycle revient à son point de départ, le balancement reste.
 					var tendance := (p1 - p0) * u
-					c.position_track_insert_key(k, temps - t1, v - Vector3(tendance.x, 0.0, tendance.z))
+					c.position_track_insert_key(k, temps - t1, v - Vector3(tendance.x, 0.0, tendance.z) - recentre)
 				Animation.TYPE_ROTATION_3D:
 					c.rotation_track_insert_key(k, temps - t1, a.rotation_track_interpolate(t, temps))
 				Animation.TYPE_SCALE_3D:

@@ -93,7 +93,7 @@ func _preparer() -> void:
 	var d_cab: float = cab.get_meta("taille").y
 
 	# 1. Ouverture : l'île la nuit, phare éteint, lent travelling avant.
-	plans.append(["ouverture", 4.5, func() -> void: pass, func(u: float) -> void:
+	plans.append(["ouverture", 3.2, func() -> void: pass, func(u: float) -> void:
 		var e := _lisse(u)
 		cam.global_position = Vector3(-70, 40, 60).lerp(Vector3(-52, 29, 42), e)
 		cam.look_at(Vector3(4, 4, -10), Vector3.UP)])
@@ -205,18 +205,27 @@ func _preparer() -> void:
 		cam.global_position = mil + cote * lerpf(3.4, 2.6, _lisse(u)) + Vector3(0, 1.3, 0)
 		cam.look_at(mil + Vector3(0, 0.6, 0), Vector3.UP)])
 	# 6. L'escalier du phare, vu d'en bas, qui monte en spirale.
-	plans.append(["escalier", 3.0, func() -> void:
+	plans.append(["escalier", 2.1, func() -> void:
 		j.global_position = Vector3(0, -300, 0), func(u: float) -> void:
 		cam.global_position = ph + Vector3(0.2, 1.6, 0.3)
 		var a := u * 1.4
 		cam.look_at(ph + Vector3(sin(a) * 2.0, hs * 0.85, cos(a) * 2.0), Vector3.UP)])
 	# 7. Le phare se rallume : la lampe s'allume, le faisceau balaie la mer (très large, même axe que l'ouverture).
-	plans.append(["rallume", 6.5, func() -> void:
+	# 7. Le phare se rallume : en contre-plongée, près du pied du phare ; le faisceau passe au-dessus de la caméra.
+	var lampe: Vector3 = jeu.faisceau.global_position
+	var dehors := (porte - ph); dehors.y = 0; dehors = dehors.normalized()
+	var lat := dehors.cross(Vector3.UP)
+	plans.append(["rallume", 8.7, func() -> void:
 		jeu.eclats = 3
 		jeu.allumer_phare(), func(u: float) -> void:
 		var e := _lisse(u)
-		cam.global_position = Vector3(-46, 24, 36).lerp(Vector3(-58, 33, 50), e)
-		cam.look_at(Vector3(6, 6, -12), Vector3.UP)])
+		var mat: ShaderMaterial = jeu.get_meta("faisceau_mat")
+		if u > 0.3:
+			mat.set_shader_parameter("force", lerpf(0.85, 1.5, clampf((u - 0.3) * 3.0, 0.0, 1.0)))
+		jeu.faisceau.rotation.y += 0.035     # le faisceau tourne un peu plus vite pour la bande-annonce (balayage visible)
+		var pied := _sol(ph + dehors * 15.0 + lat * 4.0)
+		cam.global_position = pied + Vector3(0, 1.6, 0) + lat * (-3.0 * e) + dehors * (2.0 * e)
+		cam.look_at(lampe + Vector3(0, -1.0, 0), Vector3.UP)])
 
 
 func _touche(k: Key, bas: bool) -> void:

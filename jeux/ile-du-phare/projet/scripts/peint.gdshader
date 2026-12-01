@@ -59,8 +59,10 @@ void fragment() {
 	float arete = COLOR.a;
 	c = mix(c, c * 1.45 + vec3(0.025, 0.02, 0.015), arete * usure * (0.45 + 0.55 * bruit(p_monde * 6.0)));
 	// Mousse par plaques sur les dessus des pierres.
-	float m = mousse * smoothstep(0.55, 0.9, n_monde.y) * smoothstep(0.45, 0.65, bruit(p_monde * 1.3 + 9.0));
-	c = mix(c, vec3(0.2, 0.3, 0.14) * (0.8 + 0.4 * b2), m * 0.8);
+	// Mousse en petites plaques irrégulières (pas un aplat vert sur les grandes dalles), plus dense vers les bords.
+	float plaques = bruit(p_monde * 2.8 + 9.0) * 0.65 + bruit(p_monde * 7.0) * 0.35;
+	float m = mousse * smoothstep(0.55, 0.9, n_monde.y) * smoothstep(0.6, 0.78, plaques + COLOR.a * 0.15);
+	c = mix(c, vec3(0.22, 0.31, 0.15) * (0.8 + 0.4 * b2), m * 0.7);
 	ALBEDO = c;
 	EMISSION = c * rebond;
 	ROUGHNESS = 0.9;

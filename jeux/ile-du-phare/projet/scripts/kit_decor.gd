@@ -242,7 +242,16 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 				for s in [-1.0, 1.0]:
 					KitPierre._bloc_xf(n, Vector3(lx / 2.0 - 0.09, ep, lz - 0.08), Transform3D(base * Basis(Vector3.FORWARD, s * 0.04), ou + base.x * s * lx * 0.25), ton.darkened(r.randf_range(0.0, 0.08)))
 			else:
-				KitPierre._bloc_xf(n, Vector3(lx - 0.07, ep, lz - 0.07), Transform3D(base, ou), ton)
+				# Une grande dalle plate se lisait comme un aplat sans texture : elle est faite de 2 à 4 pierres
+				# jointoyées, chacune un peu plus haute ou plus basse et de teinte différente.
+				var nx := 2 if lx > 0.9 else 1
+				var nz := 2 if lz > 0.9 else 1
+				for ix in nx:
+					for iz in nz:
+						var sx := (lx - 0.07) / nx; var sz := (lz - 0.07) / nz
+						var dec := base.x * ((ix + 0.5) * sx - (lx - 0.07) * 0.5) + base.z * ((iz + 0.5) * sz - (lz - 0.07) * 0.5)
+						var b2 := base * Basis.from_euler(Vector3(r.randf_range(-0.04, 0.04), r.randf_range(-0.05, 0.05), r.randf_range(-0.04, 0.04)))
+						KitPierre._bloc_xf(n, Vector3(sx - 0.05, ep * r.randf_range(0.85, 1.1), sz - 0.05), Transform3D(b2, ou + dec + base.y * r.randf_range(-0.02, 0.025)), ton.darkened(r.randf_range(-0.06, 0.12)))
 			if herbe != null and r.randf() < 0.35:
 				var hb := herbe.instantiate() as Node3D
 				n.add_child(hb)
@@ -280,7 +289,11 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 	# Deux bases de colonnes et des blocs tombés (posés de travers, à moitié enfoncés).
 	for c in [Vector3(2.2, 0, -1.5), Vector3(-1.8, 0, 1.6)]:
 		var sol: float = sol_de.call(c)
-		_pierre(n, r, Vector3(1.1, 0.4, 1.1), c + Vector3(0, sol + 0.05, 0), r.randf())
+		# La base de colonne : deux pierres empilées, un peu de travers et ébréchées (une seule dalle plate se
+		# lisait comme un carré de terrain sans texture sous la lumière de la lanterne).
+		KitPierre._bloc_xf(n, Vector3(1.15, 0.32, 1.05), Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.06, 0.06), r.randf(), r.randf_range(-0.06, 0.06))), c + Vector3(0, sol + 0.02, 0)), PIERRE_CHAUDE.darkened(r.randf_range(0.1, 0.25)))
+		KitPierre._bloc_xf(n, Vector3(0.85, 0.24, 0.8), Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.08, 0.08), r.randf(), r.randf_range(-0.08, 0.08))), c + Vector3(0.05, sol + 0.27, -0.04)), PIERRE_CHAUDE.darkened(r.randf_range(0.0, 0.18)))
+		KitPierre._collision_box(n, Vector3(1.15, 0.5, 1.05), c + Vector3(0, sol + 0.12, 0), 0.0)
 		var h := r.randf_range(0.7, 1.7)
 		KitPierre._bloc(n, Vector3(0.66, h, 0.66), c + Vector3(0, sol + 0.25 + h / 2.0, 0), r.randf(), PIERRE_CHAUDE.darkened(0.1))
 		KitPierre._collision_box(n, Vector3(0.66, h, 0.66), c + Vector3(0, sol + 0.25 + h / 2.0, 0), 0.0)
