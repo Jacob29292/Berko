@@ -7,9 +7,9 @@
 // Couleur des sommets (cuite depuis le plan) : R = sable, G = sentier, B = humide, A = falaise.
 shader_type spatial;
 
-uniform vec4 sable_sec : source_color = vec4(0.86, 0.76, 0.57, 1.0);
-uniform vec4 sable_ombre : source_color = vec4(0.74, 0.62, 0.45, 1.0);
-uniform vec4 sable_mouille : source_color = vec4(0.34, 0.27, 0.19, 1.0);
+uniform vec4 sable_sec : source_color = vec4(0.9, 0.75, 0.52, 1.0);
+uniform vec4 sable_ombre : source_color = vec4(0.78, 0.6, 0.4, 1.0);
+uniform vec4 sable_mouille : source_color = vec4(0.32, 0.24, 0.15, 1.0);
 uniform vec4 herbe_fonce : source_color = vec4(0.2, 0.38, 0.2, 1.0);
 uniform vec4 herbe_clair : source_color = vec4(0.42, 0.58, 0.26, 1.0);
 uniform vec4 herbe_seche : source_color = vec4(0.62, 0.64, 0.3, 1.0);
@@ -122,7 +122,7 @@ void fragment() {
 	// Sous l'eau : sable clair et doux (vu à travers l'eau claire), pas la bande sombre du sable mouillé
 	// (vue de haut, elle faisait comme un rebord de gâteau).
 	float sous_eau = 1.0 - smoothstep(-0.25, 0.0, p.y);
-	c = mix(c, mix(sable_sec.rgb, vec3(0.62, 0.66, 0.55), 0.35) * (0.9 - clamp(-p.y * 0.06, 0.0, 0.4)), sous_eau);
+	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.6) * (0.85 - clamp(-p.y * 0.12, 0.0, 0.55)), sous_eau);   // le fond s'assombrit avec la profondeur
 	ALBEDO = c;
 	float mouille = laisse * est_sable * m_humide;
 	ROUGHNESS = mix(0.95, 0.18, mouille);   // le sable mouillé brille (il reflète la lune)

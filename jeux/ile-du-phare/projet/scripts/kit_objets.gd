@@ -1,0 +1,240 @@
+# Les petits objets « qui racontent » (bible artistique §8), faits en code avec le shader peint :
+# tonneau, caisse, bouée, ancre, rame, lanterne, casier, cordage, filet qui sèche, seau.
+# Ils se posent en GROUPES avec une intention (voir main.gd → _details), jamais semés au hasard.
+# Chaque objet est un seul maillage (couleurs par sommet) + une collision simple pour les gros.
+class_name KitObjets
+extends RefCounted
+
+const FER := Color(0.2, 0.19, 0.18)
+const ROUILLE := Color(0.38, 0.22, 0.13)
+const CORDE := Color(0.66, 0.55, 0.36)
+const ROUGE_BOUEE := Color(0.72, 0.16, 0.1)
+const BLANC_BOUEE := Color(0.88, 0.85, 0.78)
+
+
+static func _xf(ou: Vector3, rot := Vector3.ZERO) -> Transform3D:
+	return Transform3D(Basis.from_euler(rot), ou)
+
+
+## Un cylindre (ou tronc de cône) dans un SurfaceTool, couleurs par sommet ; les bords des disques comptent comme arêtes.
+static func cylindre(st: SurfaceTool, xf: Transform3D, r_bas: float, r_haut: float, h: float, c: Color, seg := 12, ombre := 0.2) -> void:
+	var nb := func(v: Vector3, n: Vector3, a: float, f: float) -> void:
+		st.set_color(Color(c.r * f, c.g * f, c.b * f, a))
+		st.set_normal((xf.basis * n).normalized())
+		st.add_vertex(xf * v)
+	for i in seg:
+		var a0 := i * TAU / seg; var a1 := (i + 1) * TAU / seg
+		var p00 := Vector3(cos(a0) * r_bas, 0, sin(a0) * r_bas); var p10 := Vector3(cos(a1) * r_bas, 0, sin(a1) * r_bas)
+		var p01 := Vector3(cos(a0) * r_haut, h, sin(a0) * r_haut); var p11 := Vector3(cos(a1) * r_haut, h, sin(a1) * r_haut)
+		var n0 := Vector3(cos(a0), (r_bas - r_haut) / maxf(h, 0.001), sin(a0)).normalized()
+		var n1 := Vector3(cos(a1), (r_bas - r_haut) / maxf(h, 0.001), sin(a1)).normalized()
+		var fb := 1.0 - ombre
+		# Côté (sens horaire vu de dehors pour Godot).
+		nb.call(p00, n0, 0.0, fb); nb.call(p01, n0, 0.0, 1.0); nb.call(p11, n1, 0.0, 1.0)
+		nb.call(p00, n0, 0.0, fb); nb.call(p11, n1, 0.0, 1.0); nb.call(p10, n1, 0.0, fb)
+		# Dessus et dessous.
+		nb.call(Vector3(0, h, 0), Vector3.UP, 0.0, 1.0); nb.call(p11, Vector3.UP, 1.0, 1.0); nb.call(p01, Vector3.UP, 1.0, 1.0)
+		nb.call(Vector3.ZERO, Vector3.DOWN, 0.0, fb); nb.call(p00, Vector3.DOWN, 1.0, fb); nb.call(p10, Vector3.DOWN, 1.0, fb)
+
+
+## Un tore (anneau) couché dans le plan XZ ; couleur donnée par segment (func(i) -> Color) ou unie.
+static func tore(st: SurfaceTool, xf: Transform3D, R: float, r: float, c: Color, seg := 16, segr := 6, couleur_de: Callable = Callable()) -> void:
+	for i in seg:
+		var a0 := i * TAU / seg; var a1 := (i + 1) * TAU / seg
+		var cc: Color = couleur_de.call(i) if couleur_de.is_valid() else c
+		for j in segr:
+			var b0 := j * TAU / segr; var b1 := (j + 1) * TAU / segr
+			var pts := []
+			for ab in [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]:
+				var a: float = ab[0]; var b: float = ab[1]
+				var centre := Vector3(cos(a) * R, 0, sin(a) * R)
+				var nrm := Vector3(cos(a) * cos(b), sin(b), sin(a) * cos(b))
+				pts.append([centre + nrm * r, nrm])
+			for k in [0, 3, 2, 0, 2, 1]:
+				var v: Array = pts[k]
+				var f := 0.8 + 0.2 * maxf((v[1] as Vector3).y, 0.0)
+				st.set_color(Color(cc.r * f, cc.g * f, cc.b * f, 0.0))
+				st.set_normal((xf.basis * (v[1] as Vector3)).normalized())
+				st.add_vertex(xf * (v[0] as Vector3))
+
+
+static func _fini(st: SurfaceTool, nom: String, col := Vector3.ZERO, col_y := 0.0) -> Node3D:
+	var n := Node3D.new(); n.name = nom
+	KitBois._fermer(n, st, nom)
+	if col != Vector3.ZERO:
+		KitBois._collision(n, col, Vector3(0, col_y if col_y != 0.0 else col.y / 2.0, 0))
+	return n
+
+
+## Un tonneau de 1,1 m (règle ESPACE : objets 1,2 fois le vrai), douelles bombées, trois cercles de fer, couvercle.
+static func tonneau(r: RandomNumberGenerator, h := 1.15) -> Node3D:
+	var st := KitBois._lot()
+	var douelles := 14
+	var r_bout := 0.36; var r_ventre := 0.45
+	for i in douelles:
+		var a := (i + 0.5) * TAU / douelles
+		var c: Color = KitBois.BOIS[r.randi() % 4].lightened(r.randf_range(0.0, 0.12))
+		var larg := TAU * r_ventre / douelles + 0.01
+		# Trois tronçons par douelle pour le ventre du tonneau.
+		var prof := [[0.0, r_bout], [h * 0.3, r_ventre * 0.97], [h * 0.7, r_ventre * 0.97], [h, r_bout]]
+		for k in 3:
+			var y0: float = prof[k][0]; var y1: float = prof[k + 1][0]
+			var rr0: float = prof[k][1]; var rr1: float = prof[k + 1][1]
+			var p0 := Vector3(cos(a) * rr0, y0, sin(a) * rr0); var p1 := Vector3(cos(a) * rr1, y1, sin(a) * rr1)
+			KitDecor._poutre(st, p0, p1, larg * (rr0 + rr1) / (2.0 * r_ventre), 0.045, c, 0.0, 0.15)
+	for y in [0.12, h * 0.5, h - 0.12]:
+		var rc: float = lerpf(r_bout, r_ventre, sin(y / h * PI)) + 0.02
+		tore(st, _xf(Vector3(0, y, 0)), rc, 0.028, FER.lerp(ROUILLE, r.randf() * 0.6), 20, 4)
+	cylindre(st, _xf(Vector3(0, h - 0.06, 0)), r_bout - 0.02, r_bout - 0.02, 0.04, KitBois.BOIS[1], 16)
+	return _fini(st, "Tonneau", Vector3(0.85, h, 0.85))
+
+
+## Une caisse en planches de 0,8 m avec des tasseaux d'angle et une écharpe ; « cassee » : une planche en moins.
+static func caisse(r: RandomNumberGenerator, cote := 0.8, cassee := false) -> Node3D:
+	var st := KitBois._lot()
+	var c0: Color = KitBois.BOIS_DEHORS[r.randi() % 4]
+	var nb := 4
+	for f in 4:
+		var rot := Vector3(0, f * PI / 2.0, 0)
+		var base := Transform3D(Basis.from_euler(rot), Vector3.ZERO)
+		for k in nb:
+			if cassee and f == 1 and k == 2:
+				continue
+			var y := (k + 0.5) * cote / nb
+			KitBois.boite(st, base * _xf(Vector3(0, y, cote / 2.0 - 0.02), Vector3(0, 0, r.randf_range(-0.01, 0.01))), Vector3(cote - 0.06, cote / nb - 0.015, 0.04), c0.darkened(r.randf_range(-0.05, 0.12)), 0.012, 0.1)
+		# Tasseaux d'angle et écharpe.
+		for s in [-1.0, 1.0]:
+			KitBois.boite(st, base * _xf(Vector3(s * (cote / 2.0 - 0.05), cote / 2.0, cote / 2.0 + 0.01)), Vector3(0.08, cote, 0.05), KitBois.BOIS_FONCE.lightened(0.12), 0.015, 0.2)
+		KitBois.boite(st, base * _xf(Vector3(0, cote / 2.0, cote / 2.0 + 0.015), Vector3(0, 0, 0.78 * (1.0 if f % 2 == 0 else -1.0))), Vector3(cote * 1.2, 0.07, 0.035), KitBois.BOIS_FONCE.lightened(0.18), 0.01, 0.0)
+	KitBois.boite(st, _xf(Vector3(0, cote - 0.02, 0)), Vector3(cote - 0.02, 0.04, cote - 0.02), c0.darkened(0.08), 0.012, 0.0)
+	return _fini(st, "Caisse", Vector3(cote, cote, cote))
+
+
+## Une bouée couronne rouge et blanche, avec sa corde.
+static func bouee(_r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	tore(st, _xf(Vector3.ZERO, Vector3(PI / 2.0, 0, 0)), 0.36, 0.11, ROUGE_BOUEE, 24, 8, func(i: int) -> Color: return ROUGE_BOUEE if (i / 3) % 2 == 0 else BLANC_BOUEE)
+	tore(st, _xf(Vector3.ZERO, Vector3(PI / 2.0, 0, 0)), 0.36, 0.118, CORDE, 4, 4)
+	return _fini(st, "Bouee")
+
+
+## Une ancre à jas (traverse de bois) de 1,8 m, fer rouillé.
+static func ancre(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	var fer := FER.lerp(ROUILLE, 0.55)
+	KitBois.boite(st, _xf(Vector3(0, 0.95, 0)), Vector3(0.13, 1.7, 0.13), fer, 0.03, 0.2)
+	for s in [-1.0, 1.0]:
+		KitDecor._poutre(st, Vector3(0, 0.12, 0), Vector3(s * 0.62, 0.5, 0), 0.12, 0.13, fer)
+		KitBois.boite(st, _xf(Vector3(s * 0.6, 0.52, 0), Vector3(0, 0, s * 0.6)), Vector3(0.34, 0.22, 0.06), fer.lerp(ROUILLE, 0.3), 0.02, 0.0)
+	KitBois.boite(st, _xf(Vector3(0, 1.62, 0)), Vector3(0.14, 0.16, 1.2), KitBois.BOIS_FONCE.lightened(0.1), 0.03, 0.2)
+	tore(st, _xf(Vector3(0, 1.95, 0), Vector3(0, 0, PI / 2.0)), 0.14, 0.03, fer, 14, 4)
+	return _fini(st, "Ancre", Vector3(1.3, 1.9, 0.4))
+
+
+## Une rame de 2,6 m (manche rond, pelle plate).
+static func rame(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	var c: Color = KitBois.BOIS_DEHORS[r.randi() % 4]
+	cylindre(st, _xf(Vector3(0, 0.6, 0)), 0.04, 0.035, 2.0, c, 8)
+	KitBois.boite(st, _xf(Vector3(0, 0.32, 0)), Vector3(0.2, 0.64, 0.035), c.darkened(0.06), 0.012, 0.15)
+	return _fini(st, "Rame")
+
+
+## Une lanterne de 0,5 m : cadre de fer, vitres qui luisent, chapeau et anse ; « allumee » : une lumière chaude.
+static func lanterne(allumee := true, energie := 1.6, portee := 6.0) -> Node3D:
+	var st := KitBois._lot()
+	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		KitBois.boite(st, _xf(Vector3(s.x * 0.13, 0.27, s.y * 0.13)), Vector3(0.035, 0.42, 0.035), FER, 0.008, 0.0)
+	KitBois.boite(st, _xf(Vector3(0, 0.04, 0)), Vector3(0.34, 0.08, 0.34), FER, 0.015, 0.2)
+	cylindre(st, _xf(Vector3(0, 0.48, 0)), 0.2, 0.05, 0.16, FER, 8)
+	tore(st, _xf(Vector3(0, 0.7, 0), Vector3(0, 0, PI / 2.0)), 0.08, 0.012, FER, 12, 4)
+	var n := _fini(st, "Lanterne")
+	var vitre := MeshInstance3D.new(); var vm := BoxMesh.new(); vm.size = Vector3(0.24, 0.36, 0.24)
+	vitre.mesh = vm
+	var mv := StandardMaterial3D.new(); mv.albedo_color = Color(1.0, 0.75, 0.4)
+	if allumee:
+		mv.emission_enabled = true; mv.emission = Color(1.0, 0.62, 0.28); mv.emission_energy_multiplier = 2.2
+	vitre.material_override = mv
+	vitre.position = Vector3(0, 0.27, 0)
+	vitre.set_meta("navigx_garder", true)
+	n.add_child(vitre)
+	if allumee:
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.64, 0.34); l.light_energy = energie; l.omni_range = portee; l.omni_attenuation = 1.2
+		l.shadow_enabled = false
+		l.position = Vector3(0, 0.35, 0)
+		n.add_child(l)
+	return n
+
+
+## Un casier à homards : fond de planches, arceaux, lattes.
+static func casier(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	var l := 0.9; var w := 0.6
+	KitBois.boite(st, _xf(Vector3(0, 0.03, 0)), Vector3(l, 0.06, w), KitBois.BOIS_DEHORS[1].darkened(0.1), 0.012, 0.0)
+	for k in 3:
+		var x := -l / 2.0 + 0.05 + k * (l - 0.1) / 2.0
+		var prec := Vector3(x, 0.05, -w / 2.0)
+		for i in 6:
+			var a := (i + 1) / 6.0 * PI
+			var p := Vector3(x, 0.05 + sin(a) * 0.38, -cos(a) * w / 2.0)
+			KitDecor._poutre(st, prec, p, 0.03, 0.03, KitBois.BOIS_FONCE.lightened(0.15))
+			prec = p
+	for i in 7:
+		var a := (i + 0.5) / 7.0 * PI
+		KitBois.boite(st, _xf(Vector3(0, 0.05 + sin(a) * 0.38, -cos(a) * w / 2.0), Vector3(-a + PI / 2.0, 0, 0)), Vector3(l, 0.02, 0.04), KitBois.BOIS_DEHORS[r.randi() % 4], 0.006, 0.0)
+	return _fini(st, "Casier", Vector3(l, 0.45, w))
+
+
+## Un cordage lové (4 tours empilés).
+static func cordage(r: RandomNumberGenerator, rayon := 0.32) -> Node3D:
+	var st := KitBois._lot()
+	for k in 4:
+		tore(st, _xf(Vector3(r.randf_range(-0.02, 0.02), 0.035 + k * 0.06, r.randf_range(-0.02, 0.02))), rayon - k * 0.025, 0.035, CORDE.darkened(k * 0.04 + r.randf() * 0.05), 18, 5)
+	return _fini(st, "Cordage")
+
+
+## Un filet qui sèche entre deux perches (3 m) : le filet pend en chaînette, mailles en losange, flotteurs de liège.
+static func filet(r: RandomNumberGenerator, largeur := 3.0) -> Node3D:
+	var st := KitBois._lot()
+	for s in [-1.0, 1.0]:
+		KitBois.boite(st, _xf(Vector3(s * largeur / 2.0, 1.1, 0), Vector3(0, 0, s * 0.05)), Vector3(0.1, 2.2, 0.1), KitBois.BOIS_DEHORS[2].darkened(0.1), 0.02, 0.3)
+	var mailles_x := 16; var mailles_y := 7
+	var pt := func(i: int, j: int) -> Vector3:
+		var u := float(i) / mailles_x; var v := float(j) / mailles_y
+		var x := lerpf(-largeur / 2.0, largeur / 2.0, u)
+		var creux := 0.45 * (1.0 - pow(2.0 * u - 1.0, 2.0))
+		return Vector3(x, 2.05 - creux - v * 1.3 * (1.0 - 0.25 * sin(u * PI)), 0.08 * sin(v * 3.0 + u * 5.0))
+	var c := Color(0.4, 0.42, 0.36)
+	for i in mailles_x + 1:
+		for j in mailles_y:
+			KitDecor._poutre(st, pt.call(i, j), pt.call(i, j + 1), 0.012, 0.012, c, 0.0, 0.0)
+	for j in mailles_y + 1:
+		for i in mailles_x:
+			KitDecor._poutre(st, pt.call(i, j), pt.call(i + 1, j), 0.012, 0.012, c, 0.0, 0.0)
+	for i in range(1, mailles_x, 3):
+		var p: Vector3 = pt.call(i, 0)
+		cylindre(st, _xf(p + Vector3(0, -0.06, 0), Vector3(0, 0, PI / 2.0)), 0.05, 0.05, 0.12, Color(0.7, 0.55, 0.32), 8)
+	return _fini(st, "Filet")
+
+
+## Un seau de bois cerclé.
+static func seau(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	cylindre(st, _xf(Vector3.ZERO), 0.2, 0.25, 0.42, KitBois.BOIS[r.randi() % 4].lightened(0.08), 12)
+	for y in [0.08, 0.34]:
+		tore(st, _xf(Vector3(0, y, 0)), 0.21 + y * 0.12, 0.015, FER, 16, 4)
+	return _fini(st, "Seau")
+
+
+## La barque du gardien (4,4 m) : coque peinte (vert d'eau, liseré blanc), bancs, deux rames dedans.
+static func barque(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	var peinture := [Color(0.3, 0.5, 0.48), Color(0.33, 0.53, 0.5), Color(0.28, 0.47, 0.45), Color(0.62, 0.6, 0.52)]
+	KitDecor.coque(st, r, 4.4, 1.7, 0.8, 9, peinture, Vector4(-1, -1, 0, 0), 0.0, 0.06)
+	for x in [-0.9, 0.3, 1.2]:
+		KitBois.boite(st, _xf(Vector3(x, 0.6, 0)), Vector3(0.28, 0.06, 1.45), KitBois.BOIS_DEHORS[1], 0.015, 0.1)
+	for s in [-1.0, 1.0]:
+		KitBois.boite(st, _xf(Vector3(0.2, 0.68, s * 0.35), Vector3(0, s * 0.08, 0.04)), Vector3(2.6, 0.05, 0.08), KitBois.BOIS_DEHORS[2], 0.012, 0.0)
+		KitBois.boite(st, _xf(Vector3(1.4, 0.68, s * 0.35), Vector3(0, s * 0.08, 0.04)), Vector3(0.5, 0.04, 0.18), KitBois.BOIS_DEHORS[2], 0.01, 0.0)
+	return _fini(st, "Barque", Vector3(4.4, 0.9, 1.7), 0.45)

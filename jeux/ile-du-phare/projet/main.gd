@@ -996,9 +996,9 @@ func _ready() -> void:
 	_terrain()
 	var ocean := NavigxOcean.creer(self, 0.0, "nuit")
 	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.7)
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.5)
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.85)   # le sable sous l'eau ne doit pas briller
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.85)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 5.0)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.7)   # le sable sous l'eau ne doit pas briller
 	_peupler()
 	_faisceau()
 	joueur = preload("res://scripts/joueur.gd").new()

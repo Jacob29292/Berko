@@ -12,6 +12,7 @@ uniform float usure = 1.0;        // force de l'éclaircissement des arêtes
 uniform float veinage = 0.0;      // 1 = bois
 uniform float mousse = 0.0;       // 1 = pierre (mousse sur les dessus)
 uniform float pinceau = 1.0;
+uniform float rebond = 0.07;     // un peu de lumière « renvoyée » : la nuit, la matière garde sa couleur (bible §5)
 
 varying vec3 p_monde;
 varying vec3 n_monde;
@@ -61,6 +62,7 @@ void fragment() {
 	float m = mousse * smoothstep(0.55, 0.9, n_monde.y) * smoothstep(0.45, 0.65, bruit(p_monde * 1.3 + 9.0));
 	c = mix(c, vec3(0.2, 0.3, 0.14) * (0.8 + 0.4 * b2), m * 0.8);
 	ALBEDO = c;
+	EMISSION = c * rebond;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.3;
 }

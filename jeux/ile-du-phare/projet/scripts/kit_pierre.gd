@@ -84,8 +84,8 @@ static var _mats_bloc := {}
 ## Le matériau d'un bloc : grain peint, dessous dans l'ombre, mousse sur les pierres (pas sur le bois ni le métal).
 static func _mat_bloc(c: Color) -> Material:
 	# Pierre (peu saturée) : mousse, pas de veinage ; bois (brun saturé) : veinage ; métal sombre : ni l'un ni l'autre.
-	var pierre := c.s < 0.3 and c.v > 0.25
-	var bois := c.s >= 0.3 and c.h < 0.15
+	var pierre := c.s < 0.4 and c.v > 0.25
+	var bois := c.s >= 0.4 and c.h < 0.15
 	return KitBois.mat_peint(c, 1.0 if bois else 0.0, 1.0 if pierre else 0.0)
 
 
@@ -345,7 +345,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		var ou := Vector3(sin(a) * r_mi, y, cos(a) * r_mi)
 		var arc := da * r_mi
 		# Vraie marche épaisse (12 cm), un peu de travers, qui entre dans le mur.
-		_bloc(n, Vector3(giron * 1.18, 0.12, largeur_esc + 0.25), ou + Vector3(sin(a), 0, cos(a)) * 0.12 + Vector3(0, -0.02, 0), a + r.randf_range(-0.02, 0.02), BOIS.lightened(r.randf_range(0.28, 0.42)))
+		_bloc(n, Vector3(giron * 1.18, 0.12, largeur_esc + 0.25), ou + Vector3(sin(a), 0, cos(a)) * 0.12 + Vector3(0, -0.02, 0), a + r.randf_range(-0.02, 0.02), Color(0.62, 0.45, 0.29).lightened(r.randf_range(0.0, 0.1)))
 		# Le limon : une poutre de 30 cm qui suit la pente côté vide et porte les marches.
 		var pente_esc := atan2(marche_h, arc)
 		var xf_l := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), pente_esc), Vector3(sin(a) * (r_esc + 0.1), y - 0.2, cos(a) * (r_esc + 0.1)))

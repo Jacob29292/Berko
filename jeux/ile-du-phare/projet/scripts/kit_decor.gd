@@ -65,6 +65,10 @@ static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D
 			var hy := haut_y - (r.randf_range(0.3, 0.9) if casse_ici else 0.0)
 			var pen := Vector3(r.randf_range(-0.04, 0.04), 0, r.randf_range(-0.04, 0.04))
 			KitBois.boite(st, _xf(Vector3(p.x, (bas + hy) / 2.0, p.z), pen), Vector3(0.36, hy - bas, 0.36), KitBois.BOIS_FONCE.lightened(0.08), 0.1, 0.0)
+			# De l'écume au pied des pilotis qui sont dans l'eau.
+			if bas < -0.3:
+				KitObjets.tore(st, _xf(Vector3(p.x, 0.04, p.z)), 0.3, 0.06, Color(0.82, 0.88, 0.88), 14, 4)
+				KitObjets.tore(st, _xf(Vector3(p.x + 0.05, 0.02, p.z - 0.04)), 0.45, 0.035, Color(0.7, 0.8, 0.82), 16, 4)
 			# Le bas mouillé (algues, coquillages) : un manchon plus sombre jusqu'à la marée haute.
 			var mouille := minf(0.35, hy) - bas
 			if mouille > 0.1:
@@ -123,15 +127,75 @@ static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D
 		for s in [-1.0, 1.0]:
 			var p: Vector3 = a.lerp(b, tt) + cote * s * (largeur * 0.5 - 0.15)
 			KitBois._collision(n, Vector3(0.4, 0.7, 0.4), Vector3(p.x, niveau + 0.35, p.z))
+	# La barque du gardien, amarrée le long du quai (c'est comme ça qu'il est arrivé), avec son bout.
+	var tb := casse * 0.62
+	var pb := a.lerp(b, tb) - cote * (largeur * 0.5 + 1.25)
+	var barque: Node3D = KitObjets.barque(r)
+	n.add_child(barque)
+	barque.global_position = Vector3(pb.x, 0.12, pb.z)
+	barque.rotation = Vector3(0.02, atan2(dir.x, dir.z) + PI / 2.0 + 0.08, 0.03)
+	var bitte := a.lerp(b, 0.2) - cote * (largeur * 0.5 - 0.15) + Vector3(0, niveau + 0.45, 0)
+	var proue: Vector3 = barque.global_transform * Vector3(2.0, 0.7, 0)
+	var stc := KitBois._lot()
+	var milieu := (bitte + proue) / 2.0 + Vector3(0, -0.35, 0)
+	KitDecor._poutre(stc, bitte, milieu, 0.035, 0.035, KitObjets.CORDE, 0.0, 0.0)
+	KitDecor._poutre(stc, milieu, proue, 0.035, 0.035, KitObjets.CORDE, 0.0, 0.0)
+	KitBois._fermer(n, stc, "Bout")
 	n.set_meta("niveau", niveau)
 	return n
 
 
 # ------------------------------------------------------------------ Les ruines
 
-## Les ruines de la butte ouest : un ancien poste de guet en pierre. Murs bas en L au sommet casse_ici en escalier,
-## un encadrement de porte encore debout (jambages + linteau), des dalles de sol disjointes, deux bases de colonnes,
-## des blocs tombés. Tout en pierre chaude, à la vraie taille, avec collisions.
+## Un mur de pierres de tailles variées, assise par assise, avec un profil de hauteur cassé (haut près de l'angle,
+## sommet irrégulier) et un cœur de mortier sombre derrière les pierres (on voit les joints en creux).
+static func _mur_pierres(n: Node3D, r: RandomNumberGenerator, depart: Vector3, sens: Vector3, lm: float, h_max: float, ep: float, sol_de: Callable) -> void:
+	var angle := atan2(sens.x, sens.z) - PI / 2.0
+	var lat := sens.cross(Vector3.UP).normalized()
+	var graine := r.randf() * 100.0
+	var profil := func(x: float) -> float:
+		var t := clampf(x / lm, 0.0, 1.0)
+		var bosse := 0.65 + 0.35 * sin(t * 9.0 + graine) * sin(t * 3.7 + graine * 0.5)
+		return h_max * pow(1.0 - t, 0.55) * bosse
+	# Cœur de mortier (un peu en retrait, plus sombre), qui suit le profil par tronçons de 1 m.
+	var x := 0.0
+	while x < lm:
+		var lx := minf(1.0, lm - x)
+		var hm: float = profil.call(x + lx / 2.0) - 0.15
+		if hm > 0.2:
+			var p := depart + sens * (x + lx / 2.0)
+			var sol: float = sol_de.call(p)
+			KitPierre._bloc(n, Vector3(lx, hm, ep - 0.16), p + Vector3(0, sol - 0.2 + hm / 2.0, 0), angle, Color(0.42, 0.38, 0.32))
+			KitPierre._collision_box(n, Vector3(lx, hm, ep), p + Vector3(0, sol - 0.2 + hm / 2.0, 0), angle)
+		x += lx
+	# Les pierres, assise par assise, en quinconce.
+	var y := 0.0
+	var assise := 0
+	while y < h_max:
+		var hb := r.randf_range(0.28, 0.5)
+		x = r.randf_range(-0.3, 0.0) if assise % 2 == 0 else r.randf_range(-0.7, -0.4)
+		while x < lm:
+			var lb := r.randf_range(0.38, 1.15)
+			var x0 := maxf(x, 0.0); var x1 := minf(x + lb, lm)
+			x += lb
+			if x1 - x0 < 0.2:
+				continue
+			var xm := (x0 + x1) / 2.0
+			if y + hb * 0.5 > profil.call(xm):
+				continue
+			var p := depart + sens * xm
+			var sol: float = sol_de.call(p)
+			for face in [-1.0, 1.0]:
+				var ton := PIERRE_CHAUDE.darkened(r.randf_range(0.0, 0.25)).lerp(Color(0.68, 0.55, 0.38), r.randf() * 0.35)
+				var t := Vector3(x1 - x0 - 0.05, hb - 0.04, ep * 0.5 + r.randf_range(-0.04, 0.05))
+				KitPierre._bloc(n, t, p + lat * face * (ep * 0.25 + r.randf_range(-0.02, 0.02)) + Vector3(0, sol - 0.2 + y + hb / 2.0, 0), angle + r.randf_range(-0.035, 0.035), ton)
+		y += hb
+		assise += 1
+
+
+## Les ruines de la butte ouest : un ancien poste de guet. Dalles qui suivent la pente et s'enfoncent, de tailles
+## variées, certaines soulevées ou cassées en deux, herbe dans les joints ; trois murs de pierres de tailles variées au
+## sommet cassé ; un encadrement de porte massif ; un muret de soutènement côté aval ; colonnes et blocs tombés.
 static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 	var n := Node3D.new(); n.name = "Ruines"
 	jeu.add_child(n)
@@ -141,64 +205,91 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 	var sol_de := func(p: Vector3) -> float:
 		var m := n.global_transform * Vector3(p.x, 0, p.z)
 		return float(jeu.hauteur(m.x, m.z)) - y0
-	var cote := 9.0        # un carré de 9 m (règle ESPACE)
-	# Dalles de sol, de travers, certaines manquantes ou soulevées.
-	var pas := 1.15
-	for i in int(cote / pas):
-		for k in int(cote / pas):
-			if r.randf() < 0.22:
+	var normale_de := func(p: Vector3) -> Vector3:
+		var e := 0.5
+		var hx: float = sol_de.call(p + Vector3(e, 0, 0)) - sol_de.call(p - Vector3(e, 0, 0))
+		var hz: float = sol_de.call(p + Vector3(0, 0, e)) - sol_de.call(p - Vector3(0, 0, e))
+		return Vector3(-hx, 2.0 * e, -hz).normalized()
+	var cote := 9.0
+	var herbe: PackedScene = null
+	var ch: String = jeu.trouver(["grass_common_short"])
+	if ch != "":
+		herbe = load(ch)
+	# Dalles : une grille irrégulière (rangées de largeurs variées), chaque dalle suit la pente et s'enfonce.
+	var z := -cote / 2.0
+	while z < cote / 2.0:
+		var lz := r.randf_range(0.7, 1.5)
+		var x := -cote / 2.0 + r.randf_range(-0.3, 0.0)
+		while x < cote / 2.0:
+			var lx := r.randf_range(0.6, 1.6)
+			var c := Vector3(x + lx / 2.0, 0, z + lz / 2.0)
+			x += lx
+			if r.randf() < 0.18 or absf(c.x) > cote / 2.0 or absf(c.z) > cote / 2.0:
 				continue
-			var p := Vector3(-cote / 2.0 + (i + 0.5) * pas + r.randf_range(-0.06, 0.06), 0.0, -cote / 2.0 + (k + 0.5) * pas + r.randf_range(-0.06, 0.06))
-			var sol: float = sol_de.call(p)
-			var t := Vector3(pas - r.randf_range(0.05, 0.14), r.randf_range(0.14, 0.22), pas - r.randf_range(0.05, 0.14))
-			KitPierre._bloc(n, t, Vector3(p.x, sol + 0.02, p.z), r.randf_range(-0.08, 0.08), PIERRE_CHAUDE.darkened(r.randf_range(0.05, 0.3)))
-	# Murs en L (nord et ouest), assises de blocs ; le haut est casse_ici en escalier.
-	# Trois murs (nord, ouest, est) : on en voit toujours un, d'où qu'on arrive.
-	var murs := [[Vector3(-cote / 2.0, 0, -cote / 2.0), Vector3(1, 0, 0), cote], [Vector3(-cote / 2.0, 0, -cote / 2.0), Vector3(0, 0, 1), cote * 0.8],
-		[Vector3(cote / 2.0, 0, -cote / 2.0), Vector3(0, 0, 1), cote * 0.6]]
-	for m in murs:
-		var depart: Vector3 = m[0]; var sens: Vector3 = m[1]; var lm: float = m[2]
-		var angle := atan2(sens.x, sens.z) - PI / 2.0
-		var x := 0.0
-		while x < lm:
-			var lb := r.randf_range(0.55, 1.05)
-			var reste := clampf(1.0 - x / lm, 0.0, 1.0)
-			var assises := int(round(lerpf(1.0, 6.0, pow(reste, 0.7) * r.randf_range(0.7, 1.0))))
-			var y := 0.0
-			for a2 in assises:
-				var hb := r.randf_range(0.34, 0.48)
-				var p: Vector3 = depart + sens * (x + lb / 2.0)
-				var sol: float = sol_de.call(p)
-				if a2 == 0:
-					y = sol - 0.15
-				_pierre(n, r, Vector3(lb - 0.04, hb, 0.75 + r.randf_range(-0.06, 0.06)), p + Vector3(0, y + hb / 2.0, 0) + sens.cross(Vector3.UP) * r.randf_range(-0.04, 0.04), angle + r.randf_range(-0.03, 0.03))
-				y += hb - 0.01
-			x += lb
-	# L'encadrement de porte encore debout, sur le côté sud : deux jambages et un linteau un peu de travers.
-	var porte := Vector3(1.0, 0, cote / 2.0)
+			var nrm: Vector3 = normale_de.call(c)
+			var bx := (Vector3.RIGHT - nrm * nrm.dot(Vector3.RIGHT)).normalized()
+			var bz := bx.cross(nrm).normalized()
+			var base := Basis(bx, nrm, bz) * Basis(Vector3.UP, r.randf_range(-0.06, 0.06))
+			var souleve := r.randf() < 0.12
+			if souleve:
+				base = base * Basis(Vector3.RIGHT, r.randf_range(0.12, 0.25))
+			var ep := r.randf_range(0.16, 0.24)
+			var ton := PIERRE_CHAUDE.darkened(r.randf_range(0.05, 0.3))
+			var ou := Vector3(c.x, sol_de.call(c) - ep * 0.35 + (0.08 if souleve else 0.0), c.z)
+			if r.randf() < 0.18:
+				# Cassée en deux : deux morceaux avec une fente.
+				for s in [-1.0, 1.0]:
+					KitPierre._bloc_xf(n, Vector3(lx / 2.0 - 0.09, ep, lz - 0.08), Transform3D(base * Basis(Vector3.FORWARD, s * 0.04), ou + base.x * s * lx * 0.25), ton.darkened(r.randf_range(0.0, 0.08)))
+			else:
+				KitPierre._bloc_xf(n, Vector3(lx - 0.07, ep, lz - 0.07), Transform3D(base, ou), ton)
+			if herbe != null and r.randf() < 0.35:
+				var hb := herbe.instantiate() as Node3D
+				n.add_child(hb)
+				hb.position = Vector3(c.x + lx / 2.0, sol_de.call(c) - 0.02, c.z + r.randf_range(-lz, lz) * 0.4)
+				hb.scale = Vector3.ONE * r.randf_range(0.5, 0.8)
+				hb.rotation.y = r.randf() * TAU
+		z += lz
+	# Trois murs (nord, ouest, est), pierres de tailles variées, sommet cassé.
+	_mur_pierres(n, r, Vector3(-cote / 2.0, 0, -cote / 2.0), Vector3(1, 0, 0), cote, 2.6, 0.8, sol_de)
+	_mur_pierres(n, r, Vector3(-cote / 2.0, 0, -cote / 2.0 + 0.4), Vector3(0, 0, 1), cote * 0.8, 2.3, 0.8, sol_de)
+	_mur_pierres(n, r, Vector3(cote / 2.0, 0, -cote / 2.0 + 0.4), Vector3(0, 0, 1), cote * 0.55, 1.6, 0.8, sol_de)
+	# L'encadrement de porte (sud) : montants larges en grosses pierres, linteau massif d'un seul bloc.
+	var porte := Vector3(0.8, 0, cote / 2.0)
 	var sol_p: float = sol_de.call(porte)
+	var haut_porte := 3.2
 	for s in [-1.0, 1.0]:
-		var y := sol_p - 0.1
-		for k in 5:
-			var hb := r.randf_range(0.55, 0.7)
-			_pierre(n, r, Vector3(0.6, hb, 0.7), porte + Vector3(s * 1.35, y + hb / 2.0, 0), r.randf_range(-0.04, 0.04))
-			y += hb - 0.01
-		if s > 0:
-			_pierre(n, r, Vector3(3.6, 0.6, 0.78), porte + Vector3(0.05, y + 0.28, 0), 0.03)
-	# Deux bases de colonnes et des blocs tombés.
+		var y := sol_p - 0.2
+		var k := 0
+		while y < sol_p + haut_porte:
+			var hb := r.randf_range(0.5, 0.75)
+			var larg := 0.9 if k % 2 == 0 else 0.75
+			_pierre(n, r, Vector3(larg, hb - 0.03, 0.9), porte + Vector3(s * (1.25 + larg / 2.0), y + hb / 2.0, r.randf_range(-0.03, 0.03)), r.randf_range(-0.03, 0.03))
+			y += hb
+			k += 1
+	_pierre(n, r, Vector3(4.7, 0.85, 1.0), porte + Vector3(0.0, sol_p + haut_porte + 0.25, 0), 0.025)
+	# Muret de soutènement côté aval (là où la butte descend le plus).
+	var aval := Vector3.ZERO; var plus_bas := INF
+	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		var hd: float = sol_de.call(d * (cote / 2.0 + 1.5))
+		if hd < plus_bas:
+			plus_bas = hd; aval = d
+	var lat := aval.cross(Vector3.UP)
+	var debut_s := aval * (cote / 2.0 + 0.9) - lat * (cote / 2.0)
+	_mur_pierres(n, r, debut_s, lat, cote, 1.1, 0.7, sol_de)
+	# Deux bases de colonnes et des blocs tombés (posés de travers, à moitié enfoncés).
 	for c in [Vector3(2.2, 0, -1.5), Vector3(-1.8, 0, 1.6)]:
 		var sol: float = sol_de.call(c)
-		_pierre(n, r, Vector3(1.0, 0.35, 1.0), c + Vector3(0, sol + 0.1, 0), r.randf())
-		var h := r.randf_range(0.6, 1.6)
-		KitPierre._bloc(n, Vector3(0.62, h, 0.62), c + Vector3(0, sol + 0.27 + h / 2.0, 0), r.randf(), PIERRE_CHAUDE.darkened(0.1))
-		KitPierre._collision_box(n, Vector3(0.62, h, 0.62), c + Vector3(0, sol + 0.27 + h / 2.0, 0), 0.0)
-	for k in 7:
-		var p := Vector3(r.randf_range(-cote * 0.7, cote * 0.7), 0, r.randf_range(-cote * 0.7, cote * 0.7))
-		if absf(p.x - porte.x) < 2.0 and absf(p.z - porte.z) < 2.5:
+		_pierre(n, r, Vector3(1.1, 0.4, 1.1), c + Vector3(0, sol + 0.05, 0), r.randf())
+		var h := r.randf_range(0.7, 1.7)
+		KitPierre._bloc(n, Vector3(0.66, h, 0.66), c + Vector3(0, sol + 0.25 + h / 2.0, 0), r.randf(), PIERRE_CHAUDE.darkened(0.1))
+		KitPierre._collision_box(n, Vector3(0.66, h, 0.66), c + Vector3(0, sol + 0.25 + h / 2.0, 0), 0.0)
+	for k in 8:
+		var p := Vector3(r.randf_range(-cote * 0.75, cote * 0.75), 0, r.randf_range(-cote * 0.75, cote * 0.75))
+		if absf(p.x - porte.x) < 2.5 and absf(p.z - porte.z) < 2.5:
 			continue
 		var sol: float = sol_de.call(p)
-		var t := Vector3(r.randf_range(0.5, 1.0), r.randf_range(0.35, 0.5), r.randf_range(0.6, 0.8))
-		KitPierre._bloc_xf(n, t, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.25, 0.25), r.randf() * TAU, r.randf_range(-0.25, 0.25))), p + Vector3(0, sol + t.y * 0.35, 0)), PIERRE_CHAUDE.darkened(r.randf_range(0.05, 0.3)))
+		var t := Vector3(r.randf_range(0.5, 1.1), r.randf_range(0.35, 0.55), r.randf_range(0.5, 0.9))
+		KitPierre._bloc_xf(n, t, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.3, 0.3), r.randf() * TAU, r.randf_range(-0.3, 0.3))), p + Vector3(0, sol + t.y * 0.2, 0)), PIERRE_CHAUDE.darkened(r.randf_range(0.05, 0.3)))
 	n.set_meta("dispo_type", "ruines")
 	return n
 
@@ -245,71 +336,104 @@ static func entree_grotte(jeu: Node3D, bouche: Vector3, vers: Vector3, r: Random
 
 # ------------------------------------------------------------------ L'épave
 
-## Une petite épave échouée sur le sable, couchée sur le flanc : quille, étrave, membrures (côtes) qui sortent,
-## bordages en partie arrachés, un tronçon de mât, du sable qui la recouvre à moitié.
+const BOIS_DELAVE := [Color(0.7, 0.63, 0.52), Color(0.64, 0.58, 0.49), Color(0.74, 0.68, 0.57), Color(0.6, 0.55, 0.47)]
+
+
+## Une coque de bateau (membrures en arc, bordages, plat-bord) dans un SurfaceTool. Renvoie rien ; « trou » = les
+## bordages arrachés (t0, t1, rang0, rang1) sur le flanc +Z. Servira aussi pour la barque (petite).
+static func coque(st: SurfaceTool, r: RandomNumberGenerator, long: float, larg: float, creux: float, membrures: int, teintes: Array, trou := Vector4(-1, -1, 0, 0), manque := 0.0, ep := 0.08) -> void:
+	var forme := func(t: float) -> Vector2:
+		var w := sin(clampf(t, 0.0, 1.0) * PI * 0.94 + 0.1)
+		return Vector2(larg / 2.0 * pow(maxf(w, 0.0), 0.6), creux * (0.82 + 0.18 * maxf(w, 0.0)))
+	var section := func(t: float, ang: float, s: float, dehors: float) -> Vector3:
+		var f: Vector2 = forme.call(t)
+		# Arc de la membrure : demi-ellipse aplatie au fond (une vraie coque, pas un U carré).
+		return Vector3(-long / 2.0 + t * long, f.y * (1.0 - cos(ang)) + 0.05, s * (f.x * pow(sin(ang), 0.8) + dehors))
+	var fonce := KitBois.BOIS_FONCE.lightened(0.25)
+	KitDecor._poutre(st, Vector3(-long / 2.0 - 0.2, 0.0, 0), Vector3(long / 2.0, 0.0, 0), 0.3, 0.32, fonce)
+	KitDecor._poutre(st, Vector3(long / 2.0 - 0.15, -0.05, 0), Vector3(long / 2.0 + creux * 0.5, creux + 0.45, 0), 0.28, 0.3, fonce)
+	KitDecor._poutre(st, Vector3(-long / 2.0, -0.05, 0), Vector3(-long / 2.0 - creux * 0.18, creux + 0.15, 0), 0.28, 0.3, fonce)
+	# Membrures : arcs en 7 segments de chaque côté.
+	for i in membrures:
+		var t := float(i) / (membrures - 1)
+		for s in [-1.0, 1.0]:
+			var prec: Vector3 = section.call(t, 0.0, s, 0.0)
+			for k in 7:
+				var ang := (k + 1) / 7.0 * PI / 2.0
+				var p: Vector3 = section.call(t, ang, s, 0.0)
+				KitDecor._poutre(st, prec, p, 0.13, 0.16, fonce.lightened(r.randf_range(0.0, 0.1)))
+				prec = p
+	# Bordages : 7 rangées par flanc, planches qui couvrent 2 à 4 intervalles de membrures.
+	for s in [-1.0, 1.0]:
+		for rg in 7:
+			var ang := (rg + 0.5) / 7.0 * PI / 2.0
+			var ti := 0
+			while ti < membrures - 1:
+				var tj := mini(ti + r.randi_range(2, 4), membrures - 1)
+				var t0 := float(ti) / (membrures - 1); var t1 := float(tj) / (membrures - 1)
+				var dans_trou: bool = s > 0.0 and t0 >= trou.x and t1 <= trou.y and rg >= int(trou.z) and rg <= int(trou.w)
+				if not dans_trou and r.randf() >= manque:
+					# Une planche en deux moitiés pour suivre la courbe.
+					var tm := (t0 + t1) / 2.0
+					var c: Color = teintes[r.randi() % teintes.size()].darkened(r.randf_range(-0.04, 0.1))
+					for seg in [[t0, tm], [tm, t1]]:
+						var p0: Vector3 = section.call(seg[0], ang, s, 0.09)
+						var p1: Vector3 = section.call(seg[1], ang, s, 0.09)
+						KitDecor._poutre(st, p0, p1, ep, (PI / 2.0 / 7.0) * creux * 1.45, c, s * (ang - PI / 2.0), 0.1)
+				ti = tj
+	# Plat-bord.
+	for s in [-1.0, 1.0]:
+		var prec: Vector3 = section.call(0.0, PI / 2.0, s, 0.0)
+		for i in range(1, membrures):
+			var t := float(i) / (membrures - 1)
+			var p: Vector3 = section.call(t, PI / 2.0, s, 0.0)
+			var dans_trou: bool = s > 0.0 and t > trou.x and t < trou.y
+			if not dans_trou:
+				KitDecor._poutre(st, prec + Vector3(0, 0.06, 0), p + Vector3(0, 0.06, 0), 0.16, 0.12, fonce.lightened(0.1))
+			prec = p
+
+
+## Une épave de 10,5 m échouée, couchée sur le flanc, à moitié ensablée : coque courbe lisible, un grand trou
+## dans le flanc (on peut entrer), mât cassé couché dans le sable, planches éparpillées, bois délavé par le sel.
 static func epave(jeu: Node3D, ou: Vector3, tourne: float, r: RandomNumberGenerator) -> Node3D:
 	var n := Node3D.new(); n.name = "Epave"
 	jeu.add_child(n)
 	var sol := float(jeu.hauteur(ou.x, ou.z))
-	n.global_position = Vector3(ou.x, sol - 0.2, ou.z)
-	n.rotation = Vector3(0, tourne, 0.28)          # couchée sur le flanc
+	n.global_position = Vector3(ou.x, sol - 0.45, ou.z)
+	n.rotation = Vector3(0, tourne, 0.0)
+	var coque_n := Node3D.new(); coque_n.name = "Coque"
+	n.add_child(coque_n)
+	coque_n.rotation = Vector3(-0.42, 0, 0.05)      # couchée sur le flanc -Z, le trou (flanc +Z) vers le ciel et la plage
+	var long := 10.5; var larg := 3.8; var creux := 2.0
 	var st := KitBois._lot()
-	var long := 9.0; var larg := 3.2; var creux := 1.6
-	var membrures := 13
-	# La forme : demi-largeur et creux le long de la coque (pointue à l'avant, plus large à l'arrière).
-	var forme := func(t: float) -> Vector2:
-		var w := sin(clampf(t, 0.0, 1.0) * PI * 0.92 + 0.12)
-		return Vector2(larg / 2.0 * pow(maxf(w, 0.0), 0.7), creux * (0.75 + 0.25 * maxf(w, 0.0)))
-	# Quille et étrave.
-	_poutre(st, Vector3(-long / 2.0 - 0.2, 0.0, 0), Vector3(long / 2.0, 0.0, 0), 0.3, 0.32, KitBois.BOIS_FONCE)
-	_poutre(st, Vector3(long / 2.0 - 0.1, -0.05, 0), Vector3(long / 2.0 + 0.7, creux + 0.4, 0), 0.28, 0.3, KitBois.BOIS_FONCE)
-	_poutre(st, Vector3(-long / 2.0, -0.05, 0), Vector3(-long / 2.0 - 0.25, creux + 0.1, 0), 0.28, 0.3, KitBois.BOIS_FONCE)
-	# Membrures : des côtes en 4 segments de chaque côté ; certaines casse_icies net.
-	for i in membrures:
-		var t := float(i) / (membrures - 1)
-		var x := -long / 2.0 + t * long
-		var f: Vector2 = forme.call(t)
-		for s in [-1.0, 1.0]:
-			var prec := Vector3(x, 0.05, 0)
-			var segs := 4 if r.randf() > 0.25 else r.randi_range(2, 3)
-			for k in segs:
-				var ang := (k + 1) / 4.0 * PI / 2.0
-				var p := Vector3(x, f.y * (1.0 - cos(ang)) + 0.05, s * f.x * sin(ang))
-				_poutre(st, prec, p, 0.14, 0.18, KitBois.BOIS_FONCE.lightened(0.05))
-				prec = p
-	# Bordages (planches de coque) : rangées le long de la coque, beaucoup arrachées sur le flanc du dessus.
-	for s in [-1.0, 1.0]:
-		for rg in 6:
-			var ang := (rg + 0.5) / 6.0 * PI / 2.0
-			var ti := 0
-			while ti < membrures - 1:
-				var long_pl := r.randi_range(2, 4)
-				var tj := mini(ti + long_pl, membrures - 1)
-				var manque := r.randf() < (0.3 if s > 0.0 else 0.04)
-				if not manque:
-					var t0 := float(ti) / (membrures - 1); var t1 := float(tj) / (membrures - 1)
-					var f0: Vector2 = forme.call(t0); var f1: Vector2 = forme.call(t1)
-					var p0 := Vector3(-long / 2.0 + t0 * long, f0.y * (1.0 - cos(ang)) + 0.05, s * (f0.x * sin(ang) + 0.08))
-					var p1 := Vector3(-long / 2.0 + t1 * long, f1.y * (1.0 - cos(ang)) + 0.05, s * (f1.x * sin(ang) + 0.08))
-					_poutre(st, p0, p1, 0.08, 0.3, BOIS_QUAI[r.randi() % 4].darkened(r.randf_range(0.05, 0.2)), s * (ang - PI / 2.0) * 0.8, 0.1)
-				ti = tj
-	# Plat-bord et tronçon de mât casse_ici.
-	for s in [-1.0, 1.0]:
-		var prec := Vector3.ZERO
-		for i in membrures:
-			var t := float(i) / (membrures - 1)
-			var f: Vector2 = forme.call(t)
-			var p := Vector3(-long / 2.0 + t * long, f.y + 0.08, s * f.x)
-			if i > 0 and (s < 0.0 or r.randf() < 0.6):
-				_poutre(st, prec, p, 0.16, 0.12, KitBois.BOIS_FONCE.lightened(0.1))
-			prec = p
-	KitBois.boite(st, _xf(Vector3(0.6, creux * 0.9, 0), Vector3(0, 0, -0.15)), Vector3(0.34, creux * 1.8, 0.34), KitBois.BOIS_FONCE.lightened(0.08), 0.08, 0.3)
-	KitBois._fermer(n, st, "Coque")
-	# Collision : une boîte qui suit la coque (on la contourne ou on monte un peu dessus).
-	var corps := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bx := BoxShape3D.new()
-	bx.size = Vector3(long + 0.8, creux, larg * 0.8)
-	cf.shape = bx; corps.add_child(cf)
-	corps.position = Vector3(0, creux * 0.45, 0)
-	n.add_child(corps)
+	coque(st, r, long, larg, creux, 15, BOIS_DELAVE, Vector4(0.32, 0.62, 1, 5), 0.05, 0.09)
+	# Le mât cassé, encore dans son emplanture.
+	KitBois.boite(st, _xf(Vector3(0.8, creux * 0.9, 0), Vector3(0, 0, -0.12)), Vector3(0.36, creux * 1.8, 0.36), BOIS_DELAVE[3].darkened(0.15), 0.08, 0.3)
+	KitBois._fermer(coque_n, st, "Coque")
+	# Collisions : fond, flanc bas, flanc haut en deux morceaux autour du trou, bouts.
+	var col := func(taille: Vector3, ou2: Vector3) -> void:
+		var c := StaticBody3D.new(); var f := CollisionShape3D.new(); var b := BoxShape3D.new()
+		b.size = taille; f.shape = b; c.add_child(f); c.position = ou2
+		coque_n.add_child(c)
+	col.call(Vector3(long, 0.3, larg * 0.6), Vector3(0, 0.15, 0))
+	col.call(Vector3(long, creux, 0.3), Vector3(0, creux / 2.0, -larg / 2.0))
+	col.call(Vector3(long * 0.32, creux, 0.3), Vector3(-long * 0.34, creux / 2.0, larg / 2.0))
+	col.call(Vector3(long * 0.38, creux, 0.3), Vector3(long * 0.31, creux / 2.0, larg / 2.0))
+	# Le sable accumulé contre le flanc bas et qui remplit le fond : des monticules aplatis.
+	var mat_sable := KitBois.mat_peint(Color(0.86, 0.72, 0.52), 0.0, 0.0)
+	for k in 4:
+		var tas := MeshInstance3D.new(); var sm := SphereMesh.new()
+		sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 16; sm.rings = 8
+		tas.mesh = sm; tas.material_override = mat_sable
+		tas.position = Vector3(-long * 0.35 + k * long * 0.24, 0.1, -larg * 0.75 + r.randf_range(-0.3, 0.3))
+		tas.scale = Vector3(r.randf_range(2.2, 3.0), r.randf_range(0.55, 0.85), r.randf_range(1.2, 1.8))
+		n.add_child(tas)
+	# Le haut du mât, couché dans le sable, et des planches éparpillées.
+	var st2 := KitBois._lot()
+	KitObjets.cylindre(st2, Transform3D(Basis.from_euler(Vector3(0, 0.3, PI / 2.0 - 0.06)), Vector3(4.5, 0.25, larg * 0.95)), 0.16, 0.12, 6.5, BOIS_DELAVE[1].darkened(0.1), 10)
+	for k in 6:
+		var p := Vector3(r.randf_range(-long * 0.6, long * 0.7), 0.42, r.randf_range(larg * 0.7, larg * 1.8))
+		KitBois.boite(st2, _xf(p, Vector3(r.randf_range(-0.06, 0.06), r.randf() * TAU, r.randf_range(-0.06, 0.06))), Vector3(r.randf_range(1.2, 2.4), 0.07, 0.26), BOIS_DELAVE[r.randi() % 4].darkened(0.08), 0.02, 0.0)
+	KitBois._fermer(n, st2, "Debris")
 	n.set_meta("dispo_type", "epave")
 	return n

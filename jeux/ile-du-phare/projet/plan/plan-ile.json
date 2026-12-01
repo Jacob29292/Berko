@@ -405,11 +405,11 @@
 			4
 		],
 		"fin": [
-			-40,
-			6
+			-43.0,
+			6.5
 		],
 		"largeur": 2.2,
-		"casse_a": 0.72,
+		"casse_a": 0.78,
 		"_note": "Vieux quai cassé de la crique : le bout est effondré."
 	},
 	"grotte": {
