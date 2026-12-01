@@ -326,3 +326,36 @@ static func algues(r: RandomNumberGenerator) -> Node3D:
 			KitDecor._poutre(st, prec, p, 0.07, 0.012, c, 0.0, 0.0)
 			prec = p
 	return _fini(st, "Algues")
+
+
+## Un ellipsoïde lisse (normales arrondies) dans un SurfaceTool ; le dessous (normale vers le bas) prend « dessous ».
+static func ellipsoide(st: SurfaceTool, xf: Transform3D, rayons: Vector3, c: Color, dessous := Color(-1, 0, 0), anneaux := 10, seg := 18) -> void:
+	var pt := func(i: int, j: int) -> Array:
+		var th := PI * float(i) / anneaux
+		var ph := TAU * float(j) / seg
+		var n := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
+		var v := Vector3(n.x * rayons.x, n.y * rayons.y, n.z * rayons.z)
+		var nn := Vector3(n.x / rayons.x, n.y / rayons.y, n.z / rayons.z).normalized()
+		var cc := c
+		if dessous.r >= 0.0:
+			cc = c.lerp(dessous, smoothstep(-0.1, -0.45, nn.y))
+		var f := 0.82 + 0.18 * clampf(nn.y * 0.5 + 0.5, 0.0, 1.0)
+		return [xf * v, (xf.basis * nn).normalized(), Color(cc.r * f, cc.g * f, cc.b * f, 0.0)]
+	for i in anneaux:
+		for j in seg:
+			var a: Array = pt.call(i, j); var b: Array = pt.call(i + 1, j); var c2: Array = pt.call(i + 1, j + 1); var d: Array = pt.call(i, j + 1)
+			for v in [a, c2, b, a, d, c2]:
+				st.set_color(v[2]); st.set_normal(v[1]); st.add_vertex(v[0])
+
+
+## Un « os » lisse et effilé de a à b (ellipsoïde allongé), pour pattes et doigts.
+static func fuseau(st: SurfaceTool, a: Vector3, b: Vector3, r_a: float, r_b: float, c: Color, n := 3) -> void:
+	for k in n:
+		var t0 := float(k) / n; var t1 := float(k + 1) / n
+		var p := a.lerp(b, (t0 + t1) * 0.5)
+		var d := (b - a)
+		var y := d.normalized()
+		var x := y.cross(Vector3.UP if absf(y.y) < 0.9 else Vector3.RIGHT).normalized()
+		var z := x.cross(y)
+		var r := lerpf(r_a, r_b, (t0 + t1) * 0.5)
+		ellipsoide(st, Transform3D(Basis(x, y, z), p), Vector3(r, d.length() / n * 0.62, r), c, Color(-1, 0, 0), 6, 10)

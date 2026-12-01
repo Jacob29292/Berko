@@ -55,7 +55,7 @@ func _process(delta: float) -> bool:
 	if t < 4.0:
 		v = Vector3(1.4, 0, 0)                  # marche de côté
 	elif t < 5.0:
-		if n % 30 == 0:
+		if n % 30 == 0 and corps != null:
 			corps.attaquer()
 	elif t < 8.0:
 		dos = true
@@ -65,10 +65,13 @@ func _process(delta: float) -> bool:
 	var vm := crabe.global_transform.basis * v
 	crabe.global_position += vm * delta
 	crabe.global_position.y = jeu.hauteur(crabe.global_position.x, crabe.global_position.z)
-	corps.maj(delta, v / 0.85, dos)
+	if corps == null:
+		crabe.global_position.y += 0.0
+	else:
+		corps.maj(delta, v / 0.85, dos)
 	parcouru += vm.length() * delta
 	# Glissement : pour chaque patte au sol (pied à moins de 3 cm du sol local), le déplacement monde du pied.
-	if t < 4.0 and t > 0.5:
+	if t < 4.0 and t > 0.5 and corps != null:
 		for k in corps.pieds.size():
 			var pied: Vector3 = corps.pieds[k]
 			if pieds_prec.has(k) and corps.appuis[k] and pieds_prec[k][1]:

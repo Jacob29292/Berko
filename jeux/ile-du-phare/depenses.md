@@ -5,5 +5,8 @@ Budget du mois : **30 $ US** (Meshy + Uthana). Chaque dépense est annoncée au 
 | Date | Service | Quoi | Coût (US $) | Total |
 |---|---|---|---|---|
 | 1er déc. | — | Volume des bâtiments, bible artistique (tout en code) | 0,00 | 0,00 |
+| 1er déc. | OpenAI image | Gardien v2 : image de référence A-pose (1 essai) | 0,05 (estimé) | 0,05 |
+| 1er déc. | Meshy | Gardien v2 : image → 3D meshy-7.1 texturé (30 crédits) | 0,60 (estimé, 0,02 $/crédit) | 0,65 |
+| 1er déc. | Meshy | Gardien v2 : rig (5 crédits), 24 os, 1,85 m | 0,10 (estimé) | 0,75 |
 
-**Total : 0,00 $ / 30 $**
+**Total : 0,75 $ / 30 $** (partie « gardien refait » : 0,75 $ / plafond 13 $)

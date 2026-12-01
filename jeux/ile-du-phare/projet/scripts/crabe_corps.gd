@@ -8,11 +8,11 @@
 #   - « mort » : retourné sur le dos, pattes qui gigotent puis se replient (le jeu le fait ensuite fuir à la mer).
 extends Node3D
 
-const L1 := 0.62            # segment haut de patte (m)
-const L2 := 0.78            # segment bas
-const FOULEE := 0.7         # longueur d'un pas (m)
+const L1 := 0.44            # segment haut de patte (m) : pattes courtes et trapues
+const L2 := 0.52            # segment bas
+const FOULEE := 0.5         # longueur d'un pas (m)
 
-const ROUGE := Color(0.6, 0.25, 0.13)        # rouge-orangé sombre : ressort moins sur l'herbe la nuit
+const ROUGE := Color(0.55, 0.19, 0.12)       # rouge-orangé sombre, accordé à la carapace Meshy
 const ROUGE_CLAIR := Color(0.74, 0.38, 0.2)
 const CREME := Color(0.82, 0.7, 0.52)
 const NOIR := Color(0.08, 0.06, 0.05)
@@ -35,72 +35,83 @@ func _ready() -> void:
 	_carapace = Node3D.new(); _carapace.name = "Carapace"
 	add_child(_carapace)
 	var st := KitBois._lot()
-	# Carapace : large ovale bombé fait de tranches, bord en dents, dessous crème.
-	var tr := 7
-	for k in tr:
-		var t := float(k) / (tr - 1)
-		var y := 0.5 + t * 0.32
-		var rx := lerpf(0.72, 0.18, pow(t, 1.6)); var rz := lerpf(0.5, 0.12, pow(t, 1.6))
-		var c := ROUGE.lerp(ROUGE_CLAIR, t * 0.6).darkened(r.randf_range(0.0, 0.06))
-		KitObjets.cylindre(st, Transform3D(Basis.from_scale(Vector3(rx, 1.0, rz)), Vector3(0, y, 0)), 1.0, 1.0, 0.33 / tr + 0.01, c, 18, 0.0)
-	KitObjets.cylindre(st, Transform3D(Basis.from_scale(Vector3(0.7, 1.0, 0.48)), Vector3(0, 0.42, 0)), 1.0, 1.0, 0.1, CREME, 18, 0.2)
+	# Carapace : un gros ovale bombé et épais (1,6 fois plus large que long), bosse sur le dessus, dessous crème,
+	# l'avant dentelé, taches peintes plus claires.
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 0.6, 0)), Vector3(0.78, 0.3, 0.5), ROUGE, CREME, 12, 24)
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 0.74, -0.04)), Vector3(0.55, 0.2, 0.36), ROUGE.lerp(ROUGE_CLAIR, 0.35), Color(-1, 0, 0), 8, 18)
+	for k in 7:
+		var a := (k + 0.5) / 7.0 * 1.6 - 0.8
+		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * 0.74, 0.66, cos(a) * 0.46)), Vector3(0.05, 0.05, 0.1), ROUGE_CLAIR, Color(-1, 0, 0), 5, 8)
 	for k in 9:
-		var a := (k + 0.5) / 9.0 * PI - PI / 2.0
-		KitBois.boite(st, Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * 0.74, 0.53, cos(a) * 0.5)), Vector3(0.1, 0.07, 0.16), ROUGE.darkened(0.15), 0.02, 0.0)
-	# Taches peintes plus claires sur le dessus.
-	for k in 10:
-		var p := Vector3(r.randf_range(-0.45, 0.45), 0.0, r.randf_range(-0.3, 0.3))
-		p.y = 0.78 - (p.x * p.x + p.z * p.z) * 0.5
-		KitObjets.cylindre(st, Transform3D(Basis(), p), 0.06, 0.05, 0.015, ROUGE_CLAIR.lightened(0.15), 10, 0.0)
+		var p := Vector3(r.randf_range(-0.45, 0.45), 0.0, r.randf_range(-0.28, 0.28))
+		p.y = 0.6 + 0.3 * sqrt(maxf(0.0, 1.0 - pow(p.x / 0.78, 2.0) - pow(p.z / 0.5, 2.0))) + 0.005
+		KitObjets.ellipsoide(st, Transform3D(Basis(), p), Vector3(0.07, 0.012, 0.05), ROUGE_CLAIR.lightened(0.12), Color(-1, 0, 0), 4, 8)
 	KitBois._fermer(_carapace, st, "Carapace")
 	# Yeux sur pédoncules.
 	for s in [-1.0, 1.0]:
-		var oe := Node3D.new(); oe.position = Vector3(s * 0.16, 0.78, 0.36)
+		var oe := Node3D.new(); oe.position = Vector3(s * 0.15, 0.82, 0.38)
 		_carapace.add_child(oe)
 		var se := KitBois._lot()
-		KitObjets.cylindre(se, Transform3D(), 0.035, 0.03, 0.2, ROUGE_CLAIR, 8, 0.1)
-		KitObjets.cylindre(se, Transform3D(Basis(), Vector3(0, 0.2, 0)), 0.055, 0.04, 0.07, NOIR, 10, 0.0)
+		KitObjets.fuseau(se, Vector3.ZERO, Vector3(0, 0.16, 0.02), 0.035, 0.03, ROUGE_CLAIR, 2)
+		KitObjets.ellipsoide(se, Transform3D(Basis(), Vector3(0, 0.19, 0.03)), Vector3(0.05, 0.05, 0.05), NOIR, Color(-1, 0, 0), 6, 10)
 		KitBois._fermer(oe, se, "Oeil")
 		_yeux.append(oe)
-	# Pattes : 4 de chaque côté.
+	# Pattes : 4 de chaque côté, courtes et repliées sous le corps.
 	for s in [-1.0, 1.0]:
 		for k in 4:
-			var z := 0.28 - k * 0.2
-			var hanche := Vector3(s * 0.6, 0.5, z)
-			var pied := Vector3(s * 1.25, 0.0, z * 1.6)
+			var z := 0.22 - k * 0.16
+			var hanche := Vector3(s * 0.55, 0.5, z)
+			var pied := Vector3(s * 0.98, 0.0, z * 1.35)
 			var decal := (0.0 if (k + (1 if s > 0 else 0)) % 2 == 0 else 0.5)
-			_pattes.append([hanche, pied, decal, _segment(L1, 0.09, 0.07), _segment(L2, 0.07, 0.025)])
-	# Pinces.
+			_pattes.append([hanche, pied, decal, _segment(L1, 0.085, 0.065, true), _segment(L2, 0.065, 0.018, false)])
+	# Pinces : la droite plus grosse (asymétrie), vraie forme de pince (paume renflée, doigt fixe, doigt mobile).
 	for s in [-1.0, 1.0]:
-		var bras := Node3D.new(); bras.position = Vector3(s * 0.45, 0.55, 0.42)
+		var e := 1.35 if s > 0.0 else 0.95
+		var bras := Node3D.new(); bras.position = Vector3(s * 0.42, 0.56, 0.38)
 		_carapace.add_child(bras)
 		var sb := KitBois._lot()
-		KitDecor._poutre(sb, Vector3.ZERO, Vector3(s * 0.15, 0.05, 0.45), 0.14, 0.14, ROUGE)
+		KitObjets.fuseau(sb, Vector3.ZERO, Vector3(s * 0.12, 0.04, 0.32) * e, 0.09 * e, 0.08 * e, ROUGE, 3)
+		KitObjets.ellipsoide(sb, Transform3D(Basis(), Vector3(s * 0.12, 0.04, 0.32) * e), Vector3(0.085, 0.085, 0.085) * e, ROUGE_CLAIR, Color(-1, 0, 0), 6, 10)
 		KitBois._fermer(bras, sb, "Bras")
-		var avant := Node3D.new(); avant.position = Vector3(s * 0.15, 0.05, 0.45)
+		var avant := Node3D.new(); avant.position = Vector3(s * 0.12, 0.04, 0.32) * e
 		bras.add_child(avant)
 		var sa := KitBois._lot()
-		# La pince : grosse main bombée + mâchoire fixe.
-		KitObjets.cylindre(sa, Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, 0, 0.0)), 0.17, 0.2, 0.4, ROUGE_CLAIR, 14, 0.15)
-		KitDecor._poutre(sa, Vector3(0, -0.05, 0.4), Vector3(s * -0.03, -0.08, 0.72), 0.1, 0.09, ROUGE.darkened(0.1))
-		KitDecor._poutre(sa, Vector3(s * -0.03, -0.08, 0.72), Vector3(s * -0.01, -0.02, 0.8), 0.06, 0.05, CREME)
+		KitObjets.ellipsoide(sa, Transform3D(Basis(), Vector3(0, 0, 0.17) * e), Vector3(0.15, 0.13, 0.21) * e, ROUGE_CLAIR.lerp(ROUGE, 0.3), CREME, 10, 18)
+		# Doigt fixe, courbe, bout clair.
+		var prec := Vector3(0, -0.05, 0.34) * e
+		for k in 3:
+			var q := prec + Vector3(s * -0.012, -0.004 + k * 0.012, 0.1) * e
+			KitObjets.fuseau(sa, prec, q, lerpf(0.06, 0.025, k / 3.0) * e, lerpf(0.05, 0.018, (k + 1) / 3.0) * e, ROUGE.lerp(CREME, k / 2.5), 1)
+			prec = q
 		KitBois._fermer(avant, sa, "Pince")
-		var machoire := Node3D.new(); machoire.position = Vector3(0, 0.07, 0.38)
+		var machoire := Node3D.new(); machoire.position = Vector3(0, 0.06, 0.32) * e
 		avant.add_child(machoire)
 		var sm := KitBois._lot()
-		KitDecor._poutre(sm, Vector3.ZERO, Vector3(s * -0.03, 0.05, 0.34), 0.09, 0.08, ROUGE.darkened(0.05))
-		KitDecor._poutre(sm, Vector3(s * -0.03, 0.05, 0.34), Vector3(s * -0.01, 0.0, 0.42), 0.055, 0.045, CREME)
+		prec = Vector3.ZERO
+		for k in 3:
+			var q := prec + Vector3(s * -0.012, 0.004 - k * 0.014, 0.1) * e
+			KitObjets.fuseau(sm, prec, q, lerpf(0.055, 0.022, k / 3.0) * e, lerpf(0.045, 0.016, (k + 1) / 3.0) * e, ROUGE.lerp(CREME, k / 2.5), 1)
+			prec = q
 		KitBois._fermer(machoire, sm, "Machoire")
 		_pinces.append([bras, avant, machoire, s])
+	# Hybride (choisi après comparaison) : la carapace et les pinces du modèle Meshy (plus de caractère : piquants,
+	# gros yeux, bouche), découpées en morceaux et posées sur NOTRE squelette animé (pattes IK, pinces qui frappent).
+	if ResourceLoader.exists("res://modeles/crabe-geant/modele.glb") and not OS.get_cmdline_user_args().has("--crabe-code-pur"):
+		_greffer_meshy()
 	for mi in find_children("*", "MeshInstance3D", true, false):
+		if mi.get_meta("meshy", false):
+			continue
 		mi.set_meta("navigx_garder", true)
 
 
 ## Un segment de patte : maillage le long de +Y, de longueur l (il sera orienté par l'IK).
-func _segment(l: float, r_haut: float, r_bas: float) -> Node3D:
+func _segment(l: float, r_haut: float, r_bas: float, genou: bool) -> Node3D:
 	var st := KitBois._lot()
-	KitObjets.cylindre(st, Transform3D(), r_haut, r_bas, l, ROUGE.darkened(0.05), 8, 0.0)
-	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, -0.03, 0)), r_haut * 1.25, r_haut * 1.15, 0.07, ROUGE_CLAIR, 8, 0.0)
+	KitObjets.fuseau(st, Vector3.ZERO, Vector3(0, l, 0), r_haut, r_bas, ROUGE.darkened(0.04), 3)
+	# Renflement à l'articulation.
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 0.0 if genou else l * 0.02, 0)), Vector3.ONE * r_haut * 1.2, ROUGE_CLAIR, Color(-1, 0, 0), 6, 10)
+	if not genou:
+		KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, l, 0)), Vector3.ONE * r_bas * 1.1, CREME, Color(-1, 0, 0), 4, 8)
 	var n := Node3D.new()
 	add_child(n)
 	var mi := KitBois._fermer(n, st, "Patte")
@@ -201,3 +212,68 @@ func _orienter(seg: Node3D, a: Vector3, b: Vector3) -> void:
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 	var z := x.cross(y).normalized()
 	seg.transform = Transform3D(Basis(x, y, z), a)
+
+
+## Découpe le crabe Meshy en carapace + pince gauche + pince droite (ses petites pattes sont retirées : ce sont les
+## nôtres qui marchent), et remplace notre carapace et nos pinces par ces morceaux.
+func _greffer_meshy() -> void:
+	var src := (load("res://modeles/crabe-geant/modele.glb") as PackedScene).instantiate()
+	var mis := src.find_children("*", "MeshInstance3D", true, false)
+	if mis.is_empty():
+		src.free()
+		return
+	var mi0 := mis[0] as MeshInstance3D
+	var arr := mi0.mesh.surface_get_arrays(0)
+	var mat := mi0.mesh.surface_get_material(0)
+	var ab := mi0.mesh.get_aabb()
+	src.free()
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	var e := 0.86                          # même taille que l'ancien crabe (0,9 m de haut)
+	var lev := 0.2                         # la carapace est levée : nos pattes la portent
+	var groupes := {"corps": SurfaceTool.new(), "g": SurfaceTool.new(), "d": SurfaceTool.new()}
+	for g in groupes.values():
+		(g as SurfaceTool).begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pivots := {"g": Vector3(-0.42, 0.5, 0.42), "d": Vector3(0.42, 0.5, 0.42)}
+	for t in range(0, idx.size(), 3):
+		var c := (vs[idx[t]] + vs[idx[t + 1]] + vs[idx[t + 2]]) / 3.0
+		var nx := (c.x - ab.get_center().x) / (ab.size.x * 0.5)
+		var ny := (c.y - ab.position.y) / ab.size.y
+		var nz := (c.z - ab.get_center().z) / (ab.size.z * 0.5)
+		var g := "corps"
+		if nz > 0.1 and absf(nx) > 0.38 and ny < 0.62:
+			g = "d" if nx > 0.0 else "g"
+		elif ny < 0.3 and absf(nx) > 0.5:
+			continue                       # ses petites pattes : remplacées par les nôtres
+		for k in 3:
+			var i := idx[t + k]
+			var p := Vector3(vs[i].x - ab.get_center().x, vs[i].y - ab.position.y, vs[i].z - ab.get_center().z) * e + Vector3(0, lev, 0)
+			if g != "corps":
+				p -= pivots[g]
+			var st: SurfaceTool = groupes[g]
+			st.set_normal(ns[i]); st.set_uv(uvs[i]); st.add_vertex(p)
+	# Notre carapace et nos pinces disparaissent ; les yeux aussi (ceux du modèle ont plus de caractère).
+	for c in _carapace.get_children():
+		c.queue_free()
+	_yeux.clear()
+	var teinte := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D if mat is BaseMaterial3D else null
+	if teinte != null:
+		teinte.albedo_color = Color(0.95, 0.74, 0.66)        # un peu plus sombre et moins saturé : moins criard la nuit
+	var corps_mi := MeshInstance3D.new(); corps_mi.name = "CarapaceMeshy"
+	corps_mi.mesh = (groupes["corps"] as SurfaceTool).commit()
+	if teinte != null:
+		corps_mi.material_override = teinte
+	_carapace.add_child(corps_mi)
+	_pinces.clear()
+	for cote in ["g", "d"]:
+		var piv := Node3D.new(); piv.position = pivots[cote]
+		_carapace.add_child(piv)
+		var pm := MeshInstance3D.new(); pm.mesh = (groupes[cote] as SurfaceTool).commit()
+		if teinte != null:
+			pm.material_override = teinte
+		piv.add_child(pm)
+		var vide1 := Node3D.new(); var vide2 := Node3D.new()
+		piv.add_child(vide1); piv.add_child(vide2)
+		_pinces.append([piv, vide1, vide2, 1.0 if cote == "d" else -1.0])
