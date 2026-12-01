@@ -24,11 +24,63 @@ static func _mat(c: Color) -> StandardMaterial3D:
 	return _mats[cle]
 
 
+static var _biseau: ArrayMesh
+
+
+## Une boîte de 1 x 1 x 1 aux arêtes biseautées (chanfrein de 12 %) : une pierre taillée, pas un cube net.
+## Mise à l'échelle par pierre (le chanfrein s'étire un peu, ça ne se voit pas).
+static func _boite_biseautee() -> ArrayMesh:
+	if _biseau != null:
+		return _biseau
+	var h := 0.5; var c := 0.12
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var pt := func(sx: float, sy: float, sz: float, plein: int) -> Vector3:
+		# plein = l'axe qui va jusqu'au bord ; les deux autres sont rentrés du chanfrein.
+		return Vector3(sx * (h if plein == 0 else h - c), sy * (h if plein == 1 else h - c), sz * (h if plein == 2 else h - c))
+	var tri := func(a: Vector3, b: Vector3, d: Vector3) -> void:
+		var nrm := (b - a).cross(d - a).normalized()
+		if nrm.dot((a + b + d) / 3.0) < 0.0:
+			var t := b; b = d; d = t
+			nrm = -nrm
+		st.set_normal(nrm); st.add_vertex(a); st.set_normal(nrm); st.add_vertex(b); st.set_normal(nrm); st.add_vertex(d)
+	var quad := func(a: Vector3, b: Vector3, d: Vector3, e: Vector3) -> void:
+		tri.call(a, b, d); tri.call(a, d, e)
+	# 6 faces.
+	for ax in 3:
+		for sg in [-1.0, 1.0]:
+			var q := []
+			for u in [-1.0, 1.0]:
+				for v in [-1.0, 1.0]:
+					var s3 := [0.0, 0.0, 0.0]; s3[ax] = sg
+					var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
+					s3[o1] = u; s3[o2] = v
+					q.append(pt.call(s3[0], s3[1], s3[2], ax))
+			quad.call(q[0], q[1], q[3], q[2])
+	# 12 arêtes.
+	for ax in 3:
+		var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
+		for s1 in [-1.0, 1.0]:
+			for s2 in [-1.0, 1.0]:
+				var q := []
+				for sl in [-1.0, 1.0]:
+					var a3 := [0.0, 0.0, 0.0]; a3[ax] = sl; a3[o1] = s1; a3[o2] = s2
+					q.append(pt.call(a3[0], a3[1], a3[2], o1))
+					q.append(pt.call(a3[0], a3[1], a3[2], o2))
+				quad.call(q[0], q[1], q[3], q[2])
+	# 8 coins.
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				tri.call(pt.call(sx, sy, sz, 0), pt.call(sx, sy, sz, 1), pt.call(sx, sy, sz, 2))
+	_biseau = st.commit()
+	return _biseau
+
+
 static func _bloc(parent: Node3D, taille: Vector3, ou: Vector3, angle: float, c: Color) -> void:
 	var mi := MeshInstance3D.new()
-	var b := BoxMesh.new()
-	b.size = taille
-	mi.mesh = b
+	mi.mesh = _boite_biseautee()
+	mi.scale = taille
 	mi.material_override = _mat(c)
 	mi.position = ou
 	mi.rotation.y = angle
@@ -57,6 +109,15 @@ static func phare(hauteur := 12.0, rayon := 2.6, graine := 7) -> Node3D:
 	var rangs := int(hauteur / h_rang)
 	var nb := 22                         # pierres par rangée
 	var porte_l := 1.2; var porte_h := 2.2
+	# Les pierres du mur sont rangées en 8 secteurs (meta « angle ») : quand le gardien est dedans,
+	# le jeu cache ceux qui sont entre la caméra et lui (vue en coupe, comme dans les jeux de studio).
+	var secteurs: Array[Node3D] = []
+	for i in 8:
+		var sct := Node3D.new(); sct.name = "Mur_%d" % i
+		sct.set_meta("angle", (i + 0.5) / 8.0 * TAU)
+		sct.add_to_group("phare_mur")
+		n.add_child(sct)
+		secteurs.append(sct)
 	for k in rangs:
 		var y := (k + 0.5) * h_rang
 		var bande := int(y / 2.2) % 2 == 0
@@ -77,7 +138,7 @@ static func phare(hauteur := 12.0, rayon := 2.6, graine := 7) -> Node3D:
 				continue
 			var c := base_c.darkened(r.randf_range(0.0, 0.12)).lightened(r.randf_range(0.0, 0.05))
 			var largeur := TAU * rr / nb - 0.03
-			_bloc(n, Vector3(largeur * r.randf_range(0.96, 1.02), h_rang - 0.03, ep * r.randf_range(0.95, 1.05)), Vector3(x, y, z), a, c)
+			_bloc(secteurs[int(fposmod(a, TAU) / TAU * 8.0) % 8], Vector3(largeur * r.randf_range(0.96, 1.02), h_rang - 0.03, ep * r.randf_range(0.95, 1.05)), Vector3(x, y, z), a, c)
 	# Collision du mur : des boîtes autour, sauf devant la porte.
 	for i in 16:
 		var a := (i + 0.5) / 16.0 * TAU
@@ -112,13 +173,23 @@ static func phare(hauteur := 12.0, rayon := 2.6, graine := 7) -> Node3D:
 		var milieu := (0.35 + interieur) / 2.0
 		var long := interieur - 0.38
 		var ou := Vector3(sin(a) * milieu, y, cos(a) * milieu)
-		_bloc(n, Vector3(0.62, 0.07, long), ou, a, BOIS.lightened(r.randf_range(0.0, 0.1)))
-		_collision_box(n, Vector3(0.66, 0.12, long), ou - Vector3(0, 0.03, 0), a)
+		var marche := Node3D.new(); marche.set_meta("y", y); marche.add_to_group("phare_marche")
+		n.add_child(marche)
+		_bloc(marche, Vector3(0.62, 0.07, long), ou, a, BOIS.lightened(r.randf_range(0.0, 0.1)))
+		# Collision : une rampe hélicoïdale (chaque morceau incliné dans le sens de la montée) : on monte sans buter.
+		var arc := tours * TAU * milieu / marches
+		var cb := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bb := BoxShape3D.new()
+		bb.size = Vector3(sqrt(arc * arc + pow(hauteur / marches, 2)) + 0.12, 0.1, long)
+		cf.shape = bb; cb.add_child(cf)
+		cb.transform = Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), atan2(hauteur / marches, arc)), ou - Vector3(0, 0.1, 0))
+		n.add_child(cb)
 	# Le palier sous la lanterne, en 12 parts : celle où arrive l'escalier reste ouverte (une trémie), sinon on se cogne.
 	var a_fin := PI + tours * TAU
 	for i in 12:
 		var a := (i + 0.5) / 12.0 * TAU
-		var trou := absf(wrapf(a - a_fin, -PI, PI)) < 0.6
+		# La trémie couvre le dernier quart de tour (+ une marge) : on y monte sans se cogner la tête.
+		var avance := wrapf(a_fin - a, -PI, PI)
+		var trou := avance > -0.35 or avance < -2.6   # plus de la moitié du tour : les dalles (rectangulaires) débordent sur les voisines ; la tête (1,85 m) passe
 		var r0 := rayon + 0.25 if trou else rayon * 0.5 + 0.12
 		var longueur := (rayon + 0.25) - (0.0 if trou else 0.0)
 		if trou:

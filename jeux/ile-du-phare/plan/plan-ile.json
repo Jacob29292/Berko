@@ -17,7 +17,7 @@
 		{ "nom": "falaises du nord-est, sous le phare", "points": [[29, 11], [35, 0], [39, -10], [39, -20], [35, -31], [26, -40], [15, -45]], "hauteur": 7, "largeur": 5 }
 	],
 	"collines": [
-		{ "nom": "colline du phare", "centre": [14, -26], "hauteur": 8, "rayon": 16, "plateau": 0.35 },
+		{ "nom": "colline du phare", "centre": [14, -26], "hauteur": 8, "rayon": 24, "plateau": 0.22, "_note": "pente max environ 34° : on monte à pied (le gardien ne grimpe pas au-delà de 45°)" },
 		{ "nom": "butte ouest (ruines)", "centre": [-19, -21], "hauteur": 5, "rayon": 8 },
 		{ "nom": "plateau du nord", "centre": [2, -32], "hauteur": 3.5, "rayon": 12 }
 	],
@@ -27,6 +27,7 @@
 	"largeur_sentier": 1.6,
 	"phare": [14, -26],
 	"phare_creux": true,
+	"aplats": [ { "nom": "sol du phare", "ou": [14, -26], "rayon": 1.0, "fondu": 1.1, "hauteur": 11.69, "creux": 0.5, "_note": "seulement sous le sol intérieur (rayon intérieur 2,15 m) : le seuil de la porte reste de plain-pied" } ],
 	"porte_phare": [14, -22.2],
 	"cabane": { "ou": [-8.5, -1], "tourne": 1.57, "plan": "res://plan/batiments/cabane.json", "_note": "À mi-chemin. Intérieur prévu (chantier D)." },
 	"quai": { "depart": [-27.5, 4], "fin": [-40, 6], "largeur": 2.2, "casse_a": 0.72, "_note": "Vieux quai cassé de la crique : le bout est effondré." },

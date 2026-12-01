@@ -66,25 +66,49 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 					m.position = Vector3(w, 0, i * KIT.GRILLE)
 					m.rotation.y = -PI / 2.0
 			b.add_child(m)
+	# Par chaque fenêtre : un peu de clair de lune bleuté qui entre (dedans) et une lueur chaude qui sort (dehors).
+	for cote in murs:
+		var liste: Array = murs[cote]
+		for i in liste.size():
+			if liste[i] != "fenetre":
+				continue
+			var centre := Vector3.ZERO; var dehors := Vector3.ZERO
+			match cote:
+				"sud": centre = Vector3(i * KIT.GRILLE + 1.0, 1.4, d); dehors = Vector3(0, 0, 1)
+				"nord": centre = Vector3(i * KIT.GRILLE + 1.0, 1.4, 0); dehors = Vector3(0, 0, -1)
+				"ouest": centre = Vector3(0, 1.4, i * KIT.GRILLE + 1.0); dehors = Vector3(-1, 0, 0)
+				"est": centre = Vector3(w, 1.4, i * KIT.GRILLE + 1.0); dehors = Vector3(1, 0, 0)
+			var lune := OmniLight3D.new()
+			lune.light_color = Color(0.55, 0.68, 1.0); lune.light_energy = 0.7; lune.omni_range = 3.2; lune.shadow_enabled = false
+			lune.position = centre - dehors * 0.6
+			b.add_child(lune)
+			var lueur := OmniLight3D.new()
+			lueur.light_color = Color(1.0, 0.7, 0.4); lueur.light_energy = 0.9; lueur.omni_range = 3.5; lueur.omni_attenuation = 1.6
+			lueur.position = centre + dehors * 0.7
+			b.add_child(lueur)
 	# Toit.
 	var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine)
 	t.position = Vector3(0, KIT.HAUTEUR, 0)
 	b.add_child(t)
-	# Marches devant chaque porte (du sol au plancher).
+	# Marches devant chaque porte : elles descendent jusqu'au vrai sol au pied de la porte (pente comprise).
 	for cote in murs:
 		var liste: Array = murs[cote]
 		for i in liste.size():
-			if liste[i] != "porte":
+			if liste[i] != "porte" or (cote != "sud" and cote != "nord"):
 				continue
-			var e := KIT.escalier(1.1, float(plan.get("rehausse", 0.35)) + 0.3, graine)
-			var centre := 0.0
-			match cote:
-				"sud":
-					e.position = Vector3(i * KIT.GRILLE + 0.45, -float(plan.get("rehausse", 0.35)) - 0.3, d + 0.12 + 0.6)
-					e.rotation.y = PI
-					e.position.x += 1.1
-				"nord":
-					e.position = Vector3(i * KIT.GRILLE + 0.45, -float(plan.get("rehausse", 0.35)) - 0.3, -0.12 - 0.6)
+			var sens := 1.0 if cote == "sud" else -1.0
+			var bord := d if cote == "sud" else 0.0
+			var pied_local := Vector3(i * KIT.GRILLE + 1.0, 0, bord + sens * 1.2)
+			var pied := b.global_transform * pied_local
+			var monte := maxf(0.25, plancher_y - float(jeu.hauteur(pied.x, pied.z)) + 0.05)
+			var e := KIT.escalier(1.2, monte, graine)
+			var long := int(monte / 0.2) * 0.28
+			# L'escalier monte vers +Z dans son repère : on le tourne pour qu'il monte vers la porte.
+			if cote == "sud":
+				e.rotation.y = PI
+				e.position = Vector3(i * KIT.GRILLE + 1.6, -monte, bord + long + 0.05)
+			else:
+				e.position = Vector3(i * KIT.GRILLE + 0.4, -monte, bord - long - 0.05)
 			b.add_child(e)
 	# Meubles et objets.
 	for mb in plan.get("meubles", []):

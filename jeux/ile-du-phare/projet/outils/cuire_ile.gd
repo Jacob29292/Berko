@@ -156,6 +156,13 @@ func _point(p: Vector2) -> Array:
 	var dg := p.distance_to(Vector2(gr["ou"][0], gr["ou"][1]))
 	if dg < 4.5:
 		h = lerpf(h, minf(h, 2.0), 1.0 - smoothstep(2.0, 4.5, dg))
+	# Aplats sous les bâtiments (le terrain ne perce pas leur sol) : on descend sous le niveau du centre.
+	for ap in plan.get("aplats", []):
+		var da := p.distance_to(Vector2(ap["ou"][0], ap["ou"][1]))
+		var fondu := float(ap.get("fondu", 1.5))
+		if da < float(ap["rayon"]) + fondu:
+			var cible: float = float(ap.get("hauteur", h)) - float(ap.get("creux", 0.4))
+			h = lerpf(minf(h, cible), h, smoothstep(float(ap["rayon"]), float(ap["rayon"]) + fondu, da))
 	# Masques.
 	var sentier := 1.0 - smoothstep(plan["largeur_sentier"] * 0.5, plan["largeur_sentier"] * 0.5 + 0.6, _dist_ligne(p, plan["sentier"]))
 	var bord_herbe := largeur_plage * 0.75 + _bruit(p * 3.0) * 1.6        # bord net mais irrégulier

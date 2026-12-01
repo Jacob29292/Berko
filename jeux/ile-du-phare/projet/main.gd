@@ -341,7 +341,9 @@ func _peupler() -> void:
 		# Le phare est bâti en pierre, creux : on entre et on monte jusqu'à la lampe (scripts/kit_pierre.gd).
 		phare = KitPierre.phare(11.0)
 		add_child(phare)
-		phare.global_position = Vector3(COLLINE.x, hauteur(COLLINE.x, COLLINE.z) - 0.15, COLLINE.z)
+		# Posé au niveau du plateau (pris hors de l'aplat creusé sous lui), pas au fond du creux.
+		var plateau := hauteur(COLLINE.x, COLLINE.z + 3.6)
+		phare.global_position = Vector3(COLLINE.x, plateau - 0.15, COLLINE.z)
 		phare.set_meta("pose", "phare")
 	else:
 		phare = poser(["phare"], COLLINE, 15.0, 0.0, forme_phare)
@@ -889,7 +891,9 @@ func _faisceau() -> void:
 
 
 func pres_du_phare(p: Vector3) -> bool:
-	return Vector2(p.x - _porte_phare.x, p.z - _porte_phare.z).length() < 3.0
+	# Près de la porte, au niveau du sol (pas dans l'escalier ni sur le balcon), ou en haut près de la lampe.
+	var au_sol := absf(p.y - hauteur(_porte_phare.x, _porte_phare.z)) < 1.5
+	return Vector2(p.x - _porte_phare.x, p.z - _porte_phare.z).length() < 3.0 and au_sol
 
 
 func allumer_phare() -> void:
