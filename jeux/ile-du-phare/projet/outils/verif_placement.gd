@@ -88,6 +88,8 @@ func _process(_d: float) -> bool:
 			dedans.append("%s en (%.1f, %.1f)" % [pose, o.global_position.x, o.global_position.z])
 	var touffes := 0
 	for mmi in jeu.find_children("*", "MultiMeshInstance3D", true, false):
+		if mmi.has_meta("navigx_vie"):
+			continue   # lucioles et papillons (kit NavigxVie) : ils volent, ce ne sont pas des touffes
 		var mm: MultiMesh = (mmi as MultiMeshInstance3D).multimesh
 		for k in mm.instance_count:
 			var t: Vector3 = (mmi as Node3D).global_transform * mm.get_instance_transform(k).origin

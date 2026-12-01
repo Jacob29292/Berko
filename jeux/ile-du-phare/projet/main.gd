@@ -1273,6 +1273,7 @@ func _ready() -> void:
 			if h < 0.6 and h > -2.5 and ec.rochers.size() < 16:
 				ec.rochers.append(NavigxEcume.point_de_brisure(c, ec.hauteur))
 	add_child(ec)
+	_vie()
 	_pierres_du_sentier()
 	_obstacles_camera.call_deferred()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
@@ -1294,6 +1295,32 @@ func _ready() -> void:
 			_apercu(int(a.substr(10)))
 			return
 	NavigxUI.ecran_titre("L'île du phare", "Retrouve les 3 éclats de lentille et rallume le phare", func(): pass)
+
+
+## La petite vie de la nuit (kit NavigxVie) : lucioles et papillons aux lanternes, oiseaux de mer endormis sur le
+## quai (ils s'envolent quand on approche du coffre), petits crabes des plages, fanion à l'entrée du quai, fumée de
+## la cheminée de la cabane.
+func _vie() -> void:
+	var vie := NavigxVie.new()
+	vie.name = "Vie"
+	vie.cible = joueur
+	vie.hauteur = func(x: float, z: float) -> float: return hauteur(x, z)
+	add_child(vie)
+	vie.lucioles_aux_lanternes(self, [joueur])
+	var q: Dictionary = plan["quai"]
+	var qa := _v3(q["depart"]); var qb := _v3(q["fin"])
+	var qd := (qb - qa).normalized(); var qc := Vector3(-qd.z, 0, qd.x)
+	if _niveau_quai > -50.0:
+		var niv := _niveau_quai
+		vie.oiseaux([qa.lerp(qb, 0.3) - qc * 0.5 + Vector3(0, niv, 0), qa.lerp(qb, 0.37) - qc * 0.25 + Vector3(0, niv, 0), qa.lerp(qb, 0.53) + qc * 0.5 + Vector3(0, niv, 0)])
+	vie.petits_crabes(Vector3(0, 0, 20), 14.0, 7)
+	vie.petits_crabes(Vector3(-27, 0, 1), 5.0, 3)
+	var pd := qa - qd * 1.2 - qc * 1.9
+	var dr := vie.drapeau(Vector3(pd.x, hauteur(pd.x, pd.z) - 0.1, pd.z), 3.8, Color(0.6, 0.18, 0.13))
+	dr.set_meta("pose", "drapeau")
+	for c in get_children():
+		if c.has_meta("cheminee"):
+			vie.fumee((c as Node3D).global_transform * (c.get_meta("cheminee") as Vector3))
 
 
 ## Le haut du ciel de nuit du style est presque noir : vu de haut, ça faisait un trou. Un bleu nuit un peu plus clair.

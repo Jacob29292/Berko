@@ -54,6 +54,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Sol d'une île au bord de la mer : NavigxIle.terrain(self, hauteur, 90.0, 1.0, positions_des_rochers) (sol peint, plage en pente douce, sable mouillé, fond sous l'eau, herbe ; jamais une marche nette au bord de l'eau). Si ta fonction hauteur fait une falaise au rivage, passe-la d'abord dans NavigxIle.plage(hauteur).
 - Tout texte dans le monde (touche à presser, nom d'un lieu, prix) passe par NavigxMonde (texte peint, ≤ 6 % de l'écran). Jamais un Label3D à toi : le test caméra le compte comme « texte plat » et il doit être à 0.
 - Interface dans le monde : var ind := NavigxMonde.indication(joueur) puis, chaque image, NavigxMonde.montrer(ind, "E  ouvrir", position, delta) (texte "" pour l'effacer). Un objet trouvé : NavigxMonde.envoler(joueur, objet, depart, cible, func(): …).
+- Monde habité (la nuit surtout) : var vie := NavigxVie.new(); vie.cible = joueur; vie.hauteur = hauteur; add_child(vie) puis vie.lucioles_aux_lanternes(self, [joueur]), vie.oiseaux([...]) sur un quai ou un toit, vie.petits_crabes(centre, rayon, n) sur une plage, vie.drapeau(...), vie.fumee(cheminée). Peu coûteux : à mettre dans chaque île.
 - Personnage vivant : NavigxVivant dans son squelette après l'animation ; chaque image v.vitesse et v.blessure (0-1).
 - Carte en papier : NavigxCartePapier (hauteur, cadre, lieux, chemins, groupe_marques), enfant du joueur, basculer() sur une touche.
 - Fin de partie : NavigxStyle.aube(7.0) fait passer la nuit à l'aube.

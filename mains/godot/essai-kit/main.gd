@@ -73,6 +73,15 @@ func _ready() -> void:
 	e.hauteur = hauteur
 	e.rochers = rochers
 	add_child(e)
+	# La petite vie de la nuit (kit NavigxVie) : oiseaux endormis sur le quai, petits crabes de la plage, un fanion.
+	var vie := NavigxVie.new()
+	vie.cible = joueur
+	vie.hauteur = hauteur
+	add_child(vie)
+	var niv: float = q.get_meta("niveau")
+	vie.oiseaux([Vector3(bord.x - 0.6, niv, bord.y + 6.0), Vector3(bord.x + 0.5, niv, bord.y + 7.5)])
+	vie.petits_crabes(Vector3(0, 0, 0), RAYON + 2.0, 6)
+	vie.drapeau(Vector3(bord.x - 2.6, hauteur(bord.x - 2.6, bord.y - 1.0) - 0.1, bord.y - 1.0), 3.6)
 	# Les points de visite du test caméra : dehors, la porte, la pièce, ressortir, le quai.
 	var porte: Vector3 = (cabane.get_meta("portes") as Array)[0]
 	var visite := [porte + Vector3(0, 0, 4.0), porte + Vector3(0, 0, 1.0), porte + Vector3(0, 0, -3.0), porte + Vector3(2.5, 0, -5.5), porte + Vector3(0, 0, -2.0), porte + Vector3(0, 0, 3.0), Vector3(bord.x, 0, bord.y + 2.0), Vector3(bord.x, 0, bord.y + 9.0)]
