@@ -27,11 +27,15 @@ func _ready() -> void:
 	camera = NavigxCamera.suivre(self, 5.0)
 
 
+var _v2 := false
+
+
 func _modele() -> void:
 	var chemin: String = jeu.trouver(["gardien", "rig"])
 	# Le gardien v2 (semaine 3) : corps refait en A-pose (manteau ciré, grosses mains), rig Meshy.
 	if ResourceLoader.exists("res://modeles/gardien-v2/gardien-v2-corps.glb") and not OS.get_cmdline_user_args().has("--ancien-gardien"):
 		chemin = "res://modeles/gardien-v2/gardien-v2-corps.glb"
+		_v2 = true
 	if chemin != "":
 		modele = (load(chemin) as PackedScene).instantiate()
 	else:
@@ -41,6 +45,16 @@ func _modele() -> void:
 		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.85, 0.7, 0.2); c.material_override = m
 		modele.add_child(c)
 	add_child(modele)
+	if _v2:
+		# Le manteau tire vers l'ocre du concept (la texture Meshy est un peu brune la nuit).
+		for mi in modele.find_children("*", "MeshInstance3D", true, false):
+			var m3 := mi as MeshInstance3D
+			for i in m3.mesh.get_surface_count():
+				var mat := m3.get_active_material(i)
+				if mat is BaseMaterial3D:
+					var md := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					md.albedo_color = Color(1.1, 1.02, 0.84)
+					m3.set_surface_override_material(i, md)
 	jeu.mettre_a_la_taille(modele, 1.8)
 	# La lanterne (main gauche) et le sabre (main droite).
 	var lan_chemin: String = jeu.trouver(["gardien", "lanterne"])
@@ -48,9 +62,9 @@ func _modele() -> void:
 	jeu.mettre_a_la_taille(lan, 0.42)
 	_faire_briller(lan)
 	lanterne = OmniLight3D.new()
-	lanterne.light_color = Color(1.0, 0.6, 0.32)    # orange chaud (le jaune pâle virait au vert sur l'herbe)
+	lanterne.light_color = Color(1.0, 0.52, 0.24)    # orange chaud (le jaune pâle virait au vert sur l'herbe)
 	lanterne.omni_range = 10.0
-	lanterne.light_energy = 0.9
+	lanterne.light_energy = 0.7
 	lanterne.omni_attenuation = 1.6                 # la lumière s'éteint doucement : pas de cercle net au sol
 	lanterne.shadow_enabled = false  # ombres de lampe : trop coûteuses et laides en rendu web
 	var sab_chemin: String = jeu.trouver(["gardien", "sabre"])
@@ -172,7 +186,7 @@ func _forme_sabre() -> Node3D:
 func recevoir_eclat(n: int) -> void:
 	# Chaque éclat redonne de la vie et rend la lanterne un peu bleutée.
 	vie = mini(VIE_MAX, vie + 2)
-	lanterne.light_color = Color(1.0, 0.6, 0.32).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
+	lanterne.light_color = Color(1.0, 0.52, 0.24).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
 
 
 func blesser(depuis: Vector3) -> void:
@@ -361,7 +375,7 @@ func _lanterne(delta: float) -> void:
 	# La vie se voit dans la lanterne : moins de portée, plus de vacillement.
 	var f := float(vie) / VIE_MAX
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
-	lanterne.light_energy = lerpf(lanterne.light_energy, (0.35 + 0.6 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
+	lanterne.light_energy = lerpf(lanterne.light_energy, (0.28 + 0.45 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
 	lanterne.omni_range = lerpf(lanterne.omni_range, 7.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))
 
 
@@ -422,7 +436,7 @@ func _habiller() -> void:
 	var sc := KitBois._lot()
 	var rc := maxf(bassin * 1.6, hd * 0.78)
 	KitObjets.cylindre(sc, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.78)), Vector3.ZERO), rc, rc, hd * 0.2, cuir, 24, 0.1)
-	KitBois.boite(sc, Transform3D(Basis(), Vector3(0, hd * 0.1, rc * 0.8)), Vector3(hd * 0.3, hd * 0.26, hd * 0.06), Color(0.72, 0.56, 0.24), hd * 0.03, 0.0)
+	KitBois.boite(sc, Transform3D(Basis(), Vector3(0, hd * 0.0, rc * 0.79)), Vector3(0.09, 0.075, 0.025), Color(0.55, 0.46, 0.28), 0.008, 0.0)
 	# Grosse clé (côté gauche), gourde (côté droit), corne à poudre (derrière).
 	var cle_p := Vector3(-rc * 0.95, -hd * 0.1, rc * 0.2)
 	KitDecor._poutre(sc, cle_p, cle_p + Vector3(0, -hd * 0.55, 0), hd * 0.05, hd * 0.05, Color(0.35, 0.33, 0.3))
@@ -435,7 +449,7 @@ func _habiller() -> void:
 	KitObjets.cylindre(sc, Transform3D(Basis(Vector3(0, 0, 1), -1.1), corne), hd * 0.12, hd * 0.03, hd * 0.6, Color(0.82, 0.76, 0.62), 12, 0.1)
 	var ceinture := Node3D.new(); ceinture.name = "Ceinture"
 	KitBois._fermer(ceinture, sc, "Ceinture")
-	poser_sur.call("Hips", ceinture, hanches + Vector3.UP * hd * 0.15)
+	poser_sur.call("Hips", ceinture, hanches + Vector3.UP * hd * 0.02)
 	for mi in [chapeau, echarpe, ceinture]:
 		for m in (mi as Node3D).find_children("*", "MeshInstance3D", true, false):
 			m.set_meta("navigx_garder", true)

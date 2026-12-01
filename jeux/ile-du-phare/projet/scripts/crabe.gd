@@ -66,7 +66,7 @@ func toucher(depuis: Vector3) -> void:
 	_touche = 0.35
 	var pousse := global_position - depuis; pousse.y = 0
 	velocity = pousse.normalized() * 6.0 + Vector3.UP * 2.5
-	NavigxPunch.impact(global_position + Vector3.UP * 0.6, 0.5, Color(1, 0.55, 0.3))
+	NavigxPunch.impact(global_position + Vector3.UP * 0.6, 0.5, Color(1.0, 0.72, 0.35))
 	if vie <= 0:
 		fuir()
 
@@ -78,7 +78,7 @@ func fuir() -> void:
 	_fuite = true
 	remove_from_group("crabes")
 	_sur_le_dos = 2.2 if corps != null else 0.0
-	NavigxPunch.eclats(global_position + Vector3.UP * 0.5, Color(1, 0.6, 0.3), 14)
+	NavigxPunch.eclats(global_position + Vector3.UP * 0.5, Color(1.0, 0.75, 0.4), 14)
 	var dehors: Vector3 = (global_position - jeu.CENTRE); dehors.y = 0
 	_cible_errance = global_position + dehors.normalized() * 30.0
 	get_tree().create_timer(8.5).timeout.connect(queue_free)

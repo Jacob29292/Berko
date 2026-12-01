@@ -81,15 +81,23 @@ func eclats(ou: Vector3, couleur := Color(1, 0.9, 0.6), nombre := 16) -> void:
 	p.gravity = Vector3(0, -9.0, 0)
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.2
-	var forme := SphereMesh.new()
-	forme.radius = 0.06
-	forme.height = 0.12
-	forme.radial_segments = 6
-	forme.rings = 3
+	# Des éclats courts et étirés dans le sens du vol (pas des pastilles rondes), qui brillent puis s'éteignent.
+	var forme := BoxMesh.new()
+	forme.size = Vector3(0.025, 0.14, 0.025)
 	var m := StandardMaterial3D.new()
-	m.albedo_color = couleur
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = couleur.lightened(0.2)
+	m.emission_enabled = true
+	m.emission = couleur
+	m.emission_energy_multiplier = 2.5
+	m.vertex_color_use_as_albedo = true
 	forme.material = m
+	p.particle_flag_align_y = true
+	p.lifetime = 0.35
+	var fondu := Gradient.new()
+	fondu.set_color(0, Color(1, 1, 1, 1)); fondu.set_color(1, Color(1, 0.6, 0.3, 1))
+	p.color_ramp = fondu
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.0
 	p.mesh = forme
 	scene.add_child(p)
 	p.global_position = ou

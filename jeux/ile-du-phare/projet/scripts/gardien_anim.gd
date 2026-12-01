@@ -136,13 +136,15 @@ func _vitesse_pas(nom: String) -> float:
 		lecteur.play(nom); lecteur.seek(dt * s, true)
 		for p in pieds:
 			var q := _pos_os(p)
-			y[p].append(q.y); z[p].append(q.z)
+			y[p].append(q.y); z[p].append(Vector2(q.x, q.z))
+	# Vitesse horizontale du pied posé (dans n'importe quelle direction : le modèle ne regarde pas forcément +Z ;
+	# avec le signe de z, un modèle tourné donnait une vitesse négative → 0,3 m/s → les pieds glissaient en course).
 	var somme := 0.0; var nb := 0
 	for p in pieds:
 		var bas: float = (y[p] as Array).min()
 		for s in n:
 			if y[p][s] < bas + 0.025 and y[p][s + 1] < bas + 0.025:
-				somme += (z[p][s] - z[p][s + 1]) / dt
+				somme += ((z[p][s] as Vector2) - (z[p][s + 1] as Vector2)).length() / dt
 				nb += 1
 	return somme / nb if nb > 0 else 0.0
 
@@ -225,6 +227,8 @@ func _mesurer() -> void:
 	for k in ["marcher", "courir"]:
 		if anims.has(k):
 			vitesse_naturelle[k] = vitesse_racine[k] if vitesse_racine.has(k) else maxf(0.3, _vitesse_pas(anims[k]))
+	if OS.get_cmdline_user_args().has("--gardien-debug"):
+		print("GARDIEN vitesses naturelles ", vitesse_naturelle, " anims ", anims)
 	# Le moment du coup : quand la main droite va le plus vite.
 	if anims.has("attaque"):
 		var a := lecteur.get_animation(anims["attaque"])
