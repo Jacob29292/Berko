@@ -216,9 +216,9 @@ func _process(_delta: float) -> void:
 	if c == null or c == cam:
 		return
 	_n += 1
-	# Coût : le masque est rendu une image sur trois, à mi-résolution ; la visibilité est testée une image sur six.
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE if _n % 3 == 0 else SubViewport.UPDATE_DISABLED
-	vp.size = get_viewport().get_visible_rect().size * 0.5
+	# Coût : le masque est rendu chaque image (sinon il traîne derrière la silhouette quand on court ou tourne vite),
+	# mais à 40 % de la résolution ; la visibilité est testée une image sur six.
+	vp.size = get_viewport().get_visible_rect().size * 0.4
 	cam.global_transform = c.global_transform
 	cam.fov = c.fov; cam.near = c.near; cam.far = c.far
 	if _lune == null or not is_instance_valid(_lune):

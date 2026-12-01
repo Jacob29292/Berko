@@ -234,6 +234,7 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 	if ch != "":
 		herbe = load(ch)
 	# Dalles : une grille irrégulière (rangées de largeurs variées), chaque dalle suit la pente et s'enfonce.
+	var st_mousse := KitBois._lot()
 	var z := -cote / 2.0
 	while z < cote / 2.0:
 		var lz := r.randf_range(0.7, 1.5)
@@ -256,10 +257,22 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 			var tirage := r.randf()   # un seul tirage : le générateur est partagé avec le jeu (ne pas déplacer la suite du décor)
 			var ton := PIERRE_CHAUDE.lerp(Color(0.8, 0.67, 0.5), 0.5 + 0.4 * tirage).darkened(fposmod(tirage * 7.31, 1.0) * 0.12)
 			var ou := Vector3(c.x, sol_de.call(c) - ep * 0.35 + (0.08 if souleve else 0.0), c.z)
+			# Revue DA 3 (« des tuiles toutes pareilles posées sur l'herbe ») : une 2e source de hasard, tirée de la place de
+			# la dalle (le générateur r est partagé avec le jeu : on y tire exactement autant qu'avant, sinon tout le décor
+			# de l'île bouge). Tailles plus inégales, enfoncées à des profondeurs différentes, quelques-unes manquantes,
+			# certaines penchées ; mousse et herbe dans les joints.
+			var rl := RandomNumberGenerator.new(); rl.seed = hash(Vector2i(roundi(c.x * 10.0), roundi(c.z * 10.0)))
+			var manque := rl.randf() < 0.1
+			var echelle := rl.randf_range(0.85, 1.02)
+			ou.y += rl.randf_range(-0.035, 0.03)   # (vérifié à l'image : à -0,1 m, la plupart disparaissaient sous l'herbe)
+			if rl.randf() < 0.2:
+				base = base * Basis(Vector3.FORWARD, rl.randf_range(-0.14, 0.14))
 			if r.randf() < 0.18:
 				# Cassée en deux : deux morceaux avec une fente.
 				for s in [-1.0, 1.0]:
-					KitPierre._bloc_xf(n, Vector3(lx / 2.0 - 0.09, ep, lz - 0.08), Transform3D(base * Basis(Vector3.FORWARD, s * 0.04), ou + base.x * s * lx * 0.25), ton.darkened(r.randf_range(0.0, 0.08)))
+					var t_c := ton.darkened(r.randf_range(0.0, 0.08))
+					if not manque:
+						KitPierre._bloc_xf(n, Vector3(lx / 2.0 - 0.09, ep, lz - 0.08) * Vector3(echelle, 1.0, echelle), Transform3D(base * Basis(Vector3.FORWARD, s * 0.04), ou + base.x * s * lx * 0.25), t_c, 1.8)
 			else:
 				# Une grande dalle plate se lisait comme un aplat sans texture : elle est faite de 2 à 4 pierres
 				# jointoyées, chacune un peu plus haute ou plus basse et de teinte différente.
@@ -270,7 +283,19 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 						var sx := (lx - 0.07) / nx; var sz := (lz - 0.07) / nz
 						var dec := base.x * ((ix + 0.5) * sx - (lx - 0.07) * 0.5) + base.z * ((iz + 0.5) * sz - (lz - 0.07) * 0.5)
 						var b2 := base * Basis.from_euler(Vector3(r.randf_range(-0.04, 0.04), r.randf_range(-0.05, 0.05), r.randf_range(-0.04, 0.04)))
-						KitPierre._bloc_xf(n, Vector3(sx - 0.05, ep * r.randf_range(0.85, 1.1), sz - 0.05), Transform3D(b2, ou + dec + base.y * r.randf_range(-0.02, 0.025)), ton.darkened(r.randf_range(-0.06, 0.12)))
+						var ep2 := ep * r.randf_range(0.85, 1.1)
+						var dy := r.randf_range(-0.02, 0.025)
+						var t_p := ton.darkened(r.randf_range(-0.06, 0.12))
+						if manque or rl.randf() < 0.08:
+							continue
+						var e2 := echelle * rl.randf_range(0.9, 1.0)
+						KitPierre._bloc_xf(n, Vector3(sx - 0.05, ep2, sz - 0.05) * Vector3(e2, 1.0, e2), Transform3D(b2, ou + dec + base.y * (dy + rl.randf_range(-0.02, 0.015))), t_p, rl.randf_range(1.2, 2.2))
+			# Mousse et herbe rase dans les joints (petites plaques plates, vert sombre), et à la place des dalles manquantes.
+			for k in (3 if manque else rl.randi_range(0, 2)):
+				var pj := c + Vector3(rl.randf_range(-0.5, 0.5) * lx, 0.0, rl.randf_range(-0.5, 0.5) * lz)
+				var rm := Vector3(rl.randf_range(0.12, 0.3), 0.025, rl.randf_range(0.06, 0.16)) * (1.6 if manque else 1.0)
+				var xm := Transform3D(Basis(Vector3.UP, rl.randf() * TAU) * Basis.from_scale(Vector3(-1, 1, 1)), Vector3(pj.x, sol_de.call(pj) + 0.01, pj.z))
+				KitObjets.ellipsoide(st_mousse, xm, rm, Color(0.24, 0.33, 0.17).lerp(Color(0.36, 0.4, 0.2), rl.randf()), Color(-1, 0, 0), 3, 7)
 			if herbe != null and r.randf() < 0.35:
 				var hb := herbe.instantiate() as Node3D
 				n.add_child(hb)
@@ -278,6 +303,18 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 				hb.scale = Vector3.ONE * r.randf_range(0.5, 0.8)
 				hb.rotation.y = r.randf() * TAU
 		z += lz
+	KitBois._fermer(n, st_mousse, "Mousse").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Des gravats au pied des murs (petites pierres à facettes, tirées sans toucher au générateur du jeu).
+	var rg := RandomNumberGenerator.new(); rg.seed = 1717
+	var st_gravats := KitBois._lot()
+	for k in 26:
+		var cote_m := rg.randi() % 3
+		var u := rg.randf_range(-0.5, 0.5) * cote
+		var pg := Vector3(u, 0, -cote / 2.0 + rg.randf_range(0.3, 1.1)) if cote_m == 0 else Vector3((-1.0 if cote_m == 1 else 1.0) * (cote / 2.0 - rg.randf_range(0.3, 1.1)), 0, u * 0.8)
+		var rr := Vector3(rg.randf_range(0.06, 0.2), 0.0, rg.randf_range(0.05, 0.16)); rr.y = rr.x * rg.randf_range(0.5, 0.8)
+		var xg := Transform3D(Basis.from_euler(Vector3(rg.randf_range(-0.3, 0.3), rg.randf() * TAU, rg.randf_range(-0.3, 0.3))) * Basis.from_scale(Vector3(-1, 1, 1)), Vector3(pg.x, sol_de.call(pg) + rr.y * 0.3, pg.z))
+		KitObjets.ellipsoide(st_gravats, xg, rr, PIERRE_CHAUDE.darkened(rg.randf_range(0.05, 0.3)), PIERRE_CHAUDE.darkened(0.45), 3, 6)
+	KitBois._fermer(n, st_gravats, "Gravats")
 	# Trois murs (nord, ouest, est), pierres de tailles variées, sommet cassé.
 	_mur_pierres(n, r, Vector3(-cote / 2.0, 0, -cote / 2.0), Vector3(1, 0, 0), cote, 2.6, 0.8, sol_de)
 	_mur_pierres(n, r, Vector3(-cote / 2.0, 0, -cote / 2.0 + 0.4), Vector3(0, 0, 1), cote * 0.8, 2.3, 0.8, sol_de)
