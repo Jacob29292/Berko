@@ -68,7 +68,8 @@ func _modele() -> void:
 	lanterne.omni_attenuation = 1.6                 # la lumière s'éteint doucement : pas de cercle net au sol
 	lanterne.shadow_enabled = false  # ombres de lampe : trop coûteuses et laides en rendu web
 	var sab_chemin: String = jeu.trouver(["gardien", "sabre"])
-	sabre = (load(sab_chemin) as PackedScene).instantiate() if sab_chemin != "" else _forme_sabre()
+	# Le sabre fait en code (acier patiné, garde en laiton, poignée en cuir) ; le modèle acheté avait une lame bleue.
+	sabre = _sabre_peint() if not OS.get_cmdline_user_args().has("--ancien-sabre") else ((load(sab_chemin) as PackedScene).instantiate() if sab_chemin != "" else _forme_sabre())
 	jeu.mettre_a_la_taille(sabre, 0.8)
 	if NavigxPerso.squelette(modele) != null:
 		corps = preload("res://scripts/gardien_anim.gd").new()
@@ -453,3 +454,31 @@ func _habiller() -> void:
 	for mi in [chapeau, echarpe, ceinture]:
 		for m in (mi as Node3D).find_children("*", "MeshInstance3D", true, false):
 			m.set_meta("navigx_garder", true)
+
+
+## Un sabre d'abordage (0,85 m, le long de +Y, poignée en bas) : lame courbe d'acier gris patiné avec un tranchant
+## clair, garde en laiton en coquille, poignée en cuir tressé, pommeau.
+func _sabre_peint() -> Node3D:
+	var st := KitBois._lot()
+	var cuir := Color(0.28, 0.17, 0.1)
+	var laiton := Color(0.62, 0.5, 0.28)
+	var acier := Color(0.6, 0.58, 0.55)   # acier patiné, un peu chaud (sinon la lune le rend bleu)
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 0.0, 0)), Vector3(0.028, 0.03, 0.028), laiton, Color(-1, 0, 0), 6, 10)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, 0.01, 0)), 0.02, 0.018, 0.15, cuir, 10, 0.1)
+	for k in 5:
+		KitObjets.tore(st, Transform3D(Basis(), Vector3(0, 0.03 + k * 0.026, 0)), 0.02, 0.004, cuir.darkened(0.3), 10, 4)
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0.0, 0.17, 0.02)), Vector3(0.05, 0.02, 0.07), laiton, Color(-1, 0, 0), 6, 12)
+	KitDecor._poutre(st, Vector3(0, 0.17, 0.06), Vector3(0, 0.03, 0.05), 0.01, 0.012, laiton)
+	# La lame : 6 tronçons qui se courbent, le dos épais et le tranchant clair.
+	var prec := Vector3(0, 0.18, 0)
+	for k in 6:
+		var t := float(k + 1) / 6.0
+		var p := Vector3(0, 0.18 + t * 0.67, -0.06 * t * t)
+		var larg := lerpf(0.042, 0.03, t) if k < 5 else 0.018
+		KitDecor._poutre(st, prec, p, larg * 1.3, 0.012, acier.darkened(0.08 * (1.0 - t)), 0.0, 0.0)
+		KitDecor._poutre(st, prec + Vector3(0, 0, larg * 0.6), p + Vector3(0, 0, larg * 0.6), larg * 0.3, 0.008, acier.lightened(0.5), 0.0, 0.0)
+		prec = p
+	var n := Node3D.new(); n.name = "Sabre"
+	var mi := KitBois._fermer(n, st, "Sabre")
+	mi.set_meta("navigx_garder", true)
+	return n
