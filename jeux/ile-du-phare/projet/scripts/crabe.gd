@@ -121,6 +121,13 @@ func _physics_process(delta: float) -> void:
 			_elan = 0.0
 	if _touche > 0.0 or _sur_le_dos > 0.0:
 		vers = Vector3.ZERO
+	# Ils gardent leurs distances (avant : 3 ou 4 crabes s'entassaient en un amas rouge hérissé).
+	for autre in get_tree().get_nodes_in_group("crabes"):
+		if autre != self:
+			var ecart: Vector3 = global_position - (autre as Node3D).global_position
+			ecart.y = 0
+			if ecart.length() < 2.4 and ecart.length() > 0.01:
+				vers += ecart.normalized() * (2.4 - ecart.length()) * 0.8
 	_sur_le_dos = maxf(0.0, _sur_le_dos - delta)
 	var voulu := vers * vitesse
 	velocity.x = lerpf(velocity.x, voulu.x, 1.0 - exp(-6.0 * delta))

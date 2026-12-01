@@ -180,6 +180,8 @@ func _process(_d: float) -> bool:
 	_touche(KEY_W, true)
 	_touche(KEY_SHIFT, p[1] == "course")
 	j.camera.lacet = lerp_angle(j.camera.lacet, atan2(-plat.x, -plat.z), 0.12)
+	# Coincé un instant : il saute, comme le ferait un joueur (barre d'espace).
+	_touche(KEY_SPACE, bloque > 15 and bloque < 22)
 	if j.global_position.distance_to(avant) < 0.005:
 		bloque += 1
 		if bloque > 60:

@@ -266,11 +266,45 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			_collision_box(n, Vector3(larg, h_salle - porte_h, ep), Vector3(x, hauteur + porte_h + (h_salle - porte_h) / 2.0, z), a)
 		else:
 			_collision_box(n, Vector3(larg, haut_mur, ep), Vector3(x, haut_mur / 2.0, z), a)
+	# Encadrement des portes (2e passe, critique du testeur : « boîtes grises plates ») : des pierres de taille
+	# chaudes empilées, une sur deux plus large (harpage), arêtes cassées ; un linteau en trois pierres avec une clé.
+	var pierre_porte := Color(0.66, 0.58, 0.47)
 	for y0 in [0.0, hauteur]:
 		for s in [-1.0, 1.0]:
-			_bloc(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0, PIERRE)
+			var y_b: float = y0
+			var k := 0
+			while y_b < y0 + porte_h + 0.05:
+				var hb := minf(r.randf_range(0.5, 0.68), y0 + porte_h + 0.1 - y_b)
+				var lb := 0.42 if k % 2 == 0 else 0.3
+				var tb := Vector3(lb, hb - 0.03, ep + 0.14 + (0.06 if k % 2 == 0 else 0.0))
+				var mi_b := MeshInstance3D.new()
+				mi_b.mesh = _maillage_bloc(tb, r.randf_range(1.2, 1.6))
+				mi_b.position = Vector3(s * (porte_l / 2.0 + lb / 2.0 - 0.03), y_b + hb / 2.0, rayon - ep / 2.0)
+				mi_b.material_override = _mat_bloc(pierre_porte.darkened(r.randf_range(0.0, 0.14)), true, y0 == 0.0 and k == 0)
+				n.add_child(mi_b)
+				y_b += hb
+				k += 1
 			_collision_box(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0)
-		_bloc(n, Vector3(porte_l + 0.7, 0.4, ep + 0.16), Vector3(0, y0 + porte_h + 0.18, rayon - ep / 2.0), 0.0, PIERRE)
+		for k in 3:
+			var lx: float = [-0.85, 0.0, 0.85][k]
+			var lt := Vector3(0.82 if k != 1 else 0.6, 0.46 if k != 1 else 0.56, ep + 0.18)
+			var mi_l := MeshInstance3D.new()
+			mi_l.mesh = _maillage_bloc(lt, 1.4)
+			mi_l.position = Vector3(lx, y0 + porte_h + 0.2 + (0.05 if k == 1 else 0.0), rayon - ep / 2.0)
+			mi_l.material_override = _mat_bloc(pierre_porte.darkened(0.04 * k), true)
+			n.add_child(mi_l)
+	# Le battant de la porte d'entrée, en planches avec deux pentures de fer, ouvert contre le mur intérieur.
+	var sbat := KitBois._lot()
+	for k in 4:
+		KitBois.boite(sbat, Transform3D(Basis(), Vector3(0.25 + k * 0.5, porte_h / 2.0, 0)), Vector3(0.48, porte_h - 0.08, 0.08), BOIS.lightened(0.12).darkened(0.06 * (k % 2)), 0.015, 0.25)
+	for yk in [0.5, porte_h - 0.55]:
+		KitBois.boite(sbat, Transform3D(Basis(), Vector3(0.85, yk, 0.06)), Vector3(1.6, 0.09, 0.025), Color(0.16, 0.15, 0.14), 0.008, 0.0)
+	var battant := Node3D.new(); battant.name = "BattantPorte"
+	KitBois._fermer(battant, sbat, "Battant")
+	# Charnière à gauche (vu du dehors), le battant s'ouvre vers l'intérieur et se plaque contre le mur.
+	battant.position = Vector3(-porte_l / 2.0 + 0.02, 0.04, rayon - ep - 0.05)
+	battant.rotation.y = deg_to_rad(165.0)   # plaqué contre le mur intérieur (à 96°, il barrait la vue en entrant)
+	n.add_child(battant)
 	for assise in 2:
 		var nb_s := 30 if assise == 0 else 34
 		var dec := 0.0 if assise == 0 else 0.5
@@ -392,7 +426,8 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	var trou_a0 := a_fin - (2.4 / marche_h) * da - 0.15
 	# Le dessus du plancher est au niveau de la dernière marche : on y entre de plain-pied.
 	var sol_salle := hauteur + 0.04
-	_plancher_rond(n, interieur + 0.05, sol_salle, 0.3, BOIS.darkened(0.1), Vector4(trou_a0, a_fin + 0.35, r_esc - 0.05, 0.0))
+	# Plancher de la salle : bois plus clair et chaud (il était presque noir, critique du testeur).
+	_plancher_rond(n, interieur + 0.05, sol_salle, 0.3, Color(0.52, 0.38, 0.25), Vector4(trou_a0, a_fin + 0.35, r_esc - 0.05, 0.0))
 	# Le palier d'arrivée : il prolonge la dernière marche à plat (les dalles rectangulaires du plancher débordaient
 	# au-dessus des dernières marches et faisaient buter le gardien).
 	for k in 4:
@@ -461,14 +496,20 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	for k in 5:
 		var y := 1.6 + k * hauteur / 5.0
 		var a := a0 + (y / hauteur) * marches * da - 0.5
+		# Les appliques : une vraie petite lanterne sur une potence de fer (avant : un pavé blanc brûlé), et la
+		# lumière un peu décollée du mur (collée, elle rasait les pierres en grosses facettes claires).
 		var o := OmniLight3D.new()
-		o.light_color = Color(1.0, 0.68, 0.4); o.light_energy = 2.6; o.omni_range = 9.0; o.omni_attenuation = 1.2
-		o.position = Vector3(sin(a) * (interieur - 0.25), y + 1.4, cos(a) * (interieur - 0.25))
+		o.light_color = Color(1.0, 0.68, 0.4); o.light_energy = 2.2; o.omni_range = 9.0; o.omni_attenuation = 1.2
+		o.position = Vector3(sin(a) * (interieur - 0.75), y + 1.35, cos(a) * (interieur - 0.75))
 		n.add_child(o)
-		_bloc(n, Vector3(0.22, 0.32, 0.22), o.position, a, Color(1.0, 0.7, 0.35))
+		var lan := KitObjets.lanterne_main()
+		lan.scale = Vector3.ONE * 0.55
+		lan.position = Vector3(sin(a) * (interieur - 0.32), y + 1.1, cos(a) * (interieur - 0.32))
+		n.add_child(lan)
+		_bloc(n, Vector3(0.05, 0.05, 0.36), Vector3(sin(a) * (interieur - 0.16), y + 1.55, cos(a) * (interieur - 0.16)), a, Color(0.16, 0.15, 0.14))
 	var salle := OmniLight3D.new()
-	salle.light_color = Color(1.0, 0.7, 0.42); salle.light_energy = 2.0; salle.omni_range = 9.0; salle.omni_attenuation = 1.2
-	salle.position = Vector3(0, hauteur + 3.2, 0)
+	salle.light_color = Color(1.0, 0.7, 0.42); salle.light_energy = 3.0; salle.omni_range = 10.0; salle.omni_attenuation = 1.1
+	salle.position = Vector3(0, hauteur + 2.7, 0)
 	n.add_child(salle)
 	# Quelques pierres saillantes dans le mur intérieur.
 	for k in 60:

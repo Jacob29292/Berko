@@ -253,6 +253,18 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		fb.position = ab.get_center()
 		cb.add_child(fb)
 		n.add_child(cb)
+	elif collision and str(mots[0]).begins_with("rock_medium"):
+		# Les rochers : collision à leur vraie forme (enveloppe convexe du maillage). Avant, un petit cylindre (35 % de
+		# la largeur) : la caméra entrait dans la roche (coffre de la grotte) et le gardien s'accrochait aux bords.
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var m3 := mi as MeshInstance3D
+			if m3.mesh == null:
+				continue
+			var cb := StaticBody3D.new()
+			var fc := CollisionShape3D.new()
+			fc.shape = m3.mesh.create_convex_shape(true, true)
+			cb.add_child(fc)
+			m3.add_child(cb)
 	elif collision:
 		var aabb := boite(n)
 		var corps := StaticBody3D.new()
@@ -1289,6 +1301,8 @@ func _ready() -> void:
 	var ocean := NavigxOcean.creer(self, 0.0, "nuit")
 	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.85)
+	# La nuit, le fond vu à travers l'eau mince était trop lumineux (cyan fluo autour du quai, critique du testeur).
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.9)
 	if OS.get_cmdline_user_args().has("--test-eau-opaque"):
 		(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.0)
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.2)

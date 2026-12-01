@@ -41,7 +41,9 @@ func _sol_libre(centre: Vector3, rayon: float) -> Vector3:
 		var h: float = jeu.hauteur(p.x, p.z)
 		if h < 0.2 or absf(h - centre.y) > ecart:
 			continue
-		sp.transform = Transform3D(Basis(), Vector3(p.x, h + 1.05, p.z))
+		# Capsule un peu soulevée : sur une pente, son bas touchait le sol en amont et le point était refusé à tort
+		# (depuis que les rochers ont leur vraie forme, il ne restait plus de place « libre » près du coffre 1).
+		sp.transform = Transform3D(Basis(), Vector3(p.x, h + 1.3, p.z))
 		var touche := espace.intersect_shape(sp, 1)
 		if OS.get_cmdline_user_args().has("--debug-sol"):
 			print("SOL %d h=%.2f %s" % [k, h, ("libre" if touche.is_empty() else str(touche[0].collider.name) + " / " + str(touche[0].collider.get_parent().name))])

@@ -174,6 +174,15 @@ func _process(delta: float) -> void:
 		if not h3.is_empty():
 			distance = maxf(0.4, minf(distance, tete.distance_to(h3.position) - 0.35))
 			_bras.spring_length = distance
+	# Collée tout près (montant de porte, mur dans un virage) : la caméra se tourne vers la tête du joueur, sinon il
+	# sort de l'image par le côté. Plus loin, elle reprend son axe normal.
+	if camera != null and camera.is_inside_tree():
+		camera.rotation = Vector3.ZERO
+		var vise := cible.global_position + Vector3.UP * (minf(hauteur, 1.5) + 0.1)
+		var proche := clampf((1.4 - camera.global_position.distance_to(vise)) / 0.7, 0.0, 1.0)
+		if proche > 0.0 and camera.global_position.distance_to(vise) > 0.05:
+			var t := camera.global_transform.looking_at(vise, Vector3.UP)
+			camera.global_basis = camera.global_basis.slerp(t.basis.orthonormalized(), proche)
 	if estomper_obstacles:
 		_estomper_obstacles(delta)
 	_estomper_joueur()

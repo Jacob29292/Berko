@@ -14,6 +14,8 @@ var bloque := 0
 var avant := Vector3.ZERO
 var verifier := false
 var fautes := 0
+var fautes_gardien := 0
+var fautes_texte := 0
 var images_testees := 0
 var details := []
 
@@ -102,6 +104,8 @@ func _process(_d: float) -> bool:
 		_touche(KEY_W, false)
 		if verifier:
 			print("VERIF_CAMERA images testées : %d, images fautives : %d" % [images_testees, fautes])
+			print("VERIF_GARDIEN images où le gardien est trop petit ou sa tête hors de l'écran : %d" % fautes_gardien)
+			print("VERIF_TEXTE images avec une indication peinte trop grande : %d" % fautes_texte)
 			for dtl in details: print("  ", dtl)
 		return true
 	var p: Array = points[i_point]
@@ -163,6 +167,25 @@ func _verifier() -> void:
 	q.exclude = [j.get_rid()]
 	var cache := espace.intersect_ray(q)
 	images_testees += 1
+	# Le gardien occupe au moins 10 % de la hauteur de l'image et sa tête est dans l'écran (pas coupée, pas derrière).
+	var vp := cam.get_viewport().get_visible_rect().size
+	var tete := j.global_position + Vector3.UP * 1.75
+	var pied := j.global_position
+	if cam.is_position_behind(tete):
+		fautes_gardien += 1
+	else:
+		var st := cam.unproject_position(tete); var sp2 := cam.unproject_position(pied)
+		var part := absf(sp2.y - st.y) / vp.y
+		if part < 0.10 or st.y < vp.y * 0.03 or st.y > vp.y * 0.97 or st.x < 0.0 or st.x > vp.x:
+			fautes_gardien += 1
+			if details.size() < 12:
+				details.append("image %d (%s) : gardien %.0f %% de l'image, tête en (%.0f, %.0f), caméra à %.2f m" % [n, j._dedans, part * 100.0, st.x, st.y, cam.global_position.distance_to(tete)])
+	# Aucune indication peinte plus haute que 8 % de l'écran.
+	if j._indic != null and j._indic.visible and j._indic.modulate.a > 0.5:
+		var dl := cam.global_position.distance_to(j._indic.global_position)
+		var part_t: float = float(j._indic.font_size) * j._indic.pixel_size / (2.0 * dl * tan(deg_to_rad(cam.fov) / 2.0))
+		if part_t > 0.08:
+			fautes_texte += 1
 	if not dedans.is_empty() or not cache.is_empty():
 		fautes += 1
 		if details.size() < 12:

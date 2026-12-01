@@ -13,6 +13,7 @@ uniform float veinage = 0.0;      // 1 = bois
 uniform float mousse = 0.0;       // 1 = pierre (mousse sur les dessus)
 uniform float pinceau = 1.0;
 uniform float rebond = 0.07;
+instance uniform float fondu = 0.0;   // 0..1 : fondu tramé (le chapeau du gardien quand la caméra est tout près)
 uniform float mousse_pied = 0.0;   // 1 = mousse au pied de la pierre (bas du bloc, côté sol), par plaques     // un peu de lumière « renvoyée » : la nuit, la matière garde sa couleur (bible §5)
 
 varying vec3 p_monde;
@@ -41,6 +42,12 @@ void vertex() {
 }
 
 void fragment() {
+	if (fondu > 0.0) {
+		// Trame 4×4 (Bayer) : l'objet s'efface par points, sans transparence (pas de tri, pas de vue en coupe).
+		int bx = int(mod(FRAGCOORD.x, 4.0)); int by = int(mod(FRAGCOORD.y, 4.0));
+		float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+		if ((bayer[by * 4 + bx] + 0.5) / 16.0 < fondu) { discard; }
+	}
 	vec3 sommet = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	vec3 c = couleur.rgb * sommet;
 	// Coups de pinceau : grandes taches douces de lumière et de chaleur.

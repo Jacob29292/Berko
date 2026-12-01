@@ -24,6 +24,7 @@ var _indic_force := 0.0           # s : un message imposé (« il manque des éc
 var carte: CartePapier
 var _mat_cristal: StandardMaterial3D
 var _flamme: Node3D
+var _chapeau: MeshInstance3D
 var _verre: ShaderMaterial
 
 
@@ -81,7 +82,7 @@ func _modele() -> void:
 				var mat := m3.get_active_material(i)
 				if mat is BaseMaterial3D:
 					var md := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-					md.albedo_color = Color(1.1, 1.02, 0.84)
+					md.albedo_color = Color(1.18, 0.98, 0.66)   # plus d'ocre : sous la lune il virait au beige-gris
 					# Détail de près (2e passe) : la trame du tissu (sergé doux, fils d'environ 9 mm) sur le manteau,
 					# le chapeau et le tablier seulement (masque tiré de la texture : pas sur la peau, la barbe, le cuir).
 					if ResourceLoader.exists("res://modeles/gardien-v2/trame-tissu.png") and not OS.get_cmdline_user_args().has("--sans-trame"):
@@ -351,6 +352,12 @@ func _aide(delta: float) -> void:
 	if texte != "":
 		_indic.text = texte
 		_indic.global_position = ou + Vector3(0, 0.04 * sin(Time.get_ticks_msec() * 0.002), 0)
+		# Jamais plus grand que 6 % de la hauteur de l'écran (de près, dans une porte, il devenait géant et coupé).
+		var cam3 := get_viewport().get_camera_3d()
+		if cam3 != null:
+			var dcam := maxf(0.3, cam3.global_position.distance_to(_indic.global_position))
+			var haut_ecran := 2.0 * dcam * tan(deg_to_rad(cam3.fov) / 2.0)
+			_indic.pixel_size = minf(0.0042, 0.06 * haut_ecran / float(_indic.font_size))
 	var cible := 1.0 if texte != "" else 0.0
 	var al := lerpf(_indic.modulate.a, cible, 1.0 - exp(-6.0 * delta))
 	_indic.modulate.a = al
@@ -382,6 +389,15 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.y -= 14.0 * delta
 	move_and_slide()
+	# Monter les petites marches (jusqu'à 50 cm : bord du quai depuis le sable, dalles des ruines, rebords de rochers) :
+	# le corps du joueur ne sait pas « enjamber », il restait coincé contre le moindre rebord (vu par le testeur).
+	if is_on_wall() and dir.length() > 0.1 and velocity.y <= 0.5:
+		var avance := dir.normalized() * 0.3
+		for haut in [0.25, 0.5]:
+			if not test_move(global_transform, Vector3.UP * haut) and not test_move(global_transform.translated(Vector3.UP * haut), avance):
+				global_position += Vector3.UP * haut + avance * 0.5
+				velocity.y = 0.0
+				break
 	if dir.length() > 0.1:
 		# Pivot progressif : le corps tourne à vitesse limitée (les pieds ont le temps de se replanter), plus vite
 		# en course qu'à l'arrêt ; pas de demi-tour instantané (les pieds tordus à 60° dans les virages).
@@ -439,21 +455,29 @@ func _camera_interieur(delta: float) -> void:
 	_dedans = lieu
 	# Dans l'escalier : la caméra se met côté vide (l'épaule vers le centre de la tour), plus courte et plus haute,
 	# pour ne pas se coller au mur extérieur dans la courbe.
+	# Dedans (2e passe, critique du testeur) : la caméra passe « par-dessus l'épaule » — décalée sur le côté, à hauteur
+	# de tête, presque à l'horizontale — au lieu de plonger sur le chapeau (on ne voyait qu'un disque ocre).
 	if lieu == "escalier":
 		var vers_centre := phare.global_position - global_position
 		vers_centre.y = 0
 		var droite := camera.global_basis.x
-		camera.epaule = 0.7 if droite.dot(vers_centre) > 0.0 else -0.7
-		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-24.0), 1.0 - exp(-2.0 * delta))
+		camera.epaule = 0.85 if droite.dot(vers_centre) > 0.0 else -0.85
+		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-6.0), 1.0 - exp(-2.5 * delta))
+	elif lieu != "":
+		camera.epaule = 0.8
+		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-7.0), 1.0 - exp(-2.5 * delta))
 	else:
 		camera.epaule = 0.55
-	var haut_voulu: float = {"": 1.6, "cabane": 1.75, "phare": 1.75, "escalier": 2.3}[lieu]
+	# Plus la caméra est près (bras raccourci par un mur, un montant de porte), moins elle se décale sur le côté :
+	# sinon, à 70 cm, le gardien sortait de l'image (vu par le test caméra).
+	camera.epaule *= clampf((camera.distance - 0.5) / 2.0, 0.15, 1.0)
+	var haut_voulu: float = {"": 1.6, "cabane": 1.55, "phare": 1.55, "escalier": 1.65}[lieu]
 	# Sous le plancher de la salle (fin de l'escalier) : la caméra redescend à hauteur d'épaule pour passer la trémie.
 	if lieu == "escalier" and global_position.y - phare.global_position.y > float(phare.get_meta("hauteur_salle")) - 3.6:
 		haut_voulu = 1.5
 	_hauteur_vue = lerpf(_hauteur_vue, haut_voulu, 1.0 - exp(-4.0 * delta))
 	camera.hauteur = _hauteur_vue
-	var dist: float = {"": 5.0, "cabane": 3.6, "phare": 3.8, "escalier": 2.4}[lieu]
+	var dist: float = {"": 5.0, "cabane": 3.0, "phare": 3.4, "escalier": 2.6}[lieu]
 	# Aux portes : la caméra anticipe et se rapproche en douceur quand le gardien approche d'une porte.
 	var proche := INF
 	for b in jeu.get_children():
@@ -466,6 +490,10 @@ func _camera_interieur(delta: float) -> void:
 	if proche < 4.5:
 		dist = minf(dist, lerpf(2.2, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))
 	camera._distance_voulue = dist
+	# Caméra tout près (dedans, contre un mur) : seul le chapeau s'efface en trame, pour voir devant lui.
+	if _chapeau != null and camera.camera != null:
+		var dch := camera.camera.global_position.distance_to(global_position + Vector3.UP * 1.8)
+		_chapeau.set_instance_shader_parameter("fondu", clampf((1.9 - dch) / 0.9, 0.0, 0.7) if _dedans != "" or dch < 1.3 else 0.0)
 
 
 func _lanterne(delta: float) -> void:
@@ -520,11 +548,12 @@ func _habiller() -> void:
 	var st := KitBois._lot()
 	var rb := hd * 0.74
 	KitObjets.cylindre(st, Transform3D(Basis(Vector3.RIGHT, -0.16) * Basis.from_scale(Vector3(1.0, 1.0, 1.2)), Vector3(0, 0, -hd * 0.1)), rb, rb * 0.92, hd * 0.05, ocre.darkened(0.08), 24, 0.25)
-	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.0, 0)), hd * 0.46, hd * 0.42, hd * 0.26, ocre, 20, 0.2)
-	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.26, 0)), hd * 0.42, hd * 0.28, hd * 0.1, ocre.lightened(0.05), 20, 0.0)
+	# Calotte plus haute (2e passe) : le haut de la tête la perçait (un point rose au sommet du chapeau, vu de haut).
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, -hd * 0.04, 0)), hd * 0.53, hd * 0.48, hd * 0.42, ocre, 20, 0.2)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.38, 0)), hd * 0.48, hd * 0.32, hd * 0.13, ocre.lightened(0.05), 20, 0.0)
 	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.01, 0)), hd * 0.47, hd * 0.47, hd * 0.05, ocre.darkened(0.35), 20, 0.0)
 	var chapeau := Node3D.new(); chapeau.name = "Chapeau"
-	KitBois._fermer(chapeau, st, "Chapeau")
+	_chapeau = KitBois._fermer(chapeau, st, "Chapeau")
 	poser_sur.call("Head", chapeau, tete + Vector3.UP * hd * 0.36 - avant * hd * 0.04)
 	# L'écharpe : un gros boudin autour du cou, deux bouts qui pendent devant à gauche.
 	var brique := Color(0.58, 0.2, 0.14)

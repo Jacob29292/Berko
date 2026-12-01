@@ -4,7 +4,7 @@ shader_type spatial;
 
 uniform vec4 roche_clair : source_color = vec4(0.66, 0.56, 0.43, 1.0);
 uniform vec4 roche_fonce : source_color = vec4(0.36, 0.31, 0.25, 1.0);
-uniform vec4 mousse : source_color = vec4(0.3, 0.42, 0.24, 1.0);
+uniform vec4 mousse : source_color = vec4(0.24, 0.33, 0.18, 1.0);
 uniform vec4 algues : source_color = vec4(0.16, 0.2, 0.14, 1.0);
 
 varying vec3 pos_monde;
@@ -51,12 +51,16 @@ void fragment() {
 	float creux = smoothstep(0.62, 0.72, fbm(vec2(p.x + p.z, p.y) * 0.8 + 3.0));
 	c *= 1.0 - creux * 0.35;
 	// Mousse sur ce qui regarde le ciel ; algues sombres au ras de l'eau.
-	c = mix(c, mousse.rgb, smoothstep(0.55, 0.8, n.y + (fbm(p.xz * 0.6) - 0.5) * 0.4) * 0.8);
+	// Mousse par plaques sur ce qui regarde le ciel (avant : tout le dessus en aplat vert menthe sur les grandes facettes).
+	float plaques = smoothstep(0.45, 0.62, fbm(p.xz * 1.3 + 7.0));
+	c = mix(c, mousse.rgb * (0.85 + 0.3 * fbm(p.xz * 3.0)), smoothstep(0.6, 0.85, n.y + (fbm(p.xz * 0.6) - 0.5) * 0.4) * plaques * 0.75);
+	// Les grandes facettes : un dégradé peint le long de la face pour casser l'aplat.
+	c *= 0.88 + 0.24 * fbm(p.xz * 0.35 + p.y * 0.5);
 	c = mix(c, algues.rgb, (1.0 - smoothstep(0.1, 0.9, p.y + (bruit(p.xz * 2.0) - 0.5) * 0.4)) * 0.8);
 	ALBEDO = c;
 	EMISSION = c * 0.06;   // la pierre garde sa couleur chaude au clair de lune (bible)
 	ROUGHNESS = 0.9;
 	// Un peu de lumière de la lune qui accroche les arêtes : les rochers ne sont plus des blocs noirs la nuit.
-	RIM = 0.35;
+	RIM = 0.2;
 	RIM_TINT = 0.6;
 }
