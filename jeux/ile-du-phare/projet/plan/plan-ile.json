@@ -404,6 +404,46 @@
 			"rayon": 4.52,
 			"y": 2.1,
 			"face_centre": true
+		},
+		{
+			"type": "tapis",
+			"angle": 1.6,
+			"rayon": 2.3,
+			"y": 16.04,
+			"face_centre": true
+		},
+		{
+			"type": "couverture",
+			"angle": 2.45,
+			"rayon": 3.75,
+			"y": 16.7,
+			"face_centre": true
+		},
+		{
+			"type": "pots",
+			"angle": 1.45,
+			"rayon": 4.0,
+			"y": 16.04,
+			"face_centre": true
+		},
+		{
+			"type": "livres",
+			"angle": 0.72,
+			"rayon": 1.95,
+			"y": 17.0
+		},
+		{
+			"type": "filet",
+			"angle": 1.2,
+			"rayon": 4.48,
+			"y": 17.9,
+			"face_centre": true
+		},
+		{
+			"type": "marmite",
+			"angle": 3.4,
+			"rayon": 3.6,
+			"y": 16.04
 		}
 	],
 	"aplats": [

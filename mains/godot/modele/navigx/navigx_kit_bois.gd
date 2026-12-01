@@ -34,6 +34,9 @@ const BOIS_FONCE := Color(0.22, 0.13, 0.07)   # la structure (poteaux, cadres, p
 const BOIS_DEHORS := [Color(0.6, 0.43, 0.28), Color(0.53, 0.38, 0.25), Color(0.66, 0.5, 0.33), Color(0.57, 0.43, 0.3), Color(0.58, 0.4, 0.26)]
 # Quelques planches remplacées, plus claires et plus jaunes (1 sur 9 environ).
 const BOIS_NEUF := Color(0.8, 0.62, 0.38)
+# Les meubles d'une autre essence que les murs (revue DA 3 : tout était du même brun) : noyer sombre, bois de miel.
+const BOIS_NOYER := [Color(0.3, 0.19, 0.13), Color(0.27, 0.17, 0.12), Color(0.33, 0.21, 0.14), Color(0.29, 0.18, 0.12)]
+const BOIS_MIEL := [Color(0.62, 0.45, 0.25), Color(0.58, 0.41, 0.22), Color(0.66, 0.48, 0.27), Color(0.6, 0.43, 0.24)]
 
 static var _mats := {}
 static var _mat_lot: ShaderMaterial
@@ -437,7 +440,7 @@ static func table(graine := 0) -> Node3D:
 	n.scale = Vector3.ONE * 1.2   # les meubles un peu plus grands que nature, comme la pièce
 	var r := _hasard(graine + 5)
 	for i in 5:
-		_planche(n, Vector3(1.4, 0.05, 0.16), Vector3(0, 0.78, -0.32 + i * 0.16), BOIS[r.randi() % BOIS.size()], Vector3(0, r.randf_range(-0.02, 0.02), 0))
+		_planche(n, Vector3(1.4, 0.05, 0.16), Vector3(0, 0.78, -0.32 + i * 0.16), BOIS_NOYER[r.randi() % BOIS_NOYER.size()], Vector3(0, r.randf_range(-0.02, 0.02), 0))
 	for p in [Vector2(-0.6, -0.3), Vector2(0.6, -0.3), Vector2(-0.6, 0.3), Vector2(0.6, 0.3)]:
 		_planche(n, Vector3(0.08, 0.76, 0.08), Vector3(p.x, 0.38, p.y), BOIS_FONCE, Vector3(r.randf_range(-0.03, 0.03), 0, r.randf_range(-0.03, 0.03)))
 	_collision(n, Vector3(1.4, 0.8, 0.8), Vector3(0, 0.4, 0))
@@ -460,7 +463,7 @@ static func lit(graine := 0) -> Node3D:
 
 static func tabouret(graine := 0) -> Node3D:
 	var n := Node3D.new(); n.name = "Tabouret"
-	_planche(n, Vector3(0.38, 0.05, 0.38), Vector3(0, 0.45, 0), BOIS[graine % BOIS.size()])
+	_planche(n, Vector3(0.38, 0.05, 0.38), Vector3(0, 0.45, 0), BOIS_MIEL[graine % BOIS_MIEL.size()])
 	for p in [Vector2(-0.14, -0.14), Vector2(0.14, -0.14), Vector2(-0.14, 0.14), Vector2(0.14, 0.14)]:
 		_planche(n, Vector3(0.05, 0.44, 0.05), Vector3(p.x, 0.22, p.y), BOIS_FONCE)
 	return n
@@ -471,7 +474,7 @@ static func etagere(graine := 0) -> Node3D:
 	n.scale = Vector3.ONE * 1.25
 	var r := _hasard(graine + 13)
 	for y in [0.0, 0.6, 1.2, 1.8]:
-		_planche(n, Vector3(1.2, 0.04, 0.32), Vector3(0, y + 0.02, 0), BOIS[r.randi() % BOIS.size()])
+		_planche(n, Vector3(1.2, 0.04, 0.32), Vector3(0, y + 0.02, 0), BOIS_MIEL[r.randi() % BOIS_MIEL.size()])
 	for x in [-0.58, 0.58]:
 		_planche(n, Vector3(0.05, 1.86, 0.32), Vector3(x, 0.93, 0), BOIS_FONCE)
 	# Quelques bocaux et livres (petites boîtes de couleur).
@@ -595,4 +598,40 @@ static func objet(nom: String, graine := 0) -> Node3D:
 			for p in [Vector2(-0.17, -0.17), Vector2(0.17, -0.17), Vector2(-0.17, 0.17), Vector2(0.17, 0.17)]:
 				_planche(n, Vector3(0.05, 0.45, 0.05), Vector3(p.x, 0.22, p.y), BOIS_FONCE)
 			_planche(n, Vector3(0.42, 0.5, 0.05), Vector3(0, 0.72, -0.19), BOIS[2])
+		# --- Objets de vie (revue DA 3 : intérieurs vides et tout du même brun).
+		"marmite":
+			# Une marmite en fonte noire sur trois pieds, anse de fer, un couvercle un peu de travers.
+			_cyl(n, 0.2, 0.24, 0.26, Vector3(0, 0.22, 0), Color(0.11, 0.1, 0.1), 14)
+			_cyl(n, 0.22, 0.2, 0.04, Vector3(0, 0.37, 0), Color(0.14, 0.13, 0.12), 14).rotation.z = 0.08
+			for a3 in 3:
+				var an := a3 * TAU / 3.0
+				_planche(n, Vector3(0.04, 0.12, 0.04), Vector3(sin(an) * 0.15, 0.06, cos(an) * 0.15), Color(0.1, 0.09, 0.09))
+			var anse := MeshInstance3D.new(); var ta := TorusMesh.new(); ta.inner_radius = 0.21; ta.outer_radius = 0.23
+			anse.mesh = ta; anse.material_override = _mat(Color(0.13, 0.12, 0.12)); anse.rotation.x = PI / 2.0; anse.position.y = 0.38
+			n.add_child(anse)
+		"couverture":
+			# Une couverture de laine pliée au pied du lit : rouge passé, une bande crème, en deux épaisseurs.
+			_planche(n, Vector3(0.85, 0.06, 0.5), Vector3(0, 0.03, 0), Color(0.5, 0.2, 0.16), Vector3(0, r.randf_range(-0.08, 0.08), 0))
+			_planche(n, Vector3(0.85, 0.061, 0.08), Vector3(0, 0.031, 0.12), Color(0.78, 0.7, 0.55))
+			_planche(n, Vector3(0.8, 0.05, 0.45), Vector3(0.02, 0.085, -0.01), Color(0.46, 0.19, 0.15), Vector3(0, r.randf_range(-0.1, 0.1), 0))
+		"tapis":
+			# Un tapis tressé, usé au milieu : bleu passé, ocre et crème, à plat sur le plancher (on marche dessus).
+			# Couleurs passées (vérifié à l'image : en couleurs franches il faisait « tapis de bain »), tressé en bandes.
+			_planche(n, Vector3(1.9, 0.012, 1.3), Vector3(0, 0.006, 0), Color(0.3, 0.29, 0.3))
+			for k in 7:
+				var cb: Color = [Color(0.42, 0.34, 0.24), Color(0.3, 0.33, 0.37), Color(0.5, 0.42, 0.3), Color(0.36, 0.26, 0.22)][k % 4]
+				_planche(n, Vector3(1.78, 0.013, 0.15), Vector3(0, 0.007, -0.5 + k * 0.167), cb.darkened(r.randf_range(0.0, 0.12)))
+		"pots":
+			# Des pots de terre (sel, farine, graisse) : trois tailles, terre cuite et grès.
+			for k in 3:
+				var h := 0.3 - k * 0.07
+				var c: Color = [Color(0.62, 0.36, 0.22), Color(0.55, 0.5, 0.42), Color(0.58, 0.33, 0.2)][k]
+				var px := Vector3(-0.22 + k * 0.22, 0, r.randf_range(-0.05, 0.05))
+				_cyl(n, 0.1 - k * 0.012, 0.12 - k * 0.015, h, px + Vector3(0, h / 2.0, 0), c, 12)
+				_cyl(n, 0.07 - k * 0.01, 0.09 - k * 0.012, 0.04, px + Vector3(0, h + 0.02, 0), c.darkened(0.25), 12)
+		"livres":
+			# Les livres de bord du gardien : une pile de registres de couleurs différentes, un peu de travers.
+			for k in 4:
+				var c2: Color = [Color(0.38, 0.2, 0.14), Color(0.22, 0.28, 0.24), Color(0.45, 0.32, 0.18), Color(0.25, 0.22, 0.3)][k]
+				_planche(n, Vector3(0.26 - k * 0.01, 0.05, 0.19), Vector3(0, 0.025 + k * 0.05, 0), c2, Vector3(0, r.randf_range(-0.25, 0.25), 0))
 	return n

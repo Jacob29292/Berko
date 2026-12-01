@@ -65,6 +65,7 @@ func _ready() -> void:
 	var c := NavigxCrabe.new()
 	c.cible = joueur
 	c.zone_interdite = func(p: Vector3) -> bool: return _dans_cabane(p, 0.5)
+	c.hauteur = hauteur
 	add_child(c)
 	c.global_position = Vector3(9.0, hauteur(9.0, 11.0) + 0.5, 11.0)
 	# L'écume : vagues sur les rochers, sillage du joueur, pilotis du quai.

@@ -9,6 +9,7 @@ var prochaine := 4.0
 var j
 var _photo := false
 var gpu: Array[float] = []
+var cpu := {"scripts": [], "physique": [], "rendu_cpu": [], "appels": [], "objets": []}
 
 
 func _ready() -> void:
@@ -48,6 +49,12 @@ func _process(delta: float) -> void:
 		prochaine += 1.0
 		mesures.append(Engine.get_frames_per_second())
 		gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
+		# Côté processeur (profilage) : temps des scripts (_process), de la physique, de la préparation du rendu.
+		cpu["scripts"].append(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
+		cpu["physique"].append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		cpu["rendu_cpu"].append(RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()))
+		cpu["appels"].append(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		cpu["objets"].append(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME))
 	if t > 28.0:
 		var tri := mesures.duplicate(); tri.sort()
 		var somme := 0.0
@@ -57,4 +64,9 @@ func _process(delta: float) -> void:
 		var sg := 0.0
 		for g in gpu: sg += g
 		print("GPU temps de rendu moyen %.2f ms par image (sans plafond : %.0f i/s si la carte seule limitait)" % [sg / gpu.size(), 1000.0 / maxf(sg / gpu.size(), 0.01)])
+		var moy := func(a: Array) -> float:
+			var s := 0.0
+			for v in a: s += float(v)
+			return s / maxf(1.0, a.size())
+		print("CPU scripts %.2f ms, physique %.2f ms, rendu (processeur) %.2f ms, appels de dessin %.0f, objets dessinés %.0f" % [moy.call(cpu["scripts"]), moy.call(cpu["physique"]), moy.call(cpu["rendu_cpu"]), moy.call(cpu["appels"]), moy.call(cpu["objets"])])
 		get_tree().quit()

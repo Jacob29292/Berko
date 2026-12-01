@@ -142,7 +142,7 @@ func _terrain() -> void:
 	add_child(sol)
 	var corps := StaticBody3D.new()
 	var forme := CollisionShape3D.new()
-	forme.shape = mesh.create_trimesh_shape()
+	forme.shape = mesh.create_trimesh_shape()   # (une carte de hauteurs a été essayée au profilage : plus lente ici)
 	corps.add_child(forme)
 	sol.add_child(corps)
 	# Des murs invisibles au large : on ne part pas à la nage.
@@ -997,6 +997,7 @@ func _crabe(ou: Vector3) -> void:
 	c.cible = joueur
 	c.centre_fuite = CENTRE
 	c.zone_interdite = func(p: Vector3) -> bool: return sous_batiment(p, 0.2)
+	c.hauteur = func(x: float, z: float) -> float: return hauteur(x, z)
 	c.peau = "res://modeles/crabe-geant/modele.glb"
 	add_child(c)
 	c.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) + 0.5, ou.z)
@@ -1032,19 +1033,29 @@ func ouvrir_coffre(c: Node3D) -> void:
 
 ## La lampe du phare (éteinte) palpite deux fois : le phare « appelle » le gardien, sans texte à l'écran.
 func _appel_du_phare() -> void:
-	if phare == null:
+	if phare == null or faisceau == null:
 		return
+	# Vérifié à l'image : une lumière seule, dans la lanterne vitrée, ne se voyait pas du dehors. Ce sont la lampe et le
+	# verre de la lanterne qui palpitent (comme au rallumage, en plus court), plus une lueur autour.
+	var lampe := faisceau.get_node("Lampe") as MeshInstance3D
+	var verre := phare.find_child("VerreLanterne", true, false) as MeshInstance3D
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.78, 0.45)
 	l.omni_range = 9.0
 	l.light_energy = 0.0
 	l.shadow_enabled = false
-	add_child(l)
-	l.global_position = phare.global_position + Vector3(0, HAUT_LAMPE + 0.4, 0)
+	faisceau.add_child(l)
 	var t := create_tween()
 	for k in 2:
-		t.tween_property(l, "light_energy", 4.0, 0.35).set_delay(0.6 if k == 0 else 0.25)
+		t.tween_interval(0.6 if k == 0 else 0.25)
+		t.tween_property(l, "light_energy", 4.0, 0.35)
+		t.parallel().tween_property(lampe.material_override, "emission_energy_multiplier", 6.0, 0.35)
+		if verre != null:
+			t.parallel().tween_property(verre.material_override, "emission_energy_multiplier", 1.6, 0.35)
 		t.tween_property(l, "light_energy", 0.0, 0.9)
+		t.parallel().tween_property(lampe.material_override, "emission_energy_multiplier", (lampe.material_override as StandardMaterial3D).emission_energy_multiplier, 0.9)
+		if verre != null:
+			t.parallel().tween_property(verre.material_override, "emission_energy_multiplier", (verre.material_override as StandardMaterial3D).emission_energy_multiplier, 0.9)
 	t.tween_callback(l.queue_free)
 
 
@@ -1256,6 +1267,14 @@ func aube(duree := 7.0) -> void:
 
 # ---------- Départ ----------
 
+## Profilage (outil) : -- --sans=vie,ecume,crabes,herbe enlève ces systèmes pour mesurer ce qu'ils coûtent.
+func _sans(quoi: String) -> bool:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--sans=") and quoi in a.substr(7).split(","):
+			return true
+	return false
+
+
 func _ready() -> void:
 	rng.seed = 2611
 	_charger_plan()
@@ -1294,8 +1313,19 @@ func _ready() -> void:
 			if h < 0.6 and h > -2.5 and ec.rochers.size() < 16:
 				ec.rochers.append(NavigxEcume.point_de_brisure(c, ec.hauteur))
 	add_child(ec)
-	_vie()
+	if not _sans("ecume"):
+		pass
+	else:
+		ec.queue_free()
+	if not _sans("vie"):
+		_vie()
 	_pierres_du_sentier()
+	if _sans("crabes"):
+		for c in get_tree().get_nodes_in_group("crabes"):
+			c.queue_free()
+	if _sans("herbe"):
+		for m in find_children("*", "MultiMeshInstance3D", true, false):
+			m.queue_free()
 	_obstacles_camera.call_deferred()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	# Test de bout en bout dans le jeu exporté (l'option -s n'y lance pas les outils) : -- --partie-auto

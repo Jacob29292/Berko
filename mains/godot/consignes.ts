@@ -63,6 +63,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 
 ## Pièges appris (L'île du phare, déc. 2026) : vérifie-les toi-même
 - Faces à l'envers : un maillage fait par SurfaceTool doit avoir ses triangles dans le sens horaire vu de dehors. Sinon on voit l'intérieur (un chapeau « percé », un tonneau creux). Regarde chaque nouvelle forme de près, de plusieurs côtés.
+- Performance (profilage de L'île du phare) : ne mets à jour chaque image que ce qui est proche ou visible. Créatures nombreuses : de près (< 18 m de la caméra) ou en action, chaque image ; plus loin une image sur 2, puis sur 4 (décalées entre elles) ; de loin, glisser sur le sol avec hauteur(x, z) au lieu de move_and_slide ; immobile, ne pas refaire l'IK des pattes. Mesure avec -- --mesure-fps (il affiche aussi le temps des scripts, de la physique et du rendu) et compare en enlevant un système à la fois. NavigxCrabe le fait déjà (donne-lui hauteur).
 - Objets transparents près de l'eau (écume, particules, verre) : render_priority plus grand que celui de la mer, sinon la mer passe par-dessus et les efface.
 - Bruit dans un shader : un bruit à gradients ou un dégradé doux, jamais un bruit fin par pixel (il fait « plastique » et scintille).
 - Lumière collée contre un mur : décolle-la de 50 cm, sinon elle rase les pierres en grosses facettes claires.

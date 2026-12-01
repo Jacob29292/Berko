@@ -10,6 +10,7 @@ extends CharacterBody3D
 var cible: Node3D                # ce qu'il attaque (le joueur)
 var centre_fuite := Vector3.ZERO # il fuit en s'éloignant de ce point (le centre de l'île)
 var zone_interdite: Callable     # func(p: Vector3) -> bool : il n'y entre jamais (bâtiments)
+var hauteur: Callable            # func(x, z) -> float (optionnel) : de loin, il glisse sur le sol sans physique (beaucoup moins cher)
 var groupe := "crabes"
 var rayon_poursuite := 8.0       # m : il ne poursuit qu'à cette distance de sa place
 var attaquants_max := 2
@@ -30,6 +31,9 @@ var _sur_le_dos := 0.0       # temps restant retourné sur le dos (assommé avan
 var engage := false          # il poursuit le gardien en ce moment
 var _menace := 0.0
 var _sens_tour := 1.0
+var _cumul := 0.0
+var _loin := false
+var _compte := 0
 
 
 func _ready() -> void:
@@ -51,6 +55,7 @@ func _ready() -> void:
 	_phase = randf() * TAU
 	_menace = randf_range(0.5, 4.0)
 	_sens_tour = -1.0 if randf() < 0.5 else 1.0
+	_compte = randi() % 4   # les crabes lointains ne sont pas tous calculés à la même image
 	_origine = global_position
 	_cible_errance = global_position
 
@@ -82,6 +87,19 @@ func fuir() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Niveau de détail (profilage : 11 crabes = 80 % du temps de physique) : de près, ou quand il poursuit, attaque ou
+	# fuit, chaque image ; à plus de 18 m de la caméra une image sur 2, à plus de 35 m une sur 4 (même trajet, même
+	# pas, juste moins souvent : à cette distance il fait quelques pixels).
+	_cumul += delta
+	_compte += 1
+	var cam := get_viewport().get_camera_3d()
+	var dc := cam.global_position.distance_to(global_position) if cam != null else 0.0
+	var saut := 1 if (dc < 18.0 or engage or _fuite or _elan > 0.0 or _touche > 0.0 or _sur_le_dos > 0.0) else (2 if dc < 35.0 else 4)
+	_loin = saut > 1
+	if _compte % saut != 0:
+		return
+	delta = _cumul
+	_cumul = 0.0
 	_recharge = maxf(0.0, _recharge - delta)
 	_touche = maxf(0.0, _touche - delta)
 	var joueur: Node3D = cible
@@ -164,7 +182,18 @@ func _physics_process(delta: float) -> void:
 	velocity.z = lerpf(velocity.z, voulu.z, 1.0 - exp(-6.0 * delta))
 	if not is_on_floor():
 		velocity.y -= 14.0 * delta
-	move_and_slide()
+	# move_and_slide avance d'une image de physique : on lui fait parcourir les images sautées.
+	if _loin and hauteur.is_valid():
+		# Loin de la caméra (> 18 m, il ne poursuit personne) : il glisse sur le sol (hauteur du jeu) sans la physique
+		# de collision, de loin on ne voit pas la différence et ça ne coûte presque rien.
+		global_position += Vector3(velocity.x, 0, velocity.z) * delta
+		global_position.y = float(hauteur.call(global_position.x, global_position.z))
+		velocity.y = 0.0
+	else:
+		var k := delta / maxf(get_physics_process_delta_time(), 0.0001)
+		velocity *= k
+		move_and_slide()
+		velocity /= k
 	# Animation faite par le code : il trotte de côté (corps qui sautille et se balance), il se cabre pour pincer.
 	var v := Vector3(velocity.x, 0, velocity.z).length()
 	_phase += delta * (4.0 + v * 4.0)

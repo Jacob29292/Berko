@@ -44,6 +44,9 @@ var fondus_pres: Array = []           # [GeometryInstance3D au shader peint, hau
 var groupes_effaces: Array = []       # groupes dont les membres s'effacent à moins de 1,8 m de la caméra
 var _hauteur_lieu := 1.6
 var dedans := false
+var _cote := 1.0                      # 1 : épaule droite, -1 : gauche (côté libre)
+var _envie_cote := 0.0
+var _retour_cote := 0.0
 
 
 ## Crée la caméra et la fait suivre ce nœud. À appeler une fois (ex. dans _ready du joueur).
@@ -160,19 +163,45 @@ func _process(delta: float) -> void:
 	var h := espace.intersect_ray(q)
 	if not h.is_empty():
 		global_position = h.position + (tete - h.position).normalized() * 0.45
-	var epaule_monde := global_basis.x * epaule
+	# Changer d'épaule vers le côté libre (revue DA 3 : dos à la cabane en combat, la caméra s'écrasait contre le mur).
+	# Bras comprimé : on sonde derrière à gauche et à droite ; si l'autre côté a nettement plus de place pendant 0,3 s,
+	# on passe sur l'autre épaule (en douceur, par _epaule_lisse) ; on revient quand le côté d'origine est dégagé.
+	if _bras.is_inside_tree():
+		var libre_bras := _bras.get_hit_length()
+		if libre_bras < _distance_voulue * 0.6:
+			var sonde := func(s: float) -> float:
+				var dirs := (global_basis * Vector3(s * 0.75, 0.0, 1.0)).normalized()
+				var qs := PhysicsRayQueryParameters3D.create(global_position, global_position + dirs * _distance_voulue, _bras.collision_mask)
+				qs.exclude = exclus
+				var hs := espace.intersect_ray(qs)
+				return _distance_voulue if hs.is_empty() else global_position.distance_to(hs.position)
+			var ici: float = sonde.call(_cote)
+			var la: float = sonde.call(-_cote)
+			_envie_cote = _envie_cote + delta if la > ici + 0.8 else 0.0
+			if _envie_cote > 0.3:
+				_cote = -_cote
+				_envie_cote = 0.0
+		elif _cote < 0.0 and libre_bras >= _distance_voulue * 0.95:
+			_retour_cote += delta
+			if _retour_cote > 1.5:
+				_cote = 1.0
+				_retour_cote = 0.0
+		else:
+			_retour_cote = 0.0
+	var epaule_c := epaule * _cote
+	var epaule_monde := global_basis.x * epaule_c
 	var q2 := PhysicsRayQueryParameters3D.create(global_position, global_position + epaule_monde * 1.6)
 	q2.exclude = exclus
 	var h2 := espace.intersect_ray(q2)
-	var ep := epaule
+	var ep := epaule_c
 	if not h2.is_empty():
-		ep = maxf(0.0, epaule * (global_position.distance_to(h2.position) / (epaule * 1.6)) - 0.3)
-	if epaule < 0.0:
+		ep = maxf(0.0, epaule_c * (global_position.distance_to(h2.position) / (epaule_c * 1.6)) - 0.3)
+	if epaule_c < 0.0:
 		# Épaule gauche : même vérification de l'autre côté.
 		var q2b := PhysicsRayQueryParameters3D.create(global_position, global_position + epaule_monde * 1.6)
 		q2b.exclude = exclus
 		var h2b := espace.intersect_ray(q2b)
-		ep = epaule if h2b.is_empty() else minf(0.0, epaule * (global_position.distance_to(h2b.position) / (absf(epaule) * 1.6)) + 0.3)
+		ep = epaule_c if h2b.is_empty() else minf(0.0, epaule_c * (global_position.distance_to(h2b.position) / (absf(epaule_c) * 1.6)) + 0.3)
 	_epaule_lisse = lerpf(_epaule_lisse, ep, 1.0 - exp(-6.0 * delta)) if (absf(ep) >= absf(_epaule_lisse) or signf(ep) != signf(_epaule_lisse)) else ep
 	# Décalage d'épaule : le bras part un peu à droite du joueur.
 	_bras.position = Vector3(_epaule_lisse, 0, 0)
@@ -276,6 +305,18 @@ func _estomper_obstacles(delta: float) -> void:
 			if objet != null and objet != cible and not cible.is_ancestor_of(objet):
 				vus[objet] = true
 			q.exclude.append(r.rid)
+	# Ce qui touche presque la caméra (à moins de 1 m) s'efface aussi en entier, même s'il ne cache pas le joueur
+	# (une lanterne sur une caisse qui remplissait la moitié de l'écran). Seulement les petits objets (< 3 m).
+	var boule := PhysicsShapeQueryParameters3D.new()
+	var sb := SphereShape3D.new(); sb.radius = 1.0
+	boule.shape = sb
+	boule.transform = Transform3D(Basis(), camera.global_position)
+	boule.collision_mask = _bras.collision_mask
+	boule.exclude = exclus
+	for rr in espace.intersect_shape(boule, 6):
+		var objet2 := _objet_de(rr.collider as Node)
+		if objet2 != null and objet2 != cible and not cible.is_ancestor_of(objet2) and _petit(objet2):
+			vus[objet2] = true
 	for objet in vus:
 		if not _estompes.has(objet):
 			_estompes[objet] = 0.0
@@ -305,6 +346,17 @@ func _objet_de(n: Node) -> Node:
 
 
 var _groupes := {}
+var _tailles := {}
+
+## Un petit objet (moins de 3 m) : on peut l'effacer en entier près de la caméra (pas une maison).
+func _petit(o: Node) -> bool:
+	if not _tailles.has(o):
+		var t := 0.0
+		for mi in o.find_children("*", "MeshInstance3D", true, false) + ([o] if o is MeshInstance3D else []):
+			var ab := (mi as MeshInstance3D).get_aabb()
+			t = maxf(t, maxf(ab.size.x, maxf(ab.size.y, ab.size.z)) * (mi as Node3D).global_transform.basis.get_scale().x)
+		_tailles[o] = t < 3.0 and t > 0.0
+	return _tailles[o]
 
 func _est_un_groupe(p: Node) -> bool:
 	if _groupes.has(p):

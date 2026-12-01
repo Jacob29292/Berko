@@ -66,6 +66,15 @@ sur ces API : gros plans identiques (écart 0 ; gardien 2-3/255, son hasard), to
 
 Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 269-270 i/s contre 272 avant.
 
+## Profilage et finitions (5e lot, 1er décembre 2026)
+| Changement du kit | Effet |
+|---|---|
+| navigx_test_fps.gd | affiche aussi le temps des scripts, de la physique, du rendu (processeur), les appels de dessin |
+| NavigxCrabe (niveau de détail, propriété hauteur) + NavigxCreaturePattes (pas d'IK immobile) | île du phare en qualité Bas : 258 → ~281 i/s (la physique des 11 crabes faisait 80 % du temps de physique) |
+| NavigxCamera : change d'épaule vers le côté libre, efface en trame les petits objets à moins de 1 m | combat dos à la cabane : le gardien reste visible ; tournées caméra 0 faute |
+| KitBois : marmite, couverture, tapis, pots, livres ; meubles en noyer et en bois de miel | intérieurs moins vides et moins uniformes |
+| KitObjets.coquillages, KitPierre (porte du phare) | coquillages mats et enfoncés ; pierres de porte inégales à faces planes |
+
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire
   sur navigx_test_camera (points de visite) le jour où un 2e jeu en a besoin.

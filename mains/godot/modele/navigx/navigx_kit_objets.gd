@@ -300,19 +300,22 @@ static func coquillages(r: RandomNumberGenerator) -> Node3D:
 	var st := KitBois._lot()
 	for k in r.randi_range(5, 9):
 		var p := Vector3(r.randf_range(-0.5, 0.5), 0.0, r.randf_range(-0.5, 0.5))
-		var c: Color = [Color(0.95, 0.88, 0.8), Color(0.92, 0.78, 0.7), Color(0.85, 0.82, 0.76), Color(0.6, 0.58, 0.55)][r.randi() % 4]
+		# Revue DA 3 : blancs purs et trop gros, ils faisaient « gobelets en plastique ». Couleurs naturelles mates (nacre,
+		# beige, rose pâle, gris-brun), un peu de sable dessus, plus petits et à moitié enfoncés (mêmes tirages).
+		var c: Color = [Color(0.82, 0.79, 0.74), Color(0.8, 0.7, 0.58), Color(0.84, 0.68, 0.64), Color(0.56, 0.5, 0.44)][r.randi() % 4]
+		c = c.lerp(Color(0.78, 0.68, 0.52), 0.22)
 		if r.randf() < 0.5:
-			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, 1.3)), p + Vector3(0, 0.05, 0)), 0.06, 0.0, 0.15, c, 7, 0.1)
+			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, 1.3)), p + Vector3(0, 0.025, 0)), 0.045, 0.0, 0.11, c, 7, 0.25)
 		else:
-			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)), p), 0.09, 0.07, 0.04, c, 9, 0.1)
+			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)), p + Vector3(0, -0.01, 0)), 0.07, 0.055, 0.03, c, 9, 0.25)
 	# Parfois une grosse conque (35 cm) : spirale de cônes, intérieur rose.
 	if r.randf() < 0.45:
 		var base := Basis.from_euler(Vector3(0, r.randf() * TAU, 1.35))
 		for k in 5:
 			var t := float(k) / 5.0
 			var rr := lerpf(0.13, 0.03, t)
-			cylindre(st, Transform3D(base, Vector3(0.0, 0.1, 0.0) + base * Vector3(0, t * 0.32, 0)), rr, rr * 0.75, 0.08, Color(0.95, 0.86, 0.74).darkened(t * 0.15), 12, 0.1)
-		cylindre(st, Transform3D(base, Vector3(0, 0.1, 0) + base * Vector3(0, -0.03, 0)), 0.1, 0.12, 0.03, Color(0.95, 0.62, 0.58), 12, 0.0)
+			cylindre(st, Transform3D(base, Vector3(0.0, 0.07, 0.0) + base * Vector3(0, t * 0.32, 0)), rr, rr * 0.75, 0.08, Color(0.84, 0.75, 0.62).darkened(t * 0.18), 12, 0.2)
+		cylindre(st, Transform3D(base, Vector3(0, 0.07, 0) + base * Vector3(0, -0.03, 0)), 0.1, 0.12, 0.03, Color(0.84, 0.62, 0.58), 12, 0.0)
 	return _fini(st, "Coquillages")
 
 

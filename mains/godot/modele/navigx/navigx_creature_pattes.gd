@@ -153,30 +153,35 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 		(_yeux[i] as Node3D).rotation = Vector3(sin(_t * 1.7 + i) * 0.2, 0, sin(_t * 1.3 + i * 2.0) * 0.15)
 	# Pattes.
 	var corps := _carapace.transform
-	appuis.clear(); pieds.clear()
-	for p in _pattes:
-		var hanche: Vector3 = corps * (p[0] as Vector3)
-		var repos: Vector3 = p[1]
-		var ph := fposmod(_phase * 2.0 + float(p[2]), 1.0)
-		var off := Vector2.ZERO; var leve := 0.0
-		if ph < 0.5:
-			off = dir * FOULEE * (0.25 - ph)          # appui : recule de la distance parcourue
-		else:
-			var u := (ph - 0.5) * 2.0
-			off = dir * FOULEE * (-0.25 + 0.5 * u)
-			leve = sin(u * PI) * 0.2 * minf(vit * 2.0, 1.0)
-		var pied := repos + Vector3(off.x, leve, off.y)
-		if _dos > 0.01:
-			# Sur le dos : les pattes gigotent en l'air, puis se replient.
-			var agite := sin(_t * 14.0 + float(p[2]) * 9.0 + repos.z * 6.0) * 0.25 * (1.0 - smoothstep(1.2, 2.5, _t_dos))
-			# Elles gigotent un instant puis se replient contre la carapace (avant : dressées tout droit, le crabe
-			# retourné faisait un « cactus » rouge hérissé, critique du testeur).
-			var replie := corps * Vector3(repos.x * 0.45, -0.25 + agite * 0.3, repos.z * 0.6)
-			pied = pied.lerp(corps * Vector3(repos.x * 0.85, -0.45 + agite, repos.z), _dos)
-			pied = pied.lerp(replie, _dos * smoothstep(0.3, 0.9, _t_dos))
-		_ik(hanche, pied, p[3], p[4], signf(repos.x))
-		appuis.append(ph < 0.5 and _dos < 0.01)
-		pieds.append(global_transform * pied)
+	# Profilage : immobile (vitesse nulle, pas retourné), les pattes ne bougent pas d'une image à l'autre ; on ne refait
+	# pas l'IK des 8 pattes (même image, beaucoup moins de calcul quand une dizaine de crabes attendent).
+	var fige := vit < 0.02 and _dos < 0.001
+	if not (fige and _pattes_figees):
+		appuis.clear(); pieds.clear()
+		for p in _pattes:
+			var hanche: Vector3 = corps * (p[0] as Vector3)
+			var repos: Vector3 = p[1]
+			var ph := fposmod(_phase * 2.0 + float(p[2]), 1.0)
+			var off := Vector2.ZERO; var leve := 0.0
+			if ph < 0.5:
+				off = dir * FOULEE * (0.25 - ph)          # appui : recule de la distance parcourue
+			else:
+				var u := (ph - 0.5) * 2.0
+				off = dir * FOULEE * (-0.25 + 0.5 * u)
+				leve = sin(u * PI) * 0.2 * minf(vit * 2.0, 1.0)
+			var pied := repos + Vector3(off.x, leve, off.y)
+			if _dos > 0.01:
+				# Sur le dos : les pattes gigotent en l'air, puis se replient.
+				var agite := sin(_t * 14.0 + float(p[2]) * 9.0 + repos.z * 6.0) * 0.25 * (1.0 - smoothstep(1.2, 2.5, _t_dos))
+				# Elles gigotent un instant puis se replient contre la carapace (avant : dressées tout droit, le crabe
+				# retourné faisait un « cactus » rouge hérissé, critique du testeur).
+				var replie := corps * Vector3(repos.x * 0.45, -0.25 + agite * 0.3, repos.z * 0.6)
+				pied = pied.lerp(corps * Vector3(repos.x * 0.85, -0.45 + agite, repos.z), _dos)
+				pied = pied.lerp(replie, _dos * smoothstep(0.3, 0.9, _t_dos))
+			_ik(hanche, pied, p[3], p[4], signf(repos.x))
+			appuis.append(ph < 0.5 and _dos < 0.01)
+			pieds.append(global_transform * pied)
+	_pattes_figees = fige
 	# Pinces : au repos légèrement levées et qui respirent ; attaque = anticipation, frappe, retour.
 	_attaque = maxf(0.0, _attaque - delta * 2.2)
 	_menace_t = maxf(0.0, _menace_t - delta * 0.7)
@@ -204,6 +209,7 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 
 
 var _t_dos := 0.0
+var _pattes_figees := false
 var _menace_t := 0.0
 
 
