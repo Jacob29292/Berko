@@ -165,7 +165,7 @@ export function creerConstruction(o: OptionsConstruction) {
             style = null;
           }
           ch.racine = await preparerProjetGodot(
-            { lanceur: o.lanceur, executableGodot: exeGodot(), dossierJeux: o.dossierJeux, noter, suffixe: "-Godot" },
+            { lanceur: o.lanceur, executableGodot: exeGodot(), dossierJeux: o.dossierJeux, noter, suffixe: "-Godot", bibliotheque: o.bibliotheque },
             preparer.fiche.concept?.titre,
             style,
           );

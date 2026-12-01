@@ -30,11 +30,13 @@ func _process(_d):
 			["3-moulin-dehors", porte + Vector3(6.0, 2.2, 9.0), porte + Vector3(1.5, 2.5, -2)],
 			["4-moulin-dedans", t * Vector3(1.2, 1.8, 7.8), t * Vector3(6.5, 1.5, 2.0)],
 			["5-roue-riviere", r + Vector3(-3.0, 1.2, 8.0), r + Vector3(0.5, -0.5, 0)],
-			["6-riviere-foret", Vector3(6, 4.5, 26), Vector3(13, 2.5, 8)]]
+			["6-riviere-foret", Vector3(6, 4.5, 26), Vector3(13, 2.5, 8)],
+			["7-mur-pres", porte + Vector3(-2.6, 1.7, 2.6), porte + Vector3(-3.2, 1.4, 0)],
+			["8-rochers-pres", Vector3(10.0, 5.5, 14.5), Vector3(14.0, -0.5, 5.5)]]
 	for k in vues.size():
 		var f0 := 30 + k * 30
 		if n == f0:
 			cam.global_position = vues[k][1]; cam.look_at(vues[k][2])
 		if n == f0 + 25:
 			root.get_viewport().get_texture().get_image().save_png(D + "/" + str(vues[k][0]) + ".png")
-	return n >= 30 + 6 * 30 + 2
+	return n >= 30 + vues.size() * 30 + 2 if vues.size() > 0 else false

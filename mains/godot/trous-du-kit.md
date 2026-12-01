@@ -39,6 +39,11 @@ petit), placement 0 (117 objets), 482-483 images/s en Bas (jeu exporté).
 - Rochers de rivière arrondis, moussus, posés sur le lit (KitCampagne.galet).
 Reste : l'écume autour des rochers fait des taches, la surface de l'eau laisse voir ses triangles de près ; les joints de pierre sont un peu clairs de près.
 
+## 4e passe (fin de la clairière)
+- Murs : mortier sombre (en retrait de 4 cm), pierres serrées (joints de 1 à 3 cm), faces un peu de travers, petits chanfreins ; même chose dedans et sur les pignons. (Un enduit à la chaux par plaques a été essayé dedans : il faisait des pavés, retiré.)
+- Écume : un liseré fin collé au rocher et un sillage de fines traînées vers l'aval (coordonnées du lit : NavigxRiviere passe la position de chaque rocher le long du lit au shader). La cause des « taches » : une erreur de parenthèses mettait 25 % d'écume tachetée sur tout le sillage.
+- Eau : même vitesse de défilement partout (une vitesse par morceau du ruban décalait le motif à chaque jointure), pente lissée d'un sommet à l'autre, reflets moins nets.
+
 ## Ce qui reste (pas réglé dans ce lot)
 1. **Bâtiments** : pierre et étage réglés ; il manque les colombages, les tours, les toits à 4 pans et une rampe
    autour de la trémie de l'étage (on peut tomber dans le trou). Le test caméra voit une fois l'escalier boucher la vue.
@@ -51,8 +56,41 @@ Reste : l'écume autour des rochers fait des taches, la surface de l'eau laisse 
 5. **Arbres** : 5 formes réglées ; pas d'arbres morts ni de vent dans les feuillus (NavigxVent n'est pas branché).
 6. **Pas d'animaux de forêt** (NavigxVie a des oiseaux de mer et des crabes ; pas de cerf, oiseaux des bois, poissons).
 7. **La roue à aubes** se lit mal de face (on voit la tranche) et ne fait pas d'éclaboussures.
-8. **Le joueur par défaut** marche et trotte (mannequin Quaternius) ; il reste un mannequin sans habits, et le projet
-   doit contenir le fichier d'animations (7,6 Mo, copié par creer-foret.ts ; pas encore par la création de projet de
-   Navigx).
+8. ~~Le mannequin n'est pas copié par la création de projet~~ : réglé, preparerProjetGodot le prend dans la
+   bibliothèque Navigx (voir « Création de projet » plus bas).
 9. **Le test caméra** a une faute (joueur un instant trop petit) : la caméra du kit n'est pas encore réglée pour des
    arbres serrés (houppiers qui arrêtent la caméra).
+
+## Création de projet : un jeu NEUF a d'office le kit (déc. 2026)
+`preparerProjetGodot` (mains/godot/projet.ts), appelée par le serveur au début d'un chantier Godot, fait maintenant :
+- le kit Navigx complet dans navigx/, puis la **garde** : `verifierKitGodot` compare chaque fichier à EMPREINTES.json
+  (un kit changé ou incomplet arrête la création) ;
+- le **mannequin animé** (UAL1_Standard.glb, Quaternius, CC0, avec licence et fiche) pris dans la bibliothèque Navigx,
+  là où NavigxJoueur le cherche ;
+- une **scène de départ jouable** (`SCRIPT_DEPART`) : terrain doux peint, NavigxJoueur et sa caméra, 3 rochers marqués
+  (placement), 4 points « navigx_visite » (caméra), l'option `-- --mesure-fps` ;
+- les préréglages d'export Web et Windows, lecons.md, et les consignes du constructeur disent de faire grandir cette
+  scène au lieu de repartir de zéro.
+`testerProjetGodot` lance les tests du kit (placement, rives, caméra, images/s) et dit OK ou non.
+Preuve : `npm run creer-jeu -- "Prairie neuve" --fps` (sans l'API Claude) → projet créé, importé, kit intact ; placement
+0/0, rives 0 piège, caméra 0 faute sur 588 images, 518 i/s en Bas ; le joueur marche (animation Walk) sur le terrain
+(jeu-neuf/jeu-neuf-marche.jpg). Test sans Godot : tests/projet-godot.test.ts.
+
+## Ce qui manque encore pour qu'une IA bâtisse un jeu complet à partir de là
+1. **Une boucle de jeu toute prête** : rien pour les objectifs, l'inventaire, les quêtes, les dialogues, la sauvegarde
+   (NavigxUI affiche, mais chaque jeu réécrit ses règles). Il faudrait NavigxQuete / NavigxInventaire / NavigxDialogue.
+2. **Ennemis et PNJ génériques** : NavigxCrabe est le seul ; pas de PNJ qui marche, parle, suit un horaire, ni
+   d'ennemi humanoïde (le mannequin + les 120 animations UAL le permettraient).
+3. **Une partie automatique générique** : `-- --partie-auto` existe seulement pour L'île du phare ; un jeu neuf n'a pas
+   de test « on finit le jeu ». Il faudrait un format d'objectifs que le test sait parcourir.
+4. **Le terrain de départ finit au bord** (80 m, on voit le bord à l'horizon) : il faut un horizon (collines lointaines,
+   brume, mer ou forêt) par défaut.
+5. **Le test des rives ne voit que la mer au niveau 0** (pas les rivières, lacs) : il doit lire les eaux du jeu.
+6. **Choisir et habiller les personnages** : NavigxJoueur prend un seul mannequin ; la tenue par zones marche, mais pas
+   de visages, de coiffures ni de vêtements en volume ; les autres modèles de la bibliothèque (UniversalBaseCharacters)
+   ne sont pas branchés.
+7. **Sons et musique** : le kit n'a ni bruits de pas, ni ambiance, ni musique (en attente du choix de Jacob).
+8. **Mesurer le jeu exporté** : testerProjetGodot mesure les i/s dans l'éditeur ; l'export Windows et sa mesure ne sont
+   pas encore faits par la création (il faut les modèles d'export de Godot sur la machine).
+9. **Autres genres** : le kit sait faire une île, une clairière, un bâtiment ; pas de ville, de donjon, d'intérieur à
+   plusieurs pièces reliées, de véhicule ni de vue de dessus.

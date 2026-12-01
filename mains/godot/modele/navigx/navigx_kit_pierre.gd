@@ -570,8 +570,8 @@ static func _moellons(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: 
 		while x < x1 - 0.04:
 			var grosse := r.randf() < 0.12
 			var lb := r.randf_range(0.55, 1.0) if grosse else r.randf_range(0.22, 0.7)
-			var hs := hb * (r.randf_range(1.25, 1.5) if grosse else r.randf_range(0.6, 0.95))
-			var ys := y + hb * 0.5 + r.randf_range(-0.05, 0.05) + (hs - hb) * 0.35
+			var hs := hb * (r.randf_range(1.1, 1.2) if grosse else r.randf_range(0.96, 1.0))   # serrées (critique DA : grands vides clairs)
+			var ys := y + hb * 0.5 + r.randf_range(-0.012, 0.012) + (hs - hb) * 0.5
 			var a := maxf(x, x0); var b := minf(x + lb, x1)
 			# Les ouvertures coupent les pierres.
 			var morceaux := [[a, b]]
@@ -598,9 +598,9 @@ static func _moellons(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: 
 						sous_appui = true
 				var mousse := (1.0 - smoothstep(0.15, 0.9, ys)) * r.randf_range(0.3, 0.8) + (r.randf_range(0.2, 0.5) if sous_appui else 0.0)
 				c = c.lerp(Color(0.3, 0.38, 0.2), clampf(mousse, 0.0, 0.7))
-				var joint := r.randf_range(0.045, 0.09)
-				var xf := Transform3D(Basis(Vector3.FORWARD, r.randf_range(-0.05, 0.05)), Vector3((m[0] + m[1]) * 0.5, ys, r.randf_range(-0.02, 0.03)))
-				KitBois.boite(st, xf, Vector3(l - joint, hs - joint, e + r.randf_range(0.0, 0.07)), c, r.randf_range(0.03, 0.09), 0.3)
+				var joint := r.randf_range(0.02, 0.04)   # joints de 1 à 3 cm
+				var xf := Transform3D(Basis(Vector3.FORWARD, r.randf_range(-0.04, 0.04)) * Basis(Vector3.UP, r.randf_range(-0.035, 0.035)) * Basis(Vector3.RIGHT, r.randf_range(-0.035, 0.035)), Vector3((m[0] + m[1]) * 0.5, ys, r.randf_range(-0.02, 0.03)))
+				KitBois.boite(st, xf, Vector3(l - joint, hs - joint, e + r.randf_range(0.0, 0.07)), c, r.randf_range(0.012, 0.035), 0.35)
 			x += lb
 		y += hb
 		rang += 1
@@ -618,7 +618,7 @@ static func mur_pierre(sorte := 0, graine := 0, dehors := 1.0, longueur := 3.0, 
 	elif sorte == 2:
 		trous.append(Rect2(0.8, 1.3, 1.4, 1.2))
 	# Le mortier, en retrait, derrière les joints (gris clair).
-	var mortier := Color(0.5, 0.48, 0.43)   # joints épais un peu sombres (on lit chaque pierre)
+	var mortier := Color(0.27, 0.25, 0.22)   # mortier sombre, 4 cm en retrait (critique DA : enduit clair et plat)
 	var pleins := [Rect2(0, 0, longueur, hauteur)]
 	for tr in trous:
 		pleins = [Rect2(0, 0, tr.position.x, hauteur), Rect2(tr.end.x, 0, longueur - tr.end.x, hauteur), Rect2(tr.position.x, tr.end.y, tr.size.x, hauteur - tr.end.y), Rect2(tr.position.x, 0, tr.size.x, tr.position.y)]
@@ -667,9 +667,9 @@ static func pignon_pierre(profondeur: float, hauteur: float, graine := 0) -> Nod
 		while z < profondeur * 0.5 + demi - 0.05:
 			var lb := minf(r.randf_range(0.32, 0.7), profondeur * 0.5 + demi - z)
 			var c := Color(0.58, 0.54, 0.48).lerp(Color(0.5, 0.5, 0.49), r.randf()).darkened(r.randf_range(0.0, 0.18))
-			KitBois.boite(st, Transform3D(Basis(), Vector3(0, y + hb * 0.5, z + lb * 0.5)), Vector3(e, hb - 0.03, lb - 0.035), c, 0.015, 0.2)
+			KitBois.boite(st, Transform3D(Basis(), Vector3(0, y + hb * 0.5, z + lb * 0.5)), Vector3(e, hb - 0.025, lb - 0.025), c, 0.015, 0.2)
 			z += lb
-		KitBois.boite(st, Transform3D(Basis(), Vector3(0, y + hb * 0.5, profondeur * 0.5)), Vector3(e - 0.08, hb, demi * 2.0), Color(0.62, 0.6, 0.55), 0.0, 0.0)
+		KitBois.boite(st, Transform3D(Basis(), Vector3(0, y + hb * 0.5, profondeur * 0.5)), Vector3(e - 0.08, hb, demi * 2.0), Color(0.27, 0.25, 0.22), 0.0, 0.0)
 		y += hb
 	var mi := MeshInstance3D.new(); mi.name = "Pierres"
 	mi.mesh = st.commit()

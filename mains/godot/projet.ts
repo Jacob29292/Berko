@@ -1,6 +1,7 @@
 // Prépare le projet Godot du jeu : le crée s'il n'existe pas (project.godot, scène de départ),
 // y dépose le kit Navigx (carte, style, ciel, interface, capture) et les polices du style,
 // puis laisse Godot importer les fichiers. Godot 4.7.2 (vérifié sur le PC de Jacob le 29 nov. 2026).
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -29,6 +30,100 @@ export interface OptionsProjetGodot {
   noter: (texte: string) => Promise<void> | void;
   /** Ajouté au nom du dossier (ex. « -Godot » pour un essai à côté de la version Unity). */
   suffixe?: string;
+  /** La bibliothèque Navigx (assets à licence vérifiée) : on y prend le mannequin animé du joueur. */
+  bibliotheque?: string;
+}
+
+/** Le mannequin animé de NavigxJoueur (Universal Animation Library de Quaternius, CC0), dans la bibliothèque Navigx. */
+export const MANNEQUIN = {
+  dossier: path.join("UniversalAnimationLibrary", "Universal Animation Library[Standard]"),
+  glb: path.join("Unreal-Godot", "UAL1_Standard.glb"),
+  dest: path.join("animations", "quaternius"),
+};
+
+/**
+ * Copie le mannequin animé dans le projet (res://animations/quaternius/UAL1_Standard.glb, là où NavigxJoueur le cherche)
+ * avec sa licence et sa fiche (le registre des crédits la lit). Renvoie faux si la bibliothèque ne l'a pas : le joueur
+ * aura alors une silhouette simple.
+ */
+export async function deposerMannequin(racine: string, bibliotheque: string): Promise<boolean> {
+  const src = path.join(bibliotheque, MANNEQUIN.dossier);
+  if (!existsSync(path.join(src, MANNEQUIN.glb))) return false;
+  const dest = path.join(racine, MANNEQUIN.dest);
+  await mkdir(dest, { recursive: true });
+  await ecrireSiDifferent(path.join(dest, "UAL1_Standard.glb"), await readFile(path.join(src, MANNEQUIN.glb)));
+  for (const f of ["License.txt", "README.txt"]) {
+    if (existsSync(path.join(src, f))) await ecrireSiDifferent(path.join(dest, f), await readFile(path.join(src, f)));
+  }
+  const fiche = path.join(bibliotheque, "UniversalAnimationLibrary", "navigx-pack.json");
+  if (existsSync(fiche)) await ecrireSiDifferent(path.join(dest, "navigx-pack.json"), await readFile(fiche));
+  return true;
+}
+
+/**
+ * La garde du kit dans un projet : les fichiers navigx/*.gd|gdshader doivent être ceux du modèle (EMPREINTES.json).
+ * Renvoie les fichiers changés ou manquants (vide = le kit est intact).
+ */
+export async function verifierKitGodot(racine: string): Promise<{ changes: string[]; manquants: string[] }> {
+  const attendu = JSON.parse(await readFile(path.join(DOSSIER_KIT, "EMPREINTES.json"), "utf8")) as Record<string, string>;
+  const changes: string[] = [];
+  const manquants: string[] = [];
+  for (const [f, e] of Object.entries(attendu)) {
+    if (!/\.(gd|gdshader)$/.test(f)) continue;
+    const texte = await readFile(path.join(racine, "navigx", f)).catch(() => null);
+    if (!texte) {
+      manquants.push(f);
+      continue;
+    }
+    const h = createHash("sha256").update(texte.toString("utf8").replace(/\r\n/g, "\n")).digest("hex").slice(0, 16);
+    if (h !== e) changes.push(f);
+  }
+  return { changes, manquants };
+}
+
+/** Ce que disent les tests du kit (navigx_test_*.gd) : une ligne par test, et vrai si tout est à 0. */
+export interface ResultatTests {
+  ok: boolean;
+  lignes: string[];
+  fps?: number;
+}
+
+/**
+ * Lance les tests du kit sur le projet : placement et rives (sans fenêtre), caméra (petite fenêtre, 30 i/s fixes),
+ * et, si mesurerFps, les images/seconde en qualité Bas (fenêtre). argsFenetre : où ouvrir la fenêtre.
+ */
+export async function testerProjetGodot(lanceur: Lanceur, executableGodot: string, racine: string, o: { mesurerFps?: boolean; argsFenetre?: string[] } = {}): Promise<ResultatTests> {
+  const fen = o.argsFenetre ?? [];
+  const lignes: string[] = [];
+  let ok = true;
+  const nombres = (l: string) => [...l.matchAll(/: (\d+)/g)].map((m) => Number(m[1]));
+  const pl = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "-s", "res://navigx/navigx_test_placement.gd"], { cwd: racine, delaiMs: 300_000 });
+  const lp = pl.sortie.split("\n").filter((l) => l.startsWith("TEST_PLACEMENT"));
+  lignes.push(...lp);
+  if (lp.length < 3 || lp.slice(1).some((l) => nombres(l).some((n) => n > 0))) ok = false;
+  const ri = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "-s", "res://navigx/navigx_test_rives.gd"], { cwd: racine, delaiMs: 300_000 });
+  const lr = ri.sortie.split("\n").filter((l) => l.startsWith("RIVES"));
+  lignes.push(...lr);
+  if (lr.length < 2 || !/pièges sans sortie : 0/.test(lr.join("\n"))) ok = false;
+  const ca = await lanceur.lancer(executableGodot, [...fen, "--path", racine, "--fixed-fps", "30", "-s", "res://navigx/navigx_test_camera.gd"], { cwd: racine, delaiMs: 600_000 });
+  const lc = ca.sortie.split("\n").find((l) => l.startsWith("TEST_CAMERA images testées"));
+  lignes.push(lc ?? "TEST_CAMERA : pas de résultat");
+  if (!lc || nombres(lc).slice(1).some((n) => n > 0) || nombres(lc)[0] < 100) ok = false;
+  let fps: number | undefined;
+  if (o.mesurerFps) {
+    const f = await lanceur.lancer(executableGodot, [...fen, "--path", racine, "--", "--mesure-fps", "--qualite=bas"], { cwd: racine, delaiMs: 180_000 });
+    const lf = f.sortie.split("\n").find((l) => l.startsWith("FPS moyenne"));
+    lignes.push(lf ?? "FPS : pas de résultat");
+    const m = lf?.match(/FPS moyenne (\d+)/);
+    fps = m ? Number(m[1]) : undefined;
+    if (!fps || fps < 60) ok = false;
+  }
+  const erreurs = [pl.sortie, ri.sortie, ca.sortie].join("\n").split("\n").filter((l) => /SCRIPT ERROR|Parse Error/.test(l));
+  if (erreurs.length) {
+    ok = false;
+    lignes.push(...erreurs.slice(0, 5));
+  }
+  return { ok, lignes, fps };
 }
 
 async function ecrireSiDifferent(fichier: string, contenu: string | Buffer): Promise<boolean> {
@@ -145,8 +240,54 @@ const SCENE_DEPART = `[gd_scene load_steps=2 format=3]
 script = ExtResource("1")
 `;
 
-const SCRIPT_DEPART = `extends Node3D
-# Scène de départ créée par Navigx. Le constructeur la remplace par le vrai jeu.
+/**
+ * La scène de départ d'un jeu NEUF : déjà jouable avec le kit (un terrain doux peint, le joueur animé du kit et sa
+ * caméra, quelques rochers posés, les points de visite et les crochets des tests). Le constructeur la fait grandir
+ * étape par étape ; hauteur(x, z) reste (le kit et les tests s'en servent).
+ */
+export const SCRIPT_DEPART = `extends Node3D
+# Scène de départ créée par Navigx : déjà jouable avec le kit. Le constructeur la fait grandir étape par étape.
+# Garde hauteur(x, z) (le kit et les tests s'en servent), le joueur NavigxJoueur et les points « navigx_visite ».
+# Tests : godot --path . --fixed-fps 30 -s res://navigx/navigx_test_camera.gd ; --headless -s res://navigx/navigx_test_placement.gd ;
+# --headless -s res://navigx/navigx_test_rives.gd ; images/seconde : lance le jeu avec  -- --mesure-fps --qualite=bas
+
+var joueur: NavigxJoueur
+
+
+## Le relief : une prairie qui ondule doucement (au-dessus de l'eau partout : la mer du kit est au niveau 0).
+func hauteur(x: float, z: float) -> float:
+	return 2.0 + 0.7 * sin(x * 0.08) * cos(z * 0.07) + 0.3 * sin(x * 0.21 + z * 0.13)
+
+
+func _ready() -> void:
+	NavigxIle.terrain(self, hauteur, 80.0, 1.0, [], 3.0, Callable(), -5.0, 0.0)
+	# Quelques rochers du kit, marqués pour le test de placement (rien ne flotte, rien ne se chevauche).
+	for k in 3:
+		var ou := [Vector3(9, 0, -6), Vector3(-11, 0, 4), Vector3(4, 0, 13)][k] as Vector3
+		var ro := KitRoche.rocher("rocher_%d" % (1 + k), 40 + k)
+		add_child(ro)
+		ro.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) - 0.15, ou.z)
+		ro.set_meta("navigx_pose", "rocher_%d" % (1 + k))
+		ro.set_meta("navigx_solide", 1.0)
+	# Le joueur du kit : personnage animé (repos, marche, course), caméra 3e personne, E = action.
+	joueur = NavigxJoueur.new()
+	joueur.jeu = self
+	add_child(joueur)
+	joueur.global_position = Vector3(0, hauteur(0, 0) + 0.4, 0)
+	# Points de visite du test caméra : le joueur y marche comme un vrai joueur.
+	var visite := [Vector3(0, 0, -8), Vector3(8, 0, -2), Vector3(2, 0, 9), Vector3(-9, 0, 0)]
+	for k in visite.size():
+		var m := Marker3D.new(); m.name = "Visite%02d" % k
+		m.add_to_group("navigx_visite")
+		add_child(m)
+		var v: Vector3 = visite[k]
+		m.global_position = Vector3(v.x, hauteur(v.x, v.z), v.z)
+	NavigxCamera.arreter_sur_objets_construits.call_deferred(self, [joueur])
+	if OS.get_cmdline_user_args().has("--mesure-fps"):
+		var mf := Node.new()
+		mf.set_script(load("res://navigx/navigx_test_fps.gd"))
+		mf.process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().root.add_child.call_deferred(mf)
 `;
 
 /** La mémoire du projet : Navigx y note les pièges rencontrés et les relit à chaque étape. */
@@ -229,9 +370,14 @@ export async function preparerProjetGodot(o: OptionsProjetGodot, titre: string |
   await mkdir(path.join(racine, "web"), { recursive: true });
   await ecrireSiDifferent(path.join(racine, "web", ".gdignore"), "");
   await deposerKitGodot(racine, style);
+  // Le joueur animé du kit : le mannequin de la bibliothèque Navigx (sinon NavigxJoueur prend une silhouette simple).
+  const biblio = o.bibliotheque ?? path.join(process.env.USERPROFILE || process.env.HOME || ".", "navigx-bibliotheque");
+  if (!(await deposerMannequin(racine, biblio))) await o.noter("Mannequin animé introuvable dans la bibliothèque : le joueur sera une silhouette simple.");
   await o.noter("Godot importe les fichiers du projet…");
   const r = await importer(o.lanceur, o.executableGodot, racine);
   if (r.code !== 0) throw new Error(`Godot n'a pas pu importer le projet :\n${r.sortie.slice(-2000)}`);
+  const kit = await verifierKitGodot(racine);
+  if (kit.changes.length || kit.manquants.length) throw new Error(`Le kit Navigx du projet n'est pas intact (changés : ${kit.changes.join(", ") || "aucun"} ; manquants : ${kit.manquants.join(", ") || "aucun"}).`);
   await o.noter("Projet Godot prêt.");
   return racine;
 }

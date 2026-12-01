@@ -9,7 +9,8 @@
     "ajouter-pack": "tsx outils/ajouter-pack.ts",
     "atelier": "tsx outils/atelier.ts",
     "essai-godot": "tsx outils/essai-godot.ts",
-    "kit:empreintes": "tsx outils/empreintes-kit.ts"
+    "kit:empreintes": "tsx outils/empreintes-kit.ts",
+    "creer-jeu": "tsx outils/creer-jeu-godot.ts"
   },
   "repository": {
     "type": "git",

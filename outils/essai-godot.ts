@@ -64,7 +64,7 @@ async function main() {
 
   const t0 = Date.now();
   const racine = await preparerProjetGodot(
-    { lanceur: lanceurReel, executableGodot, dossierJeux: process.env.NAVIGX_DOSSIER_JEUX?.trim() || path.join(accueil, "navigx-jeux"), noter: (t) => console.log(`· ${t}`), suffixe: "-Godot" },
+    { lanceur: lanceurReel, executableGodot, dossierJeux: process.env.NAVIGX_DOSSIER_JEUX?.trim() || path.join(accueil, "navigx-jeux"), noter: (t) => console.log(`· ${t}`), suffixe: "-Godot", bibliotheque: process.env.NAVIGX_BIBLIOTHEQUE?.trim() || path.join(accueil, "navigx-bibliotheque") },
     partie.fiche.concept?.titre,
     partie.fiche.style ?? null,
   );

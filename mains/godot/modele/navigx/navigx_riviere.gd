@@ -63,6 +63,9 @@ static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vites
 	pts.append(lit[lit.size() - 1])
 	var long := 0.0
 	var demi := largeur * 0.5 + 0.6
+	var pentes: Array[float] = []
+	for i in pts.size() - 1:
+		pentes.append((pts[i].y - pts[i + 1].y) / maxf(Vector2(pts[i].x - pts[i + 1].x, pts[i].z - pts[i + 1].z).length(), 0.01))
 	for i in pts.size() - 1:
 		var a := pts[i]; var b := pts[i + 1]
 		var da := ((pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) * Vector3(1, 0, 1)).normalized()
@@ -70,9 +73,11 @@ static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vites
 		var la := Vector3(-da.z, 0, da.x) * demi; var lb := Vector3(-db.z, 0, db.x) * demi
 		var l2 := long + a.distance_to(b)
 		var q := [[a - la, Vector2(long, 0)], [a + la, Vector2(long, 1)], [b + lb, Vector2(l2, 1)], [b - lb, Vector2(l2, 0)]]
-		var pente := (a.y - b.y) / maxf(Vector2(a.x - b.x, a.z - b.z).length(), 0.01)   # une chute : écume au pied
+		# La pente (une chute : écume au pied), lissée d'un sommet à l'autre (pas de marche entre deux morceaux).
+		var pa := (pentes[maxi(i - 1, 0)] + pentes[i]) * 0.5
+		var pb := (pentes[i] + pentes[mini(i + 1, pentes.size() - 1)]) * 0.5
 		for idx in [0, 1, 2, 0, 2, 3]:
-			st.set_uv(q[idx][1]); st.set_uv2(Vector2(pente, 0)); st.set_normal(Vector3.UP); st.add_vertex(q[idx][0])
+			st.set_uv(q[idx][1]); st.set_uv2(Vector2(pa if idx < 2 else pb, 0)); st.set_normal(Vector3.UP); st.add_vertex(q[idx][0])
 		long = l2
 	var mi := MeshInstance3D.new()
 	mi.name = "Riviere"
@@ -85,6 +90,25 @@ static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vites
 		var ro: Array = rochers[k]
 		rr[k] = Vector4((ro[0] as Vector3).x, (ro[0] as Vector3).y, (ro[0] as Vector3).z, float(ro[1]))
 	m.set_shader_parameter("rochers", rr)
+	# Chaque rocher dans les coordonnées du lit (distance le long, position en travers) : son sillage d'écume part vers l'aval.
+	var rl := PackedVector4Array(); rl.resize(8)
+	for k in mini(rochers.size(), 8):
+		var p: Vector3 = rochers[k][0]
+		var meilleur := INF
+		var cumul := 0.0
+		for i in pts.size() - 1:
+			var a := pts[i] * Vector3(1, 0, 1); var b := pts[i + 1] * Vector3(1, 0, 1)
+			var ab := b - a
+			var u := clampf((p * Vector3(1, 0, 1) - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+			var d := (a + ab * u).distance_to(p * Vector3(1, 0, 1))
+			if d < meilleur:
+				meilleur = d
+				var dir := ab.normalized()
+				var lat := Vector3(-dir.z, 0, dir.x)
+				rl[k] = Vector4(cumul + ab.length() * u, 0.5 + (p * Vector3(1, 0, 1) - a).dot(lat) / (2.0 * demi), float(rochers[k][1]), 0.0)
+			cumul += pts[i].distance_to(pts[i + 1])
+	m.set_shader_parameter("rochers_lit", rl)
+	m.set_shader_parameter("demi_largeur", demi)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("navigx_garder", true)
