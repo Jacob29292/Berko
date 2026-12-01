@@ -34,7 +34,8 @@ static func plage(hauteur: Callable, pente := 0.2, haut_plage := 1.2) -> Callabl
 ## de deux verts, touffes, bosses plus sèches, creux plus sombres, sable aux ondulations, sable mouillé au ras de
 ## l'eau, fond clair puis sombre. rochers : positions (Vector3) autour desquelles l'herbe est plus sombre (rayon m).
 ## chemin (optionnel) : func(x, z) -> 0..1 pour un sentier de terre battue. Collision à sa forme.
-static func terrain(parent: Node3D, hauteur: Callable, taille := 90.0, pas := 1.0, rochers: Array = [], rayon_rocher := 3.0, chemin := Callable()) -> Node3D:
+## Loin de la mer (forêt, plaine) : niveau_eau = le niveau de la rivière ou du lac, largeur_plage = largeur du sable (0 : aucun).
+static func terrain(parent: Node3D, hauteur: Callable, taille := 90.0, pas := 1.0, rochers: Array = [], rayon_rocher := 3.0, chemin := Callable(), niveau_eau := 0.0, largeur_plage := 1.9) -> Node3D:
 	var n := Node3D.new(); n.name = "SolIle"
 	parent.add_child(n)
 	var N := int(taille / pas) + 1
@@ -51,7 +52,7 @@ static func terrain(parent: Node3D, hauteur: Callable, taille := 90.0, pas := 1.
 			var x := o + i * pas; var z := o + k * pas; var y := h[k * N + i]
 			var ix0 := maxi(i - 1, 0); var ix1 := mini(i + 1, N - 1); var kz0 := maxi(k - 1, 0); var kz1 := mini(k + 1, N - 1)
 			st.set_normal(Vector3(h[k * N + ix0] - h[k * N + ix1], 2.0 * pas, h[kz0 * N + i] - h[kz1 * N + i]).normalized())
-			var sable := 1.0 - smoothstep(1.0, 1.9, y)
+			var sable := 1.0 - smoothstep(largeur_plage * 0.52, largeur_plage, y - niveau_eau)   # (largeur_plage : 0 = pas de sable, pour un sol loin de la mer)
 			var sentier := clampf(float(chemin.call(x, z)), 0.0, 1.0) if chemin.is_valid() else 0.0
 			st.set_color(Color(sable, sentier, 0.0, 0.0))   # le sable mouillé est calculé au pixel par le shader
 			var courbure := 0.0
@@ -72,6 +73,7 @@ static func terrain(parent: Node3D, hauteur: Callable, taille := 90.0, pas := 1.
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://navigx/navigx_sol.gdshader")
+	m.set_shader_parameter("niveau_eau", niveau_eau)
 	mi.material_override = m
 	mi.set_meta("navigx_garder", true)
 	n.add_child(mi)

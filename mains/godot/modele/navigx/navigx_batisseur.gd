@@ -7,6 +7,7 @@
 #   "murs": { "sud": ["plein", "porte", "fenetre"], "nord": [...], "ouest": [...], "est": [...] }
 #       sud = côté +Z (le devant), nord = -Z, ouest = -X, est = +X ; une entrée par case, dans l'ordre des X ou des Z
 #   "hauteur_toit": 1.6, "rehausse": 0.35     (plancher au-dessus du sol le plus haut sous la cabane)
+#   "ruine": 0.6                               (abandonné : pas de toit, plafond en partie tombé, planches au sol)
 #   "meubles": [ { "type": "table", "ou": [2.2, 2.6], "tourne": 0 }, ... ]   positions en m dans le bâtiment
 #   "lumieres": [ { "ou": [3, 2.2, 2], "couleur": "ffbb77", "energie": 1.6, "portee": 7 } ]
 # Convention : « jeu » a hauteur(x, z) ; s'il a aussi trouver(mots), mettre_a_la_taille(n, h) et boite(n), les
@@ -116,18 +117,30 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	var plafond := Node3D.new(); plafond.name = "Plafond"; b.add_child(plafond)
 	var rp := RandomNumberGenerator.new(); rp.seed = graine
 	var nb_l := int(w / 0.25)
+	# « ruine » (0..1) : bâtiment abandonné, une partie du plafond est tombée (on voit le ciel), pas de toit, des
+	# planches au sol. (Trou trouvé par la 2e scène test du kit : un moulin en ruine.)
+	var ruine := float(plan.get("ruine", 0.0))
+	var trou_c := rp.randf_range(0.3, 0.7) * w
 	for i in nb_l:
-		KIT._planche(plafond, Vector3(0.24, 0.04, d), Vector3((i + 0.5) * w / nb_l, KIT.HAUTEUR - 0.02, d / 2.0), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.2))
+		var xi := (i + 0.5) * w / nb_l
+		if ruine > 0.0 and absf(xi - trou_c) < w * 0.45 * ruine:
+			continue
+		KIT._planche(plafond, Vector3(0.24, 0.04, d), Vector3(xi, KIT.HAUTEUR - 0.02, d / 2.0), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.2))
+	if ruine > 0.0:
+		for k in int(6 * ruine) + 2:
+			var pl := KIT._planche(plafond, Vector3(0.24, 0.04, rp.randf_range(1.2, d * 0.7)), Vector3(trou_c + rp.randf_range(-1.5, 1.5), 0.1 + k * 0.05, rp.randf_range(1.0, d - 1.0)), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.3))
+			pl.rotation = Vector3(rp.randf_range(-0.2, 0.2), rp.randf() * TAU, rp.randf_range(-0.1, 0.1))
 	var stp := KIT._lot()
 	for j in int(d / KIT.GRILLE) + 1:
 		# Les solives traversent les murs et sortent de 40 cm dehors (bouts visibles sous le débord du toit).
 		KIT.boite(stp, KIT._xf(Vector3(w / 2.0, KIT.HAUTEUR - 0.2, clampf(j * KIT.GRILLE, 0.3, d - 0.3)), Vector3(0, 0, rp.randf_range(-0.004, 0.004))), Vector3(w + 1.2, 0.3, 0.24), KIT.BOIS_FONCE, 0.035, 0.2)
 	KIT._fermer(plafond, stp, "Solives")
-	KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, KIT.HAUTEUR + 0.1, d / 2.0))
-	# Toit.
-	var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine)
-	t.position = Vector3(0, KIT.HAUTEUR, 0)
-	b.add_child(t)
+	if ruine <= 0.0:
+		KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, KIT.HAUTEUR + 0.1, d / 2.0))
+		# Toit.
+		var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine)
+		t.position = Vector3(0, KIT.HAUTEUR, 0)
+		b.add_child(t)
 	# La cheminée de pierre, dehors contre un mur, qui monte au-dessus du faîtage.
 	if plan.has("cheminee"):
 		var ch: Array = plan["cheminee"]["ou"]

@@ -1,0 +1,81 @@
+# Kit Navigx — un joueur à la 3e personne tout prêt (trou trouvé par la 2e scène test : chaque jeu réécrivait le sien).
+# Capsule + silhouette simple (ou ton modèle), caméra du kit (NavigxCamera), marche / course, petites marches enjambées,
+# indication peinte (NavigxMonde) et touche d'action.
+#   var j := NavigxJoueur.new()
+#   j.jeu = self                                       # le jeu : hauteur(x, z) ; dans_un_batiment(p) (optionnel)
+#   j.action = func(): ...                             # touche E (optionnel)
+#   add_child(j); j.global_position = ...
+#   j.indiquer("E  ouvrir", ou)                        # chaque image, "" pour effacer
+# Il est trouvé par les tests du kit (navigx_test_camera : un CharacterBody3D qui a « camera »).
+class_name NavigxJoueur
+extends CharacterBody3D
+
+var jeu: Node3D
+var action: Callable
+var vitesse_marche := 2.2
+var vitesse_course := 5.0
+var modele: Node3D                 # ce qui est dessiné (la silhouette par défaut, ou ton modèle)
+var camera: NavigxCamera
+var _indic: Label3D
+var _texte := ""
+var _ou := Vector3.ZERO
+
+
+func _ready() -> void:
+	collision_mask = 1 | 4
+	var forme := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
+	forme.shape = cap; forme.position.y = 0.9
+	add_child(forme)
+	if modele == null:
+		modele = _silhouette()
+	add_child(modele)
+	camera = NavigxCamera.suivre(self, 5.0)
+	_indic = NavigxMonde.indication(self)
+
+
+## Une silhouette simple et lisible (corps, tête, chapeau, sac) au shader peint : pour essayer un jeu sans modèle.
+func _silhouette() -> Node3D:
+	var n := Node3D.new(); n.name = "Silhouette"
+	var st := KitBois._lot()
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 0.95, 0)), Vector3(0.32, 0.55, 0.26), Color(0.33, 0.42, 0.55))
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 1.62, 0.02)), Vector3(0.17, 0.2, 0.17), Color(0.85, 0.66, 0.5))
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, 1.78, 0)), 0.3, 0.3, 0.04, Color(0.45, 0.3, 0.18), 18, 0.1)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, 1.82, 0)), 0.18, 0.15, 0.16, Color(0.45, 0.3, 0.18), 18, 0.1)
+	KitBois.boite(st, Transform3D(Basis(), Vector3(0, 1.05, -0.28)), Vector3(0.36, 0.42, 0.18), Color(0.5, 0.36, 0.22), 0.04, 0.2)
+	for s in [-1.0, 1.0]:
+		KitObjets.cylindre(st, Transform3D(Basis(), Vector3(s * 0.13, 0.0, 0)), 0.09, 0.08, 0.5, Color(0.25, 0.2, 0.17), 8, 0.2)
+	KitBois._fermer(n, st, "Corps")
+	return n
+
+
+func indiquer(texte: String, ou: Vector3) -> void:
+	_texte = texte; _ou = ou
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_E and action.is_valid():
+		action.call()
+
+
+func _physics_process(delta: float) -> void:
+	var entree := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	var v := vitesse_course if Input.is_physical_key_pressed(KEY_SHIFT) else vitesse_marche
+	var dir := camera.direction(entree)
+	velocity.x = lerpf(velocity.x, dir.x * v, 1.0 - exp(-10.0 * delta))
+	velocity.z = lerpf(velocity.z, dir.z * v, 1.0 - exp(-10.0 * delta))
+	if not is_on_floor():
+		velocity.y -= 14.0 * delta
+	move_and_slide()
+	if dir.length() > 0.1:
+		modele.rotation.y = lerp_angle(modele.rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-10.0 * delta))
+	# Les marches jusqu'à 50 cm (perron, seuil, pierre) : on enjambe.
+	if is_on_wall() and dir.length() > 0.1:
+		for haut in [0.25, 0.5]:
+			if not test_move(global_transform, Vector3.UP * haut) and not test_move(global_transform.translated(Vector3.UP * haut), dir.normalized() * 0.3):
+				global_position += Vector3.UP * haut + dir.normalized() * 0.15
+				break
+	var dedans := false
+	if jeu != null and jeu.has_method("dans_un_batiment"):
+		dedans = bool(jeu.dans_un_batiment(global_position))
+	camera.vue_lieu(delta, dedans)
+	NavigxMonde.montrer(_indic, _texte, _ou, delta)

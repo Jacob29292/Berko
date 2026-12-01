@@ -19,6 +19,7 @@ uniform vec4 roche_clair : source_color = vec4(0.66, 0.57, 0.45, 1.0);
 uniform vec4 roche_fonce : source_color = vec4(0.4, 0.35, 0.28, 1.0);
 uniform vec4 mousse : source_color = vec4(0.3, 0.42, 0.24, 1.0);
 
+uniform float niveau_eau = 0.0;   // hauteur de l'eau (0 : la mer ; une rivière ou un lac : son niveau)
 varying vec3 pos_monde;
 varying vec3 nor_monde;
 varying float courbure;
@@ -65,7 +66,7 @@ void fragment() {
 	float m_sentier = COLOR.g;
 	// Humide : calculé ici, au pixel, d'après la hauteur au-dessus de l'eau (une bande plus fine qu'un triangle du
 	// sol ferait des dents si elle venait des sommets) ; COLOR.b en ajoute ailleurs si le jeu le veut.
-	float m_humide = max(COLOR.b, 1.0 - smoothstep(0.0, 0.3, p.y));
+	float m_humide = max(COLOR.b, 1.0 - smoothstep(0.0, 0.3, p.y - niveau_eau));
 	float m_falaise = COLOR.a;
 
 	// --- Sable sec : ondulations du vent (longues lignes un peu tordues) + petites ombres.
@@ -156,8 +157,8 @@ void fragment() {
 
 	// Sous l'eau : sable clair et doux (vu à travers l'eau claire), pas la bande sombre du sable mouillé
 	// (vue de haut, elle faisait comme un rebord de gâteau).
-	float sous_eau = 1.0 - smoothstep(-0.9, -0.1, p.y + (fbm(p.xz * 0.8) - 0.5) * 0.2);   // passage lent : pas de dents sur les triangles
-	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.5) * (0.8 - clamp(-p.y * 0.14, 0.0, 0.5)), sous_eau);   // le fond s'assombrit avec la profondeur
+	float sous_eau = 1.0 - smoothstep(-0.9, -0.1, p.y - niveau_eau + (fbm(p.xz * 0.8) - 0.5) * 0.2);   // passage lent : pas de dents sur les triangles
+	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.5) * (0.8 - clamp(-(p.y - niveau_eau) * 0.14, 0.0, 0.5)), sous_eau);   // le fond s'assombrit avec la profondeur
 	// Sous l'eau, le fond est lissé (normale vers le haut) : sinon les facettes du terrain font des carrés à travers l'eau.
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, sous_eau));
 	ALBEDO = c;
@@ -171,7 +172,7 @@ void fragment() {
 		float caust = pow(clamp(c1 * c2, 0.0, 1.0), 6.0);
 		// Seulement là où l'eau a moins de 50 cm, et faibles : c'est la nuit, la lune éclaire peu (critique du tour :
 		// à 0,5 on aurait dit une piscine éclairée). ÷3 puis ÷1,5 pour la nuit.
-		float pres_bord = sous_eau * (1.0 - smoothstep(0.2, 0.5, -p.y));
+		float pres_bord = sous_eau * (1.0 - smoothstep(0.2, 0.5, -(p.y - niveau_eau)));
 		EMISSION += vec3(0.3, 0.5, 0.55) * caust * pres_bord * 0.11;
 	}
 	float mouille = laisse * est_sable * m_humide;

@@ -96,6 +96,9 @@ Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 26
 | NavigxLumiere.contour_personnages (+ instance lisere_lune) | essai de lumière à contre-jour : teinte les tissus rouges en lilas, pas utilisé |
 | tests/kit.test.ts + EMPREINTES.json | garde : aucun fichier du kit ne change sans `npm run kit:empreintes` |
 
+## Hors de l'île (2e scène test, 1er décembre 2026)
+NavigxJoueur, NavigxRiviere, NavigxForet, KitCampagne, option « ruine » du bâtisseur, sol sans mer : voir mains/godot/trous-du-kit.md (ce qui manquait, ce qui est réglé, ce qui reste).
+
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire
   sur navigx_test_camera (points de visite) le jour où un 2e jeu en a besoin.
