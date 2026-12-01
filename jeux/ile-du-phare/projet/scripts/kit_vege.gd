@@ -34,13 +34,13 @@ static func palmier(graine: int) -> Node3D:
 static func _palmier_maillages(graine: int) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = 500 + graine * 13
 	var h := 1.0
-	var courbe := r.randf_range(0.08, 0.16)      # peu tordu : une seule courbe douce
+	var courbe := r.randf_range(0.14, 0.24)      # une seule courbe douce, bien visible
 	var axe := func(t: float) -> Vector3:
 		return Vector3(courbe * t * t, t * h, 0.0)
 	# Le tronc : un seul tube continu qui s'amincit, courbe douce, bourrelets en léger relief (pas des cylindres
 	# séparés), brun-gris chaud plus sombre dans les sillons, base évasée enfoncée dans le sable.
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var lignes := 64; var tours := 12
+	var lignes := 64; var tours := 18
 	var bourrelets := 15.0
 	var anneau := func(t: float) -> Array:
 		var p: Vector3 = axe.call(t)
@@ -50,7 +50,7 @@ static func _palmier_maillages(graine: int) -> Array:
 		var relief := 1.0 + 0.09 * smoothstep(0.55, 0.9, b) - 0.05 * smoothstep(0.9, 1.0, b)
 		var rayon := lerpf(0.062, 0.032, pow(t, 0.8)) * relief * (1.0 + 0.7 * (1.0 - smoothstep(0.0, 0.07, t)))
 		var sillon := smoothstep(0.88, 1.0, b)
-		var c := Color(0.47, 0.37, 0.27).lerp(Color(0.56, 0.46, 0.34), 0.5 + 0.5 * sin(t * 37.0)).darkened(0.28 * sillon + 0.15 * (1.0 - t))
+		var c := Color(0.62, 0.52, 0.4).lerp(Color(0.7, 0.6, 0.47), 0.5 + 0.5 * sin(t * 37.0)).darkened(0.2 * sillon + 0.1 * (1.0 - t))
 		return [p, bs, rayon, c]
 	var prec_an: Array = anneau.call(-0.04)
 	for i in range(1, lignes + 1):

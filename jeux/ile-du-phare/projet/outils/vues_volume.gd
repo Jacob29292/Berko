@@ -117,3 +117,13 @@ func _preparer() -> void:
 	vues.append([pl + Vector3(0.0, 14.0, -8.0), pl + Vector3(0.0, 0.0, 6.0)])
 	# L'île de haut (vue d'ensemble).
 	vues.append([Vector3(-55, 32, 45), Vector3(0, 0, -5)])
+	# La cabane à hauteur de joueur (2 m), avec ses palmiers ; et sous un palmier, vers la couronne.
+	vues.append([t * Vector3(w / 2.0 + 2.0, 2.0, d + 15.0) + Vector3(0, 0, 0), t * Vector3(w / 2.0, 3.0, d / 2.0)])
+	var pal: Node3D = null
+	for e2 in jeu.get_children():
+		if e2.has_meta("kit_vege"):
+			pal = e2
+			break
+	if pal != null:
+		var bp := pal.global_position
+		vues.append([bp + Vector3(1.8, 1.6, 1.2), bp + Vector3(0.6, 9.0, 0.3)])
