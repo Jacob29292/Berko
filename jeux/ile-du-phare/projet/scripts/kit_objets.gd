@@ -30,8 +30,9 @@ static func cylindre(st: SurfaceTool, xf: Transform3D, r_bas: float, r_haut: flo
 		var n1 := Vector3(cos(a1), (r_bas - r_haut) / maxf(h, 0.001), sin(a1)).normalized()
 		var fb := 1.0 - ombre
 		# Côté (sens horaire vu de dehors pour Godot).
-		nb.call(p00, n0, 0.0, fb); nb.call(p01, n0, 0.0, 1.0); nb.call(p11, n1, 0.0, 1.0)
-		nb.call(p00, n0, 0.0, fb); nb.call(p11, n1, 0.0, 1.0); nb.call(p10, n1, 0.0, fb)
+		# (2e passe : l'ordre était inversé, les côtés étaient vus de l'intérieur ; on voyait au travers du chapeau.)
+		nb.call(p00, n0, 0.0, fb); nb.call(p11, n1, 0.0, 1.0); nb.call(p01, n0, 0.0, 1.0)
+		nb.call(p00, n0, 0.0, fb); nb.call(p10, n1, 0.0, fb); nb.call(p11, n1, 0.0, 1.0)
 		# Dessus et dessous.
 		nb.call(Vector3(0, h, 0), Vector3.UP, 0.0, 1.0); nb.call(p11, Vector3.UP, 1.0, 1.0); nb.call(p01, Vector3.UP, 1.0, 1.0)
 		nb.call(Vector3.ZERO, Vector3.DOWN, 0.0, fb); nb.call(p00, Vector3.DOWN, 1.0, fb); nb.call(p10, Vector3.DOWN, 1.0, fb)

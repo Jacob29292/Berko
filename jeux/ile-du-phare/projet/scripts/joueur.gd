@@ -491,6 +491,16 @@ func _camera_interieur(delta: float) -> void:
 	if proche < 4.5:
 		dist = minf(dist, lerpf(2.2, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))
 	camera._distance_voulue = dist
+	# Un crabe tout près de la caméra (entre elle et le gardien) : il s'efface presque entièrement, sinon l'écran se
+	# remplissait d'une carapace rouge géante.
+	var sty = get_node_or_null("/root/NavigxStyle")
+	if sty != null and camera.camera != null:
+		for cr in get_tree().get_nodes_in_group("crabes"):
+			var dcr := camera.camera.global_position.distance_to((cr as Node3D).global_position + Vector3.UP * 0.5)
+			var voulu := 0.9 if dcr < 1.8 else 0.0
+			if cr.get_meta("fondu_cam", 0.0) != voulu:
+				cr.set_meta("fondu_cam", voulu)
+				sty.estomper(cr, voulu)
 	# Caméra tout près (dedans, contre un mur) : seul le chapeau s'efface en trame, pour voir devant lui.
 	if _chapeau != null and camera.camera != null:
 		var dch := camera.camera.global_position.distance_to(global_position + Vector3.UP * 1.8)
@@ -547,16 +557,16 @@ func _habiller() -> void:
 	# Le chapeau ciré (sou'wester) : calotte ronde, large bord plus long derrière, jugulaire.
 	var ocre := Color(0.72, 0.57, 0.24)
 	var st := KitBois._lot()
-	var rb := hd * 0.74
+	var rb := hd * 0.84
 	KitObjets.cylindre(st, Transform3D(Basis(Vector3.RIGHT, -0.16) * Basis.from_scale(Vector3(1.0, 1.0, 1.2)), Vector3(0, 0, -hd * 0.1)), rb, rb * 0.92, hd * 0.05, ocre.darkened(0.08), 24, 0.25)
 	# Calotte plus haute (2e passe) : le haut de la tête la perçait (un point rose au sommet du chapeau, vu de haut).
-	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, -hd * 0.04, 0)), hd * 0.53, hd * 0.48, hd * 0.42, ocre, 20, 0.2)
-	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.38, 0)), hd * 0.48, hd * 0.32, hd * 0.13, ocre.lightened(0.05), 20, 0.0)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, -hd * 0.02, 0)), hd * 0.5, hd * 0.45, hd * 0.34, ocre, 20, 0.2)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.32, 0)), hd * 0.45, hd * 0.3, hd * 0.12, ocre.lightened(0.05), 20, 0.0)
 	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.01, 0)), hd * 0.47, hd * 0.47, hd * 0.05, ocre.darkened(0.35), 20, 0.0)
 	var chapeau := Node3D.new(); chapeau.name = "Chapeau"
 	_chapeau = KitBois._fermer(chapeau, st, "Chapeau")
-	_chapeau.scale = Vector3.ONE * 1.12       # un peu plus grand : le haut du crâne perçait la calotte (point rose)
-	poser_sur.call("Head", chapeau, tete + Vector3.UP * hd * 0.42 + avant * hd * 0.07)   # un peu en avant : le front perçait la calotte (point rose)
+	# (le « point rose » était le crâne chauve du modèle, plus large et plus haut que l'ancienne calotte)
+	poser_sur.call("Head", chapeau, tete + Vector3.UP * hd * 0.36 + avant * hd * 0.02)   # un peu en avant : le front perçait la calotte (point rose)
 	# L'écharpe : un gros boudin autour du cou, deux bouts qui pendent devant à gauche.
 	var brique := Color(0.58, 0.2, 0.14)
 	var se := KitBois._lot()
