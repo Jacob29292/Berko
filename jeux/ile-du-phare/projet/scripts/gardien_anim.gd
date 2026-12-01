@@ -53,6 +53,7 @@ var longueur_jambe := 0.8       # m (cuisse + tibia), mesurée au départ
 var cycles := {}               # infos des cycles tirés des animations avec déplacement
 var vitesse_racine := {}       # m/s : avance réelle du bassin dans une animation « avec déplacement » (mesurée)
 var cadence_corr := 1.0         # réglage fin de la cadence (essais : -- --gardien-cadence=1.2)
+var seuil_verrou := 3.2         # m/s : vitesse à partir de laquelle on verrouille les pieds (-- --verrou-marche : 0,5)
 var course_corr := 0.8          # réglage de la cadence en course (mesuré sur sol plat : outils/mesure_pieds.gd)
 # Verrou des pieds posés : DÉSACTIVÉ. Mesuré (outils/mesure_glisse.gd) : sans verrou, glisse médiane 0,3 m/s en marche
 # et 0,5 m/s en course, sans à-coups ; avec verrou, 0,05 à 0,14 m/s mais le pied saute de 30 cm quand l'appui lâche.
@@ -85,6 +86,8 @@ func preparer(le_jeu: Node3D, le_modele: Node3D) -> bool:
 			cadence_corr = float(arg.substr(18))
 		if arg.begins_with("--gardien-course="):
 			course_corr = float(arg.substr(17))
+		if arg == "--verrou-marche":
+			seuil_verrou = 0.5
 		if arg == "--sans-verrou":
 			verrou_pieds = false
 		if arg == "--gardien-verrou":
@@ -475,7 +478,7 @@ class PiedsAuSol extends SkeletonModifier3D:
 			if leve_pied:
 				_libre[i] = true
 			# En marche, le verrou fait pire (mesuré 20-30 %) : seulement à partir du petit trot.
-			if appui and not _verrou[i] and _libre[i] and corps.verrou_pieds and v_corps > 3.2:
+			if appui and not _verrou[i] and _libre[i] and corps.verrou_pieds and v_corps > corps.seuil_verrou:
 				_verrou[i] = true
 				_libre[i] = false
 				_ou[i] = cible
