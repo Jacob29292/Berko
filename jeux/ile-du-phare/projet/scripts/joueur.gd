@@ -39,6 +39,7 @@ func _ready() -> void:
 	_modele()
 	camera = NavigxCamera.suivre(self, 5.0)
 	camera.groupes_effaces = ["crabes"]     # un crabe collé à la caméra s'efface (pas d'écran rempli de carapace)
+	camera.groupe_combat = "crabes"         # caméra de combat : recule, monte, cadre le gardien et le crabe
 	_indic = NavigxMonde.indication(self)
 	carte = NavigxCartePapier.new()
 	jeu.regler_carte_papier(carte)

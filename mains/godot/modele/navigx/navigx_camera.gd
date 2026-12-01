@@ -44,6 +44,12 @@ var fondus_pres: Array = []           # [GeometryInstance3D au shader peint, hau
 var groupes_effaces: Array = []       # groupes dont les membres s'effacent à moins de 1,8 m de la caméra
 var _hauteur_lieu := 1.6
 var dedans := false
+var groupe_combat := ""                # ex. "crabes" : un membre « engage » à moins de 7 m → caméra de combat
+var recul_combat := 4.5
+var combat: Node3D = null              # l'adversaire cadré en ce moment (lu par les tests)
+var _combat_t := 0.0
+var _grands := {}                      # gros obstacles tout près qui couvrent > 15 % de l'image (effacés en trame)
+var _grille_n := 0
 var _cote := 1.0                      # 1 : épaule droite, -1 : gauche (côté libre)
 var _envie_cote := 0.0
 var _retour_cote := 0.0
@@ -146,9 +152,27 @@ func _process(delta: float) -> void:
 		lacet += (Input.get_action_strength("camera_gauche") - Input.get_action_strength("camera_droite")) * vitesse_touches * delta
 		tangage += (Input.get_action_strength("camera_haut") - Input.get_action_strength("camera_bas")) * vitesse_touches * delta
 	tangage = clampf(tangage, deg_to_rad(inclinaison_min), deg_to_rad(inclinaison_max))
+	# Caméra de combat (revue DA 3) : dès qu'un adversaire est engagé tout près, elle recule et monte un peu, et se
+	# tourne doucement pour cadrer le joueur ET l'adversaire (comme les jeux d'action à la 3e personne).
+	combat = _adversaire()
+	_combat_t = move_toward(_combat_t, 1.0 if combat != null else 0.0, delta * (2.0 if combat != null else 0.7))
+	if _combat_t > 0.0 and not dedans:
+		_distance_voulue = lerpf(_distance_voulue, maxf(_distance_voulue, recul_combat), _combat_t)
+		if combat != null:
+			var dv := combat.global_position - cible.global_position
+			dv.y = 0.0
+			# On ne tourne que si l'adversaire sort du cadre (bords de l'image) : sinon la caméra tournerait sans cesse et
+			# changerait la direction des touches pendant que le joueur se bat.
+			var hors := true
+			if camera != null and camera.is_inside_tree() and not camera.is_position_behind(combat.global_position):
+				var spc := camera.unproject_position(combat.global_position + Vector3.UP * 0.5)
+				var tl := camera.get_viewport().get_visible_rect().size
+				hors = spc.x < tl.x * 0.12 or spc.x > tl.x * 0.88
+			if dv.length() > 0.3 and hors:
+				lacet = lerp_angle(lacet, atan2(-dv.x, -dv.z), 1.0 - exp(-1.3 * delta * _combat_t))
 	distance = lerpf(distance, _distance_voulue, 1.0 - exp(-8.0 * delta))
 	_bras.spring_length = distance
-	var voulu := cible.global_position + Vector3.UP * hauteur
+	var voulu := cible.global_position + Vector3.UP * (hauteur + 0.6 * _combat_t)
 	global_position = global_position.lerp(voulu, 1.0 - exp(-douceur * delta))
 	rotation = Vector3(tangage, lacet, 0.0)
 	# Le départ du bras ne doit JAMAIS être dans un mur (sinon le bras ne voit pas le mur et la caméra passe au travers) :
@@ -277,11 +301,117 @@ func _estomper_joueur() -> void:
 	var style := get_node_or_null("/root/NavigxStyle")
 	if style == null or camera == null or not camera.is_inside_tree():
 		return
-	var d := camera.global_position.distance_to(cible.global_position + Vector3.UP * hauteur)
-	var q := snappedf(clampf((1.5 - d) / 0.8, 0.0, 0.7), 0.1)
+	# Revue DA 3 : le joueur ne s'efface JAMAIS (un gardien « fantôme » casse l'illusion) ; la caméra s'éloigne plutôt
+	# (caméra de combat, épaule libre) et c'est le décor qui s'efface. (Seul le chapeau peut s'effacer tout près.)
+	var q := 0.0
 	if q != _fondu_joueur:
 		_fondu_joueur = q
 		style.estomper(cible, q)
+
+
+## Mesures pour les tests (règle IMMERSION) : la part de l'image bouchée par un obstacle à moins de 1,2 m de la caméra
+## qui n'est PAS effacé en trame (grille de 7 x 7 rayons), et si un morceau du joueur est effacé (hors chapeau).
+static func part_obstacle(cam: Camera3D, j: CollisionObject3D) -> float:
+	var espace := cam.get_world_3d().direct_space_state
+	var taille := cam.get_viewport().get_visible_rect().size
+	var bouche := 0
+	for gy in 7:
+		for gx in 7:
+			var px := Vector2((gx + 0.5) / 7.0 * taille.x, (gy + 0.5) / 7.0 * taille.y)
+			var o := cam.project_ray_origin(px)
+			var q := PhysicsRayQueryParameters3D.create(o, o + cam.project_ray_normal(px) * 1.2, 1 | 2)
+			q.exclude = [j.get_rid()]
+			var h := espace.intersect_ray(q)
+			if h.is_empty() or absf((h.normal as Vector3).y) > 0.7:
+				continue   # sol, plancher, plafond : pas un « obstacle » (on regarde le sol)
+			# Le morceau visible touché (même règle que l'effacement de la caméra) : est-il effacé en trame ?
+			var efface := false
+			var o2 := (h.collider as Node).get_parent()
+			while o2 != null and o2.get_parent() != null and o2.get_parent() != o2.get_tree().current_scene and not (o2.get_parent() is Window):
+				o2 = o2.get_parent()
+			var m2 := maillage_au_point(h.collider as Node, h.position)
+			for m in ([m2] if m2 != null else []) + ((o2.find_children("*", "MeshInstance3D", true, false) if o2 != null and o2.find_children("*", "MeshInstance3D", true, false).size() < 40 else [])):
+				if float(m.get_meta("navigx_fondu", 0.0)) >= 0.3:
+					efface = true
+			if not efface:
+				bouche += 1
+	return bouche / 49.0
+
+
+static func joueur_efface(j: Node, exceptions: Array = []) -> bool:
+	for m in j.find_children("*", "MeshInstance3D", true, false):
+		if float(m.get_meta("navigx_fondu", 0.0)) > 0.0:
+			var sauf := false
+			for e in exceptions:
+				if e is Array and e.size() > 0 and (e[0] == m or (e[0] as Node).is_ancestor_of(m)):
+					sauf = true
+			if not sauf:
+				return true
+	return false
+
+
+## L'adversaire à cadrer : le membre de groupe_combat « engage » le plus proche, à moins de 7 m.
+func _adversaire() -> Node3D:
+	if groupe_combat == "" or cible == null:
+		return null
+	var mieux: Node3D = null
+	var dm := 7.0
+	for a in get_tree().get_nodes_in_group(groupe_combat):
+		if a is Node3D and ("engage" in a) and a.engage:
+			var d := (a as Node3D).global_position.distance_to(cible.global_position)
+			if d < dm:
+				dm = d; mieux = a
+	return mieux
+
+
+## Les gros obstacles collés à la caméra (poteau, coin de mur) qui couvrent plus de 15 % de l'image : une grille de
+## 5 x 5 rayons partant de la caméra (1,6 m). On efface en trame le morceau touché (le maillage),
+## pas tout le bâtiment. Chaque image (vérifié : une image sur 3 laissait passer des images bouchées).
+func _gros_obstacles(espace: PhysicsDirectSpaceState3D, exclus: Array[RID]) -> void:
+	_grille_n += 1
+	var taille := camera.get_viewport().get_visible_rect().size
+	var compte := {}
+	for gy in 5:
+		for gx in 5:
+			var px := Vector2((gx + 0.5) / 5.0 * taille.x, (gy + 0.5) / 5.0 * taille.y)
+			var o := camera.project_ray_origin(px)
+			var q := PhysicsRayQueryParameters3D.create(o, o + camera.project_ray_normal(px) * 1.6, _bras.collision_mask)
+			q.exclude = exclus
+			var h := espace.intersect_ray(q)
+			if h.is_empty() or absf((h.normal as Vector3).y) > 0.7:
+				continue   # jamais le sol ni un plancher : seulement poteaux et murs
+			var m := _maillage_de(h.collider as Node, h.position)
+			if m != null and m != cible and not cible.is_ancestor_of(m):
+				compte[m] = int(compte.get(m, 0)) + 1
+	_grands.clear()
+	for m in compte:
+		if compte[m] >= 4:          # 4 rayons sur 25 = 16 %
+			_grands[m] = true
+
+
+## Le maillage à effacer pour ce collider : le petit objet entier, sinon le maillage qui porte la collision, sinon (murs
+## d'un bâtiment, dont la collision est une boîte à part) le plus petit maillage du bâtiment qui contient le point touché.
+func _maillage_de(c: Node, point: Vector3) -> Node:
+	var o := _objet_de(c)
+	if o != null and _petit(o):
+		return o
+	return maillage_au_point(c, point)
+
+
+static func maillage_au_point(c: Node, point: Vector3) -> Node:
+	var p := c.get_parent()
+	if p is MeshInstance3D:
+		return p
+	var racine := p
+	while racine != null and racine.get_parent() != null and not (racine.get_parent() is Window) and racine.get_parent() != racine.get_tree().current_scene:
+		racine = racine.get_parent()
+	var mieux: Node = null
+	var vol := INF
+	for mi in (racine.find_children("*", "MeshInstance3D", true, false) if racine != null else []):
+		var ab: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		if ab.grow(0.15).has_point(point) and ab.get_volume() < vol:
+			vol = ab.get_volume(); mieux = mi
+	return mieux
 
 
 ## Estompe ce qui cache le joueur (rayons de la caméra vers sa tête et son ventre), et remet le reste.
@@ -317,6 +447,10 @@ func _estomper_obstacles(delta: float) -> void:
 		var objet2 := _objet_de(rr.collider as Node)
 		if objet2 != null and objet2 != cible and not cible.is_ancestor_of(objet2) and _petit(objet2):
 			vus[objet2] = true
+	_gros_obstacles(espace, exclus)
+	for g in _grands:
+		if is_instance_valid(g):
+			vus[g] = true
 	for objet in vus:
 		if not _estompes.has(objet):
 			_estompes[objet] = 0.0
@@ -324,8 +458,9 @@ func _estomper_obstacles(delta: float) -> void:
 		if not is_instance_valid(objet):
 			_estompes.erase(objet)
 			continue
-		var voulu := 0.6 if vus.has(objet) else 0.0
-		var q2 := move_toward(_estompes[objet], voulu, 3.0 * delta)
+		var voulu := (0.75 if _grands.has(objet) else 0.6) if vus.has(objet) else 0.0
+		# Un gros obstacle collé à la caméra s'efface tout de suite (sinon il bouche l'image le temps du fondu).
+		var q2 := voulu if (_grands.has(objet) and voulu > _estompes[objet]) else move_toward(_estompes[objet], voulu, 3.0 * delta)
 		if q2 != _estompes[objet]:
 			_estompes[objet] = q2
 			style.estomper(objet, q2)

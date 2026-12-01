@@ -48,6 +48,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Pour qu'un objet ne cache plus le joueur quand la caméra est tout près, mets-le en fondu tramé : mesh.set_instance_shader_parameter("fondu", 0.0 à 0.7) (objets au shader peint). Jamais de transparence pour ça.
 
 ## Les API du kit pour un jeu « vivant » (lis l'en-tête du fichier dans navigx/ avant de t'en servir)
+- Combat : camera.groupe_combat = "crabes" (le groupe des ennemis, avec une variable engage) : la caméra recule, monte et cadre le joueur et l'ennemi. Le joueur ne s'efface jamais ; ce sont les poteaux et murs collés à la caméra qui s'effacent en trame. Le test caméra compte « obstacle > 25 % » et « joueur effacé » : il en faut 0.
 - Caméra dans les bâtiments : chaque image, camera.portes = les portes (méta « portes » d'un NavigxBatisseur), puis camera.vue_lieu(delta, est_dedans) : dedans, elle passe par-dessus l'épaule et ralentit aux portes. camera.fondus_pres = [[chapeau, 1.85]] pour qu'un objet du perso s'efface en trame tout près ; camera.groupes_effaces = ["crabes"].
 - Après avoir tout construit : NavigxCamera.arreter_sur_objets_construits(self, [joueur], ["crabes"]) (poteaux, mâts, troncs arrêtent la caméra).
 - Bâtiment où l'on entre : NavigxBatisseur.construire(self, plan, centre, angle) (main.gd doit avoir hauteur(x, z)).

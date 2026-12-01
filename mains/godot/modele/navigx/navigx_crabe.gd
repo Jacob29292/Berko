@@ -14,6 +14,7 @@ var hauteur: Callable            # func(x, z) -> float (optionnel) : de loin, il
 var groupe := "crabes"
 var rayon_poursuite := 8.0       # m : il ne poursuit qu'à cette distance de sa place
 var attaquants_max := 2
+var ecart_min := 2.8              # m : distance gardée entre crabes (revue DA 3 : plus de paquets serrés)
 var peau := ""                   # .glb de crabe à greffer sur le corps animé (voir NavigxCreaturePattes)
 var vie := 3
 var modele: Node3D
@@ -174,8 +175,8 @@ func _physics_process(delta: float) -> void:
 		if autre != self:
 			var ecart: Vector3 = global_position - (autre as Node3D).global_position
 			ecart.y = 0
-			if ecart.length() < 2.4 and ecart.length() > 0.01:
-				vers += ecart.normalized() * (2.4 - ecart.length()) * 0.8
+			if ecart.length() < ecart_min and ecart.length() > 0.01:
+				vers += ecart.normalized() * (ecart_min - ecart.length()) * 1.6
 	_sur_le_dos = maxf(0.0, _sur_le_dos - delta)
 	var voulu := vers * vitesse
 	velocity.x = lerpf(velocity.x, voulu.x, 1.0 - exp(-6.0 * delta))

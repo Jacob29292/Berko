@@ -75,6 +75,16 @@ Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 26
 | KitBois : marmite, couverture, tapis, pots, livres ; meubles en noyer et en bois de miel | intérieurs moins vides et moins uniformes |
 | KitObjets.coquillages, KitPierre (porte du phare) | coquillages mats et enfoncés ; pierres de porte inégales à faces planes |
 
+## Caméra de combat et finitions (6e lot, 1er décembre 2026)
+| Changement du kit | Effet |
+|---|---|
+| NavigxCamera.groupe_combat / recul_combat / combat | caméra de combat : recule à 4,5 m, monte de 0,6 m, se tourne vers l'ennemi s'il sort du cadre |
+| NavigxCamera : joueur jamais effacé ; gros obstacles (> 15 % de l'image, à < 1,6 m) effacés en trame tout de suite, le morceau touché seulement | plus de gardien « fantôme », plus de poteau qui bouche l'image |
+| NavigxCamera.part_obstacle / joueur_efface + navigx_test_camera.gd | deux mesures de plus au test caméra (il en faut 0) |
+| NavigxCrabe.ecart_min (2,8 m) | les crabes ne s'entassent plus |
+| KitBois « tapis » | tapis ovale tressé (catalogne) au shader peint |
+| KitPierre (porte du phare) | pierres de taille : faces plates, arêtes vives, un coin éclaté sur quatre, joints de mortier |
+
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire
   sur navigx_test_camera (points de visite) le jour où un 2e jeu en a besoin.

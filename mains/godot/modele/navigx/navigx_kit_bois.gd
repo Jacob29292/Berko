@@ -615,20 +615,26 @@ static func objet(nom: String, graine := 0) -> Node3D:
 			_planche(n, Vector3(0.85, 0.061, 0.08), Vector3(0, 0.031, 0.12), Color(0.78, 0.7, 0.55))
 			_planche(n, Vector3(0.8, 0.05, 0.45), Vector3(0.02, 0.085, -0.01), Color(0.46, 0.19, 0.15), Vector3(0, r.randf_range(-0.1, 0.1), 0))
 		"tapis":
-			# Un tapis tressé, usé au milieu : bleu passé, ocre et crème, à plat sur le plancher (on marche dessus).
-			# Couleurs passées (vérifié à l'image : en couleurs franches il faisait « tapis de bain »), tressé en bandes.
-			_planche(n, Vector3(1.9, 0.012, 1.3), Vector3(0, 0.006, 0), Color(0.3, 0.29, 0.3))
-			for k in 7:
-				var cb: Color = [Color(0.42, 0.34, 0.24), Color(0.3, 0.33, 0.37), Color(0.5, 0.42, 0.3), Color(0.36, 0.26, 0.22)][k % 4]
-				_planche(n, Vector3(1.78, 0.013, 0.15), Vector3(0, 0.007, -0.5 + k * 0.167), cb.darkened(r.randf_range(0.0, 0.12)))
+			# Un tapis tressé ovale (genre « catalogne ») : anneaux de tissu roulé, rouges, bruns et crème délavés, à plat
+			# sur le plancher (on marche dessus). Revue DA 3 : le tapis rectangulaire à carrés faisait moderne.
+			# Beaucoup d'anneaux fins de tons proches (vérifié à l'image : 7 anneaux contrastés faisaient une cible).
+			var teintes := [Color(0.5, 0.25, 0.18), Color(0.44, 0.27, 0.2), Color(0.55, 0.3, 0.2), Color(0.47, 0.22, 0.17), Color(0.56, 0.43, 0.32)]
+			var nb := 14
+			for k in nb:
+				var rk := 0.7 * (1.0 - float(k) / nb) + 0.03
+				var tk: Color = teintes[4] if k in [4, 10] else teintes[(k * 3 + k / 3) % 4]   # deux bandes claires seulement
+				var ck := tk.darkened(r.randf_range(0.0, 0.08))
+				var anneau := _cyl(n, rk, rk, 0.012, Vector3(0, 0.006 + k * 0.0008, 0), ck, 30)
+				anneau.material_override = mat_peint(ck, 0.0, 0.0)   # au shader peint : en matériau simple, la nuit le virait au violet
+				anneau.scale = Vector3(1.5, 1.0, 1.0)
 		"pots":
 			# Des pots de terre (sel, farine, graisse) : trois tailles, terre cuite et grès.
 			for k in 3:
 				var h := 0.3 - k * 0.07
 				var c: Color = [Color(0.62, 0.36, 0.22), Color(0.55, 0.5, 0.42), Color(0.58, 0.33, 0.2)][k]
 				var px := Vector3(-0.22 + k * 0.22, 0, r.randf_range(-0.05, 0.05))
-				_cyl(n, 0.1 - k * 0.012, 0.12 - k * 0.015, h, px + Vector3(0, h / 2.0, 0), c, 12)
-				_cyl(n, 0.07 - k * 0.01, 0.09 - k * 0.012, 0.04, px + Vector3(0, h + 0.02, 0), c.darkened(0.25), 12)
+				_cyl(n, 0.1 - k * 0.012, 0.12 - k * 0.015, h, px + Vector3(0, h / 2.0, 0), c, 12).material_override = mat_peint(c, 0.0, 0.0)
+				_cyl(n, 0.07 - k * 0.01, 0.09 - k * 0.012, 0.04, px + Vector3(0, h + 0.02, 0), c.darkened(0.25), 12).material_override = mat_peint(c.darkened(0.25), 0.0, 0.0)
 		"livres":
 			# Les livres de bord du gardien : une pile de registres de couleurs différentes, un peu de travers.
 			for k in 4:

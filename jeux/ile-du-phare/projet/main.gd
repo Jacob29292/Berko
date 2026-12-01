@@ -984,15 +984,23 @@ func _coffres() -> void:
 				break
 			var a := rng.randf() * TAU
 			var q: Vector3 = COFFRES[i] + Vector3(cos(a), 0, sin(a)) * rng.randf_range(3.0, 4.0 + essai * 0.25)
-			if hauteur(q.x, q.z) > 0.25 and sentier(q.x, q.z) < 0.1:
+			# Jamais à moins de 3 m d'un autre crabe (revue DA 3 : des paquets de 4 à 6).
+			if hauteur(q.x, q.z) > 0.25 and sentier(q.x, q.z) < 0.1 and _places_crabes.all(func(o): return o.distance_to(q) >= 3.0):
 				_crabe(q)
 				gardes += 1
 	# Les crabes des plages, de la crique et du pied des falaises (disposition.json).
 	for c in dispo["crabes"]:
-		_crabe(Vector3(c[0], 0, c[1]))
+		var q2 := Vector3(c[0], 0, c[1])
+		for o in _places_crabes:
+			if o.distance_to(q2) < 2.5:
+				q2 += (q2 - o).normalized() * (2.6 - o.distance_to(q2))   # étalés
+		_crabe(q2)
 
+
+var _places_crabes: Array[Vector3] = []
 
 func _crabe(ou: Vector3) -> void:
+	_places_crabes.append(Vector3(ou.x, 0, ou.z))
 	var c := NavigxCrabe.new()
 	c.cible = joueur
 	c.centre_fuite = CENTRE

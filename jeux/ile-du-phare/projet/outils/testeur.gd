@@ -15,6 +15,10 @@ var bloque := 0
 var avant := Vector3.ZERO
 var combat := 0
 var _fin_t := 0
+var mesures := 0
+var obstacles := 0
+var effaces := 0
+var en_combat := 0
 
 
 func _initialize() -> void:
@@ -119,12 +123,28 @@ func _process(_d: float) -> bool:
 		_preparer()
 	if j == null or n < 30:
 		return false
-	if n % 15 == 0:
+	if n % 15 == 0 and images != "":
 		root.get_viewport().get_texture().get_image().save_png(images.path_join("t-%05d.png" % n))
+	# Mesures caméra (règle IMMERSION, kit NavigxCamera), une image sur 3 : obstacle collé > 25 % de l'image, gardien effacé.
+	if n % 3 == 0 and not jeu.allume:
+		mesures += 1
+		if NavigxCamera.part_obstacle(j.camera.camera, j) > 0.25:
+			obstacles += 1
+			if obstacles <= 6:
+				var cam3: Camera3D = j.camera.camera
+				var q3 := PhysicsRayQueryParameters3D.create(cam3.global_position, cam3.global_position - cam3.global_basis.z * 1.2, 3)
+				q3.exclude = [j.get_rid()]
+				var h3: Dictionary = cam3.get_world_3d().direct_space_state.intersect_ray(q3)
+				print("TESTEUR obstacle image %d : caméra %s, gardien %s, devant : %s" % [n, cam3.global_position, j.global_position, (str(h3.collider.get_path()) if not h3.is_empty() else "-")])
+		if NavigxCamera.joueur_efface(j, j.camera.fondus_pres):
+			effaces += 1
+		if j.camera.combat != null:
+			en_combat += 1
 	if jeu.allume and _fin_t == 0:
 		_fin_t = n
 	if i_point >= points.size() or n > 10500 or (_fin_t > 0 and n > _fin_t + 420):
 		print("TESTEUR fini : ", n / 30, " s, point ", i_point, "/", points.size(), ", éclats ", jeu.eclats, ", phare ", jeu.allume)
+		print("TESTEUR caméra : %d images mesurées (dont %d en combat), obstacle > 25 %% : %d, gardien effacé : %d" % [mesures, en_combat, obstacles, effaces])
 		return true
 	var p: Array = points[i_point]
 	var cible: Vector3 = p[0]

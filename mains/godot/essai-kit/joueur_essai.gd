@@ -31,6 +31,7 @@ func _ready() -> void:
 	add_child(cristal)
 	camera = NavigxCamera.suivre(self, 5.0)
 	camera.groupes_effaces = ["crabes"]
+	camera.groupe_combat = "crabes"
 	indic = NavigxMonde.indication(self)
 	carte = NavigxCartePapier.new()
 	carte.hauteur = jeu.hauteur
