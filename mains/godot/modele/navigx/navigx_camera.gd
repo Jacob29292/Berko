@@ -58,6 +58,7 @@ func _ready() -> void:
 	var forme := SphereShape3D.new()
 	forme.radius = 0.3
 	_bras.shape = forme
+	_bras.collision_mask = 1 | 2     # couche 2 : ce qui n'arrête que la caméra (troncs fins, poteaux, mâts)
 	add_child(_bras)
 	if cible is CollisionObject3D:
 		_bras.add_excluded_object((cible as CollisionObject3D).get_rid())
@@ -183,6 +184,16 @@ func _process(delta: float) -> void:
 		if proche > 0.0 and camera.global_position.distance_to(vise) > 0.05:
 			var t := camera.global_transform.looking_at(vise, Vector3.UP)
 			camera.global_basis = camera.global_basis.slerp(t.basis.orthonormalized(), proche)
+		# La tête sort du cadre (virage serré, caméra en retard) : on tourne doucement vers elle, sans à-coup.
+		if not camera.is_position_behind(vise):
+			var sp := camera.unproject_position(vise)
+			var taille := camera.get_viewport().get_visible_rect().size
+			if sp.x > taille.x * 0.85:
+				lacet -= minf((sp.x / taille.x - 0.85) * 6.0, 3.0) * delta
+			elif sp.x < taille.x * 0.15:
+				lacet += minf((0.15 - sp.x / taille.x) * 6.0, 3.0) * delta
+			if sp.y < taille.y * 0.08:
+				tangage += minf((0.08 - sp.y / taille.y) * 6.0, 2.0) * delta
 	if estomper_obstacles:
 		_estomper_obstacles(delta)
 	_estomper_joueur()

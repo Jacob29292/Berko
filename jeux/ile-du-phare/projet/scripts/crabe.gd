@@ -16,10 +16,16 @@ var _phase := 0.0
 var _origine := Vector3.ZERO
 var corps: Node3D = null     # le corps animé (crabe_corps.gd), si on l'utilise
 var _sur_le_dos := 0.0       # temps restant retourné sur le dos (assommé avant de fuir)
+var engage := false          # il poursuit le gardien en ce moment
+var _menace := 0.0
+var _sens_tour := 1.0
 
 
 func _ready() -> void:
 	add_to_group("crabes")
+	# Couche 3 : la caméra ne s'y cogne pas (sinon, collée à un crabe, l'écran se remplissait de carapace rouge).
+	collision_layer = 4
+	collision_mask = 1 | 4
 	var forme := CollisionShape3D.new()
 	var b := SphereShape3D.new(); b.radius = 0.55
 	forme.shape = b; forme.position.y = 0.55
@@ -41,6 +47,8 @@ func _ready() -> void:
 		jeu.mettre_a_la_taille(modele, 0.9)
 	_corps_y = modele.position.y
 	_phase = randf() * TAU
+	_menace = randf_range(0.5, 4.0)
+	_sens_tour = -1.0 if randf() < 0.5 else 1.0
 	_origine = global_position
 	_cible_errance = global_position
 
@@ -77,6 +85,7 @@ func fuir() -> void:
 		return
 	_fuite = true
 	remove_from_group("crabes")
+	engage = false
 	_sur_le_dos = 2.2 if corps != null else 0.0
 	NavigxPunch.eclats(global_position + Vector3.UP * 0.5, Color(1.0, 0.75, 0.4), 14)
 	var dehors: Vector3 = (global_position - jeu.CENTRE); dehors.y = 0
@@ -91,17 +100,47 @@ func _physics_process(delta: float) -> void:
 	var vers := Vector3.ZERO
 	var vitesse := 1.5
 	var d := 999.0
+	engage = false
 	if joueur != null and not _fuite:
 		var dj := joueur.global_position - global_position; dj.y = 0
 		d = dj.length()
-		if d < 11.0 and _origine.distance_to(joueur.global_position) < 18.0:
-			vers = dj.normalized()
-			vitesse = 3.4
-			if d < 2.3 and _recharge <= 0.0 and _elan <= 0.0:
-				_elan = 0.35
-				_recharge = 1.6
-				if corps != null:
-					corps.attaquer()
+		# Il ne poursuit le gardien qu'à moins de 8 m de son coffre (avant 18 m : tous les crabes de l'île finissaient
+		# en essaim autour de lui).
+		if d < 11.0 and _origine.distance_to(joueur.global_position) < 8.0:
+			engage = true
+			# Deux attaquants au plus : les plus proches. Les autres tournent autour à 4 m en menaçant.
+			var devant := 0
+			for autre in get_tree().get_nodes_in_group("crabes"):
+				if autre != self and autre.engage and (autre as Node3D).global_position.distance_to(joueur.global_position) < d:
+					devant += 1
+			if devant >= 4:
+				# Au-delà de 4 crabes autour du gardien, les autres rentrent garder leur coffre (plus d'essaim).
+				engage = false
+				vers = ((_origine - global_position) * Vector3(1, 0, 1)).limit_length(1.0)
+				vitesse = 1.8
+			elif devant < 2:
+				vers = dj.normalized()
+				vitesse = 3.4
+				if d < 2.3 and _recharge <= 0.0 and _elan <= 0.0:
+					_elan = 0.35
+					_recharge = 1.6
+					if corps != null:
+						corps.attaquer()
+			else:
+				# Il tourne autour, à distance, de côté (comme un crabe), en gardant le gardien en face.
+				var rayon_v := 4.2 + 0.6 * float(devant - 2)
+				var radial := -dj.normalized()
+				var tangente := radial.cross(Vector3.UP) * _sens_tour
+				var vise := joueur.global_position + radial * rayon_v
+				vers = ((vise - global_position) * Vector3(1, 0, 1)).limit_length(1.0) + tangente * 0.7
+				vers = vers.normalized()
+				vitesse = 1.6
+				# Menace : une pince levée de temps en temps, chacun à son rythme (jamais tous ensemble).
+				_menace -= delta
+				if _menace <= 0.0:
+					_menace = randf_range(2.2, 4.5)
+					if corps != null and corps.has_method("menacer"):
+						corps.menacer()
 	if _fuite:
 		vers = (_cible_errance - global_position); vers.y = 0; vers = vers.normalized()
 		vitesse = 6.0
@@ -120,6 +159,9 @@ func _physics_process(delta: float) -> void:
 			joueur.blesser(global_position)
 			_elan = 0.0
 	if _touche > 0.0 or _sur_le_dos > 0.0:
+		vers = Vector3.ZERO
+	# Les crabes n'entrent jamais dans les bâtiments (cabane, phare) : ils attendent dehors.
+	if vers != Vector3.ZERO and jeu.sous_batiment(global_position + vers * 0.8, 0.2) and not jeu.sous_batiment(global_position, 0.2):
 		vers = Vector3.ZERO
 	# Ils gardent leurs distances (avant : 3 ou 4 crabes s'entassaient en un amas rouge hérissé).
 	for autre in get_tree().get_nodes_in_group("crabes"):

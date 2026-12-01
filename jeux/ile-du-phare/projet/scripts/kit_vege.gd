@@ -28,6 +28,21 @@ static func palmier(graine: int) -> Node3D:
 	palmes.set_meta("navigx_garder", true)
 	n.add_child(palmes)
 	n.set_meta("kit_vege", true)
+	# Le tronc arrête la CAMÉRA (couche 2 seulement : le gardien, lui, ne s'y cogne pas plus qu'avant) : sans ça, la
+	# caméra entrait dans les troncs penchés (écran noir, critique du testeur).
+	var cam_corps := StaticBody3D.new()
+	cam_corps.collision_layer = 2
+	cam_corps.collision_mask = 0
+	var courbe: float = m[2]
+	for k in 4:
+		var t0 := k / 4.0; var t1 := (k + 1) / 4.0
+		var a := Vector3(courbe * t0 * t0, t0, 0); var b := Vector3(courbe * t1 * t1, t1, 0)
+		var f := CollisionShape3D.new(); var cap := CapsuleShape3D.new()
+		cap.radius = lerpf(0.075, 0.045, t0); cap.height = a.distance_to(b) + cap.radius * 2.0
+		f.shape = cap
+		f.transform = Transform3D(Basis(Quaternion(Vector3.UP, (b - a).normalized())), (a + b) / 2.0)
+		cam_corps.add_child(f)
+	n.add_child(cam_corps)
 	return n
 
 
@@ -50,7 +65,8 @@ static func _palmier_maillages(graine: int) -> Array:
 		var relief := 1.0 + 0.09 * smoothstep(0.55, 0.9, b) - 0.05 * smoothstep(0.9, 1.0, b)
 		var rayon := lerpf(0.062, 0.032, pow(t, 0.8)) * relief * (1.0 + 0.7 * (1.0 - smoothstep(0.0, 0.07, t)))
 		var sillon := smoothstep(0.88, 1.0, b)
-		var c := Color(0.62, 0.52, 0.4).lerp(Color(0.7, 0.6, 0.47), 0.5 + 0.5 * sin(t * 37.0)).darkened(0.2 * sillon + 0.1 * (1.0 - t))
+		# Brun chaud et fibreux (2e passe : gris-blanc lisse, il faisait poteau en béton), sillons bien marqués.
+		var c := Color(0.48, 0.36, 0.25).lerp(Color(0.6, 0.47, 0.33), 0.5 + 0.5 * sin(t * 37.0)).darkened(0.38 * sillon + 0.12 * (1.0 - t))
 		return [p, bs, rayon, c]
 	var prec_an: Array = anneau.call(-0.04)
 	for i in range(1, lignes + 1):
@@ -119,4 +135,4 @@ static func _palmier_maillages(graine: int) -> Array:
 				sf.add_vertex(v[0])
 			prec = p
 	sf.generate_normals()
-	return [m_tronc, sf.commit()]
+	return [m_tronc, sf.commit(), courbe]

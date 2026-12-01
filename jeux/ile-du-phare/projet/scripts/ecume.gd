@@ -186,7 +186,10 @@ func _process(delta: float) -> void:
 	# Le sillage : seulement si le gardien avance les pieds dans l'eau peu profonde.
 	var j: Node3D = jeu.joueur
 	if j != null:
-		var dans_eau := j.global_position.y < 0.35 and j.global_position.y > -0.8
+		# Dans l'eau = le fond est sous le niveau de la mer à cet endroit (pas « assez bas » : sur le sable sec du quai,
+		# l'ancien test faisait mousser le sillage).
+		var fond: float = jeu.hauteur(j.global_position.x, j.global_position.z)
+		var dans_eau: bool = fond < -0.08 and fond > -1.0
 		var v := Vector2(j.velocity.x, j.velocity.z).length() if "velocity" in j else 0.0
 		_sillage.emitting = dans_eau and v > 0.5
 		_eclabousse.emitting = dans_eau and v > 0.5

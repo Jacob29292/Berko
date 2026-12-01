@@ -122,9 +122,10 @@ static func _bloc(parent: Node3D, taille: Vector3, ou: Vector3, angle: float, c:
 
 
 ## Un bloc posé par une transformation complète (penché le long d'une pente, par exemple).
-static func _bloc_xf(parent: Node3D, taille: Vector3, xf: Transform3D, c: Color) -> void:
+static func _bloc_xf(parent: Node3D, taille: Vector3, xf: Transform3D, c: Color, casse := 1.35) -> void:
+	# casse : arêtes un peu cassées par défaut (2e passe : les dalles et blocs posés faisaient des boîtes nettes).
 	var mi := MeshInstance3D.new()
-	mi.mesh = _maillage_bloc(taille)
+	mi.mesh = _maillage_bloc(taille, casse)
 	mi.transform = xf
 	mi.material_override = _mat_bloc(c)
 	parent.add_child(mi)
@@ -274,9 +275,10 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			var y_b: float = y0
 			var k := 0
 			while y_b < y0 + porte_h + 0.05:
-				var hb := minf(r.randf_range(0.5, 0.68), y0 + porte_h + 0.1 - y_b)
-				var lb := 0.42 if k % 2 == 0 else 0.3
-				var tb := Vector3(lb, hb - 0.03, ep + 0.14 + (0.06 if k % 2 == 0 else 0.0))
+				# Pierres plus petites et moins régulières (de près, l'encadrement faisait des gros blocs « Lego »).
+				var hb := minf(r.randf_range(0.32, 0.5), y0 + porte_h + 0.1 - y_b)
+				var lb := r.randf_range(0.32, 0.4) if k % 2 == 0 else r.randf_range(0.22, 0.3)
+				var tb := Vector3(lb, hb - 0.03, ep + 0.1 + r.randf_range(0.0, 0.08))
 				var mi_b := MeshInstance3D.new()
 				mi_b.mesh = _maillage_bloc(tb, r.randf_range(1.2, 1.6))
 				mi_b.position = Vector3(s * (porte_l / 2.0 + lb / 2.0 - 0.03), y_b + hb / 2.0, rayon - ep / 2.0)
@@ -285,13 +287,13 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 				y_b += hb
 				k += 1
 			_collision_box(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0)
-		for k in 3:
-			var lx: float = [-0.85, 0.0, 0.85][k]
-			var lt := Vector3(0.82 if k != 1 else 0.6, 0.46 if k != 1 else 0.56, ep + 0.18)
+		for k in 5:
+			var lx: float = [-1.05, -0.55, 0.0, 0.55, 1.05][k]
+			var lt := Vector3(0.48 if k != 2 else 0.42, 0.38 if k != 2 else 0.48, ep + 0.14)
 			var mi_l := MeshInstance3D.new()
 			mi_l.mesh = _maillage_bloc(lt, 1.4)
-			mi_l.position = Vector3(lx, y0 + porte_h + 0.2 + (0.05 if k == 1 else 0.0), rayon - ep / 2.0)
-			mi_l.material_override = _mat_bloc(pierre_porte.darkened(0.04 * k), true)
+			mi_l.position = Vector3(lx, y0 + porte_h + 0.17 + (0.05 if k == 2 else 0.0), rayon - ep / 2.0)
+			mi_l.material_override = _mat_bloc(pierre_porte.darkened(r.randf_range(0.0, 0.12)), true)
 			n.add_child(mi_l)
 	# Le battant de la porte d'entrée, en planches avec deux pentures de fer, ouvert contre le mur intérieur.
 	var sbat := KitBois._lot()

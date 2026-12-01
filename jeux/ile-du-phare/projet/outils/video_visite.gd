@@ -171,7 +171,9 @@ func _verifier() -> void:
 	var vp := cam.get_viewport().get_visible_rect().size
 	var tete := j.global_position + Vector3.UP * 1.75
 	var pied := j.global_position
-	if cam.is_position_behind(tete):
+	if attente > 0:
+		pass     # le pilote fait tourner la caméra pour regarder la pièce (comme un joueur qui regarde autour) : hors test
+	elif cam.is_position_behind(tete):
 		fautes_gardien += 1
 	else:
 		var st := cam.unproject_position(tete); var sp2 := cam.unproject_position(pied)

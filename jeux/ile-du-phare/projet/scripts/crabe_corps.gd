@@ -124,6 +124,12 @@ func attaquer() -> void:
 	_cote_attaque = -_cote_attaque
 
 
+## Une menace : une seule pince se lève, s'ouvre et reste un moment en l'air (sans frapper).
+func menacer() -> void:
+	_menace_t = 1.0
+	_cote_attaque = -_cote_attaque
+
+
 ## À appeler à chaque image : vitesse dans le repère du crabe (x = côté, z = avant), dos : 0..1.
 func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 	_t += delta
@@ -158,14 +164,17 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 		if _dos > 0.01:
 			# Sur le dos : les pattes gigotent en l'air, puis se replient.
 			var agite := sin(_t * 14.0 + float(p[2]) * 9.0 + repos.z * 6.0) * 0.25 * (1.0 - smoothstep(1.2, 2.5, _t_dos))
-			var replie := Vector3(repos.x * 0.6, 1.3 + agite, repos.z * 0.8)
-			pied = pied.lerp(corps * Vector3(repos.x * 0.7, -0.7 + agite, repos.z), _dos)
-			pied = pied.lerp(replie, 0.0)
+			# Elles gigotent un instant puis se replient contre la carapace (avant : dressées tout droit, le crabe
+			# retourné faisait un « cactus » rouge hérissé, critique du testeur).
+			var replie := corps * Vector3(repos.x * 0.45, -0.25 + agite * 0.3, repos.z * 0.6)
+			pied = pied.lerp(corps * Vector3(repos.x * 0.85, -0.45 + agite, repos.z), _dos)
+			pied = pied.lerp(replie, _dos * smoothstep(0.3, 0.9, _t_dos))
 		_ik(hanche, pied, p[3], p[4], signf(repos.x))
 		appuis.append(ph < 0.5 and _dos < 0.01)
 		pieds.append(global_transform * pied)
 	# Pinces : au repos légèrement levées et qui respirent ; attaque = anticipation, frappe, retour.
 	_attaque = maxf(0.0, _attaque - delta * 2.2)
+	_menace_t = maxf(0.0, _menace_t - delta * 0.7)
 	for pc in _pinces:
 		var s: float = pc[3]
 		var a := 0.0; var ouv := 0.12 + sin(_t * 2.0 + s) * 0.05
@@ -177,6 +186,9 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 				a = lerpf(-0.9, 0.5, smoothstep(0.35, 0.55, u)); ouv = lerpf(0.6, 0.0, smoothstep(0.45, 0.55, u))
 			else:
 				a = lerpf(0.5, 0.0, smoothstep(0.55, 1.0, u)); ouv = 0.0
+		if _menace_t > 0.0 and s == _cote_attaque and _attaque <= 0.0:
+			var m := sin(clampf(1.0 - _menace_t, 0.0, 1.0) * PI)
+			a = -1.1 * m; ouv = 0.12 + 0.55 * m
 		(pc[0] as Node3D).rotation = Vector3(-0.25 + a, s * -0.25, 0)
 		(pc[1] as Node3D).rotation = Vector3(0.3 + a * 0.4, s * 0.35, 0)
 		(pc[2] as Node3D).rotation = Vector3(-ouv, 0, 0)
@@ -187,6 +199,7 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 
 
 var _t_dos := 0.0
+var _menace_t := 0.0
 
 
 ## IK à deux segments : genou vers le haut et l'extérieur.

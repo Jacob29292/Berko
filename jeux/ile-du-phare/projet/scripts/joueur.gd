@@ -30,6 +30,7 @@ var _verre: ShaderMaterial
 
 func _ready() -> void:
 	add_to_group("joueur")
+	collision_mask = 1 | 4     # le sol et les décors (1) + les crabes (couche 3)
 	var forme := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
 	forme.shape = cap; forme.position.y = 0.9
@@ -493,7 +494,7 @@ func _camera_interieur(delta: float) -> void:
 	# Caméra tout près (dedans, contre un mur) : seul le chapeau s'efface en trame, pour voir devant lui.
 	if _chapeau != null and camera.camera != null:
 		var dch := camera.camera.global_position.distance_to(global_position + Vector3.UP * 1.8)
-		_chapeau.set_instance_shader_parameter("fondu", clampf((1.9 - dch) / 0.9, 0.0, 0.7) if _dedans != "" or dch < 1.3 else 0.0)
+		_chapeau.set_instance_shader_parameter("fondu", clampf((1.15 - dch) / 0.5, 0.0, 0.6))   # seulement tout près : sinon on voyait le crâne rose à travers la trame
 
 
 func _lanterne(delta: float) -> void:
@@ -554,7 +555,8 @@ func _habiller() -> void:
 	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.01, 0)), hd * 0.47, hd * 0.47, hd * 0.05, ocre.darkened(0.35), 20, 0.0)
 	var chapeau := Node3D.new(); chapeau.name = "Chapeau"
 	_chapeau = KitBois._fermer(chapeau, st, "Chapeau")
-	poser_sur.call("Head", chapeau, tete + Vector3.UP * hd * 0.36 - avant * hd * 0.04)
+	_chapeau.scale = Vector3.ONE * 1.12       # un peu plus grand : le haut du crâne perçait la calotte (point rose)
+	poser_sur.call("Head", chapeau, tete + Vector3.UP * hd * 0.42 + avant * hd * 0.07)   # un peu en avant : le front perçait la calotte (point rose)
 	# L'écharpe : un gros boudin autour du cou, deux bouts qui pendent devant à gauche.
 	var brique := Color(0.58, 0.2, 0.14)
 	var se := KitBois._lot()
@@ -586,10 +588,10 @@ func _habiller() -> void:
 	# Les 3 attaches des éclats de lentille, derrière à gauche sur la ceinture (on les voit de dos, caméra derrière) :
 	# un petit godet de cuir vide ; l'éclat trouvé y brille (interface dans le monde, voir recevoir_eclat).
 	var mat_cristal := StandardMaterial3D.new()
-	mat_cristal.albedo_color = Color(0.62, 0.86, 1.0)
+	mat_cristal.albedo_color = Color(0.45, 0.68, 0.85)
 	mat_cristal.emission_enabled = true
 	mat_cristal.emission = Color(0.45, 0.78, 1.0)
-	mat_cristal.emission_energy_multiplier = 1.8
+	mat_cristal.emission_energy_multiplier = 0.45
 	mat_cristal.roughness = 0.15
 	_mat_cristal = mat_cristal
 	for k in 3:
@@ -610,7 +612,7 @@ func _habiller() -> void:
 		godet.add_child(cristal)
 		var lu := OmniLight3D.new()
 		lu.light_color = Color(0.5, 0.8, 1.0)
-		lu.light_energy = 0.35
+		lu.light_energy = 0.12
 		lu.omni_range = 0.9
 		lu.shadow_enabled = false
 		lu.visible = false
@@ -673,4 +675,4 @@ static func _cristal_mesh(h: float, r: float) -> ArrayMesh:
 func _process(_delta: float) -> void:
 	# Les éclats de la ceinture respirent doucement (lueur qui pulse).
 	if _mat_cristal != null:
-		_mat_cristal.emission_energy_multiplier = 1.5 + 0.6 * sin(Time.get_ticks_msec() * 0.003)
+		_mat_cristal.emission_energy_multiplier = 0.4 + 0.15 * sin(Time.get_ticks_msec() * 0.003)   # lueur discrète (c'étaient deux lampes)

@@ -14,6 +14,7 @@ var attente := 0
 var bloque := 0
 var avant := Vector3.ZERO
 var combat := 0
+var _fin_t := 0
 
 
 func _initialize() -> void:
@@ -120,7 +121,9 @@ func _process(_d: float) -> bool:
 		return false
 	if n % 15 == 0:
 		root.get_viewport().get_texture().get_image().save_png(images.path_join("t-%05d.png" % n))
-	if i_point >= points.size() or n > 10500:
+	if jeu.allume and _fin_t == 0:
+		_fin_t = n
+	if i_point >= points.size() or n > 10500 or (_fin_t > 0 and n > _fin_t + 420):
 		print("TESTEUR fini : ", n / 30, " s, point ", i_point, "/", points.size(), ", éclats ", jeu.eclats, ", phare ", jeu.allume)
 		return true
 	var p: Array = points[i_point]

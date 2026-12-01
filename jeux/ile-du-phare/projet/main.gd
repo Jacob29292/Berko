@@ -559,6 +559,16 @@ func _grotte() -> void:
 			_ancrer(pil)
 			var pil2 := poser(["rock_medium_2"], ppos + vers * 1.3 - cote * 0.6, 2.4, face - 0.8, forme_rocher, true, 0.35, 0.3)
 			_ancrer(pil2)
+			# Un 2e rocher posé de travers sur le haut, des fougères et de l'herbe au pied : de près, ce n'est plus un
+			# gros bloc nu et lisse (critique du testeur).
+			var pil3 := poser(["rock_medium_3"], ppos + Vector3(0, taille_pil * 0.55, 0) + vers * 0.5 + cote * 0.4, 2.6, face + 0.9, forme_rocher, false, 0.0, 0.0)
+			pil3.global_position.y = pil.global_position.y + taille_pil * 0.62
+			pil3.rotation.z += 0.35
+			pil3.set_meta("dans_grotte", true)     # posé sur le gros rocher exprès (verif_placement ne le compte pas)
+			var rl := RandomNumberGenerator.new(); rl.seed = 77   # pas le hasard commun : sinon tout le reste de l'île bouge
+			for k in 4:
+				var pf := ppos + vers * (1.6 + 0.3 * k) + cote * (-1.2 + 0.8 * k)
+				poser([["fern_1", "grass_common_tall", "fern_1", "bush_common"][k]], pf, rl.randf_range(0.7, 1.1), rl.randf() * TAU, Callable(), false)
 		var fond := poser(["falaise-a"], o - vers * 5.5, 9.0, face, forme_rocher, true, 0.25, 0.0)
 		_ancrer(fond)
 		_roche_commune(fond)
@@ -1302,7 +1312,7 @@ func _ready() -> void:
 	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.85)
 	# La nuit, le fond vu à travers l'eau mince était trop lumineux (cyan fluo autour du quai, critique du testeur).
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.9)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.72)
 	if OS.get_cmdline_user_args().has("--test-eau-opaque"):
 		(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.0)
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.2)
@@ -1342,6 +1352,7 @@ func _ready() -> void:
 				ec.rochers.append(Vector3(q.x, 0.15, q.z) + vers * (rayon * 0.9))
 	add_child(ec)
 	_pierres_du_sentier()
+	_obstacles_camera.call_deferred()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	# Test de bout en bout dans le jeu exporté (l'option -s n'y lance pas les outils) : -- --partie-auto
 	if OS.get_cmdline_user_args().has("--mesure-fps"):
@@ -1364,6 +1375,52 @@ func _ready() -> void:
 
 
 ## Le haut du ciel de nuit du style est presque noir : vu de haut, ça faisait un trou. Un bleu nuit un peu plus clair.
+## Tout ce qui est construit en code et plus grand qu'1,2 m (poteaux, potences, mâts, membrures de l'épave, rambardes,
+## quai…) arrête la CAMÉRA (couche 2 : le gardien n'y est pas bloqué, ses collisions restent celles d'avant).
+## Critique du testeur : la caméra passait dans les objets fins et l'image devenait noire.
+func _obstacles_camera() -> void:
+	var formes := {}
+	var nb := 0
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		if m3.mesh == null or joueur.is_ancestor_of(m3):
+			continue
+		var mat := m3.material_override as ShaderMaterial
+		if mat == null or mat.shader == null or not mat.shader.resource_path.ends_with("peint.gdshader"):
+			continue
+		var g := m3.get_parent()
+		var dans_crabe := false
+		while g != null and g != self:
+			if g.is_in_group("crabes"):
+				dans_crabe = true
+			g = g.get_parent()
+		if dans_crabe:
+			continue
+		var ab := m3.get_aabb()
+		if maxf(ab.size.x, maxf(ab.size.y, ab.size.z)) * m3.global_transform.basis.get_scale().x < 1.2:
+			continue
+		if not formes.has(m3.mesh):
+			# Faces du maillage sans les triangles plats (create_trimesh_shape les signale par centaines).
+			var fa := m3.mesh.get_faces()
+			var propres := PackedVector3Array()
+			for t in range(0, fa.size() - 2, 3):
+				if (fa[t + 1] - fa[t]).cross(fa[t + 2] - fa[t]).length_squared() > 1e-10:
+					propres.append(fa[t]); propres.append(fa[t + 1]); propres.append(fa[t + 2])
+			var cp := ConcavePolygonShape3D.new()
+			cp.set_faces(propres)
+			formes[m3.mesh] = cp
+		var c := StaticBody3D.new()
+		c.collision_layer = 2
+		c.collision_mask = 0
+		var f := CollisionShape3D.new()
+		f.shape = formes[m3.mesh]
+		c.add_child(f)
+		m3.add_child(c)
+		nb += 1
+	if OS.get_cmdline_user_args().has("--debug-obstacles"):
+		print("OBSTACLES caméra : ", nb)
+
+
 func _ciel_de_l_ile() -> void:
 	await get_tree().process_frame
 	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):

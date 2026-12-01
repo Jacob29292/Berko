@@ -279,7 +279,10 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 			_pierre(n, r, Vector3(larg, hb - 0.03, 0.9), porte + Vector3(s * (1.25 + larg / 2.0), y + hb / 2.0, r.randf_range(-0.03, 0.03)), r.randf_range(-0.03, 0.03))
 			y += hb
 			k += 1
-	_pierre(n, r, Vector3(4.7, 0.85, 1.0), porte + Vector3(0.0, sol_p + haut_porte + 0.25, 0), 0.025)
+	# Linteau en trois pierres (deux sommiers et une clé plus haute), au lieu d'une seule « planche » de pierre plate.
+	_pierre(n, r, Vector3(1.75, 0.8, 1.0), porte + Vector3(-1.5, sol_p + haut_porte + 0.24, 0), 0.03)
+	_pierre(n, r, Vector3(1.75, 0.8, 1.0), porte + Vector3(1.5, sol_p + haut_porte + 0.24, 0), -0.03)
+	_pierre(n, r, Vector3(1.15, 1.0, 1.08), porte + Vector3(0.0, sol_p + haut_porte + 0.34, 0), 0.0)
 	# Muret de soutènement côté aval (là où la butte descend le plus).
 	var aval := Vector3.ZERO; var plus_bas := INF
 	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
