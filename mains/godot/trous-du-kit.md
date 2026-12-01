@@ -129,3 +129,20 @@ le lointain ne suit pas une rivière qui sort du terrain (elle s'arrête au bord
 Reste : les arbres simplifiés gardent un air « sucette » de près (formes basses en polygones) ; la forêt en masse se
 voit surtout d'en haut (de près du sol, la brume du style la fond) ; un léger changement de teinte là où le sol peint
 s'arrête (20 m après le bord).
+
+## Jeu neuf, 4e lot : l'horizon retouché (critique DA : « des champignons, des parasols », « on ne voit pas les collines »)
+- **Forme des arbres simplifiés** : couronne haute (hauteur de couronne ≥ 1,1 × largeur), tronc visible ≤ 1/3, jamais
+  plate (le « pin » à couronne plate est devenu une couronne ovale haute) ; troncs sombres. Posés en anneaux serrés
+  (4,2 m + 4,5 % de la distance, couronnes qui se chevauchent), plus grands au loin ; la forêt en masse commence juste
+  derrière (100-150 m du bord) : pas de ciel entre les arbres.
+- **Brume par couche** : le lointain a son propre matériau (navigx_lointain.gdshader, sortie FOG) : près du terrain, la
+  même brume que le style (pas de saut de teinte) ; plus loin, une courbe plus douce (≤ 76 % d'air) : les crêtes se lisent
+  sur le ciel, pâles et chaudes/bleutées. L'air prend la couleur de l'horizon du style (relue toutes les 0,5 s).
+  Un NaN (normale nulle) faisait des disques lumineux dans le halo : garde-fous dans le shader.
+- **Test de l'horizon** (navigx_test_horizon.gd, aussi dans testerProjetGodot) : 4 vues du sol (nord, est, sud, ouest :
+  face au soleil et dos au soleil) comparées au ciel seul. Jeu neuf : ciel sous les cimes 0 % (viser < 5), amplitude de
+  la ligne 6 à 9 % de la hauteur (viser > 3), contraste au pire 69/255 (viser ≥ 10). La version d'avant donnait 0,3-0,7 %,
+  6,5-9 % et 9/255 (crêtes effacées face au soleil).
+- **Teinte au bout du sol peint** : herbe de la masse mesurée sur l'image (écart ~8/255 au lieu de ~35). Face au soleil,
+  le sol peint brille (reflet) et les collines plus loin restent à contre-jour : c'est voulu.
+Reste : la forêt en masse du milieu est surtout visible d'en haut ; les arbres simplifiés restent des formes basses.

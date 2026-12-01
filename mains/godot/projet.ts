@@ -107,6 +107,14 @@ export async function testerProjetGodot(lanceur: Lanceur, executableGodot: strin
   if (lr.length < 2 || !/pièges sans sortie : 0/.test(lr.join("\n"))) ok = false;
   const ca = await lanceur.lancer(executableGodot, [...fen, "--path", racine, "--fixed-fps", "30", "-s", "res://navigx/navigx_test_camera.gd"], { cwd: racine, delaiMs: 600_000 });
   const lc = ca.sortie.split("\n").find((l) => l.startsWith("TEST_CAMERA images testées"));
+  // L'horizon (s'il y a un lointain du kit) : pas de ciel sous les cimes, une ligne qui varie, des crêtes lisibles.
+  const ho = await lanceur.lancer(executableGodot, [...fen, "--path", racine, "--fixed-fps", "30", "-s", "res://navigx/navigx_test_horizon.gd"], { cwd: racine, delaiMs: 300_000 });
+  const lh = ho.sortie.split("\n").find((l) => l.startsWith("HORIZON bilan"));
+  if (lh) {
+    lignes.push(lh);
+    const m = lh.match(/au pire ([\d.]+) %.*au pire ([\d.]+) %.*au pire (\d+)\/255/);
+    if (!m || Number(m[1]) >= 5 || Number(m[2]) <= 3 || Number(m[3]) < 10) ok = false;
+  }
   lignes.push(lc ?? "TEST_CAMERA : pas de résultat");
   if (!lc || nombres(lc).slice(1).some((n) => n > 0) || nombres(lc)[0] < 100) ok = false;
   let fps: number | undefined;

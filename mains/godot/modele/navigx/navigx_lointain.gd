@@ -12,7 +12,8 @@
 class_name NavigxLointain
 extends RefCounted
 
-const BLEU := Color(0.6, 0.66, 0.78)        # la couleur des crêtes au loin (l'air entre elles et nous)
+const BLEU := Color(0.5, 0.56, 0.68)        # la couleur des crêtes au loin (froide)
+const HERBE := Color(0.17, 0.39, 0.16)      # mesuré à l’image : l’herbe du sol peint, au même éclairage
 const SOL_HORS := 20.0                      # le sol peint (shader du terrain, cher au pixel) : 20 m après le bord ; ensuite la
                                             # masse (couleurs des sommets, éclairée par sommet : 4 fois moins chère) prend le relais
 const R_FIN := 3000.0
@@ -91,7 +92,14 @@ static func creer(parent: Node3D, hauteur: Callable, taille := 80.0, graine := 5
 			var rv: Vector3 = riv_info.call(x, z)
 			m *= smoothstep(rv.z + 6.0, rv.z + 25.0, rv.x)
 		return m
+	n.set_meta("taille", taille)
 	n.set_meta("relief", relief)   # la hauteur du lointain en (x, z) : pour y poser quelque chose (ou une caméra)
+	# L'air du lointain = l'horizon du style (relu de temps en temps : l'aube, la nuit le changent).
+	var s := GDScript.new()
+	s.source_code = "extends Node3D\nvar t := 0.0\nfunc _process(d: float) -> void:\n\tt -= d\n\tif t > 0.0:\n\t\treturn\n\tt = 0.5\n\tvar w := get_world_3d()\n\tif w != null and w.environment != null:\n\t\tNavigxLointain._mat_loin().set_shader_parameter(\"air\", w.environment.fog_light_color)\n"
+	s.reload()
+	n.set_script(s)
+	n.set_process(true)
 	var r_sol := L * 1.42 + SOL_HORS   # au-delà des coins du terrain
 	_sol(n, relief, L, r_sol)
 	_masse(n, relief, bois, cimes, L, r_sol)
@@ -132,14 +140,15 @@ static func _masse(n: Node3D, relief: Callable, bois: Callable, cimes: FastNoise
 	var couleur := func(x: float, z: float, h: float, pente: float) -> Array:
 		var d := Vector2(x, z).length()
 		# La forêt en masse : après la couche des arbres un par un (300 m), jusqu'aux crêtes du fond (sans arbres).
-		var f: float = float(bois.call(x, z)) * smoothstep(250.0, 330.0, d) * (1.0 - smoothstep(1100.0, 1700.0, d))
+		var f: float = float(bois.call(x, z)) * smoothstep(L + 100.0, L + 150.0, d) * (1.0 - smoothstep(1100.0, 1700.0, d))
 		var bosses := cimes.get_noise_2d(x, z)
-		var dessus := f * (9.0 + 4.0 * bosses)
+		var dessus := f * (13.0 + d * 0.02 + 5.0 * bosses)
 		var sous := -0.3 * (1.0 - smoothstep(R_SOL - 20.0, R_SOL, d)) * (1.0 - f)
-		var c := Color(0.42, 0.5, 0.28).lerp(Color(0.5, 0.47, 0.4), smoothstep(0.35, 0.7, pente))   # herbe, roche
+		var c := HERBE.lerp(Color(0.5, 0.47, 0.4), smoothstep(0.35, 0.7, pente))   # herbe (celle du sol peint), roche
 		c = c.lerp(Color(0.14, 0.24, 0.15).lerp(Color(0.2, 0.3, 0.16), bosses * 0.5 + 0.5), smoothstep(0.0, 0.4, f))
+		# Plus froid et plus clair avec la distance (l'air, lui, est ajouté par le shader).
 		var loin := pow(smoothstep(200.0, R_FIN, d), 0.7)
-		c = c.lerp(BLEU, loin * 0.8).lightened(loin * 0.15)
+		c = c.lerp(BLEU, loin * 0.6).lightened(loin * 0.1)
 		return [h + dessus + sous, c]
 	var mi := _anneau(rayons, 480, relief, couleur)
 	mi.name = "Collines"
@@ -149,14 +158,14 @@ static func _masse(n: Node3D, relief: Callable, bois: Callable, cimes: FastNoise
 
 ## Le matériau du lointain : la couleur des sommets, éclairée par sommet (peu coûteux : ces surfaces couvrent la moitié
 ## de l'écran ; le shader peint y coûtait 16 % d'i/s), sans reflets. Le style du jeu ne le remplace pas (navigx_garder).
-static func _mat_loin() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true   # les couleurs du kit sont écrites en sRGB (sinon tout pâlit)
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
-	m.roughness = 1.0
-	m.metallic_specular = 0.0
-	return m
+## Sa brume est la sienne (navigx_lointain.gdshader : plus d'air avec la distance, mais une crête reste lisible sur le
+## ciel) ; la brume du style, réglée pour le terrain du jeu, effaçait collines et crêtes.
+static var _mat: ShaderMaterial
+static func _mat_loin() -> ShaderMaterial:
+	if _mat == null:
+		_mat = ShaderMaterial.new()
+		_mat.shader = load("res://navigx/navigx_lointain.gdshader")
+	return _mat
 
 
 ## Une grille polaire (rayons × seg) ; couleur(x, z, h, pente) -> [hauteur, Color] (sinon : hauteur = relief, sans couleur).
@@ -207,8 +216,10 @@ static func _anneau(rayons: Array[float], seg: int, relief: Callable, couleur: C
 	return mi
 
 
-## 1. Les arbres de la couche proche : les 5 formes de NavigxForet, simplifiées (peu de faces), en MultiMesh ; une lisière
-## irrégulière (elle commence entre 18 et 45 m du bord), des bosquets et des trouées.
+## 1. Les arbres de la couche proche : les 5 formes de NavigxForet simplifiées, en MultiMesh. Règle de forme (critique
+## DA : « des champignons, des parasols ») : couronne haute (hauteur >= 0,7 x largeur), tronc visible <= 1/3 de l'arbre,
+## jamais de couronne plate. Serrés (les couronnes se chevauchent : une masse, pas de ciel entre les arbres) ; plus
+## grands et plus espacés en s'éloignant ; lisière irrégulière (18 à 45 m du bord) ; trouées et clairières (bois).
 static func _arbres(n: Node3D, relief: Callable, bois: Callable, L: float, graine: int) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = graine * 31 + 7
 	var lisiere := FastNoiseLite.new(); lisiere.seed = graine + 9; lisiere.frequency = 0.03
@@ -216,19 +227,24 @@ static func _arbres(n: Node3D, relief: Callable, bois: Callable, L: float, grain
 	for f in NavigxForet.FORMES:
 		formes.append(_forme(f))
 	var places: Array = [[], [], [], [], []]
-	for e in 1500:
-		var a := r.randf() * TAU
-		var d := L + pow(r.randf(), 0.8) * 300.0
-		var x := cos(a) * d; var z := sin(a) * d
-		var q := Vector2(clampf(x, -L, L), clampf(z, -L, L))
-		var hors := Vector2(x, z).distance_to(q)
-		if hors < 18.0 + 27.0 * (lisiere.get_noise_2d(x, z) * 0.5 + 0.5):
-			continue
-		if r.randf() > float(bois.call(x, z)):
-			continue
-		var k := r.randi() % 5
-		var haut := r.randf_range(9.0, 15.0) * (1.0 + hors / 600.0)
-		places[k].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * haut), Vector3(x, float(relief.call(x, z)) - 0.3, z)))
+	var rr := L
+	while rr < L * 1.42 + 160.0:
+		var ecart := 4.2 + maxf(rr - L, 0.0) * 0.045
+		var nb := int(TAU * rr / ecart)
+		for i in nb:
+			var a := (float(i) + r.randf_range(-0.35, 0.35)) * TAU / nb
+			var d := rr + r.randf_range(-0.35, 0.35) * ecart
+			var x := cos(a) * d; var z := sin(a) * d
+			var q := Vector2(clampf(x, -L, L), clampf(z, -L, L))
+			var hors := Vector2(x, z).distance_to(q)
+			if hors < 18.0 + 27.0 * (lisiere.get_noise_2d(x, z) * 0.5 + 0.5) or hors > 150.0:
+				continue
+			if r.randf() > float(bois.call(x, z)) * 1.3:
+				continue
+			var k := r.randi() % 5
+			var haut := r.randf_range(10.0, 14.0) * (1.0 + hors / 120.0)
+			places[k].append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(haut * r.randf_range(0.9, 1.15), haut, haut * r.randf_range(0.9, 1.15))), Vector3(x, float(relief.call(x, z)) - 0.3, z)))
+		rr += ecart
 	for k in 5:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -245,32 +261,35 @@ static func _arbres(n: Node3D, relief: Callable, bois: Callable, L: float, grain
 		n.add_child(mmi)
 
 
-## Une forme d'arbre simplifiée, haute de 1 (mise à l'échelle par instance), aux couleurs de NavigxForet.
+## Une forme d'arbre simplifiée, haute de 1 (mise à l'échelle par instance), aux couleurs de NavigxForet. Tronc visible
+## sous 0,3 ; couronne de 0,25 à 1,0 ; largeur 0,55 à 0,65 (hauteur de couronne / largeur >= 1,1).
 static func _forme(forme: String) -> Mesh:
 	var st := KitBois._lot()
-	var ec := NavigxForet.ECORCE
+	var ec := Color(0.2, 0.17, 0.15)   # troncs sombres : ils lisent comme l’ombre sous les couronnes
 	var fe: Color = NavigxForet.FEUILLES[0]
 	var ai: Color = NavigxForet.AIGUILLES[1]
 	var m := Basis.from_scale(Vector3(-1, 1, 1))   # (les ellipsoïdes du kit : sens des faces)
 	match forme:
-		"sapin":
+		"sapin":   # cônes étagés jusqu'en bas (tronc à peine visible)
+			KitObjets.cylindre(st, Transform3D(), 0.035, 0.025, 0.2, ec, 5, 0.0)
+			for e in 4:
+				KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, 0.12 + e * 0.2, 0)), 0.3 - e * 0.065, 0.0, 0.42 - e * 0.05, ai.darkened(e * 0.03), 7, 0.3)
+		"pin":     # couronne haute et ovale, en haut d'un tronc d'un tiers
+			KitObjets.cylindre(st, Transform3D(), 0.04, 0.03, 0.4, ec, 5, 0.0)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0, 0.63, 0)), Vector3(0.26, 0.37, 0.26), ai, ai.darkened(0.4), 4, 7)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0.1, 0.48, 0.05)), Vector3(0.18, 0.2, 0.18), ai.lightened(0.04), ai.darkened(0.4), 3, 6)
+		"haut":    # peuplier : étroit et très haut
 			KitObjets.cylindre(st, Transform3D(), 0.03, 0.02, 0.25, ec, 5, 0.0)
-			for e in 3:
-				KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, 0.18 + e * 0.24, 0)), 0.26 - e * 0.06, 0.0, 0.42 - e * 0.06, ai.darkened(e * 0.04), 7, 0.3)
-		"pin":
-			KitObjets.cylindre(st, Transform3D(), 0.035, 0.025, 0.78, ec, 5, 0.0)
-			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0, 0.82, 0)), Vector3(0.3, 0.12, 0.3), ai, ai.darkened(0.4), 3, 7)
-			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0.1, 0.74, 0.06)), Vector3(0.18, 0.09, 0.18), ai.lightened(0.05), ai.darkened(0.4), 3, 6)
-		"haut":
-			KitObjets.cylindre(st, Transform3D(), 0.03, 0.02, 0.35, ec, 5, 0.0)
-			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0, 0.6, 0)), Vector3(0.14, 0.4, 0.14), fe.lightened(0.05), fe.darkened(0.4), 4, 7)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0, 0.6, 0)), Vector3(0.17, 0.42, 0.17), fe.lightened(0.05), fe.darkened(0.4), 4, 7)
 		"penche":
-			KitObjets.cylindre(st, Transform3D(Basis(Vector3.FORWARD, 0.25), Vector3.ZERO), 0.035, 0.025, 0.5, ec, 5, 0.0)
-			KitObjets.ellipsoide(st, Transform3D(m, Vector3(-0.14, 0.62, 0)), Vector3(0.3, 0.24, 0.27), NavigxForet.FEUILLES[2], fe.darkened(0.4), 4, 7)
-		_:
-			KitObjets.cylindre(st, Transform3D(), 0.04, 0.03, 0.45, ec, 5, 0.0)
-			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0, 0.66, 0)), Vector3(0.32, 0.26, 0.3), NavigxForet.FEUILLES[1], fe.darkened(0.4), 4, 7)
-			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0.14, 0.55, 0.1)), Vector3(0.2, 0.17, 0.2), fe, fe.darkened(0.4), 3, 6)
+			KitObjets.cylindre(st, Transform3D(Basis(Vector3.FORWARD, 0.2), Vector3.ZERO), 0.04, 0.03, 0.4, ec, 5, 0.0)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(-0.1, 0.62, 0)), Vector3(0.3, 0.36, 0.28), NavigxForet.FEUILLES[2], fe.darkened(0.4), 4, 7)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0.08, 0.45, 0.06)), Vector3(0.2, 0.2, 0.2), NavigxForet.FEUILLES[2].darkened(0.08), fe.darkened(0.4), 3, 6)
+		_:         # rond (chêne) : couronne en dôme haut, plusieurs masses
+			KitObjets.cylindre(st, Transform3D(), 0.045, 0.035, 0.32, ec, 5, 0.0)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0, 0.62, 0)), Vector3(0.3, 0.36, 0.3), NavigxForet.FEUILLES[1], fe.darkened(0.4), 4, 7)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(0.14, 0.46, 0.1)), Vector3(0.2, 0.2, 0.2), fe, fe.darkened(0.4), 3, 6)
+			KitObjets.ellipsoide(st, Transform3D(m, Vector3(-0.13, 0.48, -0.08)), Vector3(0.19, 0.2, 0.19), NavigxForet.FEUILLES[3], fe.darkened(0.4), 3, 6)
 	return st.commit()
 
 
