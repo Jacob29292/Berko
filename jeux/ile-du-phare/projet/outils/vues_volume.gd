@@ -111,3 +111,7 @@ func _preparer() -> void:
 	var bq: Node3D = jeu.find_child("Barque", true, false)
 	if bq != null:
 		vues.append([bq.global_position + Vector3(3.5, 2.2, 3.5), bq.global_position + Vector3(0, 0.3, 0)])
+	# La plage sud au bord de l'eau (mer) et la même de haut.
+	var pl := Vector3(-4.0, 0, 19.0); pl.y = jeu.hauteur(pl.x, pl.z)
+	vues.append([pl + Vector3(-6.0, 1.8, -5.0), pl + Vector3(3.0, 0.0, 6.0)])
+	vues.append([pl + Vector3(0.0, 14.0, -8.0), pl + Vector3(0.0, 0.0, 6.0)])

@@ -77,11 +77,19 @@ void fragment() {
 	float epaisseur = clamp((-fond.z) - (-VERTEX.z), 0.0, 100.0);
 	float rivage = 1.0 - smoothstep(0.0, largeur_rivage, epaisseur);
 
+	// Petites rides qui bougent : la lune et les lanternes y accrochent des reflets (sinon l'eau calme est un aplat).
+	vec2 rp = pos_monde.xz * 1.3;
+	float eps = 0.15;
+	float r0 = bruit(rp + vec2(TIME * 0.4, TIME * 0.25)) + bruit(rp * 2.3 - vec2(TIME * 0.3, -TIME * 0.5)) * 0.5;
+	float rx = bruit(rp + vec2(eps, 0.0) + vec2(TIME * 0.4, TIME * 0.25)) + bruit((rp + vec2(eps, 0.0)) * 2.3 - vec2(TIME * 0.3, -TIME * 0.5)) * 0.5;
+	float rz = bruit(rp + vec2(0.0, eps) + vec2(TIME * 0.4, TIME * 0.25)) + bruit((rp + vec2(0.0, eps)) * 2.3 - vec2(TIME * 0.3, -TIME * 0.5)) * 0.5;
+	vec3 ride = vec3(r0 - rx, 0.0, r0 - rz) / eps;
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ride * 0.07, 0.0)).xyz);
 	vec3 vue = normalize(-VERTEX);
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, vue), 0.0, 1.0), 4.0);
 
 	// Couleur peinte : profond -> turquoise sur les crêtes et près du bord.
-	float clair = clamp(crete * 0.8 + rivage * 0.9, 0.0, 1.0);
+	float clair = clamp(crete * 0.8 + rivage * 0.55, 0.0, 1.0);
 	vec3 c = mix(couleur_profonde.rgb, couleur_claire.rgb, clair);
 	c = mix(c, couleur_ciel.rgb, fresnel * 0.55);
 
@@ -106,7 +114,7 @@ void fragment() {
 	vec3 dessous = texture(ecran, SCREEN_UV + NORMAL.xz * 0.012).rgb;
 	float profond = smoothstep(0.0, largeur_rivage * 1.6, epaisseur);
 	vec3 teinte_fond = mix(vec3(0.75, 0.95, 0.92), couleur_claire.rgb * 1.2, profond);
-	float transp = rivage * transparence_rivage * (1.0 - e);
+	float transp = rivage * rivage * transparence_rivage * (1.0 - e);   // transparent seulement là où c'est vraiment peu profond
 	ALBEDO = c * (1.0 - transp);
 	EMISSION = dessous * teinte_fond * eclat_fond * transp * (1.0 - profond * 0.6)
 		+ (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - transp);

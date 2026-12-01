@@ -11,7 +11,7 @@ extends MeshInstance3D
 const AMBIANCES := {
 	"jour": {"profonde": Color(0.02, 0.2, 0.38), "claire": Color(0.1, 0.75, 0.7), "ciel": Color(0.55, 0.75, 0.95), "ecume": Color(0.95, 1, 1), "lueur": 0.4},
 	"soir": {"profonde": Color(0.05, 0.12, 0.28), "claire": Color(0.15, 0.55, 0.55), "ciel": Color(0.95, 0.6, 0.4), "ecume": Color(1, 0.92, 0.85), "lueur": 0.5},
-	"nuit": {"profonde": Color(0.01, 0.07, 0.12), "claire": Color(0.03, 0.52, 0.44), "ciel": Color(0.14, 0.24, 0.38), "ecume": Color(0.65, 0.88, 0.95), "lueur": 1.0},
+	"nuit": {"profonde": Color(0.01, 0.07, 0.12), "claire": Color(0.03, 0.4, 0.38), "ciel": Color(0.14, 0.24, 0.38), "ecume": Color(0.65, 0.88, 0.95), "lueur": 1.0},
 	"tempete": {"profonde": Color(0.02, 0.07, 0.1), "claire": Color(0.15, 0.35, 0.33), "ciel": Color(0.35, 0.4, 0.42), "ecume": Color(0.85, 0.9, 0.9), "lueur": 0.3},
 }
 

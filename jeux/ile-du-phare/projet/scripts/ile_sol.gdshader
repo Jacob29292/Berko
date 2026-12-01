@@ -122,7 +122,7 @@ void fragment() {
 	// Sous l'eau : sable clair et doux (vu à travers l'eau claire), pas la bande sombre du sable mouillé
 	// (vue de haut, elle faisait comme un rebord de gâteau).
 	float sous_eau = 1.0 - smoothstep(-0.25, 0.0, p.y);
-	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.6) * (0.85 - clamp(-p.y * 0.12, 0.0, 0.55)), sous_eau);   // le fond s'assombrit avec la profondeur
+	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.6) * (0.62 - clamp(-p.y * 0.14, 0.0, 0.45)), sous_eau);   // le fond s'assombrit avec la profondeur
 	ALBEDO = c;
 	EMISSION = c * 0.04;
 	float mouille = laisse * est_sable * m_humide;
