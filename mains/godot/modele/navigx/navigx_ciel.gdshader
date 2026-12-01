@@ -58,12 +58,24 @@ void sky() {
 		float e = hasard(floor(g));
 		float etoile = step(0.985, e) * smoothstep(0.5, 0.0, length(fract(g) - 0.5)) * (0.5 + 0.5 * sin(TIME * (1.0 + e * 3.0) + e * 40.0));
 		c += vec3(0.9, 0.95, 1.0) * etoile * nuit * smoothstep(0.0, 0.25, d.y) * (1.0 - pow(s, 30.0));
+		// La voie lactée : une large bande douce et granuleuse en travers du ciel, plus d'étoiles fines dedans.
+		vec3 axe_vl = normalize(vec3(0.55, 0.25, -0.8));
+		float bande = 1.0 - smoothstep(0.0, 0.32, abs(dot(d, axe_vl)));
+		float voile = fbm(d.xz / (d.y + 0.4) * 4.0 + 3.0);
+		float poussiere = bande * (0.35 + 0.65 * voile) * smoothstep(0.05, 0.35, d.y);
+		c += vec3(0.55, 0.62, 0.85) * poussiere * 0.16 * nuit;
+		vec2 g2 = d.xz / (d.y + 0.3) * 260.0;
+		float e2 = hasard(floor(g2) + 7.0);
+		c += vec3(0.85, 0.9, 1.0) * step(0.97, e2) * smoothstep(0.5, 0.1, length(fract(g2) - 0.5)) * bande * nuit * 0.6;
 		// Nuages peints : bandes douces, éclairées du côté de l'astre.
 		vec2 q = d.xz / (d.y + 0.15) * 1.6 + vec2(TIME * 0.004, 0.0);
 		float n = fbm(q);
 		float masque = smoothstep(0.55 - nuages * 0.25, 0.8, n) * smoothstep(0.0, 0.12, d.y);
 		vec3 teinte_nuage = mix(horizon.rgb * 1.15, soleil.rgb, 0.25 + 0.5 * pow(s, 4.0));
 		teinte_nuage = mix(teinte_nuage, haut.rgb * 1.6 + vec3(0.05), nuit * 0.5);
+		// Le bord des nuages proches de la lune s'éclaire d'un liseré argenté.
+		float lisere = smoothstep(0.5 - nuages * 0.25, 0.62, n) * (1.0 - smoothstep(0.62, 0.78, n)) * pow(s, 12.0);
+		teinte_nuage += soleil.rgb * lisere * 0.6 * nuit;
 		c = mix(c, teinte_nuage, masque * 0.75);
 	}
 	if (LIGHT0_ENABLED) {
@@ -72,7 +84,12 @@ void sky() {
 			float rayon = 0.9993 - 0.0006 * taille_astre;
 			float disque = smoothstep(rayon - 0.0001, rayon + 0.0003, s);   // bord large : pas de pointillés
 			// Un disque uni et doux (des taches sombres + le halo de lumière le découpaient en formes bizarres).
-			c = mix(c, soleil.rgb * 0.95, disque);
+			// Quelques « mers » plus sombres, très douces (pas de taches nettes).
+			vec3 lat = normalize(cross(LIGHT0_DIRECTION, vec3(0.0, 1.0, 0.0)));
+			vec3 vert = cross(lat, LIGHT0_DIRECTION);
+			vec2 sur_lune = vec2(dot(d - LIGHT0_DIRECTION, lat), dot(d - LIGHT0_DIRECTION, vert)) * 1400.0;
+			float mers = smoothstep(0.45, 0.75, fbm(sur_lune * 1.2 + 4.0)) * 0.18;
+			c = mix(c, soleil.rgb * (0.95 - mers), disque);
 			c += soleil.rgb * (pow(s, 40.0) * 0.2 + pow(s, 6.0) * 0.1) * (1.0 - disque);
 		} else {
 			c += soleil.rgb * (pow(s, 6.0) * 0.35 + pow(s, 900.0) * 1.5);

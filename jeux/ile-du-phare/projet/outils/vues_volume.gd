@@ -53,6 +53,12 @@ func _preparer() -> void:
 			c.global_position = Vector3(0, -200, 0)
 			c.set_physics_process(false)
 			c.set_process(false)
+	if OS.get_cmdline_user_args().has("--phare-allume"):
+		jeu.eclats = 3
+		jeu.allumer_phare()
+		var ui2 = root.get_node_or_null("NavigxUI")
+		if ui2 != null and "pause_active" in ui2:
+			ui2.pause_active = false
 	cam = Camera3D.new()
 	cam.fov = 60.0
 	cam.near = 0.05

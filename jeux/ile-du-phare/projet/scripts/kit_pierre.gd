@@ -427,7 +427,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		var a := i / 10.0 * TAU
 		_bloc(n, Vector3(0.14, h_lan, 0.14), Vector3(sin(a) * r_lan, y_lan + h_lan / 2.0, cos(a) * r_lan), a, CUIVRE)
 	var verre := StandardMaterial3D.new()
-	verre.albedo_color = Color(0.7, 0.85, 0.9, 0.25)
+	verre.albedo_color = Color(0.95, 0.85, 0.65, 0.22)   # verre de lanterne un peu doré (il virait au vert sous le faisceau)
 	verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	verre.roughness = 0.05
 	var vitre := MeshInstance3D.new(); var vc := CylinderMesh.new()

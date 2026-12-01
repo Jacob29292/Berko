@@ -1014,6 +1014,7 @@ func _faisceau() -> void:
 	var spot := SpotLight3D.new()
 	spot.name = "Spot"
 	spot.light_color = Color(1, 0.88, 0.6); spot.light_energy = 0.0; spot.spot_range = 90; spot.spot_angle = 9
+	spot.light_volumetric_fog_energy = 4.0     # le faisceau se dessine dans la brume (qualité Haut/Ultra)
 	spot.rotation.x = -0.12
 	faisceau.add_child(spot)
 	# Deux faisceaux dos à dos, larges au loin, transparents et doux sur les bords.
