@@ -57,7 +57,7 @@ var course_corr := 0.8          # réglage de la cadence en course (mesuré sur 
 # Verrou des pieds posés : DÉSACTIVÉ. Mesuré (outils/mesure_glisse.gd) : sans verrou, glisse médiane 0,3 m/s en marche
 # et 0,5 m/s en course, sans à-coups ; avec verrou, 0,05 à 0,14 m/s mais le pied saute de 30 cm quand l'appui lâche.
 # Un saut se voit plus qu'une petite glisse. À reprendre avec une animation dont les pieds sont vraiment immobiles au sol.
-var verrou_pieds := false       # essais : -- --gardien-verrou
+var verrou_pieds := true        # verrou des pieds en course (mesuré : 2-8 % au lieu de 10-22 %) ; -- --sans-verrou
 var _roulis := 0.0
 var _cap_avant := 0.0
 var _pieds: PiedsAuSol
@@ -85,6 +85,8 @@ func preparer(le_jeu: Node3D, le_modele: Node3D) -> bool:
 			cadence_corr = float(arg.substr(18))
 		if arg.begins_with("--gardien-course="):
 			course_corr = float(arg.substr(17))
+		if arg == "--sans-verrou":
+			verrou_pieds = false
 		if arg == "--gardien-verrou":
 			verrou_pieds = true
 		if arg.begins_with("--gardien-anim="):
@@ -416,6 +418,7 @@ class PiedsAuSol extends SkeletonModifier3D:
 	var _verrou := [false, false]
 	var _ou := [Vector3.ZERO, Vector3.ZERO]
 	var _poids := [0.0, 0.0]
+	var _avant := [Vector3.ZERO, Vector3.ZERO]
 	var _monte := 0.0
 	var _libre := [true, true]
 	var _bascule := 0.0
@@ -458,20 +461,27 @@ class PiedsAuSol extends SkeletonModifier3D:
 			# Pas lourds : le pied qui avance se lève moins haut que dans l'animation (MONTEE_PIED).
 			var leve: float = maxf(0.0, h - float(_min[i])) * (1.0 - corps.MONTEE_PIED)
 			var cible := monde + Vector3(0, e - leve, 0)
-			# 3) Verrou : le pied posé reste où il s'est posé, jusqu'à ce qu'il se lève (ou s'éloigne trop).
-			# Hystérésis : posé sous CONTACT, levé seulement au-dessus de LEVE (sinon le verrou clignote et le pied saute).
+			# 3) Verrou (méthode classique) : appui = pied bas ET quasi immobile dans le monde selon l'animation ;
+			#    pendant l'appui, la cible de l'IK est figée au sol ; au décollage (pied qui monte, ou jambe qui ne
+			#    peut plus atteindre), on relâche en fondu sur ~0,1 s.
+			var v_anim: float = Vector2(monde.x - _avant[i].x, monde.z - _avant[i].z).length() / maxf(delta, 0.0001)
+			_avant[i] = monde
+			var v_corps: float = Vector2(joueur.velocity.x, joueur.velocity.z).length() if "velocity" in joueur else 0.0
 			var leve_pied: bool = h > float(_min[i]) + LEVE
-			var loin: bool = Vector2(cible.x - _ou[i].x, cible.z - _ou[i].z).length() > 0.35
+			var appui: bool = pose and v_anim < maxf(0.6, v_corps * 0.6)
+			var cuisse_os := sq.find_bone(["LeftUpperLeg", "RightUpperLeg"][i])
+			var hanche_m: Vector3 = sq.global_transform * sq.get_bone_global_pose(cuisse_os).origin
+			var trop_loin: bool = _verrou[i] and hanche_m.distance_to(Vector3(_ou[i].x, cible.y, _ou[i].z)) > corps.longueur_jambe * 1.1
 			if leve_pied:
-				_libre[i] = true                     # il s'est levé : il pourra se reposer
-			if pose and not _verrou[i] and _libre[i] and corps.verrou_pieds:
+				_libre[i] = true
+			# En marche, le verrou fait pire (mesuré 20-30 %) : seulement à partir du petit trot.
+			if appui and not _verrou[i] and _libre[i] and corps.verrou_pieds and v_corps > 3.2:
 				_verrou[i] = true
 				_libre[i] = false
 				_ou[i] = cible
-			elif _verrou[i] and (leve_pied or loin):
-				# Lâché : il ne se reverrouille qu'après s'être levé (sinon l'appui saute d'un coup).
+			elif _verrou[i] and (leve_pied or trop_loin):
 				_verrou[i] = false
-			_poids[i] = lerpf(_poids[i], 1.0 if _verrou[i] else 0.0, 1.0 - exp(-(25.0 if _verrou[i] else 12.0) * delta))
+			_poids[i] = move_toward(_poids[i], 1.0 if _verrou[i] else 0.0, delta / (0.04 if _verrou[i] else 0.1))
 			var fixe := Vector3(_ou[i].x, cible.y, _ou[i].z)
 			cibles[i].global_position = cible.lerp(fixe, float(_poids[i]))
 			ecarts.append(e)
