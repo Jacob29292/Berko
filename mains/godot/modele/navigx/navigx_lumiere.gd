@@ -70,11 +70,17 @@ func _process(delta: float) -> void:
 ## l'éclairage ne change pas).
 static var lisere_materiau := 0.0
 
-static func mettre_en_couche(n: Node) -> void:
+static func mettre_en_couche(n: Node, oui := true) -> void:
+	if n.get_meta("navigx_couche_perso", -1) == int(oui):
+		return
+	n.set_meta("navigx_couche_perso", int(oui))
 	var liste: Array = n.find_children("*", "MeshInstance3D", true, false)
 	if n is MeshInstance3D:
 		liste.append(n)
 	for mi: MeshInstance3D in liste:
+		if not oui:
+			mi.layers &= ~COUCHE_PERSONNAGES
+			continue
 		if mi.layers & COUCHE_PERSONNAGES:
 			continue
 		mi.layers |= COUCHE_PERSONNAGES
@@ -157,3 +163,98 @@ static func faisceau(racine: Node, ou: Vector3, direction: Vector3, force := 1.0
 			(m as ShaderMaterial).set_shader_parameter("faisceau_pos", ou)
 			(m as ShaderMaterial).set_shader_parameter("faisceau_dir", d2)
 			(m as ShaderMaterial).set_shader_parameter("faisceau_force", force)
+
+
+## Liseré des personnages en post-traitement : un SubViewport rend SEULEMENT la couche « personnages » (sans éclairage,
+## fond transparent) avec la même caméra ; un shader d'écran trace un trait fin bleu pâle juste autour de la silhouette,
+## du côté de la lune. Les faces ne sont pas touchées. noeuds / groupes : les personnages (mis dans la couche).
+static func lisere_personnages(parent: Node, noeuds: Array = [], groupes: Array = [], force := 0.55) -> CanvasLayer:
+	var vp := SubViewport.new()
+	vp.name = "MasquePersonnages"
+	vp.transparent_bg = true
+	vp.debug_draw = Viewport.DEBUG_DRAW_UNSHADED   # pas d'éclairage : un masque, presque rien à calculer
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.msaa_3d = Viewport.MSAA_DISABLED
+	vp.positional_shadow_atlas_size = 0
+	vp.use_occlusion_culling = false
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.world_3d = parent.get_viewport().world_3d
+	parent.add_child(vp)
+	var cam := Camera3D.new()
+	cam.cull_mask = COUCHE_PERSONNAGES
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.background_color = Color(0, 0, 0, 0)
+	cam.environment = env
+	vp.add_child(cam)
+	var couche := CanvasLayer.new()
+	couche.name = "LiserePersonnages"
+	couche.layer = -6                     # sous l'étalonnage et l'interface
+	parent.add_child(couche)
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://navigx/navigx_lisere.gdshader")
+	m.set_shader_parameter("masque", vp.get_texture())
+	m.set_shader_parameter("force", force)
+	r.material = m
+	couche.add_child(r)
+	var suivi := Node.new()
+	suivi.name = "SuiviLisere"
+	var s := GDScript.new()
+	s.source_code = """extends Node
+var vp: SubViewport
+var cam: Camera3D
+var mat: ShaderMaterial
+var noeuds: Array = []
+var groupes: Array = []
+var _lune: Node3D
+var _n := 0
+func _process(_delta: float) -> void:
+	var c: Camera3D = get_viewport().get_camera_3d()
+	if c == null or c == cam:
+		return
+	_n += 1
+	# Coût : le masque est rendu une image sur trois, à mi-résolution ; la visibilité est testée une image sur six.
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE if _n % 3 == 0 else SubViewport.UPDATE_DISABLED
+	vp.size = get_viewport().get_visible_rect().size * 0.5
+	cam.global_transform = c.global_transform
+	cam.fov = c.fov; cam.near = c.near; cam.far = c.far
+	if _lune == null or not is_instance_valid(_lune):
+		for l in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+			if not l.has_meta("navigx_pas_soleil"):
+				_lune = l
+				break
+	if _lune != null:
+		var vers_lune: Vector3 = _lune.global_basis.z
+		var dx := vers_lune.dot(c.global_basis.x); var dy := vers_lune.dot(c.global_basis.y)
+		if Vector2(dx, dy).length() > 0.05: mat.set_shader_parameter("cote", Vector2(dx, -dy).normalized())
+	if _n % 6 != 0:
+		return
+	# Seuls les personnages ENTIÈREMENT visibles ont un liseré (le masque ne connaît pas les murs : sinon le trait
+	# se dessine sur un pilier devant le personnage). Rayons de la caméra vers la tête, le buste et les pieds.
+	var esp := c.get_world_3d().direct_space_state
+	var tous: Array = noeuds.duplicate()
+	for g in groupes:
+		tous.append_array(get_tree().get_nodes_in_group(g))
+	for n in tous:
+		if not is_instance_valid(n) or not (n is Node3D):
+			continue
+		var vu := c.global_position.distance_to((n as Node3D).global_position) < 35.0
+		if vu:
+			for h in [0.15, 0.9, 1.6]:
+				var q := PhysicsRayQueryParameters3D.create(c.global_position, (n as Node3D).global_position + Vector3.UP * h, 1 | 2)
+				if n is CollisionObject3D: q.exclude = [(n as CollisionObject3D).get_rid()]
+				var r := esp.intersect_ray(q)
+				if not r.is_empty() and not (r.collider == n or (n as Node).is_ancestor_of(r.collider)):
+					vu = false
+					break
+		NavigxLumiere.mettre_en_couche(n, vu)
+"""
+	s.reload()
+	suivi.set_script(s)
+	suivi.set("vp", vp); suivi.set("cam", cam); suivi.set("mat", m)
+	suivi.set("noeuds", noeuds); suivi.set("groupes", groupes)
+	parent.add_child(suivi)
+	return couche

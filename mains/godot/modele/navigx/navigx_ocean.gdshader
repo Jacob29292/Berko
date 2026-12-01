@@ -16,6 +16,7 @@ uniform float largeur_rivage = 2.5;
 uniform float lueur = 0.6;
 uniform float transparence_rivage = 0.45;   // 0 = opaque, 1 = on voit bien le fond près du bord
 uniform float eclat_fond = 1.6;
+uniform float clair_rivage = 1.0;   // force du turquoise de l'eau peu profonde (la nuit : faible, sinon « piscine éclairée »)
 uniform float rugosite_min = 0.0;
 uniform vec4 teinte_fond : source_color = vec4(0.75, 0.95, 0.92, 1.0);   // teinte du fond vu à travers l'eau mince (la nuit : plus sombre)           // > 0 : reflets plus larges et regroupés (soleil bas : une traînée, pas des paillettes)             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
 uniform sampler2D profondeur : hint_depth_texture, filter_linear;
@@ -106,7 +107,7 @@ void fragment() {
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, vue), 0.0, 1.0), 4.0);
 
 	// Couleur peinte : profond -> turquoise sur les crêtes et près du bord.
-	float clair = clamp(crete * 0.8 + rivage * 0.55, 0.0, 1.0);
+	float clair = clamp(crete * 0.8 + rivage * 0.55 * clair_rivage, 0.0, 1.0);
 	vec3 c = mix(couleur_profonde.rgb, couleur_claire.rgb, clair);
 	c = mix(c, couleur_ciel.rgb, fresnel * 0.55 * (1.0 - smoothstep(300.0, 2500.0, length(VERTEX)) * 0.8));
 
@@ -117,7 +118,7 @@ void fragment() {
 	float trainee = bruit(vec2(pos_monde.x * 0.9 + pos_monde.z * 0.3, pos_monde.z * 0.12) + TIME * 0.05);
 	float e_crete = smoothstep(0.9, 0.99, crete + trainee * 0.12) * smoothstep(0.35, 0.7, trainee);
 	float bande = sin((epaisseur - TIME * 0.6) * 4.0) * 0.5 + 0.5;
-	float e_rivage = rivage * smoothstep(0.6, 0.9, n + bande * 0.3 + rivage * 0.2) * 0.35;
+	float e_rivage = rivage * smoothstep(0.6, 0.9, n + bande * 0.3 + rivage * 0.2) * 0.35 * clair_rivage;
 	// La ligne d'écume du bord : là où l'eau touche le sable, les rochers ou les pilotis ; elle monte et redescend
 	// avec la vague qui arrive (pas une bande fixe).
 	float va_et_vient = 0.18 + 0.16 * sin(TIME * 0.55 + pos_monde.x * 0.08 + pos_monde.z * 0.05);
@@ -139,9 +140,14 @@ void fragment() {
 		vec2 vf = pos_monde.xz - faisceau_pos.xz;
 		float df = length(vf);
 		float axe = abs(dot(vf / max(df, 0.001), normalize(faisceau_dir)));   // les deux faisceaux, dos à dos
-		float bande = smoothstep(0.993, 0.999, axe) * smoothstep(15.0, 40.0, df) * (1.0 - smoothstep(80.0, 260.0, df));
-		// Un reflet qui accroche les vaguelettes (pas un aplat) : vérifié à l'image, en aplat il faisait une dalle claire.
-		EMISSION += faisceau_couleur.rgb * bande * faisceau_force * 0.3 * (0.1 + 0.9 * clair * clair) * (1.0 - e);
+		// Largeur réelle autour du rayon (en mètres, pas en angle : sinon la bande s'élargit au premier plan).
+		vec2 dn = normalize(faisceau_dir);
+		float perp = length(vf - dn * dot(vf, dn));
+		float bande = (1.0 - smoothstep(0.6, 2.2 + df * 0.02, perp)) * step(0.0, axe - 0.5) * smoothstep(15.0, 40.0, df) * (1.0 - smoothstep(50.0, 150.0, df));
+		// Des paillettes cassées qui suivent les vaguelettes, comme le reflet de la lune (vérifié à l'image : en aplat, le
+		// reflet faisait une dalle chaude). Blanc-jaune pâle, et seulement sur les sommets des rides.
+		float paillette = smoothstep(0.69, 0.84, r0 * 0.45 + bruit(pos_monde.xz * 11.0 + vec2(TIME * 1.1, -TIME * 0.7)) * 0.55);
+		EMISSION += vec3(1.0, 0.97, 0.86) * bande * paillette * faisceau_force * 2.2 * (1.0 - e);
 	}
 	ROUGHNESS = mix(mix(0.08, 0.04, smoothstep(20.0, 120.0, length(VERTEX))), 0.9, e);
 	// Très loin, presque plus de reflet : la mer se fond dans le ciel à l'horizon (sinon une bande claire nette).

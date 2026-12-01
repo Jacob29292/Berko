@@ -1292,13 +1292,13 @@ func _ready() -> void:
 	_terrain()
 	var ocean := NavigxOcean.creer(self, 0.0, "nuit")
 	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.85)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.6)   # (0,85 : la poche peu profonde brillait comme une piscine)
 	# La nuit, le fond vu à travers l'eau mince était trop lumineux (cyan fluo autour du quai, critique du testeur).
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.72)
 	if OS.get_cmdline_user_args().has("--test-eau-opaque"):
 		(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.0)
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.2)
-	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.7)   # le sable sous l'eau ne doit pas briller
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 2.2)   # (3,2 : large bande claire « piscine »)
+	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.45)   # le sable sous l'eau ne doit pas briller
 	_peupler()
 	_faisceau()
 	joueur = preload("res://scripts/joueur.gd").new()
@@ -1364,6 +1364,8 @@ func _lumiere_de_nuit() -> void:
 	NavigxLumiere.flaques_aux_lanternes(self, [joueur])
 	# Lumière de contour des personnages : essayée (contraste bord/fond +4 à +37 %), mais elle teintait le foulard rouge
 	# en lilas sans dessiner de vrai liseré : désactivée (option -- --avec=contour pour la revoir).
+	if not _sans("lisere"):
+		NavigxLumiere.lisere_personnages(self, [joueur], ["crabes"])
 	if OS.get_cmdline_user_args().has("--avec=contour"):
 		NavigxLumiere.contour_personnages(self, joueur.camera, [joueur], ["crabes", "navigx_oiseaux"])
 

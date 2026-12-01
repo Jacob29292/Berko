@@ -63,6 +63,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Tests du kit : marque tes objets (set_meta("navigx_pose", nom), "navigx_solide" = rayon) et pose des Marker3D du groupe « navigx_visite » ; puis navigx/navigx_test_camera.gd, navigx_test_placement.gd, navigx_test_rives.gd et -- --mesure-fps (ajoute navigx_test_fps.gd quand le jeu reçoit cette option).
 
 ## Pièges appris (L'île du phare, déc. 2026) : vérifie-les toi-même
+- Nouveau fichier = nouveau nom : vérifie qu'il n'existe pas déjà (un shader du kit a déjà été écrasé ainsi). Ne remplace jamais un fichier du kit sans le vouloir.
 - Faces à l'envers : un maillage fait par SurfaceTool doit avoir ses triangles dans le sens horaire vu de dehors. Sinon on voit l'intérieur (un chapeau « percé », un tonneau creux). Regarde chaque nouvelle forme de près, de plusieurs côtés.
 - Performance (profilage de L'île du phare) : ne mets à jour chaque image que ce qui est proche ou visible. Créatures nombreuses : de près (< 18 m de la caméra) ou en action, chaque image ; plus loin une image sur 2, puis sur 4 (décalées entre elles) ; de loin, glisser sur le sol avec hauteur(x, z) au lieu de move_and_slide ; immobile, ne pas refaire l'IK des pattes. Mesure avec -- --mesure-fps (il affiche aussi le temps des scripts, de la physique et du rendu) et compare en enlevant un système à la fois. NavigxCrabe le fait déjà (donne-lui hauteur).
 - Objets transparents près de l'eau (écume, particules, verre) : render_priority plus grand que celui de la mer, sinon la mer passe par-dessus et les efface.

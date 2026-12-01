@@ -92,7 +92,9 @@ Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 26
 | NavigxLumiere.reglages_nuit (appelé par NavigxStyle « nuit ») | brume plus dense au loin, brume basse au ras de l'eau, ombres bleu-violet |
 | NavigxLumiere.faisceau(racine, ou, direction) | faisceau d'un phare : reflet sur la mer + nuages bas éclairés (shaders navigx_ocean / navigx_ciel) |
 | étalonnage « point_noir » (NavigxStyle) | les ombres ne tombent plus au noir pur (bleu-violet très foncé) |
-| NavigxLumiere.contour_personnages (+ instance lisere_lune des shaders peints) | essai de liseré à contre-jour, pas encore convaincant (voir jeux/ile-du-phare/lumiere-nuit.md) |
+| NavigxLumiere.lisere_personnages + navigx_lisere.gdshader | liseré fin bleu pâle autour des personnages visibles, côté lune (post-traitement, ~5 i/s) |
+| NavigxLumiere.contour_personnages (+ instance lisere_lune) | essai de lumière à contre-jour : teinte les tissus rouges en lilas, pas utilisé |
+| tests/kit.test.ts + EMPREINTES.json | garde : aucun fichier du kit ne change sans `npm run kit:empreintes` |
 
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire

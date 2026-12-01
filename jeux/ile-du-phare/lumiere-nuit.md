@@ -48,3 +48,20 @@ captures/lumiere-nuit/12-vues-avant-apres.jpg. Mesure « noir » = part des pixe
   le foulard rouge vire au lilas. Le terme RIM des shaders peints (instance lisere_lune) donnait plus (41 / 19 / 16)
   mais blanchissait le chapeau et rosissait les pinces. **Désactivé sur l'île** (option -- --avec=contour).
   Prochaine piste : un vrai liseré en post-traitement (profondeur / normales autour de la silhouette du personnage).
+
+## 3e passe (même jour)
+- **Garde du kit** : tests/kit.test.ts compare chaque fichier de mains/godot/modele/navigx à son empreinte
+  (EMPREINTES.json) ; tout fichier modifié, ajouté ou supprimé sans `npm run kit:empreintes` fait échouer `npm test`.
+  Consigne ajoutée : « nouveau fichier = nouveau nom, vérifier qu'il n'existe pas ». (Le test a attrapé les changements
+  de ce lot avant que je mette les empreintes à jour.)
+- **Faisceau sur la mer** : plus d'aplat ; des paillettes fines blanc-jaune pâle sur les sommets des vaguelettes, dans une
+  largeur de 0,6-2 m autour du rayon (en mètres, plus en angle), qui s'éteignent entre 50 et 150 m.
+- **Bord peu profond** : la nuit, turquoise et écume de l'eau peu profonde réduits (clair_rivage 0,35), fond vu à travers
+  l'eau plus sombre et plus bleu-vert, bande plus étroite (2,2 m) et moins transparente. L'écume du bord reste la ligne
+  claire ; la poche peu profonde au centre de la plage du sud reste un peu plus claire que le large.
+- **Liseré des personnages en post-traitement** (NavigxLumiere.lisere_personnages + navigx_lisere.gdshader) : un
+  SubViewport rend seulement la couche « personnages » (sans éclairage, mi-résolution, une image sur trois) ; un
+  shader d'écran trace un trait fin bleu pâle juste à l'extérieur de la silhouette, du côté de la lune. Les faces ne
+  sont pas touchées. Un personnage caché en partie n'a pas de liseré (3 rayons caméra → tête, buste, pieds), sinon le
+  trait passait sur les piliers. Contraste bord/fond (gardien seul) : plage 32,7 → 40,4, quai 7,8 → 13,9, ruines 6,5 → 8,4
+  (gardien en partie caché : pas de liseré, voulu). Coût : environ 5 i/s en qualité Bas.
