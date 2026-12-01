@@ -12,6 +12,8 @@ uniform float vitesse = 0.8;        // m/s le long du lit
 uniform float opacite = 0.97;
 uniform vec4 rochers[8];            // xyz = position d'un rocher dans l'eau, w = rayon (0 = aucun)
 uniform vec4 rochers_lit[8];        // le même rocher dans le lit : x = distance le long, y = UV.y, z = rayon
+uniform sampler2D tex_profondeur : hint_depth_texture, filter_nearest;
+uniform float bord_doux = 0.25;     // m : l'eau s'efface sur cette profondeur au bord (rive lisse, jamais le polygone du sol)
 uniform float demi_largeur = 3.1;   // demi-largeur du ruban (m) : UV.y -> mètres
 
 varying vec3 pos_monde;
@@ -77,5 +79,12 @@ void fragment() {
 	ROUGHNESS = 0.42 + mousse * 0.4;   // reflets flous : nets, ils faisaient des taches sombres en marches
 	SPECULAR = 0.25;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4((t1 - 0.5) * 0.08, 0.0, (t2 - 0.5) * 0.08, 0.0)).xyz);
-	ALPHA = mix(opacite, 1.0, mousse) * (1.0 - smoothstep(0.93, 1.0, travers) * 0.5);
+	// Le bord : la profondeur d'eau au pixel (sol derrière l'eau − surface). Une ligne d'écume fine au ras de la rive,
+	// puis l'eau s'efface doucement : le bord suit le sol au pixel près, pas les triangles du terrain.
+	float zs = texture(tex_profondeur, SCREEN_UV).r;
+	vec4 v_fond = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, zs, 1.0);
+	float prof = (-v_fond.z / v_fond.w) - (-VERTEX.z);
+	float rive = 1.0 - smoothstep(0.0, bord_doux, prof);
+	ALBEDO = mix(ALBEDO, ecume.rgb, rive * 0.55 * smoothstep(0.3, 0.6, bruit(pos_monde.xz * 4.0 + vec2(TIME * 0.3, 0.0))));
+	ALPHA = mix(opacite, 1.0, mousse) * (1.0 - smoothstep(0.93, 1.0, travers) * 0.5) * smoothstep(0.0, bord_doux * 0.5, prof);
 }

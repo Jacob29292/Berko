@@ -111,3 +111,21 @@ Preuve : `npm run creer-jeu -- "Prairie neuve" --fps` (sans l'API Claude) → pr
 - **Coût** : clairière exportée 406 i/s en Bas avec le lointain (465-473 sans) ; jeu neuf exporté 447 i/s.
 Reste : le bord de l'étang se voit comme un polygone de près (64 côtés), les arbres du lointain se ressemblent (2 formes),
 le lointain ne suit pas une rivière qui sort du terrain (elle s'arrête au bord).
+
+## Jeu neuf, 3e lot : l'horizon en couches
+- **NavigxLointain réécrit en 3 couches** (critique DA : « un mur de sucettes aligné au bord, sans profondeur ») :
+  1. proche (bord → ~300 m) : les 5 formes de NavigxForet simplifiées (MultiMesh), lisière irrégulière (18 à 45 m du
+     bord), bosquets et trouées ; 2. milieu : collines (jusqu'à ~55 m) couvertes de forêt EN MASSE (surface de cimes
+     bosselée, clairières, roche sur les pentes) ; 3. fond (1-3 km) : crêtes « ridged » jusqu'à ~340 m, de plus en plus
+     pâles et bleutées. La ligne d'horizon monte et descend. `meta("relief")` donne la hauteur du lointain.
+- **Coût** : le shader du sol (5 matières, au pixel) coûtait le plus (mesuré en enlevant une couche à la fois). Le sol
+  peint ne dépasse plus le bord que de 20 m ; tout le reste prend un matériau à couleurs de sommets éclairé par sommet.
+  Jeu neuf exporté, Bas : 448 i/s avec, 482 sans (2 mesures chacun) → −7 % (avant : −16 %).
+- **Étang** : le bord vient du sol au pixel (profondeur d'eau lue dans le shader : l'eau s'efface sur 25 cm et fait une
+  fine ligne d'écume), plus de polygone ; la rive est irrégulière (le rayon varie avec l'angle). Vaut aussi pour la rivière.
+- **Rivière prolongée** : NavigxLointain.creer(..., [[lit, largeur, vitesse]]) creuse la partie du lit qui sort du
+  terrain et la continue en serpentant dans une vallée jusqu'à ~2,4 km (ruban d'eau au même shader, même courant),
+  vers l'aval et vers l'amont. Le lit de la clairière sort maintenant du terrain des deux côtés.
+Reste : les arbres simplifiés gardent un air « sucette » de près (formes basses en polygones) ; la forêt en masse se
+voit surtout d'en haut (de près du sol, la brume du style la fond) ; un léger changement de teinte là où le sol peint
+s'arrête (20 m après le bord).

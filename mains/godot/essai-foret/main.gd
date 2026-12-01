@@ -6,8 +6,9 @@ extends Node3D
 var joueur: NavigxJoueur
 var moulin: Node3D
 var roue: Node3D
-# Le lit de la rivière : une petite chute (0,5 m) juste en aval de la roue du moulin.
-var lit := PackedVector3Array([Vector3(4, 3.0, -55), Vector3(12, 2.85, -25), Vector3(14.5, 2.72, -4), Vector3(14.6, 2.68, 1.0), Vector3(14.4, 2.18, 2.8), Vector3(13, 2.1, 14), Vector3(4, 1.95, 34), Vector3(-6, 1.8, 58)])
+# Le lit de la rivière : une petite chute (0,5 m) juste en aval de la roue du moulin ; il sort du terrain des deux côtés
+# (le lointain du kit le prolonge jusqu’à l’horizon).
+var lit := PackedVector3Array([Vector3(1, 3.07, -74), Vector3(4, 3.0, -55), Vector3(12, 2.85, -25), Vector3(14.5, 2.72, -4), Vector3(14.6, 2.68, 1.0), Vector3(14.4, 2.18, 2.8), Vector3(13, 2.1, 14), Vector3(4, 1.95, 34), Vector3(-6, 1.8, 58), Vector3(-11, 1.73, 75)])
 var sentier := PackedVector3Array([Vector3(-6, 0, 40), Vector3(-3, 0, 22), Vector3(-1, 0, 8), Vector3(4, 0, 1)])
 var _hauteur: Callable
 
@@ -28,7 +29,7 @@ func _ready() -> void:
 	var chemin := func(x: float, z: float) -> float:
 		return 1.0 - smoothstep(0.7, 1.5, NavigxRiviere.distance(sentier, Vector3(x, 0, z)))
 	NavigxIle.terrain(self, _hauteur, 120.0, 1.0, [], 3.0, chemin, 2.3, 0.5)
-	NavigxLointain.creer(self, _hauteur, 120.0, 7, 0.9)   # collines et forêt lointaines : pas de bord du monde
+	NavigxLointain.creer(self, _hauteur, 120.0, 7, 0.9, [[lit, 5.0, 0.9]])   # collines et forêt lointaines : pas de bord du monde
 	# Quelques rochers dans le courant (l'écume les entoure).
 	var rochers_eau := []
 	for k in 3:

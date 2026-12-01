@@ -12,7 +12,9 @@ extends RefCounted
 static func creuser(hauteur: Callable, centre: Vector3, rayon := 12.0, profondeur := 1.4, berge := 5.0) -> Callable:
 	return func(x: float, z: float) -> float:
 		var h := float(hauteur.call(x, z))
-		var d := Vector2(x - centre.x, z - centre.z).length()
+		# Une rive irrégulière (jamais un rond parfait) : le rayon varie avec l'angle.
+		var a := atan2(z - centre.z, x - centre.x)
+		var d := Vector2(x - centre.x, z - centre.z).length() / (1.0 + 0.14 * sin(3.0 * a + 1.3) + 0.07 * sin(5.0 * a + 0.4))
 		var fond := centre.y - profondeur * (1.0 - smoothstep(rayon * 0.3, rayon, d))
 		if d < rayon:
 			return fond
@@ -24,8 +26,8 @@ static func creuser(hauteur: Callable, centre: Vector3, rayon := 12.0, profondeu
 static func creer(parent: Node3D, centre: Vector3, rayon := 12.0) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var R := rayon + 1.0
-	var seg := 64; var anneaux := 8
+	var R := (rayon + 1.0) * 1.22   # couvre la rive irrégulière (le bord visible vient du sol, au pixel : voir le shader)
+	var seg := 96; var anneaux := 8
 	for i in anneaux:
 		for j in seg:
 			var q := []
@@ -44,7 +46,7 @@ static func creer(parent: Node3D, centre: Vector3, rayon := 12.0) -> MeshInstanc
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("navigx_garder", true)
 	mi.add_to_group("navigx_eaux")
-	mi.set_meta("navigx_eau", {"sorte": "lac", "centre": centre, "rayon": rayon})
+	mi.set_meta("navigx_eau", {"sorte": "lac", "centre": centre, "rayon": rayon * 1.22})
 	parent.add_child(mi)
 	mi.global_position = centre
 	return mi
