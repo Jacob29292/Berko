@@ -24,7 +24,7 @@ const VITESSE_COURSE := 5.0
 # Les versions Uthana « sur place » (anim-u-…-boucle) faisaient glisser les pieds de 1,2 à 4 m/s : abandonnées.
 var FICHIERS := {
 	"repos": "uthana/anim-u-repos-boucle",
-	"marcher": "uthana/anim-r-marcher_droit",
+	"marcher": "uthana/anim-r-marcher_v2b",   # marche rapide Uthana (1er déc.) : 9 % de glissement sur sol plat, contre 12-15 %
 	"courir": "anim-courir",
 	"attaque": "uthana/anim-u-attaque",
 	"coup-recu": "uthana/anim-u-coup",
