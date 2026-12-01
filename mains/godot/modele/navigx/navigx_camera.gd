@@ -48,6 +48,7 @@ var groupe_combat := ""                # ex. "crabes" : un membre « engage » �
 var recul_combat := 4.5
 var combat: Node3D = null              # l'adversaire cadré en ce moment (lu par les tests)
 var _combat_t := 0.0
+var _monte := 0.0                      # 0-1 : la caméra monte et plonge quand elle n'a pas la place derrière
 var _grands := {}                      # gros obstacles tout près qui couvrent > 15 % de l'image (effacés en trame)
 var _grille_n := 0
 var _cote := 1.0                      # 1 : épaule droite, -1 : gauche (côté libre)
@@ -172,9 +173,27 @@ func _process(delta: float) -> void:
 				lacet = lerp_angle(lacet, atan2(-dv.x, -dv.z), 1.0 - exp(-1.3 * delta * _combat_t))
 	distance = lerpf(distance, _distance_voulue, 1.0 - exp(-8.0 * delta))
 	_bras.spring_length = distance
-	var voulu := cible.global_position + Vector3.UP * (hauteur + 0.6 * _combat_t)
+	# Pas la place derrière (dehors, dos à un mur, au combat) : la caméra MONTE et plonge (vue de 3/4 au-dessus) au
+	# lieu de venir se coller à la tête (revue DA 3). Le bras garde ainsi ~2,5 m même devant un mur.
+	var libre := _bras.get_hit_length() if _bras.is_inside_tree() else distance
+	var monte_voulu := 0.0 if dedans else clampf((2.5 - libre) / 1.4, 0.0, 1.0)
+	for pt in portes:
+		if Vector2(pt.x - cible.global_position.x, pt.z - cible.global_position.z).length() < 3.5:
+			monte_voulu = 0.0   # près d'une porte, l'avant-toit est au-dessus : on ne monte pas (vérifié au test caméra)   # (essayé 3 m / +1,5 m : le pivot entrait dans les avant-toits, pire)
+	_monte = lerpf(_monte, monte_voulu, 1.0 - exp(-(6.0 if monte_voulu > _monte else 1.2) * delta))
+	# On ne monte que dans l'air libre au-dessus de la tête (sinon le pivot entre dans un avant-toit, vérifié au testeur).
+	var monte_m := 1.2 * _monte
+	if monte_m > 0.05:
+		var tete_l := cible.global_position + Vector3.UP * hauteur
+		var qh := PhysicsRayQueryParameters3D.create(tete_l, tete_l + Vector3.UP * (monte_m + 0.4), _bras.collision_mask)
+		if cible is CollisionObject3D:
+			qh.exclude = [(cible as CollisionObject3D).get_rid()]
+		var hh := get_world_3d().direct_space_state.intersect_ray(qh)
+		if not hh.is_empty():
+			monte_m = maxf(0.0, tete_l.distance_to(hh.position) - 0.4)
+	var voulu := cible.global_position + Vector3.UP * (hauteur + 0.6 * _combat_t + monte_m)
 	global_position = global_position.lerp(voulu, 1.0 - exp(-douceur * delta))
-	rotation = Vector3(tangage, lacet, 0.0)
+	rotation = Vector3(tangage - 0.75 * _monte, lacet, 0.0)
 	# Le départ du bras ne doit JAMAIS être dans un mur (sinon le bras ne voit pas le mur et la caméra passe au travers) :
 	# on vérifie la ligne tête → pivot → épaule, et on la raccourcit si elle touche quelque chose.
 	var espace := get_world_3d().direct_space_state
@@ -554,7 +573,10 @@ func vue_lieu(delta: float, est_dedans: bool, reglage := {}) -> void:
 		for f in fondus_pres:
 			if is_instance_valid(f[0]):
 				var dch := camera.global_position.distance_to(cible.global_position + Vector3.UP * float(f[1]))
-				(f[0] as GeometryInstance3D).set_instance_shader_parameter("fondu", clampf((1.5 - dch) / 0.4, 0.0, 0.7))
+				# Dehors, le chapeau ne s'efface que si la caméra est vraiment dedans (< 0,5 m) ; dedans, comme avant (pièces
+				# étroites, caméra par-dessus l'épaule).
+				var fq := clampf((1.5 - dch) / 0.4, 0.0, 0.7) if dedans else clampf((0.5 - dch) / 0.25, 0.0, 0.7)
+				(f[0] as GeometryInstance3D).set_instance_shader_parameter("fondu", fq)
 
 
 ## Tout ce qui est construit en code au shader peint et plus grand que taille_min (poteaux, potences, mâts, rambardes,

@@ -615,18 +615,29 @@ static func objet(nom: String, graine := 0) -> Node3D:
 			_planche(n, Vector3(0.85, 0.061, 0.08), Vector3(0, 0.031, 0.12), Color(0.78, 0.7, 0.55))
 			_planche(n, Vector3(0.8, 0.05, 0.45), Vector3(0.02, 0.085, -0.01), Color(0.46, 0.19, 0.15), Vector3(0, r.randf_range(-0.1, 0.1), 0))
 		"tapis":
-			# Un tapis tressé ovale (genre « catalogne ») : anneaux de tissu roulé, rouges, bruns et crème délavés, à plat
-			# sur le plancher (on marche dessus). Revue DA 3 : le tapis rectangulaire à carrés faisait moderne.
-			# Beaucoup d'anneaux fins de tons proches (vérifié à l'image : 7 anneaux contrastés faisaient une cible).
-			var teintes := [Color(0.5, 0.25, 0.18), Color(0.44, 0.27, 0.2), Color(0.55, 0.3, 0.2), Color(0.47, 0.22, 0.17), Color(0.56, 0.43, 0.32)]
-			var nb := 14
+			# Un tapis tressé ovale (genre « catalogne »), à plat sur le plancher (on marche dessus). Revue DA 3 : des anneaux
+			# lisses et contrastés faisaient une cible. Ici chaque anneau est une tresse : des brins courts penchés tour à
+			# tour d'un côté et de l'autre (les torsades), en tons chauds voisins (brique, brun, ocre, un peu de crème),
+			# et le bord extérieur est un peu irrégulier. Un seul maillage, au shader peint.
+			var st := _lot()
+			var tons := [Color(0.55, 0.27, 0.19), Color(0.48, 0.3, 0.2), Color(0.6, 0.4, 0.24), Color(0.52, 0.23, 0.17), Color(0.62, 0.5, 0.36)]
+			var nb := 12
 			for k in nb:
-				var rk := 0.7 * (1.0 - float(k) / nb) + 0.03
-				var tk: Color = teintes[4] if k in [4, 10] else teintes[(k * 3 + k / 3) % 4]   # deux bandes claires seulement
-				var ck := tk.darkened(r.randf_range(0.0, 0.08))
-				var anneau := _cyl(n, rk, rk, 0.012, Vector3(0, 0.006 + k * 0.0008, 0), ck, 30)
-				anneau.material_override = mat_peint(ck, 0.0, 0.0)   # au shader peint : en matériau simple, la nuit le virait au violet
-				anneau.scale = Vector3(1.5, 1.0, 1.0)
+				var ry := 0.05 + 0.6 * float(k) / (nb - 1)
+				var rx := ry * 1.5 + 0.12
+				var tk: Color = tons[4] if k == 7 else tons[(k * 2 + k / 4) % 4]
+				var tour := TAU * sqrt((rx * rx + ry * ry) / 2.0)
+				var nseg := maxi(8, int(tour / 0.065))
+				for j in nseg:
+					var th := TAU * (j + 0.5 * (k % 2)) / nseg
+					var bord := (r.randf_range(-0.025, 0.02) if k == nb - 1 else 0.0)
+					var pos := Vector3(cos(th) * (rx + bord), 0.008, sin(th) * (ry + bord * 0.7))
+					var tang := Vector3(-sin(th) * rx, 0, cos(th) * ry).normalized()
+					var b := Basis.looking_at(tang, Vector3.UP) * Basis(Vector3.UP, (0.5 if j % 2 == 0 else -0.5))   # brins en chevrons : la tresse
+					var c := tk.lightened(0.035) if j % 2 == 0 else tk.darkened(0.045)   # contraste faible entre brins voisins
+					boite(st, Transform3D(b, pos), Vector3(0.05, 0.016, 0.075), c.darkened(r.randf_range(0.0, 0.05)), 0.006, 0.0)
+			var tapis := _fermer(n, st, "Tresse")
+			tapis.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		"pots":
 			# Des pots de terre (sel, farine, graisse) : trois tailles, terre cuite et grès.
 			for k in 3:

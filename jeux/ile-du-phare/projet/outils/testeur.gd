@@ -19,9 +19,11 @@ var mesures := 0
 var obstacles := 0
 var effaces := 0
 var en_combat := 0
+var colle_tete := 0
 
 
 func _initialize() -> void:
+	seed(20261201)   # même partie à chaque lancer (les crabes tirent au hasard) : comparer avant / après
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--images="):
 			images = a.substr(9)
@@ -140,11 +142,13 @@ func _process(_d: float) -> bool:
 			effaces += 1
 		if j.camera.combat != null:
 			en_combat += 1
+		if not j.camera.dedans and j.camera.camera.global_position.distance_to(j.global_position + Vector3.UP * 1.6) < 1.5:
+			colle_tete += 1
 	if jeu.allume and _fin_t == 0:
 		_fin_t = n
 	if i_point >= points.size() or n > 10500 or (_fin_t > 0 and n > _fin_t + 420):
 		print("TESTEUR fini : ", n / 30, " s, point ", i_point, "/", points.size(), ", éclats ", jeu.eclats, ", phare ", jeu.allume)
-		print("TESTEUR caméra : %d images mesurées (dont %d en combat), obstacle > 25 %% : %d, gardien effacé : %d" % [mesures, en_combat, obstacles, effaces])
+		print("TESTEUR caméra : %d images mesurées (dont %d en combat), obstacle > 25 %% : %d, gardien effacé : %d, caméra collée à la tête (dehors, < 1,5 m) : %d" % [mesures, en_combat, obstacles, effaces, colle_tete])
 		return true
 	var p: Array = points[i_point]
 	var cible: Vector3 = p[0]

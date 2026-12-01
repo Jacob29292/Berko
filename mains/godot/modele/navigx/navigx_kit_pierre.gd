@@ -328,7 +328,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			if absf(sin(a) * rayon) < porte_l / 2.0 + 0.35 and cos(a) > 0.0:
 				continue
 			var av := 0.6 if assise == 0 else 0.32
-			var hs := (1.2 if assise == 0 else 0.55) + r.randf_range(-0.08, 0.08)
+			var hs: float = ([1.12, 1.24] if assise == 0 else [0.5, 0.58])[r.randi() % 2]   # 2 hauteurs par assise
 			var y := (-0.3 + hs / 2.0) if assise == 0 else (0.88 + hs / 2.0)
 			var ton := Color(0.64, 0.55, 0.43).darkened(r.randf_range(0.0, 0.2))
 			var tirage := r.randf()
@@ -345,16 +345,22 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			for mc in morceaux:
 				var lm: float = mc[1] * larg_s
 				var cm: float = (float(mc[0]) + float(mc[1]) / 2.0) * larg_s
-				var hm := hs * r.randf_range(0.8, 1.0)
-				# 2e passe (critique : « des boîtes grises régulières ») : arêtes cassées (gros biseau irrégulier),
-				# pierres un peu penchées et de profondeurs inégales, mousse au pied de l'assise du bas.
-				var t_p := Vector3(lm - 0.05 - r.randf_range(0.0, 0.06), hm, av + 0.3 - r.randf_range(0.0, 0.2))
-				var bas_p := Basis(Vector3.UP, a + r.randf_range(-0.05, 0.05)) * Basis.from_euler(Vector3(r.randf_range(-0.04, 0.04), 0, r.randf_range(-0.04, 0.04)))
+				var hm := hs - 0.03
+				# Pierres de taille (revue DA 3 : arêtes très cassées et penchées, elles faisaient des « pilules ») : faces
+				# planes et alignées, arêtes vives, un coin éclaté sur quatre, joints fins devant le mortier en retrait.
+				var t_p := Vector3(lm - 0.035, hm, av + 0.3 - [0.0, 0.05][r.randi() % 2])
+				var bas_p := Basis(Vector3.UP, a) * Basis.from_euler(Vector3(r.randf_range(-0.008, 0.008), 0, r.randf_range(-0.008, 0.008)))
 				var mi_p := MeshInstance3D.new()
-				mi_p.mesh = _maillage_bloc(t_p, r.randf_range(1.15, 1.6))
+				mi_p.mesh = _maillage_bloc(t_p, 1.5 if r.randf() < 0.25 else 0.5)
 				mi_p.transform = Transform3D(bas_p, c0 + lat * cm + Vector3(0, (hm - hs) / 2.0, 0))
 				mi_p.material_override = _mat_bloc(ton.darkened(r.randf_range(-0.05, 0.1)), true, assise == 0)
 				n.add_child(mi_p)
+			# Le mortier derrière les joints (gris clair, 5 cm en retrait).
+			var mo := MeshInstance3D.new()
+			mo.mesh = _maillage_bloc(Vector3(larg_s + 0.01, hs - 0.02, av + 0.2), 0.3)
+			mo.transform = Transform3D(Basis(Vector3.UP, a), c0 + Vector3(0, -0.01, 0) - Vector3(sin(a), 0, cos(a)) * 0.05)
+			mo.material_override = _mat_bloc(Color(0.6, 0.57, 0.52), true)
+			n.add_child(mo)
 			if assise == 0:
 				_collision_box(n, Vector3(TAU * (rayon + av) / nb_s, hs, av + 0.3), Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1)), a)
 	# Bandeaux de pierre en relief : un à mi-hauteur, un gros sous le balcon (au-dessus des consoles).
