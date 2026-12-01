@@ -164,8 +164,11 @@ func _lister(dossier: String) -> void:
 	if d == null:
 		return
 	for f in d.get_files():
-		if f.get_extension().to_lower() in ["glb", "gltf", "fbx"]:
-			_modeles.append(dossier.path_join(f))
+		# Dans un jeu exporté, le dossier ne contient plus les .glb mais leurs « .glb.import » (ou .remap) :
+		# on retire ce suffixe, load() retrouve la ressource importée par le même chemin.
+		var nom := f.trim_suffix(".import").trim_suffix(".remap")
+		if nom.get_extension().to_lower() in ["glb", "gltf", "fbx"] and not _modeles.has(dossier.path_join(nom)):
+			_modeles.append(dossier.path_join(nom))
 	for s in d.get_directories():
 		_lister(dossier.path_join(s))
 
@@ -1326,6 +1329,17 @@ func _ready() -> void:
 	add_child(ec)
 	_pierres_du_sentier()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
+	# Test de bout en bout dans le jeu exporté (l'option -s n'y lance pas les outils) : -- --partie-auto
+	if OS.get_cmdline_user_args().has("--mesure-fps"):
+		var mf := Node.new()
+		mf.set_script(load("res://outils/mesure_fps_auto.gd"))
+		mf.process_mode = Node.PROCESS_MODE_ALWAYS
+		get_tree().root.add_child.call_deferred(mf)
+	if OS.get_cmdline_user_args().has("--partie-auto"):
+		var t := Node.new()
+		t.set_script(load("res://outils/partie_auto.gd"))
+		t.process_mode = Node.PROCESS_MODE_ALWAYS   # l'écran-titre met le jeu en pause
+		get_tree().root.add_child.call_deferred(t)
 	_ciel_de_l_ile.call_deferred()
 	# Aperçus pour les captures de test : -- --ile-vue=1 (plage), 2 (coffre et crabes), 3 (phare rallumé).
 	for a in OS.get_cmdline_user_args():
