@@ -2,7 +2,7 @@
 // Principes : vagues qui bougent vraiment (Gerstner), couleur claire et turquoise sur les crêtes et près du bord,
 // bleu profond au large, écume en lignes peintes, reflet du ciel et éclat de la lune / du soleil.
 shader_type spatial;
-render_mode cull_disabled, depth_draw_always, specular_schlick_ggx;
+render_mode cull_disabled, depth_draw_always, specular_schlick_ggx, shadows_disabled;   // pas d'ombres portées sur l'eau : en gros pixels elles faisaient des carrés
 
 uniform vec4 couleur_profonde : source_color = vec4(0.02, 0.12, 0.26, 1.0);
 uniform vec4 couleur_claire : source_color = vec4(0.05, 0.55, 0.55, 1.0);
@@ -33,15 +33,22 @@ vec3 gerstner(vec2 p, vec2 dir, float longueur, float raideur, float t, inout ve
 	return vec3(d.x * a * cos(f), a * sin(f), d.y * a * cos(f));
 }
 
+// Bruit de gradient (dérivées continues) : le bruit de valeur faisait des carrés visibles dans les reflets.
+vec2 hasard2(vec2 p) {
+	vec3 a = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+	a += dot(a, a.yzx + 33.33);
+	return fract((a.xx + a.yz) * a.zy) * 2.0 - 1.0;
+}
+
 float bruit(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = fract(p);
-	float a = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453);
-	float b = fract(sin(dot(i + vec2(1.0, 0.0), vec2(12.9898, 78.233))) * 43758.5453);
-	float c = fract(sin(dot(i + vec2(0.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
-	float d = fract(sin(dot(i + vec2(1.0, 1.0), vec2(12.9898, 78.233))) * 43758.5453);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	float a = dot(hasard2(i), f);
+	float b = dot(hasard2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+	float c = dot(hasard2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+	float d = dot(hasard2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y) * 0.5 + 0.5;
 }
 
 void vertex() {

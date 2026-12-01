@@ -256,3 +256,44 @@ static func _ajoute_liseres(st: SurfaceTool) -> void:
 			if i > 0:
 				KitDecor._poutre(st, prec, p, 0.04, 0.14, Color(0.82, 0.78, 0.68), 0.0, 0.0)
 			prec = p
+
+
+## Une branche de bois flotté (2 à 3,5 m) : tronc blanchi par le sel, deux ou trois branches cassées.
+static func bois_flotte(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	var c := Color(0.78, 0.72, 0.62).darkened(r.randf_range(0.0, 0.15))
+	var long := r.randf_range(2.0, 3.5)
+	KitObjets.cylindre(st, Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), Vector3(long / 2.0, 0.12, 0)), 0.13, 0.07, long, c, 9, 0.15)
+	for k in r.randi_range(2, 3):
+		var x := r.randf_range(-long * 0.3, long * 0.35)
+		var a := r.randf_range(0.5, 1.1) * (1.0 if k % 2 == 0 else -1.0)
+		KitObjets.cylindre(st, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), PI / 2.0 - 0.3), Vector3(x, 0.14, 0)), 0.05, 0.025, r.randf_range(0.5, 1.0), c.darkened(0.05), 7, 0.1)
+	return _fini(st, "BoisFlotte")
+
+
+## Une poignée de coquillages et de galets (petits cônes et disques clairs, posés en tas lâche).
+static func coquillages(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	for k in r.randi_range(5, 9):
+		var p := Vector3(r.randf_range(-0.5, 0.5), 0.0, r.randf_range(-0.5, 0.5))
+		var c: Color = [Color(0.95, 0.88, 0.8), Color(0.92, 0.78, 0.7), Color(0.85, 0.82, 0.76), Color(0.6, 0.58, 0.55)][r.randi() % 4]
+		if r.randf() < 0.5:
+			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, 1.3)), p + Vector3(0, 0.03, 0)), 0.035, 0.0, 0.09, c, 7, 0.1)
+		else:
+			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)), p), 0.05, 0.04, 0.025, c, 9, 0.1)
+	return _fini(st, "Coquillages")
+
+
+## Des algues échouées sur le sable mouillé : rubans sombres posés à plat, un peu enroulés.
+static func algues(r: RandomNumberGenerator) -> Node3D:
+	var st := KitBois._lot()
+	for k in r.randi_range(4, 7):
+		var prec := Vector3(r.randf_range(-0.6, 0.6), 0.015, r.randf_range(-0.6, 0.6))
+		var a := r.randf() * TAU
+		var c := Color(0.16, 0.24, 0.12).lerp(Color(0.3, 0.28, 0.12), r.randf())
+		for s in 5:
+			a += r.randf_range(-0.6, 0.6)
+			var p := prec + Vector3(cos(a), 0, sin(a)) * 0.18
+			KitDecor._poutre(st, prec, p, 0.07, 0.012, c, 0.0, 0.0)
+			prec = p
+	return _fini(st, "Algues")

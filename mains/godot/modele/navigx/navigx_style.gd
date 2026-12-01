@@ -395,6 +395,11 @@ func _ambiance() -> void:
 	_soleil.light_color = lumiere
 	_soleil.light_energy = energie
 	_soleil.shadow_enabled = true
+	# Ombres nettes de près (pas de gros carrés sur le sable ni à travers l'eau) : portée limitée, 4 cascades douces.
+	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	_soleil.directional_shadow_max_distance = 70.0
+	_soleil.directional_shadow_blend_splits = true
+	_soleil.shadow_blur = 1.5
 
 	# Le ciel et l'ambiance.
 	_environnement = null

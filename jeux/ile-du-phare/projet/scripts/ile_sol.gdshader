@@ -123,6 +123,8 @@ void fragment() {
 	// (vue de haut, elle faisait comme un rebord de gâteau).
 	float sous_eau = 1.0 - smoothstep(-0.25, 0.0, p.y);
 	c = mix(c, mix(sable_sec.rgb, vec3(0.3, 0.42, 0.4), 0.6) * (0.62 - clamp(-p.y * 0.14, 0.0, 0.45)), sous_eau);   // le fond s'assombrit avec la profondeur
+	// Sous l'eau, le fond est lissé (normale vers le haut) : sinon les facettes du terrain font des carrés à travers l'eau.
+	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, sous_eau));
 	ALBEDO = c;
 	EMISSION = c * 0.04;
 	float mouille = laisse * est_sable * m_humide;

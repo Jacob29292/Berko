@@ -1121,6 +1121,8 @@ func _ready() -> void:
 	var ocean := NavigxOcean.creer(self, 0.0, "nuit")
 	# Eau claire au bord : on voit le sable mouillé sous les premiers mètres d'eau.
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.85)
+	if OS.get_cmdline_user_args().has("--test-eau-opaque"):
+		(ocean.material_override as ShaderMaterial).set_shader_parameter("transparence_rivage", 0.0)
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("largeur_rivage", 3.2)
 	(ocean.material_override as ShaderMaterial).set_shader_parameter("eclat_fond", 0.7)   # le sable sous l'eau ne doit pas briller
 	_peupler()
@@ -1132,6 +1134,7 @@ func _ready() -> void:
 	joueur.rotation.y = 0.0
 	_coffres()
 	_details()
+	_detritus_plage()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	_ciel_de_l_ile.call_deferred()
 	# Aperçus pour les captures de test : -- --ile-vue=1 (plage), 2 (coffre et crabes), 3 (phare rallumé).
@@ -1222,6 +1225,41 @@ func _poser_objet(o: Node3D, p: Vector3, rot_y := 0.0, enfonce := 0.0, incl := V
 	o.rotation = Vector3(incl.x, rot_y, incl.z)
 	o.set_meta("detail", true)
 	return o
+
+
+## Les petits détails de la plage : bois flotté et algues le long de la laisse de mer (sable mouillé), coquillages
+## sur le sable sec ; jamais sur le sentier ni près des coffres.
+func _detritus_plage() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 999
+	var poses := {"bois": 0, "algues": 0, "coquillages": 0}
+	var buts := {"bois": 9, "algues": 14, "coquillages": 16}
+	var essais := 0
+	while essais < 6000 and (poses["bois"] < buts["bois"] or poses["algues"] < buts["algues"] or poses["coquillages"] < buts["coquillages"]):
+		essais += 1
+		var p := Vector3(r.randf_range(-48, 48), 0, r.randf_range(-55, 32))
+		var h := hauteur(p.x, p.z)
+		if plage(p.x, p.z) < 0.6 or sentier(p.x, p.z) > 0.05 or sous_batiment(p, 1.0) or h < 0.12:
+			continue
+		var pres_coffre := false
+		for c in get_tree().get_nodes_in_group("coffres"):
+			if (c as Node3D).global_position.distance_to(Vector3(p.x, h, p.z)) < 3.0:
+				pres_coffre = true
+		if pres_coffre:
+			continue
+		var laisse := h < 0.75          # près de l'eau : la laisse de mer
+		var sorte := "coquillages"
+		if laisse:
+			sorte = "bois" if r.randf() < 0.4 else "algues"
+		if poses[sorte] >= buts[sorte]:
+			continue
+		var o: Node3D
+		match sorte:
+			"bois": o = KitObjets.bois_flotte(r)
+			"algues": o = KitObjets.algues(r)
+			_: o = KitObjets.coquillages(r)
+		var n := normale(p.x, p.z)
+		_poser_objet(o, p, r.randf() * TAU, 0.06 if sorte == "bois" else 0.0, Vector3(n.z * 0.6, 0, -n.x * 0.6))
+		poses[sorte] += 1
 
 
 ## Les détails qui racontent (bible §8) : des GROUPES posés avec une intention.
