@@ -1007,6 +1007,7 @@ func _ready() -> void:
 	joueur.global_position = Vector3(DEPART.x, hauteur(DEPART.x, DEPART.z) + 1.0, DEPART.z)
 	joueur.rotation.y = 0.0
 	_coffres()
+	_details()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	_ciel_de_l_ile.call_deferred()
 	# Aperçus pour les captures de test : -- --ile-vue=1 (plage), 2 (coffre et crabes), 3 (phare rallumé).
@@ -1087,3 +1088,87 @@ func _apercu(n: int) -> void:
 	if n == 3:
 		await get_tree().create_timer(0.5).timeout
 		allumer_phare()
+
+
+## Pose un objet du kit au sol (hauteur du terrain), tourné, un peu enfoncé ou penché.
+func _poser_objet(o: Node3D, p: Vector3, rot_y := 0.0, enfonce := 0.0, incl := Vector3.ZERO, y_fixe := -INF) -> Node3D:
+	add_child(o)
+	var y := y_fixe if y_fixe > -INF else hauteur(p.x, p.z) - enfonce
+	o.global_position = Vector3(p.x, y, p.z)
+	o.rotation = Vector3(incl.x, rot_y, incl.z)
+	o.set_meta("detail", true)
+	return o
+
+
+## Les détails qui racontent (bible §8) : des GROUPES posés avec une intention.
+##   cabane : la réserve près de la porte (caisses, seau, lanterne), le tonneau d'eau de pluie sous le toit, les rames
+##   contre le mur ; quai : le filet qui sèche sur la plage, les tonneaux à l'entrée, la bouée à la bitte, le cordage,
+##   le casier, une lanterne allumée au bout ; phare : l'ancre contre le socle, les caisses de pétrole ;
+##   épave : l'ancre et un tonneau ensablés, un cordage ; ruines : une lanterne laissée là (elle éclaire les pierres) ;
+##   grotte : un casier et un cordage au pied du pieu.
+func _details() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 777
+	# --- La cabane.
+	var cab: Node3D = null
+	for e in get_children():
+		if e.get_meta("dispo_type", "") == "batiment":
+			cab = e
+	if cab != null:
+		var t := cab.global_transform
+		var d: float = cab.get_meta("taille").y
+		var rot: float = cab.global_rotation.y
+		var c1 := _poser_objet(KitObjets.caisse(r, 0.85), t * Vector3(7.4, 0, d + 1.1), rot + 0.1)
+		var c2 := KitObjets.caisse(r, 0.7)
+		c1.add_child(c2); c2.position = Vector3(0.05, 0.85, -0.02); c2.rotation.y = 0.5
+		var lan := KitObjets.lanterne(true, 1.4, 6.0)
+		c1.add_child(lan); lan.position = Vector3(-0.15, 0.85 + 0.7, 0.1)
+		_poser_objet(KitObjets.seau(r), t * Vector3(6.6, 0, d + 1.6), rot)
+		_poser_objet(KitObjets.tonneau(r), t * Vector3(11.5, 0, d + 0.8), rot, 0.05)
+		for k in 2:
+			_poser_objet(KitObjets.rame(r), t * Vector3(1.0 + k * 0.45, 0, d + 0.45), rot + 0.1 * k, 0.0, Vector3(-0.22, 0, 0.05 * k))
+		_poser_objet(KitObjets.cordage(r, 0.3), t * Vector3(8.6, 0, d + 1.0), rot)
+	# --- Le quai.
+	var q: Dictionary = plan["quai"]
+	var qa := _v3(q["depart"]); var qb := _v3(q["fin"])
+	var qd := (qb - qa).normalized(); var qc := Vector3(-qd.z, 0, qd.x)
+	var lq := maxf(float(q["largeur"]), 3.0)
+	var fil := _poser_objet(KitObjets.filet(r, 3.2), qa - qd * 3.5 + qc * 3.0, atan2(qd.x, qd.z) + PI / 2.0 + 0.3, 0.15)
+	KitBois._collision(fil, Vector3(0.2, 2.2, 0.2), Vector3(1.6, 1.1, 0)); KitBois._collision(fil, Vector3(0.2, 2.2, 0.2), Vector3(-1.6, 1.1, 0))
+	_poser_objet(KitObjets.tonneau(r), qa - qd * 1.8 + qc * 2.1, 0.3, 0.08)
+	_poser_objet(KitObjets.tonneau(r), qa - qd * 2.6 + qc * 2.7, 1.2, 0.08)
+	_poser_objet(KitObjets.caisse(r, 0.8), qa - qd * 2.2 + qc * 3.6, 0.7, 0.05)
+	var niv := _niveau_quai
+	var bitte := qa.lerp(qb, 0.2) + qc * (lq * 0.5 - 0.15)
+	_poser_objet(KitObjets.bouee(r), bitte + qc * 0.25 + Vector3(0, 0, 0), atan2(qc.x, qc.z), 0.0, Vector3(0.2, 0, 0), niv + 0.42)
+	_poser_objet(KitObjets.cordage(r, 0.36), qa.lerp(qb, 0.33) + qc * 0.7, 0.0, 0.0, Vector3.ZERO, niv)
+	_poser_objet(KitObjets.casier(r), qa.lerp(qb, 0.44) - qc * 0.6, atan2(qd.x, qd.z) + 0.3, 0.0, Vector3.ZERO, niv)
+	var casse: float = q["casse_a"]
+	var lq_bout := _poser_objet(KitObjets.lanterne(true, 2.0, 8.0), qa.lerp(qb, casse - 0.05) + qc * (lq * 0.5 - 0.15), 0.0, 0.0, Vector3.ZERO, niv + 0.66)
+	# --- Le phare.
+	if phare != null:
+		var pc := phare.global_position
+		var a_anc := 0.75
+		var p_anc := pc + Vector3(sin(a_anc), 0, cos(a_anc)) * 6.9
+		_poser_objet(KitObjets.ancre(r), p_anc, a_anc + PI / 2.0, 0.1, Vector3(0, 0, -0.32))
+		for k in 2:
+			var a2 := -0.55 - k * 0.12
+			_poser_objet(KitBois.objet("caisse_petrole", 50 + k), pc + Vector3(sin(a2), 0, cos(a2)) * (6.75 + k * 0.1), a2 + 0.2 * k, 0.0, Vector3.ZERO, hauteur(pc.x + sin(a2) * 6.8, pc.z + cos(a2) * 6.8) + k * 0.36)
+	# --- L'épave.
+	if plan.has("epave"):
+		var ep := _v3(plan["epave"]["ou"]); var tr: float = plan["epave"]["tourne"]
+		var av := Vector3(sin(tr), 0, cos(tr)); var lat := Vector3(av.z, 0, -av.x)
+		_poser_objet(KitObjets.ancre(r), ep + lat * 7.0 + av * 2.5, tr + 0.4, 0.55, Vector3(0.5, 0, 0.9))
+		_poser_objet(KitObjets.tonneau(r), ep - lat * 6.5 - av * 3.0, tr, 0.45, Vector3(1.2, 0, 0.2))
+		_poser_objet(KitObjets.cordage(r, 0.4), ep + lat * 5.8 - av * 1.5, 0.0, 0.02)
+		_poser_objet(KitObjets.caisse(r, 0.8, true), ep + lat * 6.2 + av * 5.5, 0.8, 0.25, Vector3(0.15, 0, 0.2))
+	# --- Les ruines : une lanterne laissée sur une base de colonne, et un vieux tonneau couché.
+	var ru: Node3D = find_child("Ruines", false, false)
+	if ru != null:
+		var pl := ru.global_transform * Vector3(-1.8, 0, 1.6)
+		_poser_objet(KitObjets.lanterne(true, 2.2, 10.0), pl + Vector3(0.35, 0, 0.3), 0.3, -0.45)
+		_poser_objet(KitObjets.tonneau(r), ru.global_transform * Vector3(3.0, 0, 2.6), 0.4, 0.2, Vector3(PI / 2.0, 0, 0))
+	# --- La grotte : un casier et un cordage au pied du pieu.
+	var gr: Node3D = find_child("EntreeGrotte", false, false)
+	if gr != null:
+		_poser_objet(KitObjets.casier(r), gr.global_transform * Vector3(2.6, 0, 3.8), gr.global_rotation.y + 0.4, 0.02)
+		_poser_objet(KitObjets.cordage(r, 0.3), gr.global_transform * Vector3(1.4, 0, 3.4), 0.0, 0.0)

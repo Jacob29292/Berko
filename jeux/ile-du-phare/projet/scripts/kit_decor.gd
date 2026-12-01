@@ -128,11 +128,11 @@ static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D
 			var p: Vector3 = a.lerp(b, tt) + cote * s * (largeur * 0.5 - 0.15)
 			KitBois._collision(n, Vector3(0.4, 0.7, 0.4), Vector3(p.x, niveau + 0.35, p.z))
 	# La barque du gardien, amarrée le long du quai (c'est comme ça qu'il est arrivé), avec son bout.
-	var tb := casse * 0.62
+	var tb := casse * 0.8
 	var pb := a.lerp(b, tb) - cote * (largeur * 0.5 + 1.25)
 	var barque: Node3D = KitObjets.barque(r)
 	n.add_child(barque)
-	barque.global_position = Vector3(pb.x, 0.12, pb.z)
+	barque.global_position = Vector3(pb.x, 0.42, pb.z)   # au-dessus des vagues (sinon l'eau passe dans la coque)
 	barque.rotation = Vector3(0.02, atan2(dir.x, dir.z) + PI / 2.0 + 0.08, 0.03)
 	var bitte := a.lerp(b, 0.2) - cote * (largeur * 0.5 - 0.15) + Vector3(0, niveau + 0.45, 0)
 	var proue: Vector3 = barque.global_transform * Vector3(2.0, 0.7, 0)
@@ -336,7 +336,7 @@ static func entree_grotte(jeu: Node3D, bouche: Vector3, vers: Vector3, r: Random
 
 # ------------------------------------------------------------------ L'épave
 
-const BOIS_DELAVE := [Color(0.7, 0.63, 0.52), Color(0.64, 0.58, 0.49), Color(0.74, 0.68, 0.57), Color(0.6, 0.55, 0.47)]
+const BOIS_DELAVE := [Color(0.72, 0.58, 0.42), Color(0.66, 0.52, 0.37), Color(0.76, 0.63, 0.47), Color(0.62, 0.5, 0.38)]
 
 
 ## Une coque de bateau (membrures en arc, bordages, plat-bord) dans un SurfaceTool. Renvoie rien ; « trou » = les
@@ -367,20 +367,18 @@ static func coque(st: SurfaceTool, r: RandomNumberGenerator, long: float, larg: 
 	for s in [-1.0, 1.0]:
 		for rg in 7:
 			var ang := (rg + 0.5) / 7.0 * PI / 2.0
-			var ti := 0
-			while ti < membrures - 1:
-				var tj := mini(ti + r.randi_range(2, 4), membrures - 1)
-				var t0 := float(ti) / (membrures - 1); var t1 := float(tj) / (membrures - 1)
+			# Une longue planche continue de l'étrave à la poupe, en petits tronçons qui suivent la courbe
+			# (une seule teinte par rangée, légèrement variée : on lit une planche, pas des briques).
+			var c_rang: Color = teintes[r.randi() % teintes.size()].darkened(r.randf_range(-0.04, 0.08))
+			var nb_t := (membrures - 1) * 2
+			for ti in nb_t:
+				var t0 := float(ti) / nb_t; var t1 := float(ti + 1) / nb_t
 				var dans_trou: bool = s > 0.0 and t0 >= trou.x and t1 <= trou.y and rg >= int(trou.z) and rg <= int(trou.w)
-				if not dans_trou and r.randf() >= manque:
-					# Une planche en deux moitiés pour suivre la courbe.
-					var tm := (t0 + t1) / 2.0
-					var c: Color = teintes[r.randi() % teintes.size()].darkened(r.randf_range(-0.04, 0.1))
-					for seg in [[t0, tm], [tm, t1]]:
-						var p0: Vector3 = section.call(seg[0], ang, s, 0.09)
-						var p1: Vector3 = section.call(seg[1], ang, s, 0.09)
-						KitDecor._poutre(st, p0, p1, ep, (PI / 2.0 / 7.0) * creux * 1.45, c, s * (ang - PI / 2.0), 0.1)
-				ti = tj
+				if dans_trou or r.randf() < manque:
+					continue
+				var p0: Vector3 = section.call(t0, ang, s, 0.09)
+				var p1: Vector3 = section.call(t1, ang, s, 0.09)
+				KitDecor._poutre(st, p0 - (p1 - p0) * 0.03, p1 + (p1 - p0) * 0.03, ep, (PI / 2.0 / 7.0) * creux * 1.35, c_rang.darkened(r.randf_range(-0.02, 0.03)), s * (ang - PI / 2.0), 0.05)
 	# Plat-bord.
 	for s in [-1.0, 1.0]:
 		var prec: Vector3 = section.call(0.0, PI / 2.0, s, 0.0)
@@ -403,10 +401,10 @@ static func epave(jeu: Node3D, ou: Vector3, tourne: float, r: RandomNumberGenera
 	n.rotation = Vector3(0, tourne, 0.0)
 	var coque_n := Node3D.new(); coque_n.name = "Coque"
 	n.add_child(coque_n)
-	coque_n.rotation = Vector3(-0.42, 0, 0.05)      # couchée sur le flanc -Z, le trou (flanc +Z) vers le ciel et la plage
+	coque_n.rotation = Vector3(-0.52, 0, 0.05)      # couchée sur le flanc -Z, le trou (flanc +Z) vers le ciel et la plage
 	var long := 10.5; var larg := 3.8; var creux := 2.0
 	var st := KitBois._lot()
-	coque(st, r, long, larg, creux, 15, BOIS_DELAVE, Vector4(0.32, 0.62, 1, 5), 0.05, 0.09)
+	coque(st, r, long, larg, creux, 15, BOIS_DELAVE, Vector4(0.32, 0.62, 1, 5), 0.02, 0.09)
 	# Le mât cassé, encore dans son emplanture.
 	KitBois.boite(st, _xf(Vector3(0.8, creux * 0.9, 0), Vector3(0, 0, -0.12)), Vector3(0.36, creux * 1.8, 0.36), BOIS_DELAVE[3].darkened(0.15), 0.08, 0.3)
 	KitBois._fermer(coque_n, st, "Coque")

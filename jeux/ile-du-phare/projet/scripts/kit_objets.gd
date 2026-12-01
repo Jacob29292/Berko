@@ -230,7 +230,7 @@ static func seau(r: RandomNumberGenerator) -> Node3D:
 ## La barque du gardien (4,4 m) : coque peinte (vert d'eau, liseré blanc), bancs, deux rames dedans.
 static func barque(r: RandomNumberGenerator) -> Node3D:
 	var st := KitBois._lot()
-	var peinture := [Color(0.3, 0.5, 0.48), Color(0.33, 0.53, 0.5), Color(0.28, 0.47, 0.45), Color(0.62, 0.6, 0.52)]
+	var peinture := [Color(0.24, 0.4, 0.36), Color(0.27, 0.43, 0.38), Color(0.22, 0.37, 0.34), Color(0.3, 0.42, 0.36)]
 	KitDecor.coque(st, r, 4.4, 1.7, 0.8, 9, peinture, Vector4(-1, -1, 0, 0), 0.0, 0.06)
 	for x in [-0.9, 0.3, 1.2]:
 		KitBois.boite(st, _xf(Vector3(x, 0.6, 0)), Vector3(0.28, 0.06, 1.45), KitBois.BOIS_DEHORS[1], 0.015, 0.1)

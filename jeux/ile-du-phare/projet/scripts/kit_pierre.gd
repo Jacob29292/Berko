@@ -242,7 +242,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	mat_mur.set_shader_parameter("ouvertures", PackedVector4Array(ouv))
 	mat_mur.set_shader_parameter("nb_ouvertures", ouv.size())
 	mat_mur.set_shader_parameter("tour", TAU * rayon)
-	mat_mur.set_shader_parameter("rouge", Color(0.72, 0.2, 0.12))
+	mat_mur.set_shader_parameter("rouge", Color(0.78, 0.22, 0.14))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_panneau(st, rayon, ep, 0.0, TAU, 0.0, haut_mur, trous)
@@ -275,7 +275,12 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			var av := 0.6 if assise == 0 else 0.32
 			var hs := (1.2 if assise == 0 else 0.55) + r.randf_range(-0.08, 0.08)
 			var y := (-0.3 + hs / 2.0) if assise == 0 else (0.88 + hs / 2.0)
-			var ton := Color(0.64, 0.55, 0.43).darkened(r.randf_range(0.0, 0.2)).lerp(Color(0.66, 0.52, 0.36), r.randf() * 0.4)
+			var ton := Color(0.64, 0.55, 0.43).darkened(r.randf_range(0.0, 0.2))
+			var tirage := r.randf()
+			if tirage < 0.3:
+				ton = ton.lerp(Color(0.7, 0.54, 0.36), r.randf_range(0.3, 0.6))      # plus chaude
+			elif tirage < 0.55:
+				ton = ton.lerp(Color(0.52, 0.53, 0.53), r.randf_range(0.3, 0.6))     # plus froide
 			# Chaque emplacement est fait d'une ou deux pierres de tailles différentes (joints en creux entre elles).
 			var larg_s := TAU * (rayon + av) / nb_s
 			var coupe := r.randf_range(0.35, 0.65) if r.randf() < 0.55 else 1.0

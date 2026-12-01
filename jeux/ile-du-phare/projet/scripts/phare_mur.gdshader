@@ -168,5 +168,6 @@ void fragment() {
 		ROUGHNESS = 0.95;
 	}
 	ALBEDO = c;
-	if (dehors > 0.5) { ROUGHNESS = 0.92; }
+	// Un peu de lumière renvoyée dehors : au clair de lune, le rouge reste rouge (bible §5).
+	if (dehors > 0.5) { ROUGHNESS = 0.92; EMISSION = c * 0.09; }
 }
