@@ -1,0 +1,29 @@
+[
+  {
+    "fichier": "gardien-du-phare/concept.png",
+    "pack": "Atelier Navigx : Gardien du phare",
+    "auteur": "Généré par IA (openai, gpt-image-1.5) avec le compte payant de Navigx",
+    "licence": "Sortie IA (compte payant, usage commercial permis)",
+    "source": "https://openai.com/policies/terms-of-use",
+    "ia": true,
+    "ajoute_le": "2026-12-01T03:30:49.671Z"
+  },
+  {
+    "fichier": "gardien-du-phare/modele.glb",
+    "pack": "Atelier Navigx : Gardien du phare",
+    "auteur": "Généré par IA (meshy, meshy-7.1) avec le compte payant de Navigx",
+    "licence": "Sortie IA (compte payant, usage commercial permis)",
+    "source": "https://www.meshy.ai/terms-of-use",
+    "ia": true,
+    "ajoute_le": "2026-12-01T03:32:10.920Z"
+  },
+  {
+    "fichier": "gardien-du-phare/rig.glb",
+    "pack": "Atelier Navigx : Gardien du phare",
+    "auteur": "Généré par IA (meshy, meshy-rigging) avec le compte payant de Navigx",
+    "licence": "Sortie IA (compte payant, usage commercial permis)",
+    "source": "https://www.meshy.ai/terms-of-use",
+    "ia": true,
+    "ajoute_le": "2026-12-01T03:32:28.956Z"
+  }
+]

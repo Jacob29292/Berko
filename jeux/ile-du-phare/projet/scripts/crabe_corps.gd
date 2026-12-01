@@ -63,7 +63,7 @@ func _ready() -> void:
 			var hanche := Vector3(s * 0.55, 0.5, z)
 			var pied := Vector3(s * 0.98, 0.0, z * 1.35)
 			var decal := (0.0 if (k + (1 if s > 0 else 0)) % 2 == 0 else 0.5)
-			_pattes.append([hanche, pied, decal, _segment(L1, 0.085, 0.065, true), _segment(L2, 0.065, 0.018, false)])
+			_pattes.append([hanche, pied, decal, _segment(L1, 0.125, 0.1, true), _segment(L2, 0.1, 0.03, false)])
 	# Pinces : la droite plus grosse (asymétrie), vraie forme de pince (paume renflée, doigt fixe, doigt mobile).
 	for s in [-1.0, 1.0]:
 		var e := 1.35 if s > 0.0 else 0.95
@@ -107,11 +107,11 @@ func _ready() -> void:
 ## Un segment de patte : maillage le long de +Y, de longueur l (il sera orienté par l'IK).
 func _segment(l: float, r_haut: float, r_bas: float, genou: bool) -> Node3D:
 	var st := KitBois._lot()
-	KitObjets.fuseau(st, Vector3.ZERO, Vector3(0, l, 0), r_haut, r_bas, ROUGE.darkened(0.04), 3)
-	# Renflement à l'articulation.
-	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, 0.0 if genou else l * 0.02, 0)), Vector3.ONE * r_haut * 1.2, ROUGE_CLAIR, Color(-1, 0, 0), 6, 10)
+	var teinte := Color(0.52, 0.17, 0.11)          # la teinte de la carapace Meshy (assombrie pour la nuit)
+	KitObjets.fuseau(st, Vector3.ZERO, Vector3(0, l, 0), r_haut, r_bas, teinte, 3)
+	KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3.ZERO), Vector3.ONE * r_haut * 1.12, teinte.lightened(0.06), Color(-1, 0, 0), 6, 10)
 	if not genou:
-		KitObjets.ellipsoide(st, Transform3D(Basis(), Vector3(0, l, 0)), Vector3.ONE * r_bas * 1.1, CREME, Color(-1, 0, 0), 4, 8)
+		KitObjets.fuseau(st, Vector3(0, l * 0.8, 0), Vector3(0, l, 0), r_bas * 1.3, r_bas * 0.6, teinte.darkened(0.55), 1)   # pointe foncée
 	var n := Node3D.new()
 	add_child(n)
 	var mi := KitBois._fermer(n, st, "Patte")
@@ -266,6 +266,13 @@ func _greffer_meshy() -> void:
 	if teinte != null:
 		corps_mi.material_override = teinte
 	_carapace.add_child(corps_mi)
+	# Le dessous : une plaque crème segmentée qui couvre le dessous sombre du modèle (on la voit quand il est retourné).
+	var sv := KitBois._lot()
+	KitObjets.ellipsoide(sv, Transform3D(Basis(), Vector3(0, lev + 0.1, -0.02)), Vector3(0.66, 0.07, 0.46), CREME, CREME, 8, 20)
+	for k in 4:
+		var z := -0.24 + k * 0.15
+		KitObjets.ellipsoide(sv, Transform3D(Basis(), Vector3(0, lev + 0.03, z)), Vector3(0.5 - absf(z) * 0.6, 0.012, 0.012), CREME.darkened(0.3), Color(-1, 0, 0), 4, 12)
+	KitBois._fermer(_carapace, sv, "Dessous")
 	_pinces.clear()
 	for cote in ["g", "d"]:
 		var piv := Node3D.new(); piv.position = pivots[cote]

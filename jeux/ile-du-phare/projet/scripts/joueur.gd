@@ -29,6 +29,9 @@ func _ready() -> void:
 
 func _modele() -> void:
 	var chemin: String = jeu.trouver(["gardien", "rig"])
+	# Le gardien v2 (semaine 3) : corps refait en A-pose (manteau ciré, grosses mains), rig Meshy.
+	if ResourceLoader.exists("res://modeles/gardien-v2/gardien-v2-corps.glb") and not OS.get_cmdline_user_args().has("--ancien-gardien"):
+		chemin = "res://modeles/gardien-v2/gardien-v2-corps.glb"
 	if chemin != "":
 		modele = (load(chemin) as PackedScene).instantiate()
 	else:
