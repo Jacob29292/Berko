@@ -69,8 +69,71 @@ void fragment() {
 		c_enduit = mix(c_enduit, peinture, (1.0 - dans_bande) * (1.0 - smoothstep(0.64, 0.7, usure)));
 		c = mix(c, c_enduit, enduit);
 	} else {
-		c *= 0.8;
+		// Dedans : grosses pierres brutes. Rangées de hauteur très variable, pierres de largeur très variable, certaines
+		// pierres coupées en deux (deux petites l'une sur l'autre), teintes très différentes (gris, ocre, verdâtre),
+		// chaque pierre bombée (relief par les normales), joints creux et sombres, coulures d'humidité, mousse par
+		// plaques en bas, et une variation lente à grande échelle : rien ne se répète.
+		float y_d = p.y + (bruit(vec2(p.x * 0.25, 4.0)) - 0.5) * 0.5;
+		float bande = floor(y_d / 0.9);
+		float hb = fract(y_d / 0.9);
+		// Chaque bande de 0,9 m est coupée en 1, 2 ou 3 rangées de hauteurs inégales.
+		float coupe1 = 0.35 + hasard(vec2(bande, 1.0)) * 0.3;
+		float n_r = floor(hasard(vec2(bande, 2.0)) * 3.0);
+		float rang2; float h0; float h1;
+		if (n_r < 1.0) { rang2 = bande * 3.0; h0 = 0.0; h1 = 1.0; }
+		else if (hb < coupe1) { rang2 = bande * 3.0 + 1.0; h0 = 0.0; h1 = coupe1; }
+		else { rang2 = bande * 3.0 + 2.0; h0 = coupe1; h1 = 1.0; }
+		float hr2 = (h1 - h0) * 0.9;
+		float v2 = (hb - h0) / (h1 - h0);
+		float l2 = 0.3 + hasard(vec2(rang2, 5.0)) * 0.9 + hr2 * 0.4;
+		float u2 = p.x / l2 + hasard(vec2(rang2, 8.0)) * 9.0 + (bruit(vec2(p.y * 1.7, rang2)) - 0.5) * 0.5;
+		float id2 = floor(u2);
+		float fu2 = fract(u2);
+		// Certaines pierres sont deux petites pierres superposées.
+		if (hasard(vec2(id2, rang2 + 40.0)) > 0.72 && hr2 > 0.3) {
+			float c2 = 0.4 + hasard(vec2(id2, rang2 + 41.0)) * 0.2;
+			if (v2 < c2) { v2 = v2 / c2; hr2 *= c2; id2 += 0.5; } else { v2 = (v2 - c2) / (1.0 - c2); hr2 *= 1.0 - c2; id2 += 0.25; }
+		}
+		vec2 cle = vec2(id2, rang2);
+		// Distance au bord de la pierre (en m), bords irréguliers : pierre taillée à la main.
+		float bord_n = (bruit(p * 7.0 + cle) - 0.5) * 0.04;
+		float j2 = min(min(fu2, 1.0 - fu2) * l2, min(v2, 1.0 - v2) * hr2) + bord_n;
+		float joint2 = 1.0 - smoothstep(0.012, 0.03, j2);
+		// Teinte de la pierre : grande variété.
+		float t1 = hasard(cle + 3.1);
+		vec3 teinte = mix(vec3(0.50, 0.47, 0.42), vec3(0.30, 0.29, 0.28), t1);
+		teinte = mix(teinte, vec3(0.55, 0.44, 0.30), step(0.8, hasard(cle + 7.7)) * 0.75);     // ocre
+		teinte = mix(teinte, vec3(0.33, 0.36, 0.30), step(0.86, hasard(cle + 9.3)) * 0.7);     // verdâtre
+		teinte = mix(teinte, vec3(0.22, 0.21, 0.21), step(0.9, hasard(cle + 2.2)) * 0.8);      // presque noire
+		teinte *= 0.75 + 0.45 * fbm(p * 4.0 + cle * 1.7);                                       // grain
+		teinte *= 0.85 + 0.25 * bruit(p * 22.0 + cle);                                           // piqué
+		// Bombé : plus clair au centre, plus sombre vers les bords (et en bas de chaque pierre).
+		float bombe = smoothstep(0.0, 0.12, j2);
+		teinte *= 0.62 + 0.38 * bombe;
+		teinte *= 0.88 + 0.12 * smoothstep(0.0, 1.0, v2);
+		vec3 ci = mix(teinte, mortier.rgb * 0.35, joint2);
+		// Variation lente (zones plus sombres / plus claires sur plusieurs mètres).
+		ci *= 0.7 + 0.5 * fbm(p * 0.08 + 11.0);
+		ci = mix(ci, ci * vec3(1.08, 0.98, 0.86), fbm(p * 0.05 + 3.0));
+		// Coulures d'humidité (sous les meurtrières et au hasard), plus marquées dans les joints.
+		float coulure = smoothstep(0.6, 0.78, bruit(vec2(p.x * 1.3, 0.0))) * smoothstep(0.3, 0.9, fbm(vec2(p.x * 2.0, p.y * 0.18)));
+		ci *= 1.0 - coulure * (0.4 + joint2 * 0.2);
+		// Mousse par plaques en bas (et un peu dans les joints jusqu'à 3 m).
+		float plaque = smoothstep(0.42, 0.62, fbm(p * vec2(0.9, 1.4) + 5.0));
+		float mousse = (1.0 - smoothstep(0.0, 1.5, p.y + (fbm(p * 1.3) - 0.5) * 1.0)) * plaque;
+		mousse += joint2 * 0.5 * (1.0 - smoothstep(0.0, 3.0, p.y)) * plaque;
+		ci = mix(ci, vec3(0.2, 0.3, 0.14) * (0.8 + 0.4 * bruit(p * 15.0)), clamp(mousse, 0.0, 0.9));
+		c = ci;
+		// Relief : les normales suivent le bombé de chaque pierre et le creux des joints.
+		float relief = bombe * 0.05 + (bruit(p * 9.0 + cle) - 0.5) * 0.012 - joint2 * 0.015;
+		vec3 dpdx = dFdx(VERTEX); vec3 dpdy = dFdy(VERTEX);
+		float bx = dFdx(relief); float by = dFdy(relief);
+		vec3 r1 = cross(dpdy, NORMAL); vec3 r2 = cross(NORMAL, dpdx);
+		float det = dot(dpdx, r1);
+		vec3 grad = sign(det) * (bx * r1 + by * r2);
+		NORMAL = normalize(abs(det) * NORMAL - grad * 1.6);
+		ROUGHNESS = 0.95;
 	}
 	ALBEDO = c;
-	ROUGHNESS = 0.92;
+	if (dehors > 0.5) { ROUGHNESS = 0.92; }
 }

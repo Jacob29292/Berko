@@ -315,6 +315,21 @@ static func objet(nom: String, graine := 0) -> Node3D:
 		"bouteille":
 			_cyl(n, 0.035, 0.04, 0.2, Vector3(0, 0.1, 0), Color(0.22, 0.38, 0.3))
 			_cyl(n, 0.012, 0.03, 0.08, Vector3(0, 0.24, 0), Color(0.22, 0.38, 0.3))
+		"poele":
+			# Un petit poêle en fonte : sa porte rougeoie et réchauffe la pièce.
+			_cyl(n, 0.32, 0.36, 0.75, Vector3(0, 0.45, 0), Color(0.16, 0.15, 0.15), 14)
+			for p4 in [Vector2(-0.22, -0.22), Vector2(0.22, -0.22), Vector2(-0.22, 0.22), Vector2(0.22, 0.22)]:
+				_planche(n, Vector3(0.06, 0.1, 0.06), Vector3(p4.x, 0.05, p4.y), Color(0.12, 0.12, 0.12))
+			_cyl(n, 0.08, 0.08, 2.4, Vector3(0, 2.0, 0), Color(0.18, 0.17, 0.17), 10)
+			var porte := _planche(n, Vector3(0.3, 0.22, 0.04), Vector3(0, 0.42, 0.34), Color(1, 0.5, 0.2))
+			var pm := StandardMaterial3D.new(); pm.albedo_color = Color(1, 0.5, 0.2); pm.emission_enabled = true
+			pm.emission = Color(1, 0.42, 0.12); pm.emission_energy_multiplier = 3.0
+			porte.material_override = pm
+			porte.set_meta("navigx_garder", true)
+			var l := OmniLight3D.new(); l.light_color = Color(1, 0.5, 0.22); l.light_energy = 2.2; l.omni_range = 7.0
+			l.omni_attenuation = 1.3; l.position = Vector3(0, 0.6, 0.7)
+			n.add_child(l)
+			_collision(n, Vector3(0.75, 0.9, 0.75), Vector3(0, 0.45, 0))
 		"chaise":
 			_planche(n, Vector3(0.42, 0.05, 0.42), Vector3(0, 0.45, 0), BOIS[1])
 			for p in [Vector2(-0.17, -0.17), Vector2(0.17, -0.17), Vector2(-0.17, 0.17), Vector2(0.17, 0.17)]:

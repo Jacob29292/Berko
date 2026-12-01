@@ -215,6 +215,21 @@
 				7.5
 			],
 			"y": 0.0
+		},
+		{
+			"type": "poele",
+			"ou": [
+				5.0,
+				1.0
+			]
+		},
+		{
+			"type": "bougie",
+			"ou": [
+				11.3,
+				1.2
+			],
+			"y": 0.0
 		}
 	],
 	"lumieres": [
@@ -225,8 +240,8 @@
 				4.5
 			],
 			"couleur": "ffc58a",
-			"energie": 2.6,
-			"portee": 10
+			"energie": 3.4,
+			"portee": 12
 		},
 		{
 			"ou": [
@@ -235,8 +250,8 @@
 				4.5
 			],
 			"couleur": "ffbe80",
-			"energie": 2.0,
-			"portee": 9
+			"energie": 3.4,
+			"portee": 12
 		}
 	]
 }

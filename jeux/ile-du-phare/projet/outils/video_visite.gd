@@ -55,7 +55,10 @@ func _preparer() -> void:
 	var hs: float = jeu.phare.get_meta("hauteur_salle")
 	var sentier: Array = jeu.plan["sentier"]
 	for k in range(4, sentier.size()):
-		points.append([Vector3(sentier[k][0], 0, sentier[k][1]), "course", 0])
+		var ps := Vector3(sentier[k][0], 0, sentier[k][1])
+		if Vector2(ps.x - c.x, ps.z - c.z).length() < 7.5:
+			continue   # le bout du sentier frôle le jambage : on va droit devant la porte
+		points.append([ps, "course", 0])
 	points.append([c + Vector3(0, 0, 7.0), "marche", 0])
 	points.append([c + Vector3(0, 0.1, 3.9), "marche", 15])
 	points.append([c + Vector3(3.7, 0.1, 1.2), "marche", 0])

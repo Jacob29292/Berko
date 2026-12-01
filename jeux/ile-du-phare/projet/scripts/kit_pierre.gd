@@ -134,7 +134,7 @@ static func _panneau(st: SurfaceTool, rayon: float, ep: float, a0: float, a1: fl
 
 ## Un plancher (ou plafond) rond de rayon r_out à la hauteur y (dessus), épaisseur e, en 36 parts, visuel + collision.
 ## trou = (angle début, angle fin, rayon intérieur de la trémie, -) : la bande [rayon, r_out] y reste ouverte.
-static func _plancher_rond(parent: Node3D, r_out: float, y: float, e: float, c: Color, trou := Vector4(0, 0, 0, 0)) -> void:
+static func _plancher_rond(parent: Node3D, r_out: float, y: float, e: float, c: Color, trou := Vector4(0, 0, 0, 0), visuel := true) -> void:
 	var secteurs := 36
 	for i in secteurs:
 		var a := (i + 0.5) / secteurs * TAU
@@ -151,7 +151,8 @@ static func _plancher_rond(parent: Node3D, r_out: float, y: float, e: float, c: 
 			var rm := (r0 + r1) / 2.0
 			var larg := TAU * r1 / secteurs + 0.06
 			var ou := Vector3(sin(a) * rm, y - e / 2.0, cos(a) * rm)
-			_bloc(parent, Vector3(larg, e, r1 - r0 + 0.04), ou, a, c.darkened(0.04 * float(i % 3)))
+			if visuel:
+				_bloc(parent, Vector3(larg, e, r1 - r0 + 0.04), ou, a, c.darkened(0.04 * float(i % 3)))
 			_collision_box(parent, Vector3(larg, e, r1 - r0 + 0.04), ou, a)
 
 
@@ -206,20 +207,49 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	for y0 in [0.0, hauteur]:
 		for s in [-1.0, 1.0]:
 			_bloc(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0, PIERRE)
+			_collision_box(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0)
 		_bloc(n, Vector3(porte_l + 0.7, 0.4, ep + 0.16), Vector3(0, y0 + porte_h + 0.18, rayon - ep / 2.0), 0.0, PIERRE)
 	for i in 28:
 		var a := (i + 0.5) / 28.0 * TAU
 		if absf(sin(a) * rayon) < porte_l / 2.0 + 0.3 and cos(a) > 0.0:
 			continue
 		_bloc(n, Vector3(TAU * (rayon + 0.2) / 28.0 * r.randf_range(0.9, 1.05), r.randf_range(0.5, 0.8), 0.4), Vector3(sin(a) * (rayon + 0.1), 0.2, cos(a) * (rayon + 0.1)), a, PIERRE.darkened(r.randf_range(0.0, 0.2)))
-	_plancher_rond(n, interieur + 0.05, 0.12, 0.12, PIERRE.darkened(0.25))
+	# Le sol du bas : un seul disque de grandes dalles (shader), les secteurs ne servent qu'à la collision.
+	_plancher_rond(n, interieur + 0.05, 0.12, 0.12, Color(0.5, 0.45, 0.38), Vector4(0, 0, 0, 0), false)
+	var disque := MeshInstance3D.new()
+	var cy := CylinderMesh.new(); cy.top_radius = interieur + 0.1; cy.bottom_radius = interieur + 0.1; cy.height = 0.3
+	cy.radial_segments = 64
+	disque.mesh = cy
+	var mat_sol := ShaderMaterial.new(); mat_sol.shader = load("res://scripts/phare_sol.gdshader")
+	disque.material_override = mat_sol
+	disque.position = Vector3(0, 0.12 - 0.15, 0)
+	disque.set_meta("navigx_garder", true)
+	n.add_child(disque)
+	# Le seuil de la porte : une grande dalle dans l'épaisseur du mur, au niveau du sol de la tour (sans elle, le
+	# terrain creusé sous la tour laissait une marche de 20 cm dans la porte, infranchissable).
+	_bloc(n, Vector3(porte_l + 0.2, 0.5, ep + 0.6), Vector3(0, 0.12 - 0.25, rayon - ep / 2.0), 0.0, Color(0.5, 0.46, 0.4))
+	_collision_box(n, Vector3(porte_l + 0.2, 0.5, ep + 0.6), Vector3(0, 0.12 - 0.25, rayon - ep / 2.0), 0.0)
+	# Une lanterne posée au sol, près des caisses : lumière chaude en bas de la tour.
+	var lant_sol := OmniLight3D.new()
+	lant_sol.light_color = Color(1.0, 0.62, 0.32); lant_sol.light_energy = 2.4; lant_sol.omni_range = 8.0
+	lant_sol.omni_attenuation = 1.1
+	lant_sol.position = Vector3(-2.6, 0.7, -1.6)
+	n.add_child(lant_sol)
+	_bloc(n, Vector3(0.26, 0.4, 0.26), Vector3(-2.6, 0.32, -1.6), 0.0, Color(1.0, 0.72, 0.36))
+	# Un fond de lumière chaude dans toute la tour (on y voit sans perdre le contraste des lampes).
+	for k2 in 3:
+		var fond := OmniLight3D.new()
+		fond.light_color = Color(1.0, 0.75, 0.5); fond.light_energy = 1.2; fond.omni_range = 7.5
+		fond.omni_attenuation = 0.6; fond.shadow_enabled = false
+		fond.position = Vector3(0, 2.0 + k2 * hauteur / 3.0, 0)
+		n.add_child(fond)
 	# L'escalier : 1,8 m de large, collé au mur ; une rampe invisible dessous ; une rambarde côté vide.
 	for k in marches:
 		var a := a0 + (k + 0.5) * da
 		var y := (k + 1) * marche_h
 		var ou := Vector3(sin(a) * r_mi, y, cos(a) * r_mi)
 		var arc := da * r_mi
-		_bloc(n, Vector3(giron * 1.15, 0.08, largeur_esc), ou, a, BOIS.lightened(r.randf_range(0.0, 0.1)))
+		_bloc(n, Vector3(giron * 1.15, 0.08, largeur_esc), ou, a, BOIS.lightened(r.randf_range(0.3, 0.45)))
 		_bloc(n, Vector3(0.12, 0.18, largeur_esc * 0.9), ou + Vector3(0, -0.13, 0), a, BOIS.darkened(0.3))
 		var cb := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bb := BoxShape3D.new()
 		bb.size = Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.14, 0.12, largeur_esc)
@@ -301,7 +331,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		var y := 1.6 + k * hauteur / 5.0
 		var a := a0 + (y / hauteur) * marches * da - 0.5
 		var o := OmniLight3D.new()
-		o.light_color = Color(1.0, 0.68, 0.4); o.light_energy = 1.6; o.omni_range = 7.0; o.omni_attenuation = 1.3
+		o.light_color = Color(1.0, 0.68, 0.4); o.light_energy = 2.6; o.omni_range = 9.0; o.omni_attenuation = 1.2
 		o.position = Vector3(sin(a) * (interieur - 0.25), y + 1.4, cos(a) * (interieur - 0.25))
 		n.add_child(o)
 		_bloc(n, Vector3(0.22, 0.32, 0.22), o.position, a, Color(1.0, 0.7, 0.35))
@@ -309,6 +339,16 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	salle.light_color = Color(1.0, 0.7, 0.42); salle.light_energy = 2.0; salle.omni_range = 9.0; salle.omni_attenuation = 1.2
 	salle.position = Vector3(0, hauteur + 3.2, 0)
 	n.add_child(salle)
+	# Quelques pierres saillantes dans le mur intérieur.
+	for k in 110:
+		var a := r.randf() * TAU
+		var y := r.randf_range(0.3, haut_mur - 0.3)
+		if absf(sin(a) * rayon) < porte_l / 2.0 + 0.3 and cos(a) > 0.0 and (y < porte_h + 0.3 or (y > hauteur and y < hauteur + porte_h + 0.3)):
+			continue
+		var t := Vector3(r.randf_range(0.35, 0.9), r.randf_range(0.22, 0.45), 0.36)
+		var ton := Color(0.46, 0.43, 0.38).darkened(r.randf_range(0.0, 0.35)).lerp(Color(0.55, 0.45, 0.32), r.randf() * 0.4)
+		_bloc(n, t, Vector3(sin(a) * (interieur + 0.02), y, cos(a) * (interieur + 0.02)), a, ton)
+	n.set_meta("portes", [Vector3(0, 0, rayon), Vector3(0, hauteur, rayon)])
 	n.set_meta("lampe", Vector3(0, y_lan + h_lan * 0.45, 0))
 	n.set_meta("hauteur_salle", hauteur)
 	n.set_meta("escalier", {"a0": a0, "a_fin": a_fin, "r_mi": r_mi, "r_esc": r_esc, "interieur": interieur, "marches": marches, "marche_h": marche_h, "da": da})

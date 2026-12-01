@@ -184,6 +184,11 @@ func trouver(mots: Array) -> String:
 ## enfonce : part de la hauteur sous le sol (un rocher s'enfonce de 30 à 45 %, une caisse de 5 %).
 ## pente : 0 = bien droit, 1 = suit la pente du sol (rochers, dalles).
 func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Callable = Callable(), collision := true, enfonce := 0.0, pente := 0.0) -> Node3D:
+	# Rien ne pousse ni ne se pose dans un bâtiment (ni à moins d'1 m de ses murs) : on rend un nœud vide.
+	if not (str(mots[0]) in ["phare", "cabane", "coffre"]) and sous_batiment(ou, 1.0):
+		var vide := Node3D.new()
+		add_child(vide)
+		return vide
 	var chemin := trouver(mots)
 	var n: Node3D
 	if chemin != "":
@@ -476,7 +481,9 @@ func _grotte() -> void:
 			tourne_modele = float(arg.substr(16)) * PI / 2.0
 	if trouver(["grotte"]) != "":
 		# La grotte garde SA texture : son ouverture sombre est peinte dans la texture (le modèle n'a pas de vrai trou).
-		var gr := poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, true, 0.24, 0.0)
+		# Pas de collision pour la grotte elle-même : sa boîte bouchait l'entrée (le coffre était inatteignable, vu par
+		# outils/partie_complete.gd). Les pans de falaise autour et au fond font les murs.
+		var gr := poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, false, 0.24, 0.0)
 		_ancrer(gr)
 		for s in [-1.0, 1.0]:
 			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
@@ -613,7 +620,7 @@ func _herbes_du_bord() -> void:
 		var h := hauteur(p.x, p.y)
 		# Surtout sur la bande de transition, un peu dans l'herbe, rarement sur le sable.
 		var garde := (1.0 - absf(sa - 0.5) * 2.0) * 0.9 + (0.15 if sa < 0.3 else 0.0)
-		if h < 0.4 or sentier(p.x, p.y) > 0.1 or falaise(p.x, p.y) > 0.4 or rng.randf() > garde:
+		if h < 0.4 or sentier(p.x, p.y) > 0.1 or falaise(p.x, p.y) > 0.4 or rng.randf() > garde or sous_batiment(Vector3(p.x, 0, p.y), 1.0):
 			continue
 		var taille := rng.randf_range(0.25, 0.55) * (0.6 if sa > 0.5 else 1.0)
 		var e := taille / maxf(aabb.size.y, 0.001)
@@ -627,6 +634,20 @@ func _herbes_du_bord() -> void:
 	mmi.multimesh = mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mmi)
+
+
+## Vrai si le point (x, z) est dans l'emprise d'un bâtiment (cabane, phare + son balcon), agrandie de « marge » m.
+func sous_batiment(p: Vector3, marge := 1.0) -> bool:
+	if phare != null and phare.has_meta("escalier"):
+		if Vector2(p.x - phare.global_position.x, p.z - phare.global_position.z).length() < 5.2 + 2.0 + marge:
+			return true
+	for b in get_children():
+		if b.has_meta("dispo_type") and b.get_meta("dispo_type") == "batiment":
+			var local: Vector3 = (b as Node3D).global_transform.affine_inverse() * Vector3(p.x, (b as Node3D).global_position.y, p.z)
+			var t: Vector2 = b.get_meta("taille", Vector2(12, 9))
+			if local.x > -marge and local.z > -marge - 2.0 and local.x < t.x + marge and local.z < t.y + marge + 2.0:
+				return true
+	return false
 
 
 ## Pose un objet selon la règle de son type (disposition.json → regles) : enfoncement et pente.
@@ -730,7 +751,8 @@ func _coffres() -> void:
 	# Le coffre de la grotte est à l'entrée de la grotte, là où elle s'ouvre vraiment.
 	var g: Dictionary = plan["grotte"]
 	var vg := Vector3(g["vers"][0], 0, g["vers"][1]).normalized()
-	COFFRES[0] = _pied_de_falaise(_v3(g["ou"]), vg) - vg * 0.6
+	# Juste devant la bouche, sur le sable en pente douce (plus haut, le sol de la paroi est trop raide pour y monter).
+	COFFRES[0] = _pied_de_falaise(_v3(g["ou"]), vg) + vg * 1.4
 	for i in COFFRES.size():
 		var c := poser_type("caisse", ["coffre"], COFFRES[i], 0.9, rng.randf() * TAU, forme_coffre)
 		c.set_meta("dispo_type", "coffre")

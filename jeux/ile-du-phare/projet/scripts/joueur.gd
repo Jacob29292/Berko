@@ -337,7 +337,19 @@ func _camera_interieur(delta: float) -> void:
 		haut_voulu = 1.5
 	_hauteur_vue = lerpf(_hauteur_vue, haut_voulu, 1.0 - exp(-4.0 * delta))
 	camera.hauteur = _hauteur_vue
-	camera._distance_voulue = {"": 5.0, "cabane": 3.6, "phare": 3.8, "escalier": 2.4}[lieu]
+	var dist: float = {"": 5.0, "cabane": 3.6, "phare": 3.8, "escalier": 2.4}[lieu]
+	# Aux portes : la caméra anticipe et se rapproche en douceur quand le gardien approche d'une porte.
+	var proche := INF
+	for b in jeu.get_children():
+		if b.has_meta("portes"):
+			for pt in b.get_meta("portes"):
+				var monde: Vector3 = pt if b.has_meta("dispo_type") else (b as Node3D).global_transform * (pt as Vector3)
+				var dp: Vector3 = monde - global_position
+				if absf(dp.y) < 2.5:
+					proche = minf(proche, Vector2(dp.x, dp.z).length())
+	if proche < 4.5:
+		dist = minf(dist, lerpf(2.2, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))
+	camera._distance_voulue = dist
 
 
 func _lanterne(delta: float) -> void:

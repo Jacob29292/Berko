@@ -80,7 +80,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 				"ouest": centre = Vector3(0, 1.4, i * KIT.GRILLE + 1.0); dehors = Vector3(-1, 0, 0)
 				"est": centre = Vector3(w, 1.4, i * KIT.GRILLE + 1.0); dehors = Vector3(1, 0, 0)
 			var lune := OmniLight3D.new()
-			lune.light_color = Color(0.55, 0.68, 1.0); lune.light_energy = 0.7; lune.omni_range = 3.2; lune.shadow_enabled = false
+			lune.light_color = Color(0.55, 0.68, 1.0); lune.light_energy = 1.3; lune.omni_range = 4.5; lune.shadow_enabled = false
 			lune.position = centre - dehors * 0.6
 			b.add_child(lune)
 			var lueur := OmniLight3D.new()
@@ -134,7 +134,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 			"lit": n = KIT.lit(graine)
 			"tabouret": n = KIT.tabouret(graine)
 			"etagere": n = KIT.etagere(graine)
-			"assiette", "chope", "carte", "bougie", "cordage", "caisse_petrole", "outils", "filet", "cire", "livre", "bouteille", "chaise":
+			"assiette", "chope", "carte", "bougie", "cordage", "caisse_petrole", "outils", "filet", "cire", "livre", "bouteille", "chaise", "poele":
 				n = KIT.objet(str(mb["type"]), graine)
 			_:
 				# Un modèle du jeu (coffre, tonneau, chaudron…) trouvé par son nom.
@@ -156,6 +156,25 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 		n.position = Vector3(mb["ou"][0], float(mb.get("y", 0.0)), mb["ou"][1])
 		n.rotation.y = float(mb.get("tourne", 0.0))
 		n.set_meta("meuble", str(mb["type"]))
+	# Une lumière d'ambiance douce et chaude au plafond (on voit la pièce sans perdre le contraste des lanternes).
+	var amb := OmniLight3D.new()
+	amb.light_color = Color(1.0, 0.78, 0.55); amb.light_energy = 1.4; amb.omni_range = maxf(w, d) * 0.8
+	amb.omni_attenuation = 0.6; amb.shadow_enabled = false
+	amb.position = Vector3(w / 2.0, KIT.HAUTEUR - 0.6, d / 2.0)
+	b.add_child(amb)
+	# Les portes (pour la caméra : elle se rapproche en douceur quand le gardien en approche).
+	var portes := []
+	for cote in murs:
+		var liste2: Array = murs[cote]
+		for i in liste2.size():
+			if liste2[i] == "porte":
+				match cote:
+					"sud": portes.append(b.global_transform * Vector3(i * KIT.GRILLE + KIT.GRILLE / 2.0, 0, d))
+					"nord": portes.append(b.global_transform * Vector3(i * KIT.GRILLE + KIT.GRILLE / 2.0, 0, 0))
+	for c in plan.get("cloisons", []):
+		for k in c.get("portes", []):
+			portes.append(b.global_transform * Vector3(float(c["x"]) * KIT.GRILLE, 0, k * KIT.GRILLE + KIT.GRILLE / 2.0))
+	b.set_meta("portes", portes)
 	# Lumières (lanterne au plafond…).
 	for l in plan.get("lumieres", []):
 		var o := OmniLight3D.new()

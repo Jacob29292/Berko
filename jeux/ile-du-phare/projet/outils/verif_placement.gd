@@ -78,6 +78,23 @@ func _process(_d: float) -> bool:
 		for o in solides:
 			if o.get_meta("dispo_type", "") == "rocher" and Vector2(p.x - o.global_position.x, p.z - o.global_position.z).length() < minf(_boite_monde(o).size.x, _boite_monde(o).size.z) * 0.3:
 				autres.append("crabe dans un rocher en (%.1f, %.1f)" % [p.x, p.z])
+	# Rien ne doit pousser ni être posé dans un bâtiment (ni à moins d'1 m de ses murs) : végétation, rochers, touffes.
+	var dedans := []
+	for o in objets:
+		var pose := str(o.get_meta("pose"))
+		if pose in ["phare", "cabane", "coffre"] or o.get_meta("dispo_type", "") == "batiment":
+			continue
+		if jeu.sous_batiment(o.global_position, 1.0):
+			dedans.append("%s en (%.1f, %.1f)" % [pose, o.global_position.x, o.global_position.z])
+	var touffes := 0
+	for mmi in jeu.find_children("*", "MultiMeshInstance3D", true, false):
+		var mm: MultiMesh = (mmi as MultiMeshInstance3D).multimesh
+		for k in mm.instance_count:
+			var t: Vector3 = (mmi as Node3D).global_transform * mm.get_instance_transform(k).origin
+			if jeu.sous_batiment(t, 1.0):
+				touffes += 1
+	print("VERIF dans un bâtiment : %d objets, %d touffes d'herbe" % [dedans.size(), touffes])
+	for d in dedans: print("  DANS UN BÂTIMENT ", d)
 	print("VERIF objets posés : %d, solides : %d" % [objets.size(), solides.size()])
 	print("VERIF flottent : %d" % flotte.size())
 	for f in flotte: print("  FLOTTE ", f)
