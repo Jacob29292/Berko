@@ -450,3 +450,63 @@ static func cire_pendu(r: RandomNumberGenerator) -> Node3D:
 	cylindre(sf, _xf(Vector3(0, 0.0, dos + 0.085), Vector3(0, 0, 0)), 0.012, 0.01, 0.05, FER, 8, 0.1)
 	KitBois._fermer(n, sf, "Crochet")
 	return n
+
+
+## La lanterne tenue à la main par le gardien (2e passe) : vue de dos, l'ancien modèle n'était qu'une tache orange
+## plate. Ici : une cage de fer sombre (montants, traverses, chapeau, anse) qui reste sombre, un verre à moitié
+## transparent qui luit doucement, et dedans une flamme vive sur sa mèche : on lit la forme et la lumière.
+static func lanterne_main() -> Node3D:
+	var st := KitBois._lot()
+	var fer := FER.lightened(0.05)
+	for s in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
+		KitBois.boite(st, _xf(Vector3(s.x * 0.12, 0.27, s.y * 0.12)), Vector3(0.03, 0.4, 0.03), fer, 0.006, 0.0)
+	# Traverses au milieu de chaque face (le verre est en deux carreaux).
+	for k in 4:
+		var a := k * PI / 2.0
+		KitBois.boite(st, Transform3D(Basis(Vector3.UP, a), Basis(Vector3.UP, a) * Vector3(0, 0.27, 0.12)), Vector3(0.24, 0.018, 0.018), fer, 0.004, 0.0)
+		KitBois.boite(st, Transform3D(Basis(Vector3.UP, a), Basis(Vector3.UP, a) * Vector3(0, 0.08, 0.12)), Vector3(0.26, 0.03, 0.025), fer, 0.006, 0.0)
+		KitBois.boite(st, Transform3D(Basis(Vector3.UP, a), Basis(Vector3.UP, a) * Vector3(0, 0.46, 0.12)), Vector3(0.26, 0.03, 0.025), fer, 0.006, 0.0)
+	KitBois.boite(st, _xf(Vector3(0, 0.035, 0)), Vector3(0.32, 0.07, 0.32), fer, 0.012, 0.2)
+	cylindre(st, _xf(Vector3(0, 0.47, 0)), 0.19, 0.05, 0.15, fer, 8)
+	cylindre(st, _xf(Vector3(0, 0.62, 0)), 0.03, 0.03, 0.04, fer, 8)
+	tore(st, _xf(Vector3(0, 0.72, 0), Vector3(0, 0, PI / 2.0)), 0.075, 0.011, fer, 12, 4)
+	var n := _fini(st, "Lanterne")
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		mi.set_meta("navigx_garder", true)
+	# Le verre : légèrement teinté, à moitié transparent, lueur douce (plus forte au centre, côté flamme).
+	var vitre := MeshInstance3D.new(); var vm := BoxMesh.new(); vm.size = Vector3(0.22, 0.36, 0.22)
+	vitre.mesh = vm
+	var mv := ShaderMaterial.new()
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_back;
+uniform float force = 1.0;
+varying vec3 pl;
+void vertex() { pl = VERTEX; }
+void fragment() {
+	float centre = 1.0 - smoothstep(0.0, 0.2, length(pl.xy * vec2(1.0, 0.7)));
+	vec3 c = mix(vec3(1.0, 0.55, 0.22) * 0.9, vec3(1.0, 0.85, 0.55) * 1.6, centre) * force;
+	ALBEDO = c;
+	ALPHA = 0.42 + 0.35 * centre;
+}"""
+	mv.shader = sh
+	vitre.material_override = mv
+	vitre.position = Vector3(0, 0.27, 0)
+	vitre.set_meta("navigx_garder", true)
+	vitre.name = "Verre"
+	n.add_child(vitre)
+	# La flamme sur sa mèche.
+	var fl := MeshInstance3D.new(); var fm := SphereMesh.new(); fm.radius = 0.028; fm.height = 0.1
+	fl.mesh = fm
+	var mf := StandardMaterial3D.new(); mf.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mf.albedo_color = Color(1.0, 0.86, 0.5); mf.emission_enabled = true; mf.emission = Color(1.0, 0.7, 0.3); mf.emission_energy_multiplier = 4.0
+	fl.material_override = mf
+	fl.position = Vector3(0, 0.22, 0)
+	fl.name = "Flamme"
+	fl.set_meta("navigx_garder", true)
+	n.add_child(fl)
+	var meche := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.025; cm.bottom_radius = 0.035; cm.height = 0.1
+	meche.mesh = cm; meche.position = Vector3(0, 0.12, 0)
+	var mm := StandardMaterial3D.new(); mm.albedo_color = Color(0.35, 0.3, 0.25); meche.material_override = mm
+	n.add_child(meche)
+	return n

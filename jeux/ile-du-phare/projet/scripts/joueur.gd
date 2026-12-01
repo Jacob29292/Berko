@@ -22,6 +22,8 @@ var _indic_voulu := ""
 var _indic_force := 0.0           # s : un message imposé (« il manque des éclats »)
 var carte: CartePapier
 var _mat_cristal: StandardMaterial3D
+var _flamme: Node3D
+var _verre: ShaderMaterial
 
 
 func _ready() -> void:
@@ -94,9 +96,19 @@ func _modele() -> void:
 	jeu.mettre_a_la_taille(modele, 1.8)
 	# La lanterne (main gauche) et le sabre (main droite).
 	var lan_chemin: String = jeu.trouver(["gardien", "lanterne"])
-	var lan: Node3D = (load(lan_chemin) as PackedScene).instantiate() if lan_chemin != "" else _forme_lanterne()
-	jeu.mettre_a_la_taille(lan, 0.42)
-	_faire_briller(lan)
+	var lan: Node3D
+	if OS.get_cmdline_user_args().has("--ancienne-lanterne") and lan_chemin != "":
+		lan = (load(lan_chemin) as PackedScene).instantiate()
+		jeu.mettre_a_la_taille(lan, 0.42)
+		_faire_briller(lan)
+	else:
+		# 2e passe : la lanterne faite en code (cage sombre, verre qui luit, flamme) : de dos on lit sa forme.
+		lan = KitObjets.lanterne_main()
+		jeu.mettre_a_la_taille(lan, 0.42)
+		_flamme = lan.get_node_or_null("Flamme")
+		var vr := lan.get_node_or_null("Verre") as MeshInstance3D
+		if vr != null:
+			_verre = vr.material_override as ShaderMaterial
 	lanterne = OmniLight3D.new()
 	lanterne.light_color = Color(1.0, 0.52, 0.24)    # orange chaud (le jaune pâle virait au vert sur l'herbe)
 	lanterne.omni_range = 10.0
@@ -462,6 +474,12 @@ func _lanterne(delta: float) -> void:
 		corps.blessure = clampf((1.0 - f) * 1.25 - 0.1, 0.0, 1.0)   # se lit sur le corps (gardien_anim.gd, Vivant)
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
 	lanterne.light_energy = lerpf(lanterne.light_energy, (0.28 + 0.45 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
+	# La flamme et le verre suivent la lumière : quand il est blessé, la flamme rapetisse et tremble.
+	var vif := lanterne.light_energy / 0.73
+	if _flamme != null:
+		_flamme.scale = Vector3(1.0, 1.0, 1.0) * clampf(0.55 + 0.5 * vif, 0.4, 1.1) * Vector3(1.0, 1.0 + 0.15 * sin(Time.get_ticks_msec() * 0.03), 1.0)
+	if _verre != null:
+		_verre.set_shader_parameter("force", clampf(0.45 + 0.6 * vif, 0.35, 1.1))
 	lanterne.omni_range = lerpf(lanterne.omni_range, 7.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))
 
 

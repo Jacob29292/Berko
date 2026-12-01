@@ -679,12 +679,12 @@ func sur_recommencer(c: Callable) -> void:
 	_recommencer = c
 
 
-func ecran_fin(titre: String, lignes: Array, rejouer: Callable = Callable()) -> void:
+func ecran_fin(titre: String, lignes: Array, rejouer: Callable = Callable(), voile := 0.75) -> void:
 	if _pause:
 		pause(false)
 	_ouvrir_menu()
 	_fin = true
-	var e := _ecran(0.75)
+	var e := _ecran(voile)   # voile léger : on garde la vue de fin derrière le titre
 	var pile := _pile(e)
 	var t := _texte(pile, titre, true, 130, accent, HORIZONTAL_ALIGNMENT_CENTER)
 	if not illustre:

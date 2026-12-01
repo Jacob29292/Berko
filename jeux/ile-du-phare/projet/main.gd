@@ -1152,13 +1152,115 @@ func allumer_phare() -> void:
 	for c in get_tree().get_nodes_in_group("crabes"):
 		c.fuir()
 	NavigxUI.annonce("Le phare brille de nouveau !", "#ffd27a")
-	await get_tree().create_timer(6.0).timeout
-	NavigxUI.ecran_fin("Le phare est rallumé", ["Les bateaux retrouveront leur chemin cette nuit."], func(): get_tree().reload_current_scene())
+	await get_tree().create_timer(3.0).timeout
+	# La fin : un grand plan large de l'île (le même axe que l'ouverture), et la nuit passe à l'aube en quelques
+	# secondes. Le titre de fin apparaît sur cette vue, derrière un voile léger.
+	_plan_de_fin()
+	aube(7.0)
+	await get_tree().create_timer(5.5).timeout
+	NavigxUI.ecran_fin("Le phare est rallumé", ["L'aube se lève sur l'île.", "Les bateaux ont retrouvé leur chemin."], func(): get_tree().reload_current_scene(), 0.22)
 
 
 func _process(delta: float) -> void:
 	if allume and faisceau != null:
 		faisceau.rotation.y += delta * 0.5
+	if _cam_fin != null and _cam_fin.current:
+		_t_fin += delta
+		var u := clampf(_t_fin / 14.0, 0.0, 1.0)
+		u = u * u * (3.0 - 2.0 * u)
+		_cam_fin.global_position = Vector3(-52, 18, 44).lerp(Vector3(-42, 11, 33), u)
+		_cam_fin.look_at(COLLINE + Vector3(0, 13.0 - 2.0 * u, 0), Vector3.UP)
+
+
+# ---------- L'aube (fin de partie) ----------
+
+var _cam_fin: Camera3D
+var _t_fin := 0.0
+
+
+func _plan_de_fin() -> void:
+	_cam_fin = Camera3D.new()
+	_cam_fin.name = "CameraFin"
+	_cam_fin.fov = 55.0
+	_cam_fin.far = 4000.0
+	add_child(_cam_fin)
+	_t_fin = 0.0
+	_cam_fin.global_position = Vector3(-52, 18, 44)
+	_cam_fin.look_at(COLLINE + Vector3(0, 13, 0), Vector3.UP)
+	_cam_fin.current = true
+
+
+## La nuit passe à l'aube en « duree » secondes : la lune devient un soleil bas et rose-orangé à l'horizon (ombres
+## longues), le ciel s'éclaircit (les étoiles s'effacent), l'horizon rosit, la mer se réchauffe, la brume se teinte.
+## Utilisée à la fin de partie, et par la bande-annonce (plan final).
+func aube(duree := 7.0) -> void:
+	var soleil: DirectionalLight3D = null
+	for n in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		soleil = n
+		break
+	var env: Environment = null
+	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
+		env = (we as WorldEnvironment).environment
+		break
+	var ciel: ShaderMaterial = env.sky.sky_material as ShaderMaterial if env != null and env.sky != null else null
+	var mer: NavigxOcean = null
+	for c in get_children():
+		if c is NavigxOcean:
+			mer = c
+	var depart := {}
+	if soleil != null:
+		depart["rot"] = soleil.rotation
+		depart["coul"] = soleil.light_color
+		depart["en"] = soleil.light_energy
+	if ciel != null:
+		for k in ["haut", "horizon", "soleil", "sol"]:
+			depart[k] = ciel.get_shader_parameter(k)
+		depart["nuit"] = float(ciel.get_shader_parameter("nuit"))
+	if env != null:
+		depart["amb"] = env.ambient_light_color
+		depart["amb_e"] = env.ambient_light_energy
+		depart["brume"] = env.fog_light_color
+		depart["vol"] = env.volumetric_fog_albedo
+		depart["glow"] = env.glow_hdr_threshold
+	var grad: Gradient = null
+	if env != null and env.adjustment_color_correction is GradientTexture1D:
+		grad = (env.adjustment_color_correction as GradientTexture1D).gradient
+		depart["grad"] = [grad.get_color(0), grad.get_color(1), grad.get_color(2)] if grad.get_point_count() >= 3 else []
+	var mer_nuit: Dictionary = NavigxOcean.AMBIANCES["nuit"]
+	var mer_aube := {"profonde": Color(0.06, 0.13, 0.26), "claire": Color(0.2, 0.5, 0.52), "ciel": Color(1.0, 0.66, 0.5), "ecume": Color(1, 0.93, 0.86), "lueur": 0.55}
+	# Le soleil se lève derrière l'île, un peu à droite du plan de fin, très bas : ombres longues vers la caméra.
+	var rot_aube := Vector3(deg_to_rad(-5.0), deg_to_rad(112.0), 0.0)
+	var etape := func(k: float) -> void:
+		var e := k * k * (3.0 - 2.0 * k)
+		if soleil != null:
+			soleil.rotation = Vector3(lerp_angle(depart["rot"].x, rot_aube.x, e), lerp_angle(depart["rot"].y, rot_aube.y, e), 0.0)
+			soleil.light_color = (depart["coul"] as Color).lerp(Color(1.0, 0.7, 0.48), e)
+			soleil.light_energy = lerpf(depart["en"], 1.25, e)
+		if ciel != null:
+			ciel.set_shader_parameter("haut", (depart["haut"] as Color).lerp(Color(0.24, 0.32, 0.6), e))
+			ciel.set_shader_parameter("horizon", (depart["horizon"] as Color).lerp(Color(1.0, 0.55, 0.3), e))
+			ciel.set_shader_parameter("soleil", (depart["soleil"] as Color).lerp(Color(1.0, 0.78, 0.55), e))
+			ciel.set_shader_parameter("sol", (depart["sol"] as Color).lerp(Color(0.3, 0.24, 0.28), e))
+			ciel.set_shader_parameter("nuit", lerpf(depart["nuit"], 0.0, smoothstep(0.0, 0.7, k)))
+		if env != null:
+			env.ambient_light_color = (depart["amb"] as Color).lerp(Color(0.62, 0.58, 0.58), e)
+			env.ambient_light_energy = lerpf(depart["amb_e"], 0.65, e)
+			env.fog_light_color = (depart["brume"] as Color).lerp(Color(0.85, 0.6, 0.48), e)
+			env.volumetric_fog_albedo = (depart["vol"] as Color).lerp(Color(1.0, 0.8, 0.66), e)
+			env.glow_hdr_threshold = lerpf(depart["glow"], 1.0, e)
+			if grad != null and not (depart["grad"] as Array).is_empty():
+				var g0: Array = depart["grad"]
+				var cible := [Color(0.04, 0.02, 0.06), Color(0.53, 0.48, 0.5), Color(1, 0.96, 0.92)]
+				for i in 3:
+					grad.set_color(i, (g0[i] as Color).lerp(cible[i], e))
+		if mer != null:
+			var m := mer.material_override as ShaderMaterial
+			m.set_shader_parameter("couleur_profonde", (mer_nuit.profonde as Color).lerp(mer_aube.profonde, e))
+			m.set_shader_parameter("couleur_claire", (mer_nuit.claire as Color).lerp(mer_aube.claire, e))
+			m.set_shader_parameter("couleur_ciel", (mer_nuit.ciel as Color).lerp(mer_aube.ciel, e))
+			m.set_shader_parameter("couleur_ecume", (mer_nuit.ecume as Color).lerp(mer_aube.ecume, e))
+			m.set_shader_parameter("lueur", lerpf(mer_nuit.lueur, mer_aube.lueur, e))
+	create_tween().tween_method(etape, 0.0, 1.0, duree)
 
 
 # ---------- Départ ----------

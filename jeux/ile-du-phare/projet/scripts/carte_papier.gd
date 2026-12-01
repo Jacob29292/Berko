@@ -39,10 +39,17 @@ func _process(delta: float) -> void:
 	_feuille.visible = _t > 0.001
 	var tps := Time.get_ticks_msec() / 1000.0
 	# Elle monte du bas de l'écran (la poche) en se redressant, puis respire un peu dans les mains.
-	_feuille.position = Vector3(0.03 * sin(tps * 0.7), lerpf(-0.6, -0.035, e) + 0.006 * sin(tps * 1.3), -0.5)
-	_feuille.rotation = Vector3(lerpf(-1.2, -0.12, e), 0.02 * sin(tps * 0.5), lerpf(0.25, 0.015 * sin(tps * 0.9), e))
+	_feuille.position = Vector3(0.01 + 0.012 * sin(tps * 0.7), lerpf(-0.6, -0.03, e) + 0.005 * sin(tps * 1.3), -0.5)
+	# Jamais parfaitement face à la caméra : un peu tournée et penchée, comme tenue par quelqu'un.
+	_feuille.rotation = Vector3(lerpf(-1.2, -0.16, e), 0.1 + 0.02 * sin(tps * 0.5), lerpf(0.25, 0.05 + 0.012 * sin(tps * 0.9), e))
 	for cf in _coffres:
 		(cf[1] as Label3D).visible = (cf[0] as Node).get_meta("ouvert", false)
+
+
+## Le creux de la feuille au point uv (-0.5..0.5) : la même courbure que dans carte_papier.gdshader.
+func _courbe(uv: Vector2) -> float:
+	var v := uv.y + 0.5
+	return -uv.x * uv.x * 0.10 + absf(uv.x) * 0.012 - pow(1.0 - v, 2.0) * 0.03
 
 
 func _vers_carte(p: Vector3) -> Vector2:
@@ -75,6 +82,7 @@ func _fabriquer() -> void:
 	_feuille.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_feuille.visible = false
 	add_child(_feuille)
+	_mains()
 	# Les noms, à la plume.
 	var lieux := [["Le phare", Vector3(plan["phare"][0], 0, plan["phare"][1]), Vector2(0, -0.045)]]
 	lieux.append(["Cabane", Vector3(plan["cabane"]["ou"][0], 0, plan["cabane"]["ou"][1]), Vector2(0, 0.04)])
@@ -87,7 +95,7 @@ func _fabriquer() -> void:
 	for l in lieux:
 		var uv: Vector2 = _vers_carte(l[1]) + l[2]
 		_ecrire(l[0], uv, 30, Color(0.22, 0.13, 0.07))
-	_ecrire("L'île du phare", Vector2(-0.27, -0.43), 40, Color(0.25, 0.13, 0.06))
+	_ecrire("L'île du phare", Vector2(-0.18, -0.4), 36, Color(0.25, 0.13, 0.06))
 	# Les coffres : « ? » à l'encre, et une croix rouge par-dessus une fois ouvert.
 	for c in get_tree().get_nodes_in_group("coffres_tous"):
 		var uv := _vers_carte((c as Node3D).global_position)
@@ -109,7 +117,7 @@ func _ecrire(texte: String, uv: Vector2, taille: int, couleur: Color) -> Label3D
 	l.shaded = false
 	l.double_sided = false
 	l.render_priority = 2
-	l.position = Vector3(uv.x * COTE_M, -uv.y * COTE_M, 0.002)
+	l.position = Vector3(uv.x * COTE_M, -uv.y * COTE_M, _courbe(uv) + 0.002)
 	_feuille.add_child(l)
 	return l
 
@@ -138,10 +146,15 @@ func _dessiner() -> Image:
 	var terre := Color(0.82, 0.72, 0.5)
 	var encre := Color(0.24, 0.15, 0.08)
 	var mer := Color(0.74, 0.74, 0.62)
+	# La côte tracée à la main : on fait trembler le niveau de la mer avec un bruit (caps, criques, pas d'ovale lisse).
+	var trace := FastNoiseLite.new(); trace.seed = 91; trace.frequency = 0.018
+	var trace_fin := FastNoiseLite.new(); trace_fin.seed = 92; trace_fin.frequency = 0.07
+	var main_levee := func(u: float, v: float) -> float:
+		return float(hauteur_a.call(u, v)) + trace.get_noise_2d(u * N, v * N) * 0.8 + trace_fin.get_noise_2d(u * N, v * N) * 0.18
 	for y in N:
 		for x in N:
 			var u := (x + 0.5) / N; var v := (y + 0.5) / N
-			var hh: float = hauteur_a.call(u, v)
+			var hh: float = main_levee.call(u, v)
 			var c := mer.lerp(papier, 0.35) if hh < 0.0 else terre.lerp(Color(0.72, 0.66, 0.44), clampf(hh / 14.0, 0.0, 1.0) * 0.5)
 			# Taches du vieux papier, bords brunis.
 			var t := bruit.get_noise_2d(x, y) * 0.5 + 0.5
@@ -150,17 +163,23 @@ func _dessiner() -> Image:
 			c = c.darkened(smoothstep(0.78, 1.0, bord) * 0.35)
 			# Pliures (une verticale, une horizontale).
 			c = c.darkened(0.08 * (1.0 - smoothstep(0.0, 0.004, absf(u - 0.5))) + 0.08 * (1.0 - smoothstep(0.0, 0.004, absf(v - 0.5))))
+			# Une vieille tache (rond de tasse) en haut à droite, et une plus petite, pâle, en bas.
+			for t2 in [[Vector2(0.73, 0.27), 0.085, 0.16], [Vector2(0.2, 0.72), 0.045, 0.08]]:
+				var dt := Vector2(u, v).distance_to(t2[0]) / float(t2[1])
+				if dt < 1.15:
+					var anneau := 1.0 - smoothstep(0.0, 0.08, absf(dt - 1.0 + 0.04 * fin.get_noise_2d(x * 4.0, y * 4.0)))
+					c = c.darkened(float(t2[2]) * (0.35 * (1.0 - smoothstep(0.0, 1.0, dt)) + anneau)).lerp(Color(0.55, 0.38, 0.2), 0.08 * anneau)
 			img.set_pixel(x, y, c)
 	# L'encre : la côte (trait épais), les courbes de niveau tous les 3 m (trait fin), des vaguelettes au large.
 	var pas := 1.0 / N
 	for y in range(1, N - 1):
 		for x in range(1, N - 1):
 			var u := (x + 0.5) / N; var v := (y + 0.5) / N
-			var hc: float = hauteur_a.call(u, v)
-			var hx: float = hauteur_a.call(u + pas, v)
-			var hy: float = hauteur_a.call(u, v + pas)
+			var hc: float = main_levee.call(u, v)
+			var hx: float = main_levee.call(u + pas, v)
+			var hy: float = main_levee.call(u, v + pas)
 			if (hc < 0.0) != (hx < 0.0) or (hc < 0.0) != (hy < 0.0):
-				_tache(img, x, y, 1.6, encre, 0.95)
+				_tache(img, x, y, 1.1 + 0.9 * (trace_fin.get_noise_2d(x * 3.0, y * 3.0) * 0.5 + 0.5), encre, 0.95)
 			elif hc > 0.5:
 				var n0 := floorf(hc / 3.0); var nx := floorf(hx / 3.0); var ny := floorf(hy / 3.0)
 				if n0 != nx or n0 != ny:
@@ -242,3 +261,36 @@ func _tache(img: Image, x: int, y: int, r: float, c: Color, force: float) -> voi
 			var a := clampf(r + 0.5 - d, 0.0, 1.0) * force
 			if a > 0.0:
 				img.set_pixel(px, py, img.get_pixel(px, py).lerp(c, a))
+
+
+## Les deux mains du gardien qui tiennent la carte par les bords du bas : la paume et les doigts derrière la
+## feuille, le pouce posé dessus, la manche du ciré qui descend hors de l'écran. Couleurs « éclairées par la
+## lanterne » posées dans les sommets (matériau sans lumière, comme la feuille).
+func _mains() -> void:
+	var peau := Color(0.86, 0.6, 0.46)
+	var manche := Color(0.66, 0.52, 0.24)
+	for s in [-1.0, 1.0]:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var uv := Vector2(s * 0.47, 0.36 - (0.03 if s > 0 else 0.0))
+		var o := Vector3(uv.x * COTE_M, -uv.y * COTE_M, _courbe(uv))
+		# La paume et les doigts, derrière la feuille (on en voit le bout qui dépasse sur le côté).
+		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * 0.5), o + Vector3(s * 0.018, -0.005, -0.022)), Vector3(0.036, 0.05, 0.018), peau.darkened(0.25), peau.darkened(0.45), 8, 12)
+		for k in 3:
+			KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * (0.2 + k * 0.15)), o + Vector3(s * (0.03 + k * 0.004), 0.03 - k * 0.022, -0.012)), Vector3(0.022, 0.011, 0.012), peau.darkened(0.15), peau.darkened(0.4), 6, 10)
+		# Le pouce, posé sur la carte, pointé vers le haut et vers l'intérieur.
+		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * -0.55), o + Vector3(-s * 0.012, 0.018, 0.009)), Vector3(0.012, 0.027, 0.01), peau.darkened(0.08), peau.darkened(0.35), 8, 12)
+		# (pas d'ongle dessiné : vu de près, il faisait un croissant pâle bizarre)
+		# La manche du ciré (poignet épais), qui part vers le bas et l'extérieur.
+		KitObjets.cylindre(st, Transform3D(Basis(Vector3(0, 0, 1), s * 0.55) * Basis(Vector3(1, 0, 0), -0.3), o + Vector3(s * 0.03, -0.075, -0.03)), 0.05, 0.042, 0.09, manche, 14, 0.35)
+		st.index()
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.name = "Main" + ("D" if s > 0 else "G")
+		_feuille.add_child(mi)
