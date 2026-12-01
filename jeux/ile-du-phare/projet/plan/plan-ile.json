@@ -487,5 +487,12 @@
 			"pied des falaises"
 		]
 	},
-	"_phare_objets": "Salle du gardien : la trémie de l'escalier occupe environ 3,7 à 5,4 rad ; la porte du balcon est à 0 rad. Les meubles vont entre 0,6 et 3,4 rad (passages de 2 m)."
+	"_phare_objets": "Salle du gardien : la trémie de l'escalier occupe environ 3,7 à 5,4 rad ; la porte du balcon est à 0 rad. Les meubles vont entre 0,6 et 3,4 rad (passages de 2 m).",
+	"epave": {
+		"ou": [
+			2.0,
+			19.5
+		],
+		"tourne": 0.45
+	}
 }

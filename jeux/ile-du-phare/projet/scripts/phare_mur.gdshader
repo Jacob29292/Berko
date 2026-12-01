@@ -90,7 +90,11 @@ void fragment() {
 		// Bandes rouges franches, bord à peine tremblé.
 		float bord_bande = (bruit(vec2(p.x * 3.0, 1.0)) - 0.5) * 0.03;
 		float dans_bande = step(1.0, mod(floor((p.y + bord_bande) / hauteur_bande), 2.0));
-		vec3 peinture = rouge.rgb * (0.92 + 0.1 * fbm(p * vec2(2.0, 0.6)));
+		// Le rouge est peint au pinceau : coups horizontaux, zones plus chaudes ou plus passées (soleil, sel).
+		float coup = fbm(vec2(p.x * 0.9, p.y * 6.0)) * 0.6 + fbm(p * 0.35) * 0.4;
+		vec3 peinture = rouge.rgb * (0.78 + 0.42 * coup);
+		peinture = mix(peinture, peinture * vec3(1.15, 1.02, 0.9), smoothstep(0.5, 0.8, fbm(p * 0.22 + 7.0)));
+		peinture = mix(peinture, vec3(0.62, 0.42, 0.38), smoothstep(0.62, 0.9, fbm(p * 0.5 + 2.0)) * 0.35);
 		c_enduit = mix(c_enduit, peinture, 1.0 - dans_bande);
 		// Coulures d'humidité et de rouille sous les ouvertures, et un léger salissement en bas.
 		c_enduit = mix(c_enduit, c_enduit * vec3(0.72, 0.66, 0.58), coul * 0.6);

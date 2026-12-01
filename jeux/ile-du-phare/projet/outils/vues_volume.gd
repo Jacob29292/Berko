@@ -78,3 +78,22 @@ func _preparer() -> void:
 	vues.append([c + Vector3(3.0, hs - 3.5, 10.5), c + Vector3(0, hs + 0.5, 5.5)])                # 9 balcon d'en bas
 	vues.append([c + Vector3(1.0, 2.0, 3.0), c + Vector3(-2.5, 3.5, -3.8)])                       # 10 dedans
 	vues.append([c + Vector3(-5.5, 1.4, 6.5), c + Vector3(-3.0, 0.6, 4.6)])                       # 11 socle de près
+	# Le décor du kit : quai, ruines, entrée de grotte, épave (de près, à hauteur de gardien + un peu).
+	for nom in ["Quai", "Ruines", "EntreeGrotte", "Epave"]:
+		var d2: Node3D = jeu.find_child(nom, false, false)
+		if d2 == null:
+			continue
+		var ctr := d2.global_position
+		if nom == "Quai":
+			var q: Dictionary = jeu.plan["quai"]
+			var qa := Vector3(q["depart"][0], 0, q["depart"][1]); var qb := Vector3(q["fin"][0], 0, q["fin"][1])
+			ctr = qa.lerp(qb, 0.5); ctr.y = jeu.hauteur(qa.x, qa.z)
+			var cq := Vector3(-(qb - qa).normalized().z, 0, (qb - qa).normalized().x)
+			vues.append([ctr + cq * 9.0 + Vector3(0, 3.0, 0) - (qb - qa).normalized() * 3.0, ctr + Vector3(0, 0.3, 0)])
+		elif nom == "EntreeGrotte":
+			var av := d2.global_transform.basis.z
+			vues.append([ctr + av * 7.0 + d2.global_transform.basis.x * 2.0 + Vector3(0, 2.2, 0), ctr + Vector3(0, 1.8, 0)])
+		elif nom == "Ruines":
+			vues.append([ctr + Vector3(-9.0, 3.0, 6.0), ctr + Vector3(0, 1.0, 0)])
+		else:
+			vues.append([ctr + Vector3(8.0, 3.5, 7.0), ctr + Vector3(0, 0.8, 0)])

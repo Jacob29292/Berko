@@ -83,20 +83,32 @@ static var _mats_bloc := {}
 
 ## Le matériau d'un bloc : grain peint, dessous dans l'ombre, mousse sur les pierres (pas sur le bois ni le métal).
 static func _mat_bloc(c: Color) -> Material:
-	var cle := c.to_html()
-	if not _mats_bloc.has(cle):
-		var m := ShaderMaterial.new()
-		m.shader = load("res://scripts/pierre_bloc.gdshader")
-		m.set_shader_parameter("couleur", c)
-		m.set_shader_parameter("mousse", 1.0 if (c.s < 0.3 and c.v > 0.25) else 0.0)
-		_mats_bloc[cle] = m
-	return _mats_bloc[cle]
+	# Pierre (peu saturée) : mousse, pas de veinage ; bois (brun saturé) : veinage ; métal sombre : ni l'un ni l'autre.
+	var pierre := c.s < 0.3 and c.v > 0.25
+	var bois := c.s >= 0.3 and c.h < 0.15
+	return KitBois.mat_peint(c, 1.0 if bois else 0.0, 1.0 if pierre else 0.0)
+
+
+static var _blocs := {}
+
+
+## Le maillage d'un bloc à sa vraie taille : le biseau est en centimètres (arête un peu cassée), pas étiré.
+static func _maillage_bloc(taille: Vector3) -> ArrayMesh:
+	var cle := "%d_%d_%d" % [roundi(taille.x * 50.0), roundi(taille.y * 50.0), roundi(taille.z * 50.0)]
+	if not _blocs.has(cle):
+		var t := Vector3(roundi(taille.x * 50.0), roundi(taille.y * 50.0), roundi(taille.z * 50.0)) / 50.0
+		t = t.max(Vector3(0.02, 0.02, 0.02))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var ch := clampf(minf(t.x, minf(t.y, t.z)) * 0.14, 0.012, 0.07)
+		KitBois.boite(st, Transform3D.IDENTITY, t, Color.WHITE, ch, 0.22)
+		_blocs[cle] = st.commit()
+	return _blocs[cle]
 
 
 static func _bloc(parent: Node3D, taille: Vector3, ou: Vector3, angle: float, c: Color) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _boite_biseautee()
-	mi.scale = taille
+	mi.mesh = _maillage_bloc(taille)
 	mi.material_override = _mat_bloc(c)
 	mi.position = ou
 	mi.rotation.y = angle
@@ -106,8 +118,8 @@ static func _bloc(parent: Node3D, taille: Vector3, ou: Vector3, angle: float, c:
 ## Un bloc posé par une transformation complète (penché le long d'une pente, par exemple).
 static func _bloc_xf(parent: Node3D, taille: Vector3, xf: Transform3D, c: Color) -> void:
 	var mi := MeshInstance3D.new()
-	mi.mesh = _boite_biseautee()
-	mi.transform = Transform3D(xf.basis * Basis.from_scale(taille), xf.origin)
+	mi.mesh = _maillage_bloc(taille)
+	mi.transform = xf
 	mi.material_override = _mat_bloc(c)
 	parent.add_child(mi)
 
@@ -218,10 +230,10 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		var rm := rayon - ep / 2.0
 		for sg in [-1.0, 1.0]:
 			var aa: float = ac + sg * (ha + 0.06 / rayon)
-			_bloc(n, Vector3(0.14, y1 - y0 + 0.06, ep + 0.08), Vector3(sin(aa) * rm, (y0 + y1) / 2.0, cos(aa) * rm), aa, PIERRE.darkened(r.randf_range(0.05, 0.2)))
+			_bloc(n, Vector3(0.14, y1 - y0 + 0.06, ep - 0.04), Vector3(sin(aa) * (rm + 0.02), (y0 + y1) / 2.0, cos(aa) * (rm + 0.02)), aa, Color(0.55, 0.5, 0.43).darkened(r.randf_range(0.0, 0.15)))
 		var larg := 2.0 * ha * rayon
-		_bloc(n, Vector3(larg + 0.45, 0.2, ep + 0.35), Vector3(sin(ac) * (rm + 0.15), y0 - 0.06, cos(ac) * (rm + 0.15)), ac, PIERRE.lightened(0.05))
-		_bloc(n, Vector3(larg + 0.55, 0.3, ep + 0.12), Vector3(sin(ac) * (rm + 0.03), y1 + 0.12, cos(ac) * (rm + 0.03)), ac, PIERRE.darkened(0.08))
+		_bloc(n, Vector3(larg + 0.45, 0.2, ep + 0.25), Vector3(sin(ac) * (rm + 0.15), y0 - 0.06, cos(ac) * (rm + 0.15)), ac, Color(0.6, 0.55, 0.47))
+		_bloc(n, Vector3(larg + 0.55, 0.3, ep - 0.04), Vector3(sin(ac) * (rm + 0.04), y1 + 0.12, cos(ac) * (rm + 0.04)), ac, Color(0.52, 0.47, 0.41))
 	# Les ouvertures pour le shader (éclats de l'enduit autour, coulures dessous).
 	var ouv := []
 	for t in trous:
@@ -230,7 +242,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	mat_mur.set_shader_parameter("ouvertures", PackedVector4Array(ouv))
 	mat_mur.set_shader_parameter("nb_ouvertures", ouv.size())
 	mat_mur.set_shader_parameter("tour", TAU * rayon)
-	mat_mur.set_shader_parameter("rouge", Color(0.62, 0.14, 0.11))
+	mat_mur.set_shader_parameter("rouge", Color(0.72, 0.2, 0.12))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_panneau(st, rayon, ep, 0.0, TAU, 0.0, haut_mur, trous)
@@ -263,7 +275,18 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			var av := 0.6 if assise == 0 else 0.32
 			var hs := (1.2 if assise == 0 else 0.55) + r.randf_range(-0.08, 0.08)
 			var y := (-0.3 + hs / 2.0) if assise == 0 else (0.88 + hs / 2.0)
-			_bloc(n, Vector3(TAU * (rayon + av) / nb_s * r.randf_range(0.93, 1.04), hs, av + 0.3), Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1)), a + r.randf_range(-0.01, 0.01), PIERRE.darkened(r.randf_range(0.0, 0.25)))
+			var ton := Color(0.64, 0.55, 0.43).darkened(r.randf_range(0.0, 0.2)).lerp(Color(0.66, 0.52, 0.36), r.randf() * 0.4)
+			# Chaque emplacement est fait d'une ou deux pierres de tailles différentes (joints en creux entre elles).
+			var larg_s := TAU * (rayon + av) / nb_s
+			var coupe := r.randf_range(0.35, 0.65) if r.randf() < 0.55 else 1.0
+			var lat := Vector3(cos(a), 0, -sin(a))
+			var c0 := Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1))
+			var morceaux := [[-0.5, coupe]] if coupe >= 1.0 else [[-0.5, coupe], [-0.5 + coupe, 1.0 - coupe]]
+			for mc in morceaux:
+				var lm: float = mc[1] * larg_s
+				var cm: float = (float(mc[0]) + float(mc[1]) / 2.0) * larg_s
+				var hm := hs * r.randf_range(0.88, 1.0)
+				_bloc(n, Vector3(lm - 0.05, hm, av + 0.3 - r.randf_range(0.0, 0.12)), c0 + lat * cm + Vector3(0, (hm - hs) / 2.0, 0), a + r.randf_range(-0.02, 0.02), ton.darkened(r.randf_range(-0.05, 0.1)))
 			if assise == 0:
 				_collision_box(n, Vector3(TAU * (rayon + av) / nb_s, hs, av + 0.3), Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1)), a)
 	# Bandeaux de pierre en relief : un à mi-hauteur, un gros sous le balcon (au-dessus des consoles).
@@ -293,6 +316,14 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	# terrain creusé sous la tour laissait une marche de 20 cm dans la porte, infranchissable).
 	_bloc(n, Vector3(porte_l + 0.2, 0.5, ep + 0.6), Vector3(0, 0.12 - 0.25, rayon - ep / 2.0), 0.0, Color(0.5, 0.46, 0.4))
 	_collision_box(n, Vector3(porte_l + 0.2, 0.5, ep + 0.6), Vector3(0, 0.12 - 0.25, rayon - ep / 2.0), 0.0)
+	# Une lanterne accrochée au-dessus de la porte, dehors : elle éclaire le seuil et le socle (on voit la pierre chaude).
+	var lant_porte := OmniLight3D.new()
+	lant_porte.light_color = Color(1.0, 0.66, 0.36); lant_porte.light_energy = 2.2; lant_porte.omni_range = 7.5
+	lant_porte.omni_attenuation = 1.2
+	lant_porte.position = Vector3(1.6, porte_h + 0.2, rayon + 0.6)
+	n.add_child(lant_porte)
+	_bloc(n, Vector3(0.08, 0.08, 0.6), Vector3(1.6, porte_h + 0.65, rayon + 0.3), 0.0, Color(0.15, 0.14, 0.14))
+	_bloc(n, Vector3(0.3, 0.42, 0.3), Vector3(1.6, porte_h + 0.3, rayon + 0.6), 0.0, Color(1.0, 0.72, 0.38))
 	# Une lanterne posée au sol, près des caisses : lumière chaude en bas de la tour.
 	var lant_sol := OmniLight3D.new()
 	lant_sol.light_color = Color(1.0, 0.62, 0.32); lant_sol.light_energy = 2.4; lant_sol.omni_range = 8.0
@@ -321,7 +352,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		_bloc_xf(n, Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.04, 0.34, 0.16), xf_l, BOIS.darkened(0.35))
 		# Côté mur : une console de pierre toutes les 4 marches sous le limon mural.
 		if k % 4 == 0:
-			_bloc(n, Vector3(0.34, 0.42, 0.55), Vector3(sin(a) * (interieur - 0.22), y - 0.36, cos(a) * (interieur - 0.22)), a, PIERRE.darkened(r.randf_range(0.05, 0.2)))
+			_bloc(n, Vector3(0.34, 0.5, 0.5), Vector3(sin(a) * (interieur - 0.2), y - 0.5, cos(a) * (interieur - 0.2)), a, Color(0.55, 0.5, 0.43).darkened(r.randf_range(0.0, 0.15)))
 		var xf_m := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), pente_esc), Vector3(sin(a) * (interieur - 0.06), y - 0.16, cos(a) * (interieur - 0.06)))
 		_bloc_xf(n, Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.04, 0.24, 0.12), xf_m, BOIS.darkened(0.3))
 		var cb := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bb := BoxShape3D.new()
@@ -421,14 +452,15 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	salle.position = Vector3(0, hauteur + 3.2, 0)
 	n.add_child(salle)
 	# Quelques pierres saillantes dans le mur intérieur.
-	for k in 110:
+	for k in 60:
 		var a := r.randf() * TAU
 		var y := r.randf_range(0.3, haut_mur - 0.3)
 		if absf(sin(a) * rayon) < porte_l / 2.0 + 0.3 and cos(a) > 0.0 and (y < porte_h + 0.3 or (y > hauteur and y < hauteur + porte_h + 0.3)):
 			continue
-		var t := Vector3(r.randf_range(0.35, 0.9), r.randf_range(0.22, 0.45), 0.36)
-		var ton := Color(0.46, 0.43, 0.38).darkened(r.randf_range(0.0, 0.35)).lerp(Color(0.55, 0.45, 0.32), r.randf() * 0.4)
-		_bloc(n, t, Vector3(sin(a) * (interieur + 0.02), y, cos(a) * (interieur + 0.02)), a, ton)
+		# Elles dépassent peu (8 cm) et ont la teinte du mur : du relief, pas des briques qui flottent.
+		var t := Vector3(r.randf_range(0.45, 0.9), r.randf_range(0.26, 0.42), 0.36)
+		var ton := Color(0.6, 0.52, 0.41).darkened(r.randf_range(0.0, 0.18))
+		_bloc(n, t, Vector3(sin(a) * (interieur + 0.1), y, cos(a) * (interieur + 0.1)), a, ton)
 	n.set_meta("portes", [Vector3(0, 0, rayon), Vector3(0, hauteur, rayon)])
 	n.set_meta("lampe", Vector3(0, y_lan + h_lan * 0.45, 0))
 	n.set_meta("hauteur_salle", hauteur)

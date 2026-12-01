@@ -185,7 +185,7 @@ func trouver(mots: Array) -> String:
 ## pente : 0 = bien droit, 1 = suit la pente du sol (rochers, dalles).
 func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Callable = Callable(), collision := true, enfonce := 0.0, pente := 0.0) -> Node3D:
 	# Rien ne pousse ni ne se pose dans un bâtiment (ni à moins d'1 m de ses murs) : on rend un nœud vide.
-	if not (str(mots[0]) in ["phare", "cabane", "coffre"]) and sous_batiment(ou, 1.0):
+	if not (str(mots[0]) in ["phare", "cabane", "coffre"]) and sous_batiment(ou, 1.5):
 		var vide := Node3D.new()
 		add_child(vide)
 		return vide
@@ -492,6 +492,7 @@ func _grotte() -> void:
 		var fond := poser(["falaise-a"], o - vers * 5.5, 9.0, face, forme_rocher, true, 0.25, 0.0)
 		_ancrer(fond)
 		_roche_commune(fond)
+		KitDecor.entree_grotte(self, o + vers * 0.2, vers, rng)
 	else:
 		poser(["rock_medium_2"], o + cote * 2.6, 5.0, 0.4, forme_rocher, true, 0.25, 0.1)
 		poser(["rock_medium_3"], o - cote * 2.6, 5.5, 2.1, forme_rocher, true, 0.25, 0.1)
@@ -520,6 +521,11 @@ func _arche() -> void:
 ## Les ruines sur la butte ouest : un sol de dalles, des bouts de murets, des pierres tombées.
 func _ruines() -> void:
 	var o := _v3(plan["ruines"]["ou"])
+	if not OS.get_cmdline_user_args().has("--anciennes-ruines"):
+		KitDecor.ruines(self, o, rng)
+		if plan.has("epave"):
+			KitDecor.epave(self, _v3(plan["epave"]["ou"]), float(plan["epave"]["tourne"]), rng)
+		return
 	var dalles := ["rockpath_square_wide", "rockpath_square_thin", "rockpath_square_small_1", "rockpath_square_small_2"]
 	for k in 9:
 		var a := k * TAU / 9.0 + rng.randf() * 0.3
@@ -537,6 +543,11 @@ func _ruines() -> void:
 
 ## Le vieux quai de la crique, en planches sur pilotis ; le bout est cassé et penche dans l'eau.
 func _quai() -> void:
+	# Le quai du kit (volume, shader peint) ; l'ancien (planches simples) reste en secours plus bas.
+	if not OS.get_cmdline_user_args().has("--ancien-quai"):
+		var qn := KitDecor.quai(self, plan["quai"], rng)
+		_niveau_quai = float(qn.get_meta("niveau"))
+		return
 	var q: Dictionary = plan["quai"]
 	var a := _v3(q["depart"]); var b := _v3(q["fin"])
 	var dir := (b - a).normalized()
@@ -646,6 +657,11 @@ func sous_batiment(p: Vector3, marge := 1.0) -> bool:
 			var local: Vector3 = (b as Node3D).global_transform.affine_inverse() * Vector3(p.x, (b as Node3D).global_position.y, p.z)
 			var t: Vector2 = b.get_meta("taille", Vector2(12, 9))
 			if local.x > -marge and local.z > -marge - 2.0 and local.x < t.x + marge and local.z < t.y + marge + 2.0:
+				return true
+		# Les ruines et l'épave du kit : rien ne pousse ni ne se pose dedans.
+		elif b.has_meta("dispo_type") and b.get_meta("dispo_type") in ["ruines", "epave"]:
+			var rayon := 6.8 if b.get_meta("dispo_type") == "ruines" else 5.5
+			if Vector2(p.x - b.global_position.x, p.z - b.global_position.z).length() < rayon + marge:
 				return true
 	return false
 

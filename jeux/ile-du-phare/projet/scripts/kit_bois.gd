@@ -25,15 +25,15 @@ const PLEIN := 0
 const PORTE := 1
 const FENETRE := 2
 
-const BOIS := [Color(0.5, 0.31, 0.17), Color(0.43, 0.27, 0.15), Color(0.55, 0.36, 0.2), Color(0.39, 0.24, 0.13)]
+const BOIS := [Color(0.47, 0.32, 0.2), Color(0.41, 0.28, 0.18), Color(0.52, 0.37, 0.24), Color(0.37, 0.25, 0.16)]
 const BOIS_FONCE := Color(0.22, 0.13, 0.07)   # la structure (poteaux, cadres, poutres) : nettement plus foncée que le remplissage
 # Le bois du dehors, délavé par le sel et le soleil : plus clair, un peu gris.
-const BOIS_DEHORS := [Color(0.64, 0.41, 0.22), Color(0.56, 0.36, 0.2), Color(0.7, 0.48, 0.27), Color(0.6, 0.42, 0.25), Color(0.62, 0.38, 0.2)]
+const BOIS_DEHORS := [Color(0.6, 0.43, 0.28), Color(0.53, 0.38, 0.25), Color(0.66, 0.5, 0.33), Color(0.57, 0.43, 0.3), Color(0.58, 0.4, 0.26)]
 # Quelques planches remplacées, plus claires et plus jaunes (1 sur 9 environ).
 const BOIS_NEUF := Color(0.8, 0.62, 0.38)
 
 static var _mats := {}
-static var _mat_lot: StandardMaterial3D
+static var _mat_lot: ShaderMaterial
 static var _boites := {}
 
 
@@ -48,13 +48,24 @@ static func _mat(c: Color) -> StandardMaterial3D:
 
 
 ## Le matériau des maillages fusionnés : la couleur vient des sommets.
-static func mat_lot() -> StandardMaterial3D:
+static func mat_lot() -> ShaderMaterial:
 	if _mat_lot == null:
-		_mat_lot = StandardMaterial3D.new()
-		_mat_lot.vertex_color_use_as_albedo = true
-		_mat_lot.vertex_color_is_srgb = true
-		_mat_lot.roughness = 0.92
+		_mat_lot = mat_peint(Color.WHITE, 1.0, 0.0)
 	return _mat_lot
+
+
+## Le matériau « peint » commun (scripts/peint.gdshader) : bords éclaircis, creux assombris, pinceau, veinage, mousse.
+static var _peints := {}
+static func mat_peint(c: Color, veinage := 1.0, mousse := 0.0) -> ShaderMaterial:
+	var cle := "%s_%.1f_%.1f" % [c.to_html(), veinage, mousse]
+	if not _peints.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/peint.gdshader")
+		m.set_shader_parameter("couleur", c)
+		m.set_shader_parameter("veinage", veinage)
+		m.set_shader_parameter("mousse", mousse)
+		_peints[cle] = m
+	return _peints[cle]
 
 
 ## Ajoute une boîte aux arêtes biseautées (chanfrein en m) à un SurfaceTool, avec sa couleur par sommet.
@@ -64,6 +75,7 @@ static func boite(st: SurfaceTool, xf: Transform3D, taille: Vector3, c: Color, c
 	var ch := minf(chanfrein, minf(h.x, minf(h.y, h.z)) * 0.6)
 	var pt := func(s: Vector3, plein: int) -> Vector3:
 		return Vector3(s.x * (h.x if plein == 0 else h.x - ch), s.y * (h.y if plein == 1 else h.y - ch), s.z * (h.z if plein == 2 else h.z - ch))
+	var ar := [0.0]          # 1 sur les arêtes biseautées (le shader peint les éclaircit : usure)
 	var tri := func(a: Vector3, b: Vector3, d: Vector3) -> void:
 		var nrm := (b - a).cross(d - a)
 		if nrm.length_squared() < 1e-12:
@@ -74,8 +86,10 @@ static func boite(st: SurfaceTool, xf: Transform3D, taille: Vector3, c: Color, c
 			nrm = -nrm
 		var nm := (xf.basis * nrm).normalized()
 		for v in [a, d, b]:   # sens horaire vu de dehors (face avant pour Godot)
-			var f := 1.0 - ombre * (1.0 - clampf((v.y + h.y) / maxf(taille.y, 0.001), 0.0, 1.0))
-			st.set_color(Color(c.r * f, c.g * f, c.b * f))
+			var bas := 1.0 - clampf((v.y + h.y) / maxf(taille.y, 0.001), 0.0, 1.0)
+			var f := 1.0 - ombre * bas
+			# En bas, l'ombre tire vers le brun (terre et humidité au pied des pièces).
+			st.set_color(Color(c.r * f, c.g * f * (1.0 - 0.08 * bas * ombre * 3.0), c.b * f * (1.0 - 0.15 * bas * ombre * 3.0), ar[0]))
 			st.set_normal(nm)
 			st.add_vertex(xf * v)
 	var quad := func(a: Vector3, b: Vector3, d: Vector3, e: Vector3) -> void:
@@ -91,6 +105,7 @@ static func boite(st: SurfaceTool, xf: Transform3D, taille: Vector3, c: Color, c
 			quad.call(q[0], q[1], q[3], q[2])
 	if ch <= 0.0005:
 		return
+	ar[0] = 1.0
 	for ax in 3:
 		var o1 := (ax + 1) % 3; var o2 := (ax + 2) % 3
 		for s1 in [-1.0, 1.0]:
@@ -132,12 +147,12 @@ static func _planche(parent: Node3D, taille: Vector3, ou: Vector3, couleur: Colo
 	var cle := "%d_%d_%d" % [roundi(taille.x * 200.0), roundi(taille.y * 200.0), roundi(taille.z * 200.0)]
 	if not _boites.has(cle):
 		var st := _lot()
-		boite(st, Transform3D.IDENTITY, taille, Color.WHITE, 0.015, 0.0)
+		boite(st, Transform3D.IDENTITY, taille, Color.WHITE, 0.015, 0.18)
 		var m := st.commit()
 		_boites[cle] = m
 	var mi := MeshInstance3D.new()
 	mi.mesh = _boites[cle]
-	mi.material_override = _mat(couleur)
+	mi.material_override = mat_peint(couleur, 1.0, 0.0)
 	mi.position = ou
 	mi.rotation = rot
 	parent.add_child(mi)
@@ -172,10 +187,10 @@ static func _planches(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: 
 		var c: Color = teintes[r.randi() % teintes.size()]
 		c = c.darkened(r.randf_range(-0.03, 0.07))
 		if teintes == BOIS_DEHORS and r.randf() < 0.11:
-			c = BOIS_NEUF.darkened(r.randf_range(0.0, 0.08))
+			c = c.lerp(BOIS_NEUF, 0.5)
 		var bas := y0 + r.randf_range(-0.03, 0.02); var haut := y1 + r.randf_range(-0.03, 0.03)
 		boite(st, _xf(Vector3(x + l / 2.0, (bas + haut) / 2.0, z + sens * (r.randf_range(0.0, 0.018) - t / 2.0)), Vector3(r.randf_range(-0.01, 0.01), 0, r.randf_range(-0.012, 0.012))),
-			Vector3(l - 0.018, haut - bas, t), c, 0.018, 0.3)
+			Vector3(l - 0.018, haut - bas, t), c, 0.018, 0.42 if teintes == BOIS_DEHORS else 0.3)
 		x += l
 
 
