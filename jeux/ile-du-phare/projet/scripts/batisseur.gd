@@ -39,24 +39,39 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 			var pl := KIT.plancher(graine); graine += 1
 			pl.position = Vector3(i * KIT.GRILLE, 0, k * KIT.GRILLE)
 			b.add_child(pl)
-	# Pilotis jusqu'au sol (le plancher ne flotte pas sur la pente).
+	# Le dessous : un socle de grosses pierres sous chaque poteau (60-80 cm), de gros poteaux de 34 cm jusqu'au
+	# plancher, et des lisses épaisses tout autour (le plancher ne flotte pas sur la pente).
+	var rs := RandomNumberGenerator.new(); rs.seed = 4242
+	var st := KIT._lot()
 	for i in cases[0] + 1:
 		for k in cases[1] + 1:
 			var local := Vector3(i * KIT.GRILLE, 0, k * KIT.GRILLE)
 			var monde := b.global_transform * local
-			var bas: float = jeu.hauteur(monde.x, monde.z) - 0.3
-			var h: float = plancher_y - bas
-			var poteau := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.22, h, 0.22)
-			poteau.mesh = bm; poteau.material_override = KIT._mat(KIT.BOIS_FONCE)
-			poteau.position = local + Vector3(0, -h / 2.0, 0)
-			b.add_child(poteau)
+			var sol: float = jeu.hauteur(monde.x, monde.z) - plancher_y
+			var y := sol - 0.25
+			var haut_pierres := minf(rs.randf_range(0.6, 0.8), -sol - 0.35)
+			while y < sol + haut_pierres:
+				var hp := rs.randf_range(0.22, 0.34)
+				var lp := rs.randf_range(0.6, 0.85) * (1.0 - (y - sol) * 0.25)
+				KitPierre._bloc(b, Vector3(lp, hp, lp * rs.randf_range(0.85, 1.1)), local + Vector3(rs.randf_range(-0.04, 0.04), y + hp / 2.0, rs.randf_range(-0.04, 0.04)), rs.randf() * TAU, KitPierre.PIERRE.darkened(rs.randf_range(0.0, 0.25)))
+				y += hp - 0.02
+			var h := -0.3 - y
+			if h > 0.05:
+				KIT.boite(st, KIT._xf(local + Vector3(0, y + h / 2.0, 0), Vector3(rs.randf_range(-0.015, 0.015), 0, rs.randf_range(-0.015, 0.015))), Vector3(0.34, h, 0.34), KIT.BOIS_FONCE, 0.04, 0.35)
+	for z in [0.0, d]:
+		KIT.boite(st, KIT._xf(Vector3(w / 2.0, -0.3, z)), Vector3(w + 0.5, 0.36, 0.42), KIT.BOIS_FONCE.lightened(0.04), 0.04, 0.3)
+	for x in [0.0, w]:
+		KIT.boite(st, KIT._xf(Vector3(x, -0.31, d / 2.0)), Vector3(0.42, 0.34, d + 0.3), KIT.BOIS_FONCE.lightened(0.02), 0.04, 0.3)
+	# Le poteau du dernier coin (les autres viennent avec les murs).
+	KIT.boite(st, KIT._xf(Vector3(w, (KIT.HAUTEUR + 0.15) / 2.0, d)), Vector3(0.32 + KIT.EPAISSEUR - 0.18, KIT.HAUTEUR + 0.15, KIT.EPAISSEUR + 0.14), KIT.BOIS_FONCE.lightened(0.04), 0.04, 0.3)
+	KIT._fermer(b, st, "Charpente")
 	# Murs.
 	var sortes := {"plein": KIT.PLEIN, "porte": KIT.PORTE, "fenetre": KIT.FENETRE}
 	var murs: Dictionary = plan["murs"]
 	for cote in murs:
 		var liste: Array = murs[cote]
 		for i in liste.size():
-			var m := KIT.mur(sortes.get(liste[i], KIT.PLEIN), graine); graine += 1
+			var m := KIT.mur(sortes.get(liste[i], KIT.PLEIN), graine, {"sud": 1.0, "nord": -1.0, "ouest": 1.0, "est": -1.0}[cote]); graine += 1
 			match cote:
 				"sud": m.position = Vector3(i * KIT.GRILLE, 0, d)
 				"nord": m.position = Vector3(i * KIT.GRILLE, 0, 0)
@@ -90,7 +105,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	# Cloisons intérieures (deux pièces) : un mur le long de Z à x = cloison.x cases, avec une porte.
 	for c in plan.get("cloisons", []):
 		for k in cases[1]:
-			var m := KIT.mur(KIT.PORTE if k in c.get("portes", []) else KIT.PLEIN, graine); graine += 1
+			var m := KIT.mur(KIT.PORTE if k in c.get("portes", []) else KIT.PLEIN, graine, 0.0); graine += 1
 			m.position = Vector3(float(c["x"]) * KIT.GRILLE, 0, k * KIT.GRILLE)
 			m.rotation.y = -PI / 2.0
 			b.add_child(m)
@@ -100,13 +115,41 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	var nb_l := int(w / 0.25)
 	for i in nb_l:
 		KIT._planche(plafond, Vector3(0.24, 0.04, d), Vector3((i + 0.5) * w / nb_l, KIT.HAUTEUR - 0.02, d / 2.0), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.2))
+	var stp := KIT._lot()
 	for j in int(d / KIT.GRILLE) + 1:
-		KIT._planche(plafond, Vector3(w, 0.22, 0.18), Vector3(w / 2.0, KIT.HAUTEUR - 0.15, j * KIT.GRILLE), KIT.BOIS_FONCE)
+		# Les solives traversent les murs et sortent de 40 cm dehors (bouts visibles sous le débord du toit).
+		KIT.boite(stp, KIT._xf(Vector3(w / 2.0, KIT.HAUTEUR - 0.2, clampf(j * KIT.GRILLE, 0.3, d - 0.3)), Vector3(0, 0, rp.randf_range(-0.004, 0.004))), Vector3(w + 1.2, 0.3, 0.24), KIT.BOIS_FONCE, 0.035, 0.2)
+	KIT._fermer(plafond, stp, "Solives")
 	KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, KIT.HAUTEUR + 0.1, d / 2.0))
 	# Toit.
 	var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine)
 	t.position = Vector3(0, KIT.HAUTEUR, 0)
 	b.add_child(t)
+	# La cheminée de pierre, dehors contre un mur, qui monte au-dessus du faîtage.
+	if plan.has("cheminee"):
+		var ch: Array = plan["cheminee"]["ou"]
+		var pied := b.global_transform * Vector3(ch[0], 0, ch[1])
+		var y0: float = float(jeu.hauteur(pied.x, pied.z)) - plancher_y - 0.2
+		var y1: float = KIT.HAUTEUR + float(plan.get("hauteur_toit", 1.6)) + 1.3
+		var rc := RandomNumberGenerator.new(); rc.seed = 99
+		var y := y0
+		var rang := 0
+		while y < y1:
+			var tc := lerpf(1.15, 0.85, clampf((y - y0) / (y1 - y0), 0.0, 1.0))
+			var hp := rc.randf_range(0.24, 0.36)
+			for cote in 4:
+				var a := cote * PI / 2.0 + (PI / 4.0 if rang % 2 == 1 else 0.0) * 0.0
+				var dir := Vector3(sin(a), 0, cos(a))
+				var lat := Vector3(dir.z, 0, -dir.x)
+				var dec := 0.2 if (rang + cote) % 2 == 0 else -0.2
+				KitPierre._bloc(b, Vector3(tc * 0.75 + rc.randf_range(-0.05, 0.08), hp, 0.34), Vector3(ch[0], y + hp / 2.0, ch[1]) + dir * (tc / 2.0 - 0.15) + lat * dec * tc * 0.3, a + rc.randf_range(-0.05, 0.05), KitPierre.PIERRE.darkened(rc.randf_range(0.0, 0.3)))
+			y += hp - 0.01
+			rang += 1
+		# Le couronnement et le conduit.
+		KitPierre._bloc(b, Vector3(1.05, 0.2, 1.05), Vector3(ch[0], y1 + 0.1, ch[1]), 0.0, KitPierre.PIERRE.darkened(0.15))
+		KitPierre._bloc(b, Vector3(0.45, 0.4, 0.45), Vector3(ch[0], y1 + 0.35, ch[1]), 0.0, Color(0.12, 0.1, 0.09))
+		KIT._collision(b, Vector3(1.1, y1 - y0, 1.1), Vector3(ch[0], (y0 + y1) / 2.0, ch[1]))
+		b.set_meta("cheminee", Vector3(ch[0], y1 + 0.5, ch[1]))
 	# Marches devant chaque porte (2,2 m de large) : elles descendent jusqu'au vrai sol au pied de la porte.
 	for cote in murs:
 		var liste: Array = murs[cote]
@@ -122,9 +165,9 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 			var long := int(monte / 0.2) * 0.28
 			if cote == "sud":
 				e.rotation.y = PI
-				e.position = Vector3(centre + 1.1, -monte, bord + long + 0.05)
+				e.position = Vector3(centre + 1.1, -monte, bord + long + KIT.EPAISSEUR / 2.0 + 0.02)
 			else:
-				e.position = Vector3(centre - 1.1, -monte, bord - long - 0.05)
+				e.position = Vector3(centre - 1.1, -monte, bord - long - KIT.EPAISSEUR / 2.0 - 0.02)
 			b.add_child(e)
 	# Meubles et objets.
 	for mb in plan.get("meubles", []):

@@ -90,6 +90,9 @@ func _process(_d: float) -> bool:
 		for c in root.find_children("*", "CharacterBody3D", true, false):
 			if "corps" in c and c.corps != null:
 				j = c
+		# La souris de la personne qui passe devant l'écran ne doit pas bouger la caméra pendant l'enregistrement.
+		j.camera.sensibilite = 0.0
+		j.camera.vitesse_touches = 0.0
 		for c in jeu.get_tree().get_nodes_in_group("crabes"):
 			c.set_physics_process(false)
 		_preparer()

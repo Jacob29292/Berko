@@ -5,6 +5,7 @@ render_mode specular_disabled;
 uniform sampler2D texture_albedo : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec4 albedo : source_color = vec4(1.0);
 uniform bool a_texture = false;
+uniform bool a_couleurs = false;   // couleurs par sommet (maillages fusionnés des kits de construction), en sRGB
 uniform vec2 uv_echelle = vec2(1.0);
 uniform vec2 uv_decalage = vec2(0.0);
 uniform float paliers = 0.0;        // 0 = ombres douces ; 1, 2, 3 = ombres en aplats
@@ -62,7 +63,8 @@ vec3 vers_palette(vec3 c) {
 void fragment() {
 	if (estompe(FRAGCOORD.xy)) discard;
 	vec4 t = a_texture ? texture(texture_albedo, UV * uv_echelle + uv_decalage) : vec4(1.0);
-	vec3 c = vers_palette(t.rgb * albedo.rgb);
+	vec3 cs = a_couleurs ? pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2)) : vec3(1.0);
+	vec3 c = vers_palette(t.rgb * albedo.rgb * cs);
 	c = mix(c, vec3(dot(c, vec3(0.299, 0.587, 0.114))), desature);
 	if (niveaux >= 2.0) c = floor(c * niveaux + 0.5) / niveaux;
 	if (pinceau > 0.0) {

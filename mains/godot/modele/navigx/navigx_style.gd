@@ -162,6 +162,7 @@ func _convertir_base(m: Material) -> Material:
 	if decoupe:
 		n.set_shader_parameter("coupe", b.alpha_scissor_threshold if b.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR else 0.5)
 	n.set_shader_parameter("albedo", b.albedo_color)
+	n.set_shader_parameter("a_couleurs", b.vertex_color_use_as_albedo)
 	if b.albedo_texture != null:
 		n.set_shader_parameter("texture_albedo", b.albedo_texture)
 		n.set_shader_parameter("a_texture", true)
@@ -436,6 +437,12 @@ func _ambiance() -> void:
 	# En plein jour, la lumière dépasse vite le blanc : on garde de la marge, sinon les couleurs claires deviennent blanches.
 	if ecl == "jour":
 		e.tonemap_white = 3.0
+	# Occlusion ambiante : les creux et les jonctions s'assombrissent, le relief des bâtiments ressort (règle VOLUME).
+	e.ssao_enabled = true
+	e.ssao_radius = 1.2
+	e.ssao_intensity = 2.2
+	e.ssao_power = 1.4
+	e.ssao_light_affect = 0.15
 	e.glow_enabled = true
 	# La nuit, seules les vraies sources (lampes, lune) brillent : un seuil bas teinte toute l'image.
 	e.glow_intensity = 0.5 if str(style.get("eclairage", "")) == "nuit" else 0.35

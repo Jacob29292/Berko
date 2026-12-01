@@ -77,11 +77,26 @@ static func _boite_biseautee() -> ArrayMesh:
 	return _biseau
 
 
+static var _mats_bloc := {}
+
+
+## Le matériau d'un bloc : grain peint, dessous dans l'ombre, mousse sur les pierres (pas sur le bois ni le métal).
+static func _mat_bloc(c: Color) -> Material:
+	var cle := c.to_html()
+	if not _mats_bloc.has(cle):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/pierre_bloc.gdshader")
+		m.set_shader_parameter("couleur", c)
+		m.set_shader_parameter("mousse", 1.0 if (c.s < 0.3 and c.v > 0.25) else 0.0)
+		_mats_bloc[cle] = m
+	return _mats_bloc[cle]
+
+
 static func _bloc(parent: Node3D, taille: Vector3, ou: Vector3, angle: float, c: Color) -> void:
 	var mi := MeshInstance3D.new()
 	mi.mesh = _boite_biseautee()
 	mi.scale = taille
-	mi.material_override = _mat(c)
+	mi.material_override = _mat_bloc(c)
 	mi.position = ou
 	mi.rotation.y = angle
 	parent.add_child(mi)
@@ -164,7 +179,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Phare"
 	var r := RandomNumberGenerator.new(); r.seed = graine
-	var ep := 0.6
+	var ep := 1.0          # un mur de phare d'un mètre : on voit son épaisseur dans la porte et les meurtrières
 	var interieur := rayon - ep
 	var largeur_esc := 1.8
 	var r_esc := interieur - largeur_esc
@@ -182,11 +197,21 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	var a_fin := a0 + marches * da
 	# Le mur, du sol au plafond de la salle. Trous : porte d'entrée, porte du balcon, meurtrières le long de l'escalier.
 	var haut_mur := hauteur + h_salle
-	var trous := [[0.0, porte_l / 2.0 / rayon, -1.0, porte_h], [0.0, porte_l / 2.0 / rayon, hauteur, hauteur + porte_h]]
+	var trous := [[0.0, porte_l / 2.0 / interieur, -1.0, porte_h], [0.0, porte_l / 2.0 / interieur, hauteur, hauteur + porte_h]]
 	for k in 5:
 		var y := 2.5 + k * (hauteur - 3.0) / 5.0
 		var a := a0 + (y / hauteur) * marches * da + 0.4
-		trous.append([a, 0.32 / rayon, y, y + 1.1])
+		trous.append([a, 0.42 / rayon, y, y + 1.3])
+	for k in range(2, trous.size()):
+		var t: Array = trous[k]
+		var ac: float = t[0]; var ha: float = t[1]; var y0: float = t[2]; var y1: float = t[3]
+		var rm := rayon - ep / 2.0
+		for sg in [-1.0, 1.0]:
+			var aa: float = ac + sg * (ha + 0.06 / rayon)
+			_bloc(n, Vector3(0.14, y1 - y0 + 0.06, ep + 0.08), Vector3(sin(aa) * rm, (y0 + y1) / 2.0, cos(aa) * rm), aa, PIERRE.darkened(r.randf_range(0.05, 0.2)))
+		var larg := 2.0 * ha * rayon
+		_bloc(n, Vector3(larg + 0.45, 0.2, ep + 0.35), Vector3(sin(ac) * (rm + 0.15), y0 - 0.06, cos(ac) * (rm + 0.15)), ac, PIERRE.lightened(0.05))
+		_bloc(n, Vector3(larg + 0.55, 0.3, ep + 0.12), Vector3(sin(ac) * (rm + 0.03), y1 + 0.12, cos(ac) * (rm + 0.03)), ac, PIERRE.darkened(0.08))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_panneau(st, rayon, ep, 0.0, TAU, 0.0, haut_mur, trous)
@@ -209,11 +234,31 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			_bloc(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0, PIERRE)
 			_collision_box(n, Vector3(0.3, porte_h + 0.1, ep + 0.14), Vector3(s * (porte_l / 2.0 + 0.12), y0 + (porte_h + 0.1) / 2.0, rayon - ep / 2.0), 0.0)
 		_bloc(n, Vector3(porte_l + 0.7, 0.4, ep + 0.16), Vector3(0, y0 + porte_h + 0.18, rayon - ep / 2.0), 0.0, PIERRE)
-	for i in 28:
-		var a := (i + 0.5) / 28.0 * TAU
-		if absf(sin(a) * rayon) < porte_l / 2.0 + 0.3 and cos(a) > 0.0:
-			continue
-		_bloc(n, Vector3(TAU * (rayon + 0.2) / 28.0 * r.randf_range(0.9, 1.05), r.randf_range(0.5, 0.8), 0.4), Vector3(sin(a) * (rayon + 0.1), 0.2, cos(a) * (rayon + 0.1)), a, PIERRE.darkened(r.randf_range(0.0, 0.2)))
+	for assise in 2:
+		var nb_s := 30 if assise == 0 else 34
+		var dec := 0.0 if assise == 0 else 0.5
+		for i in nb_s:
+			var a := (i + 0.5 + dec) / nb_s * TAU
+			if absf(sin(a) * rayon) < porte_l / 2.0 + 0.35 and cos(a) > 0.0:
+				continue
+			var av := 0.6 if assise == 0 else 0.32
+			var hs := (1.2 if assise == 0 else 0.55) + r.randf_range(-0.08, 0.08)
+			var y := (-0.3 + hs / 2.0) if assise == 0 else (0.88 + hs / 2.0)
+			_bloc(n, Vector3(TAU * (rayon + av) / nb_s * r.randf_range(0.93, 1.04), hs, av + 0.3), Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1)), a + r.randf_range(-0.01, 0.01), PIERRE.darkened(r.randf_range(0.0, 0.25)))
+			if assise == 0:
+				_collision_box(n, Vector3(TAU * (rayon + av) / nb_s, hs, av + 0.3), Vector3(sin(a) * (rayon + av / 2.0 - 0.1), y, cos(a) * (rayon + av / 2.0 - 0.1)), a)
+	# Bandeaux de pierre en relief : un à mi-hauteur, un gros sous le balcon (au-dessus des consoles).
+	for bd in [[hauteur * 0.5, 0.3, 0.26], [hauteur - 1.25, 0.32, 0.3]]:
+		var yb: float = bd[0]; var hb: float = bd[1]; var sb: float = bd[2]
+		for i in 48:
+			var a := (i + 0.5) / 48.0 * TAU
+			var dans_trou := false
+			for t in trous:
+				if absf(wrapf(a - float(t[0]), -PI, PI)) < float(t[1]) + 0.12 and yb + hb > float(t[2]) - 0.3 and yb - hb < float(t[3]) + 0.4:
+					dans_trou = true
+			if dans_trou:
+				continue
+			_bloc(n, Vector3(TAU * (rayon + sb) / 48.0 + 0.03, hb, sb + 0.2), Vector3(sin(a) * (rayon + sb / 2.0 - 0.08), yb, cos(a) * (rayon + sb / 2.0 - 0.08)), a, PIERRE.lightened(0.08).darkened(r.randf_range(0.0, 0.12)))
 	# Le sol du bas : un seul disque de grandes dalles (shader), les secteurs ne servent qu'à la collision.
 	_plancher_rond(n, interieur + 0.05, 0.12, 0.12, Color(0.5, 0.45, 0.38), Vector4(0, 0, 0, 0), false)
 	var disque := MeshInstance3D.new()
@@ -295,11 +340,15 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		_bloc(n, Vector3(TAU * r_bal / 32.0 + 0.08, 0.3, r_bal - rayon + 0.3), ou, a, PIERRE)
 		_collision_box(n, Vector3(TAU * r_bal / 32.0 + 0.08, 0.3, r_bal - rayon + 0.3), ou, a)
 		var pb := Vector3(sin(a) * (r_bal - 0.1), sol_salle, cos(a) * (r_bal - 0.1))
-		_bloc(n, Vector3(0.07, 1.1, 0.07), pb + Vector3(0, 0.55, 0), a, Color(0.15, 0.15, 0.15))
+		_bloc(n, Vector3(0.12, 1.15, 0.12), pb + Vector3(0, 0.6, 0), a, Color(0.14, 0.14, 0.15))
+		_bloc(n, Vector3(TAU * r_bal / 32.0 + 0.06, 0.26, 0.34), Vector3(sin(a) * (r_bal - 0.12), sol_salle + 0.13, cos(a) * (r_bal - 0.12)), a, PIERRE.darkened(r.randf_range(0.0, 0.15)))
+		_bloc(n, Vector3(TAU * r_bal / 32.0 + 0.04, 0.08, 0.08), pb + Vector3(0, 0.62, 0), a, Color(0.16, 0.16, 0.17))
 		_collision_box(n, Vector3(TAU * r_bal / 32.0 + 0.1, 1.2, 0.12), pb + Vector3(0, 0.6, 0), a)
-		_bloc(n, Vector3(0.35, 0.9, 1.6), Vector3(sin(a) * (rayon + 0.7), hauteur - 0.6, cos(a) * (rayon + 0.7)), a, PIERRE.darkened(0.1))
+		# Consoles à deux étages sous le balcon (gros corbeaux de pierre).
+		_bloc(n, Vector3(0.42, 0.8, 1.9), Vector3(sin(a) * (rayon + 0.85), hauteur - 0.55, cos(a) * (rayon + 0.85)), a, PIERRE.darkened(0.08))
+		_bloc(n, Vector3(0.34, 0.6, 1.1), Vector3(sin(a) * (rayon + 0.45), hauteur - 1.2, cos(a) * (rayon + 0.45)), a, PIERRE.darkened(0.14))
 	var rampe := MeshInstance3D.new(); var tm := TorusMesh.new()
-	tm.inner_radius = r_bal - 0.14; tm.outer_radius = r_bal - 0.06; tm.rings = 64
+	tm.inner_radius = r_bal - 0.17; tm.outer_radius = r_bal - 0.03; tm.rings = 64
 	rampe.mesh = tm; rampe.material_override = _mat(Color(0.15, 0.15, 0.15)); rampe.position.y = hauteur + 1.25
 	n.add_child(rampe)
 	# La lanterne vitrée sur le toit de la salle.

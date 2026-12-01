@@ -344,7 +344,7 @@ func _peupler() -> void:
 	# Le phare sur la colline, la cabane à mi-chemin du sentier.
 	if plan.get("phare_creux", false):
 		# Le phare est bâti en pierre, creux : on entre et on monte jusqu'à la lampe (scripts/kit_pierre.gd).
-		phare = KitPierre.phare(16.0, 5.2)
+		phare = KitPierre.phare(16.0, 5.6)
 		add_child(phare)
 		# Posé au niveau du plateau (pris hors de l'aplat creusé sous lui), pas au fond du creux.
 		var plateau := hauteur(COLLINE.x, COLLINE.z + 6.0)
@@ -639,7 +639,7 @@ func _herbes_du_bord() -> void:
 ## Vrai si le point (x, z) est dans l'emprise d'un bâtiment (cabane, phare + son balcon), agrandie de « marge » m.
 func sous_batiment(p: Vector3, marge := 1.0) -> bool:
 	if phare != null and phare.has_meta("escalier"):
-		if Vector2(p.x - phare.global_position.x, p.z - phare.global_position.z).length() < 5.2 + 2.0 + marge:
+		if Vector2(p.x - phare.global_position.x, p.z - phare.global_position.z).length() < 5.6 + 2.0 + marge:
 			return true
 	for b in get_children():
 		if b.has_meta("dispo_type") and b.get_meta("dispo_type") == "batiment":

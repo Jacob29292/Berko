@@ -1,0 +1,79 @@
+extends SceneTree
+# Vues fixes de près et de loin des bâtiments (outil de développement) : pour juger le volume, avant / après.
+#   godot --path . --fixed-fps 30 -s res://outils/vues_volume.gd -- --dossier=C:/d/vues
+# Écrit vue-01.png … vue-10.png (cabane : loin, coin, porte, débord du toit, fenêtre, dedans ;
+# phare : loin, pied et porte, balcon vu d'en bas, dedans).
+var n := 0
+var jeu: Node3D
+var dossier := "user://vues"
+var cam: Camera3D
+var vues: Array = []
+var i_vue := 0
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--dossier="):
+			dossier = a.substr(10)
+	DirAccess.make_dir_recursive_absolute(dossier)
+	jeu = load("res://main.tscn").instantiate()
+	root.add_child(jeu)
+	current_scene = jeu
+
+
+func _process(_d: float) -> bool:
+	n += 1
+	if n == 10:
+		var ui = root.get_node_or_null("NavigxUI")
+		if ui != null:
+			if ui._action_titre.is_valid():
+				ui._action_titre.call()
+			ui.pause_active = false
+	if n == 30:
+		_preparer()
+	if n < 40:
+		return false
+	# Une vue toutes les 8 images (le temps que les ombres se posent).
+	if (n - 40) % 8 == 7:
+		root.get_viewport().get_texture().get_image().save_png(dossier.path_join("vue-%02d.png" % (i_vue + 1)))
+		i_vue += 1
+		if i_vue >= vues.size():
+			return true
+	if (n - 40) % 8 == 0 and i_vue < vues.size():
+		var v: Array = vues[i_vue]
+		cam.global_position = v[0]
+		cam.look_at(v[1], Vector3.UP)
+	return false
+
+
+func _preparer() -> void:
+	# On écarte le gardien (il ne cache rien) et on prend une caméra libre.
+	for c in root.find_children("*", "CharacterBody3D", true, false):
+		if "corps" in c:
+			c.global_position = Vector3(0, -200, 0)
+			c.set_physics_process(false)
+			c.set_process(false)
+	cam = Camera3D.new()
+	cam.fov = 60.0
+	cam.near = 0.05
+	jeu.add_child(cam)
+	cam.current = true
+	var b: Node3D = null
+	for e in jeu.get_children():
+		if e.has_meta("taille") and e.get_meta("dispo_type", "") == "batiment":
+			b = e
+	var t := b.global_transform
+	var w: float = b.get_meta("taille").x; var d: float = b.get_meta("taille").y
+	var hm := KitBois.HAUTEUR
+	vues.append([t * Vector3(-8.0, 6.0, -9.0), t * Vector3(w / 2.0, 2.5, d / 2.0)])   # loin, côté cheminée        # 1 loin
+	vues.append([t * Vector3(w + 2.6, 1.9, d + 3.2), t * Vector3(w - 0.3, 2.2, d)])               # 2 coin
+	vues.append([t * Vector3(5.6, 1.7, d + 4.0), t * Vector3(4.5, 1.6, d)])                       # 3 porte
+	vues.append([t * Vector3(w + 1.4, 1.2, d + 2.2), t * Vector3(w - 0.5, hm + 0.6, d + 0.3)])    # 4 débord
+	vues.append([t * Vector3(w + 3.0, 2.0, d - 4.0), t * Vector3(w, 2.0, d - 4.5)])               # 5 fenêtre (côté est)
+	vues.append([t * Vector3(w - 1.2, 1.8, d - 1.2), t * Vector3(3.5, 1.5, 1.0)])                 # 6 dedans
+	var c: Vector3 = jeu.phare.global_position
+	var hs: float = jeu.phare.get_meta("hauteur_salle")
+	vues.append([c + Vector3(20.0, 7.0, 30.0), c + Vector3(0, hs * 0.6, 0)])                      # 7 phare loin
+	vues.append([c + Vector3(3.5, 1.7, 10.5), c + Vector3(0, 2.2, 5.2)])                          # 8 pied, porte
+	vues.append([c + Vector3(3.0, hs - 3.5, 10.5), c + Vector3(0, hs + 0.5, 5.5)])                # 9 balcon d'en bas
+	vues.append([c + Vector3(1.0, 2.0, 3.0), c + Vector3(-2.5, 3.5, -3.8)])                       # 10 dedans

@@ -71,6 +71,9 @@ func _process(_d: float) -> bool:
 		for c in root.find_children("*", "CharacterBody3D", true, false):
 			if "corps" in c and c.corps != null:
 				j = c
+				# La souris de la personne qui passe devant l'écran ne doit pas bouger la caméra pendant le test.
+				j.camera.sensibilite = 0.0
+				j.camera.vitesse_touches = 0.0
 		coffres = jeu.get_tree().get_nodes_in_group("coffres").duplicate()
 		print("PARTIE coffres : %d, crabes : %d" % [coffres.size(), jeu.get_tree().get_nodes_in_group("crabes").size()])
 		for c in coffres:
