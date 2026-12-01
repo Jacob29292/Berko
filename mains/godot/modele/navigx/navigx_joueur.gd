@@ -1,6 +1,7 @@
 # Kit Navigx — un joueur à la 3e personne tout prêt (trou trouvé par la 2e scène test : chaque jeu réécrivait le sien).
-# Capsule + silhouette simple (ou ton modèle), caméra du kit (NavigxCamera), marche / course, petites marches enjambées,
-# indication peinte (NavigxMonde) et touche d'action.
+# Capsule + personnage animé (le mannequin de la Universal Animation Library de Quaternius, CC0, s'il est dans le
+# projet : res://animations/quaternius/UAL1_Standard.glb ; il marche, trottine, reste au repos), sinon une silhouette
+# simple. Caméra du kit (NavigxCamera), marche / course, petites marches enjambées, indication peinte, touche d'action.
 #   var j := NavigxJoueur.new()
 #   j.jeu = self                                       # le jeu : hauteur(x, z) ; dans_un_batiment(p) (optionnel)
 #   j.action = func(): ...                             # touche E (optionnel)
@@ -14,7 +15,11 @@ var jeu: Node3D
 var action: Callable
 var vitesse_marche := 2.2
 var vitesse_course := 5.0
-var modele: Node3D                 # ce qui est dessiné (la silhouette par défaut, ou ton modèle)
+var modele: Node3D                 # ce qui est dessiné (le mannequin animé, la silhouette, ou ton modèle)
+var modele_anime := "res://animations/quaternius/UAL1_Standard.glb"
+var anims := {"repos": "Idle", "marche": "Walk", "course": "Jog_Fwd"}   # noms dans le modèle animé
+var _lecteur: AnimationPlayer
+var _anim := ""
 var camera: NavigxCamera
 var _indic: Label3D
 var _texte := ""
@@ -26,9 +31,18 @@ func _ready() -> void:
 	var forme := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
 	forme.shape = cap; forme.position.y = 0.9
 	add_child(forme)
+	if modele == null and modele_anime != "" and ResourceLoader.exists(modele_anime):
+		modele = (load(modele_anime) as PackedScene).instantiate()
+		modele.name = "Personnage"
 	if modele == null:
 		modele = _silhouette()
 	add_child(modele)
+	for a in modele.find_children("*", "AnimationPlayer", true, false):
+		_lecteur = a
+	if _lecteur != null:
+		for nom in anims.values():
+			if _lecteur.has_animation(nom):
+				_lecteur.get_animation(nom).loop_mode = Animation.LOOP_LINEAR
 	camera = NavigxCamera.suivre(self, 5.0)
 	_indic = NavigxMonde.indication(self)
 
@@ -78,4 +92,12 @@ func _physics_process(delta: float) -> void:
 	if jeu != null and jeu.has_method("dans_un_batiment"):
 		dedans = bool(jeu.dans_un_batiment(global_position))
 	camera.vue_lieu(delta, dedans)
+	# L'animation suit la vraie vitesse (pas de glisse) : repos, marche, puis trot ; la cadence s'adapte à la vitesse.
+	if _lecteur != null:
+		var vh := Vector2(velocity.x, velocity.z).length()
+		var voulu: String = anims["repos"] if vh < 0.25 else (anims["marche"] if vh < 3.2 else anims["course"])
+		if voulu != _anim and _lecteur.has_animation(voulu):
+			_anim = voulu
+			_lecteur.play(voulu, 0.25)
+		_lecteur.speed_scale = 1.0 if vh < 0.25 else clampf(vh / (1.45 if vh < 3.2 else 3.6), 0.6, 1.6)
 	NavigxMonde.montrer(_indic, _texte, _ou, delta)

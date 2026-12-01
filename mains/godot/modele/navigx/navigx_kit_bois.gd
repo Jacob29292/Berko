@@ -344,7 +344,7 @@ static func plancher(graine := 0) -> Node3D:
 
 ## Un toit à deux pans qui couvre largeur (X) x profondeur (Z), faîtage le long de X : débord de 80 cm,
 ## voligeage épais, bardeaux en rangées qui se chevauchent, rives et chevrons apparents, faîtière, pignons doubles.
-static func toit(largeur: float, profondeur: float, hauteur: float, graine := 0) -> Node3D:
+static func toit(largeur: float, profondeur: float, hauteur: float, graine := 0, pignons_bois := true) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Toit"
 	var r := _hasard(graine * 15485863 + 11)
@@ -391,7 +391,7 @@ static func toit(largeur: float, profondeur: float, hauteur: float, graine := 0)
 	for cote in [-1.0, 1.0]:
 		boite(st, _xf(Vector3(largeur / 2.0, y_f + 0.1, profondeur / 2.0 + cote * 0.12), Vector3(cote * pente, 0, 0)), Vector3(lx + 0.3, 0.06, 0.32), BOIS_FONCE.lightened(0.06), 0.015, 0.0)
 	# Pignons à double paroi (planches verticales dehors et dedans).
-	for x in [0.0, largeur]:
+	for x in ([0.0, largeur] if pignons_bois else []):   # (pignons_bois = false : le bâtisseur les fait en pierre)
 		var sens := -1.0 if x == 0.0 else 1.0
 		for f in [sens, -sens]:
 			var teintes: Array = BOIS_DEHORS if f == sens else BOIS

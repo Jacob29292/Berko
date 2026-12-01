@@ -50,7 +50,8 @@ static func creuser(hauteur: Callable, lit: PackedVector3Array, largeur := 5.0, 
 
 
 ## L'eau : un ruban qui suit le lit (un peu plus large que l'eau : ses bords passent sous les berges).
-static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vitesse := 0.8) -> MeshInstance3D:
+## rochers : [[position, rayon], ...] des rochers posés dans l'eau (écume autour), 8 au plus.
+static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vitesse := 0.8, rochers: Array = []) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# On recoupe le lit tous les ~1,5 m (courbes douces).
@@ -69,8 +70,9 @@ static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vites
 		var la := Vector3(-da.z, 0, da.x) * demi; var lb := Vector3(-db.z, 0, db.x) * demi
 		var l2 := long + a.distance_to(b)
 		var q := [[a - la, Vector2(long, 0)], [a + la, Vector2(long, 1)], [b + lb, Vector2(l2, 1)], [b - lb, Vector2(l2, 0)]]
+		var pente := (a.y - b.y) / maxf(Vector2(a.x - b.x, a.z - b.z).length(), 0.01)   # une chute : écume au pied
 		for idx in [0, 1, 2, 0, 2, 3]:
-			st.set_uv(q[idx][1]); st.set_normal(Vector3.UP); st.add_vertex(q[idx][0])
+			st.set_uv(q[idx][1]); st.set_uv2(Vector2(pente, 0)); st.set_normal(Vector3.UP); st.add_vertex(q[idx][0])
 		long = l2
 	var mi := MeshInstance3D.new()
 	mi.name = "Riviere"
@@ -78,6 +80,11 @@ static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vites
 	var m := ShaderMaterial.new()
 	m.shader = load("res://navigx/navigx_riviere.gdshader")
 	m.set_shader_parameter("vitesse", vitesse)
+	var rr := PackedVector4Array(); rr.resize(8)
+	for k in mini(rochers.size(), 8):
+		var ro: Array = rochers[k]
+		rr[k] = Vector4((ro[0] as Vector3).x, (ro[0] as Vector3).y, (ro[0] as Vector3).z, float(ro[1]))
+	m.set_shader_parameter("rochers", rr)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("navigx_garder", true)

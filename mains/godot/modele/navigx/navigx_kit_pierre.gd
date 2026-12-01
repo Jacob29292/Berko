@@ -551,3 +551,114 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	n.set_meta("hauteur_salle", hauteur)
 	n.set_meta("escalier", {"a0": a0, "a_fin": a_fin, "r_mi": r_mi, "r_esc": r_esc, "interieur": interieur, "marches": marches, "marche_h": marche_h, "da": da})
 	return n
+
+
+# ---------------------------------------------------------------- Bâtiments en pierre (NavigxBatisseur, "materiau": "pierre")
+# Même encombrement qu'un mur de KitBois.mur : de x = 0 à GRILLE, de y = 0 à HAUTEUR, centré en z. Moellons en assises
+# de hauteurs inégales, joints en retrait sur un fond de mortier, arêtes vives (un coin éclaté de temps en temps),
+# grosses pierres d'angle, linteau d'une seule pierre au-dessus des ouvertures, appui sous les fenêtres. Un seul
+# maillage par mur (couleurs par sommet, shader peint avec mousse).
+
+static func _moellons(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: float, y0: float, y1: float, e: float, trous: Array) -> void:
+	var y := y0
+	var rang := 0
+	while y < y1 - 0.05:
+		var hb := minf(r.randf_range(0.26, 0.42), y1 - y)
+		var x := x0 - (r.randf_range(0.0, 0.3) if rang % 2 == 1 else 0.0)
+		while x < x1 - 0.04:
+			var lb := r.randf_range(0.32, 0.75)
+			var a := maxf(x, x0); var b := minf(x + lb, x1)
+			# Les ouvertures coupent les pierres.
+			var morceaux := [[a, b]]
+			for tr in trous:
+				var nouv := []
+				for m in morceaux:
+					if y + hb > tr.position.y and y < tr.end.y and m[1] > tr.position.x and m[0] < tr.end.x:
+						if m[0] < tr.position.x: nouv.append([m[0], tr.position.x])
+						if m[1] > tr.end.x: nouv.append([tr.end.x, m[1]])
+					else:
+						nouv.append(m)
+				morceaux = nouv
+			for m in morceaux:
+				var l: float = m[1] - m[0]
+				if l < 0.06:
+					continue
+				var c := Color(0.58, 0.54, 0.48).lerp(Color(0.5, 0.5, 0.49), r.randf()).darkened(r.randf_range(0.0, 0.18))
+				if r.randf() < 0.12:
+					c = c.lerp(Color(0.62, 0.52, 0.38), 0.4)
+				KitBois.boite(st, Transform3D(Basis(), Vector3((m[0] + m[1]) * 0.5, y + hb * 0.5, r.randf_range(-0.01, 0.01))), Vector3(l - 0.035, hb - 0.03, e + r.randf_range(0.0, 0.05)), c, 0.05 if r.randf() < 0.25 else 0.015, 0.25)
+			x += lb
+		y += hb
+		rang += 1
+
+
+static func mur_pierre(sorte := 0, graine := 0, dehors := 1.0, longueur := 3.0, hauteur := 3.8) -> Node3D:
+	var n := Node3D.new()
+	n.name = ["MurPierre", "MurPierrePorte", "MurPierreFenetre"][sorte]
+	var r := RandomNumberGenerator.new(); r.seed = graine * 7919 + sorte + 31
+	var st := KitBois._lot()
+	var e := 0.5
+	var trous: Array = []
+	if sorte == 1:
+		trous.append(Rect2(0.5, 0.0, 2.0, 3.0))
+	elif sorte == 2:
+		trous.append(Rect2(0.8, 1.3, 1.4, 1.2))
+	# Le mortier, en retrait, derrière les joints (gris clair).
+	var mortier := Color(0.62, 0.6, 0.55)
+	var pleins := [Rect2(0, 0, longueur, hauteur)]
+	for tr in trous:
+		pleins = [Rect2(0, 0, tr.position.x, hauteur), Rect2(tr.end.x, 0, longueur - tr.end.x, hauteur), Rect2(tr.position.x, tr.end.y, tr.size.x, hauteur - tr.end.y), Rect2(tr.position.x, 0, tr.size.x, tr.position.y)]
+	for pr in pleins:
+		if pr.size.x > 0.02 and pr.size.y > 0.02:
+			KitBois.boite(st, Transform3D(Basis(), Vector3(pr.get_center().x, pr.get_center().y, 0)), Vector3(pr.size.x, pr.size.y, e - 0.08), mortier, 0.0, 0.0)
+	_moellons(st, r, 0.0, longueur, 0.0, hauteur, e, trous)
+	# Linteau (une pierre) et appui.
+	for tr in trous:
+		KitBois.boite(st, Transform3D(Basis(), Vector3(tr.get_center().x, tr.end.y + 0.17, 0)), Vector3(tr.size.x + 0.6, 0.34, e + 0.06), Color(0.6, 0.56, 0.5).darkened(r.randf_range(0.0, 0.1)), 0.02, 0.2)
+		if tr.position.y > 0.1:
+			KitBois.boite(st, Transform3D(Basis(), Vector3(tr.get_center().x, tr.position.y - 0.06, dehors * 0.08)), Vector3(tr.size.x + 0.3, 0.12, e + 0.16), Color(0.56, 0.53, 0.48), 0.02, 0.1)
+	# Pierre d'angle (chaîne) à x = 0 : grosses pierres alternées qui débordent un peu.
+	var y := 0.0
+	var k := 0
+	while y < hauteur - 0.1:
+		var hb := minf(r.randf_range(0.36, 0.48), hauteur - y)
+		KitBois.boite(st, Transform3D(Basis(), Vector3(0.0, y + hb * 0.5, 0)), Vector3(0.62 if k % 2 == 0 else 0.42, hb - 0.03, e + 0.1), Color(0.62, 0.58, 0.52).darkened(r.randf_range(0.0, 0.12)), 0.02, 0.2)
+		y += hb
+		k += 1
+	var mi := MeshInstance3D.new(); mi.name = "Pierres"
+	mi.mesh = st.commit()
+	mi.material_override = KitBois.mat_peint(Color.WHITE, 0.0, 0.6)
+	n.add_child(mi)
+	# Collisions (comme KitBois.mur).
+	if trous.is_empty():
+		KitBois._collision(n, Vector3(longueur, hauteur, e), Vector3(longueur / 2.0, hauteur / 2.0, 0))
+	else:
+		for pr in pleins:
+			if pr.size.x > 0.02 and pr.size.y > 0.02:
+				KitBois._collision(n, Vector3(pr.size.x, pr.size.y, e), Vector3(pr.get_center().x, pr.get_center().y, 0))
+	return n
+
+
+## Un pignon de pierre (triangle) pour un toit à deux pans : base « profondeur » le long de Z, sommet « hauteur ».
+static func pignon_pierre(profondeur: float, hauteur: float, graine := 0) -> Node3D:
+	var n := Node3D.new(); n.name = "PignonPierre"
+	var r := RandomNumberGenerator.new(); r.seed = graine + 913
+	var st := KitBois._lot()
+	var e := 0.5
+	var y := 0.0
+	while y < hauteur - 0.15:
+		var hb := r.randf_range(0.26, 0.4)
+		var demi := profondeur * 0.5 * (1.0 - (y + hb * 0.5) / hauteur)
+		var z := profondeur * 0.5 - demi
+		while z < profondeur * 0.5 + demi - 0.05:
+			var lb := minf(r.randf_range(0.32, 0.7), profondeur * 0.5 + demi - z)
+			var c := Color(0.58, 0.54, 0.48).lerp(Color(0.5, 0.5, 0.49), r.randf()).darkened(r.randf_range(0.0, 0.18))
+			KitBois.boite(st, Transform3D(Basis(), Vector3(0, y + hb * 0.5, z + lb * 0.5)), Vector3(e, hb - 0.03, lb - 0.035), c, 0.015, 0.2)
+			z += lb
+		KitBois.boite(st, Transform3D(Basis(), Vector3(0, y + hb * 0.5, profondeur * 0.5)), Vector3(e - 0.08, hb, demi * 2.0), Color(0.62, 0.6, 0.55), 0.0, 0.0)
+		y += hb
+	var mi := MeshInstance3D.new(); mi.name = "Pierres"
+	mi.mesh = st.commit()
+	mi.material_override = KitBois.mat_peint(Color.WHITE, 0.0, 0.6)
+	n.add_child(mi)
+	return n

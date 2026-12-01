@@ -8,6 +8,7 @@
 #       sud = côté +Z (le devant), nord = -Z, ouest = -X, est = +X ; une entrée par case, dans l'ordre des X ou des Z
 #   "hauteur_toit": 1.6, "rehausse": 0.35     (plancher au-dessus du sol le plus haut sous la cabane)
 #   "ruine": 0.6                               (abandonné : pas de toit, plafond en partie tombé, planches au sol)
+#   "materiau": "pierre", "etages": 2           (murs de moellons et pignons de pierre ; un étage avec escalier)
 #   "meubles": [ { "type": "table", "ou": [2.2, 2.6], "tourne": 0 }, ... ]   positions en m dans le bâtiment
 #   "lumieres": [ { "ou": [3, 2.2, 2], "couleur": "ffbb77", "energie": 1.6, "portee": 7 } ]
 # Convention : « jeu » a hauteur(x, z) ; s'il a aussi trouver(mots), mettre_a_la_taille(n, h) et boite(n), les
@@ -72,20 +73,44 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	# Murs.
 	var sortes := {"plein": KIT.PLEIN, "porte": KIT.PORTE, "fenetre": KIT.FENETRE}
 	var murs: Dictionary = plan["murs"]
-	for cote in murs:
-		var liste: Array = murs[cote]
-		for i in liste.size():
-			var m := KIT.mur(sortes.get(liste[i], KIT.PLEIN), graine, {"sud": 1.0, "nord": -1.0, "ouest": 1.0, "est": -1.0}[cote]); graine += 1
-			match cote:
-				"sud": m.position = Vector3(i * KIT.GRILLE, 0, d)
-				"nord": m.position = Vector3(i * KIT.GRILLE, 0, 0)
-				"ouest":
-					m.position = Vector3(0, 0, i * KIT.GRILLE)
-					m.rotation.y = -PI / 2.0
-				"est":
-					m.position = Vector3(w, 0, i * KIT.GRILLE)
-					m.rotation.y = -PI / 2.0
-			b.add_child(m)
+	# « materiau » : "pierre" = murs de moellons (KitPierre.mur_pierre) ; « etages » : 2 = un étage (même plan de murs,
+	# les portes deviennent des fenêtres), un plancher avec une trémie et un escalier le long du mur ouest.
+	var pierre := str(plan.get("materiau", "bois")) == "pierre"
+	var niveaux := maxi(1, int(plan.get("etages", 1)))
+	var haut_total := KIT.HAUTEUR * niveaux
+	for etage in niveaux:
+		for cote in murs:
+			var liste: Array = murs[cote]
+			for i in liste.size():
+				var genre := str(liste[i])
+				if etage > 0 and genre == "porte":
+					genre = "fenetre"
+				var dehors_m: float = {"sud": 1.0, "nord": -1.0, "ouest": 1.0, "est": -1.0}[cote]
+				var m: Node3D = KitPierre.mur_pierre(sortes.get(genre, KIT.PLEIN), graine, dehors_m) if pierre else KIT.mur(sortes.get(genre, KIT.PLEIN), graine, dehors_m)
+				graine += 1
+				match cote:
+					"sud": m.position = Vector3(i * KIT.GRILLE, 0, d)
+					"nord": m.position = Vector3(i * KIT.GRILLE, 0, 0)
+					"ouest":
+						m.position = Vector3(0, 0, i * KIT.GRILLE)
+						m.rotation.y = -PI / 2.0
+					"est":
+						m.position = Vector3(w, 0, i * KIT.GRILLE)
+						m.rotation.y = -PI / 2.0
+				m.position.y += etage * KIT.HAUTEUR
+				b.add_child(m)
+	for etage in range(1, niveaux):
+		# Le plancher de l'étage (sauf la trémie : la case ouest du milieu) et l'escalier qui y monte.
+		for i in cases[0]:
+			for k in cases[1]:
+				if i == 0 and k == 1:
+					continue
+				var pe := KIT.plancher(graine); graine += 1
+				pe.position = Vector3(i * KIT.GRILLE, etage * KIT.HAUTEUR, k * KIT.GRILLE)
+				b.add_child(pe)
+		var esc := KIT.escalier(1.4, KIT.HAUTEUR, graine)
+		esc.position = Vector3(0.4, (etage - 1) * KIT.HAUTEUR, 0.75)
+		b.add_child(esc)
 	# Par chaque fenêtre : un peu de clair de lune bleuté qui entre (dedans) et une lueur chaude qui sort (dehors).
 	for cote in murs:
 		var liste: Array = murs[cote]
@@ -125,7 +150,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 		var xi := (i + 0.5) * w / nb_l
 		if ruine > 0.0 and absf(xi - trou_c) < w * 0.45 * ruine:
 			continue
-		KIT._planche(plafond, Vector3(0.24, 0.04, d), Vector3(xi, KIT.HAUTEUR - 0.02, d / 2.0), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.2))
+		KIT._planche(plafond, Vector3(0.24, 0.04, d), Vector3(xi, haut_total - 0.02, d / 2.0), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.2))
 	if ruine > 0.0:
 		for k in int(6 * ruine) + 2:
 			var pl := KIT._planche(plafond, Vector3(0.24, 0.04, rp.randf_range(1.2, d * 0.7)), Vector3(trou_c + rp.randf_range(-1.5, 1.5), 0.1 + k * 0.05, rp.randf_range(1.0, d - 1.0)), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.3))
@@ -133,14 +158,19 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	var stp := KIT._lot()
 	for j in int(d / KIT.GRILLE) + 1:
 		# Les solives traversent les murs et sortent de 40 cm dehors (bouts visibles sous le débord du toit).
-		KIT.boite(stp, KIT._xf(Vector3(w / 2.0, KIT.HAUTEUR - 0.2, clampf(j * KIT.GRILLE, 0.3, d - 0.3)), Vector3(0, 0, rp.randf_range(-0.004, 0.004))), Vector3(w + 1.2, 0.3, 0.24), KIT.BOIS_FONCE, 0.035, 0.2)
+		KIT.boite(stp, KIT._xf(Vector3(w / 2.0, haut_total - 0.2, clampf(j * KIT.GRILLE, 0.3, d - 0.3)), Vector3(0, 0, rp.randf_range(-0.004, 0.004))), Vector3(w + 1.2, 0.3, 0.24), KIT.BOIS_FONCE, 0.035, 0.2)
 	KIT._fermer(plafond, stp, "Solives")
 	if ruine <= 0.0:
-		KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, KIT.HAUTEUR + 0.1, d / 2.0))
+		KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, haut_total + 0.1, d / 2.0))
 		# Toit.
-		var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine)
-		t.position = Vector3(0, KIT.HAUTEUR, 0)
+		var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine, not pierre)
+		t.position = Vector3(0, haut_total, 0)
 		b.add_child(t)
+		if pierre:
+			for xg in [0.0, w]:
+				var pg := KitPierre.pignon_pierre(d, float(plan.get("hauteur_toit", 1.6)) + 0.3, graine)
+				pg.position = Vector3(xg, haut_total, 0)
+				b.add_child(pg)
 	# La cheminée de pierre, dehors contre un mur, qui monte au-dessus du faîtage.
 	if plan.has("cheminee"):
 		var ch: Array = plan["cheminee"]["ou"]

@@ -6,7 +6,8 @@ extends Node3D
 var joueur: NavigxJoueur
 var moulin: Node3D
 var roue: Node3D
-var lit := PackedVector3Array([Vector3(4, 3.0, -55), Vector3(12, 2.85, -25), Vector3(14.5, 2.7, -4), Vector3(13, 2.55, 14), Vector3(4, 2.3, 34), Vector3(-6, 2.1, 58)])
+# Le lit de la rivière : une petite chute (0,5 m) juste en aval de la roue du moulin.
+var lit := PackedVector3Array([Vector3(4, 3.0, -55), Vector3(12, 2.85, -25), Vector3(14.5, 2.72, -4), Vector3(14.6, 2.68, 1.0), Vector3(14.4, 2.18, 2.8), Vector3(13, 2.1, 14), Vector3(4, 1.95, 34), Vector3(-6, 1.8, 58)])
 var sentier := PackedVector3Array([Vector3(-6, 0, 40), Vector3(-3, 0, 22), Vector3(-1, 0, 8), Vector3(4, 0, 1)])
 var _hauteur: Callable
 
@@ -27,9 +28,20 @@ func _ready() -> void:
 	var chemin := func(x: float, z: float) -> float:
 		return 1.0 - smoothstep(0.7, 1.5, NavigxRiviere.distance(sentier, Vector3(x, 0, z)))
 	NavigxIle.terrain(self, _hauteur, 120.0, 1.0, [], 3.0, chemin, 2.3, 0.5)
-	NavigxRiviere.creer(self, lit, 5.0, 0.9)
-	# Le moulin en ruine (kit NavigxBatisseur, option « ruine ») : 3 × 3 cases de 3 m, plafond 3,8 m, porte au sud.
-	var plan := {"nom": "Moulin", "cases": [3, 3], "rehausse": 0.35, "hauteur_toit": 2.6, "ruine": 0.6,
+	# Quelques rochers dans le courant (l'écume les entoure).
+	var rochers_eau := []
+	for k in 3:
+		var pr: Vector3 = [Vector3(13.6, 0, 8.0), Vector3(15.2, 0, 4.2), Vector3(9.5, 0, 22.0)][k]
+		var ro := KitRoche.rocher("rocher_%d" % (1 + k), 20 + k)
+		add_child(ro)
+		ro.scale = Vector3.ONE * (1.1 + 0.3 * k)
+		ro.global_position = Vector3(pr.x, hauteur(pr.x, pr.z) - 0.15, pr.z)
+		ro.set_meta("navigx_pose", "rocher_riviere"); ro.set_meta("navigx_solide", 0.7)
+		rochers_eau.append([pr, 0.7 + 0.2 * k])
+	NavigxRiviere.creer(self, lit, 5.0, 0.9, rochers_eau)
+	# Le moulin (kit NavigxBatisseur) : en pierre, un étage avec escalier, toit à pignons hauts (43°), 3 × 3 cases de 3 m,
+	# plafonds de 3,8 m, porte au sud.
+	var plan := {"nom": "Moulin", "cases": [3, 3], "rehausse": 0.35, "hauteur_toit": 4.2, "materiau": "pierre", "etages": 2,
 		"murs": {"sud": ["plein", "porte", "fenetre"], "nord": ["fenetre", "plein", "plein"], "ouest": ["plein", "fenetre", "plein"], "est": ["plein", "fenetre", "plein"]},
 		"meubles": [{"type": "tonneau", "ou": [1.0, 1.2]}, {"type": "caisse_petrole", "ou": [7.6, 1.2]}, {"type": "cordage", "ou": [2.0, 7.6]}, {"type": "etagere", "ou": [0.4, 4.5], "tourne": 1.57}],
 		"lumieres": [{"ou": [4.5, 3.0, 4.5], "couleur": "ffb070", "energie": 1.2, "portee": 8}]}
@@ -38,16 +50,16 @@ func _ready() -> void:
 	# La roue à aubes contre le mur est, les pieds dans la rivière.
 	var t := moulin.global_transform
 	var taille: Vector2 = moulin.get_meta("taille")
-	var p_roue: Vector3 = t * Vector3(taille.x + 1.0, 0, taille.y * 0.5)
+	var p_roue: Vector3 = t * Vector3(taille.x + 0.25 + 0.75, 0, taille.y * 0.5)   # fixée au mur est, côté rivière
 	roue = KitCampagne.roue_a_aubes(2.4, 1.1, 0.7)
 	add_child(roue)
-	roue.global_position = Vector3(p_roue.x, NavigxRiviere.niveau(lit, p_roue) + 1.6, p_roue.z)
+	roue.global_position = Vector3(p_roue.x, NavigxRiviere.niveau(lit, p_roue) + 1.7, p_roue.z)
 	roue.rotation.y = 0.0
 	roue.set_meta("navigx_pose", "roue"); roue.set_meta("navigx_suspendu", true)
 	# La forêt autour de la clairière (pas sur la rivière, le sentier ni le moulin).
 	var interdit := func(p: Vector3) -> bool:
 		return NavigxRiviere.distance(lit, p) < 5.5 or NavigxRiviere.distance(sentier, p) < 2.5 or Vector2(p.x - 4.5, p.z + 4.0).length() < 10.0
-	NavigxForet.peupler(self, _hauteur, Vector3.ZERO, 17.0, 55.0, 70, interdit, 11)
+	NavigxForet.peupler(self, _hauteur, Vector3.ZERO, 16.0, 58.0, 110, interdit, 11)
 	# Quelques rochers, souches et une lanterne à la porte du moulin.
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	for k in 6:

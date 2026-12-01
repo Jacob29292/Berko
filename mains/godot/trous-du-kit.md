@@ -20,23 +20,31 @@ Classé par importance pour un jeu d'aventure à la 3e personne.
 | 6 | **Rien pour la campagne** (tout était marin). | `KitCampagne` : `roue_a_aubes(rayon, largeur, vitesse)` qui tourne seule, `souche(graine)`. |
 | — | Ciel de crépuscule | Déjà là : NavigxStyle `"eclairage": "soir"` (ciel rose-orangé, brume chaude) — rien à ajouter. |
 
+## 2e passe (même jour) : ce qui a été réglé en plus
+| Trou | Réglé par |
+|---|---|
+| Le moulin était une cabane de bois plate | `NavigxBatisseur` : `"materiau": "pierre"` (murs de moellons, chaînes d'angle, linteaux, appuis, mortier en retrait : `KitPierre.mur_pierre`), `"etages": 2` (plancher avec trémie + escalier le long du mur ouest, chaque étage 3,8 m), pignons de pierre (`KitPierre.pignon_pierre`, `KitBois.toit(..., pignons_bois)`), toit à 43° avec `"hauteur_toit": 4.2`. La roue est fixée au mur est, côté rivière. |
+| La rivière faisait une route mouillée (carrés, pas de courant) | navigx_riviere.gdshader : bruit à gradients, traînées longues qui suivent le lit (plus vite aux rapides), écume en bouillons au pied d'une chute (pente du lit) et autour des rochers (`creer(..., rochers)`), bords sombres, eau presque opaque. |
+| La forêt était une plaine de sucettes | `NavigxForet.arbre(graine, haut, forme)` : rond, haut, penché, sapin, pin ; le tronc se divise en 2-3 branches + branches secondaires ; `fougere()` ; `peupler()` fait une lisière dense (arbres à 2,4 m, sous-bois serré) qui ferme la clairière, puis la forêt et du sous-bois au pied des arbres. |
+| Le joueur glissait | `NavigxJoueur` utilise le mannequin animé de la Universal Animation Library (Quaternius, CC0) s'il est dans le projet (res://animations/quaternius/UAL1_Standard.glb) : repos / marche / trot selon la vraie vitesse, cadence adaptée. Sinon la silhouette. |
+
+Mesures de la 2e passe : caméra 3 fautes sur 1037 images (1 vue cachée par l'escalier du moulin, 2 joueur trop
+petit), placement 0 (117 objets), 482-483 images/s en Bas (jeu exporté).
+
 ## Ce qui reste (pas réglé dans ce lot)
-1. **Un moulin ne ressemble pas à un moulin** : le bâtisseur ne fait que des cabanes de bois à toit à deux pans
-   (pas de murs de pierre, pas d'étage, pas de pignon haut). Pour un 2e jeu il faudra des « styles » de bâtiment
-   (pierre, colombages, étage, tour). C'est le plus gros trou pour un jeu d'aventure (les lieux à visiter).
-2. **L'eau de la rivière** : elle se lit comme de l'eau mais les traînées d'écume font des carrés à certaines
-   distances (bruit de valeur), et rien ne la fait couler visiblement autour des obstacles (roue, rochers). Pas de
-   cascade ni de rapides.
+1. **Bâtiments** : pierre et étage réglés ; il manque les colombages, les tours, les toits à 4 pans et une rampe
+   autour de la trémie de l'étage (on peut tomber dans le trou). Le test caméra voit une fois l'escalier boucher la vue.
+2. **L'eau de la rivière** : plus de carrés, courant et écume réglés ; pas de vraie cascade (une chute de 0,5 m
+   seulement), la roue ne fait pas d'éclaboussures.
 3. **Les tests du kit sont faits pour une île** : navigx_test_rives.gd suppose la mer au niveau 0 (il ne voit pas la
    rivière). Il faut un test « on peut sortir de toute eau » qui lit les niveaux d'eau du jeu.
 4. **Le sable mouillé du sol suit un seul niveau d'eau** : une rivière qui descend a un niveau qui change ; la grève
    n'est juste qu'à un endroit.
-5. **Arbres** : un seul modèle de feuillu (variantes de taille et de couleur), pas de conifères, pas de souches
-   d'arbres morts, pas de vent dans les feuillus (NavigxVent existe mais n'est pas branché sur NavigxForet). De loin,
-   la forêt fait « sucettes » toutes pareilles.
+5. **Arbres** : 5 formes réglées ; pas d'arbres morts ni de vent dans les feuillus (NavigxVent n'est pas branché).
 6. **Pas d'animaux de forêt** (NavigxVie a des oiseaux de mer et des crabes ; pas de cerf, oiseaux des bois, poissons).
 7. **La roue à aubes** se lit mal de face (on voit la tranche) et ne fait pas d'éclaboussures.
-8. **Le joueur par défaut** est une silhouette sans animation (marche « glissée ») : il faut brancher NavigxPerso et
-   une animation de marche par défaut pour qu'un 2e jeu ait un vrai personnage sans travail.
+8. **Le joueur par défaut** marche et trotte (mannequin Quaternius) ; il reste un mannequin sans habits, et le projet
+   doit contenir le fichier d'animations (7,6 Mo, copié par creer-foret.ts ; pas encore par la création de projet de
+   Navigx).
 9. **Le test caméra** a une faute (joueur un instant trop petit) : la caméra du kit n'est pas encore réglée pour des
    arbres serrés (houppiers qui arrêtent la caméra).
