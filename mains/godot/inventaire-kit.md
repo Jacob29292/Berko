@@ -61,7 +61,7 @@ sur ces API : gros plans identiques (écart 0 ; gardien 2-3/255, son hasard), to
 | .lucioles(ou) / .lucioles_aux_lanternes(racine, exclus) + navigx_lucioles.gdshader | lucioles qui s'allument et s'éteignent, papillons de nuit autour de la flamme ; tout bouge dans le shader (0 calcul par image) |
 | .oiseaux(places) | oiseaux de mer endormis (tête sous l'aile, ils respirent) ; ils s'envolent si on approche à 4,5 m, reviennent quand on est loin |
 | .petits_crabes(centre, rayon, nombre) | minuscules crabes du sable ; ils fuient de côté vers l'eau et s'y enfouissent, réapparaissent ailleurs |
-| .drapeau(ou, hauteur_mat, couleur) + navigx_tissu.gdshader | fanion effiloché qui bat au vent (vent dans le shader), mât qui arrête la caméra |
+| .drapeau(ou, hauteur_mat, couleur, longueur, motif) + navigx_tissu.gdshader | fanion de marin inventé (en pointe, ocre délavé, étoile cousue, bord effiloché ; jamais le drapeau d'un pays) qui bat au vent, mât qui arrête la caméra |
 | .fumee(ou) | fumée légère qui monte et part avec le vent (méta « cheminee » d'un NavigxBatisseur) |
 
 Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 269-270 i/s contre 272 avant.

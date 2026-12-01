@@ -27,17 +27,31 @@ void vertex() {
 	NORMAL = normalize(NORMAL + vec3(0.0, 0.0, 0.0) - vec3(cos(u * 7.0 - t) * u * 0.6, 0.0, 0.0));
 }
 
+// Une étoile à 5 branches (distance signée), pour le motif cousu.
+float etoile(vec2 p, float r) {
+	float a = atan(p.x, p.y) + 3.14159;
+	float s = 6.28318 / 5.0;
+	float b = mod(a, s) - s * 0.5;
+	float rr = mix(r * 0.42, r, 1.0 - abs(b) / (s * 0.5));   // pointes à b = 0, creux entre elles
+	return length(p) - rr;
+}
+
 void fragment() {
-	// Bord libre effiloché : quelques dents découpées.
+	// Fanion de marin en pointe (le bord libre se resserre) et effiloché.
 	float dents = bruit1(UV.y * 9.0) * 0.12 + bruit1(UV.y * 23.0 + 4.0) * 0.06;
-	if (UV.x > 0.97 - dents) {
+	float demi = 0.5 * (1.0 - 0.6 * UV.x);
+	if (UV.x > 0.97 - dents || abs(UV.y - 0.5) > demi) {
 		discard;
 	}
 	vec3 c = couleur.rgb;
-	float b = step(0.36, UV.y) * step(UV.y, 0.62);
-	c = mix(c, bande.rgb, b);
-	// Passé par le soleil et le sel : taches plus claires, et l'ombre des plis.
-	c *= 0.82 + 0.18 * bruit1(UV.x * 5.0 + UV.y * 3.0);
+	// Une bande cousue le long du mât (tissu plus épais, plus sombre) et une étoile près du mât, de la couleur « bande ».
+	c = mix(c, c * 0.72, step(UV.x, 0.07));
+	vec2 q = vec2((UV.x - 0.27) * longueur / (longueur * 0.55), UV.y - 0.5);
+	float e = etoile(q, 0.2);
+	c = mix(c, bande.rgb, smoothstep(0.012, 0.0, e));
+	c = mix(c, bande.rgb * 0.6, smoothstep(0.02, 0.0, abs(e)) * 0.5);   // la couture autour
+	// Délavé par le soleil et le sel : taches plus claires, et l'ombre des plis.
+	c = mix(c, vec3(0.82, 0.76, 0.62), 0.18 * bruit1(UV.x * 5.0 + UV.y * 3.0));
 	c *= 0.85 + 0.15 * pli;
 	ALBEDO = c;
 	ROUGHNESS = 0.95;

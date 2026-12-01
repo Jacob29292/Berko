@@ -18,10 +18,10 @@ var _oiseaux: Array = []
 var _crabes: Array = []
 var _rng := RandomNumberGenerator.new()
 
-const BLANC := Color(0.9, 0.9, 0.86)
-const GRIS_AILE := Color(0.55, 0.58, 0.62)
+const BLANC := Color(0.74, 0.75, 0.75)       # gris-blanc : un blanc pur brûle sous la lune
+const GRIS_AILE := Color(0.36, 0.39, 0.44)   # le dos et les ailes, plus foncés
 const BEC := Color(0.92, 0.66, 0.2)
-const CRABE := Color(0.86, 0.42, 0.22)
+const CRABE := Color(1.0, 0.52, 0.3)   # corail vif : on les voit bouger à 5 m
 
 
 func _ready() -> void:
@@ -31,7 +31,7 @@ func _ready() -> void:
 ## Lucioles (points vert-jaune qui s'allument et s'éteignent, dans un rayon de 3 m) et papillons de nuit (vol nerveux
 ## autour de la flamme). ou : la position de la lanterne posée (sa base).
 func lucioles(ou: Vector3, nombre := 14, papillons := 3, rayon := 3.0) -> void:
-	var p := Node3D.new(); p.name = "Lucioles"
+	var p := Node3D.new(); p.name = "Lucioles%d" % get_child_count()
 	add_child(p)
 	p.global_position = ou
 	_essaim(p, nombre, 0, rayon, 1.4, 0.25, Color(0.78, 1.0, 0.4), 0.12)
@@ -90,6 +90,7 @@ func oiseaux(places: Array) -> void:
 		var pl: Vector3 = places[k]
 		o.global_position = pl
 		o.rotation.y = _rng.randf_range(-PI, PI)
+		o.scale = Vector3.ONE * 1.4
 		_oiseaux.append({"n": o, "place": pl, "angle": o.rotation.y, "etat": 0, "t": _rng.randf() * 10.0, "v": Vector3.ZERO})
 
 
@@ -103,6 +104,12 @@ func _oiseau(graine: int) -> Node3D:
 	corps.position = Vector3(0, 0.15, 0); corps.scale = Vector3(1.0, 0.85, 1.75)
 	corps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	o.add_child(corps)
+	var dos := MeshInstance3D.new(); dos.name = "Dos"   # le manteau gris foncé sur le dos
+	var sd := SphereMesh.new(); sd.radius = 0.1; sd.height = 0.2; sd.radial_segments = 9; sd.rings = 5
+	dos.mesh = sd; dos.material_override = KitBois.mat_peint(GRIS_AILE.lightened(0.12), 0.0, 0.0)
+	dos.position = Vector3(0, 0.19, -0.03); dos.scale = Vector3(0.88, 0.42, 1.45)
+	dos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.add_child(dos)
 	var st := KitBois._lot()
 	KitBois.boite(st, Transform3D(Basis(Vector3.RIGHT, 0.3), Vector3(0, 0.17, -0.2)), Vector3(0.09, 0.035, 0.14), GRIS_AILE.darkened(0.35), 0.015, 0.1)   # la queue
 	KitBois._fermer(o, st, "Queue").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -143,7 +150,7 @@ func _poser_oiseau(o: Node3D, dort: bool) -> void:
 		var aile: Node3D = o.get_node("Aile%s" % ("G" if s < 0.0 else "D"))
 		# Pliée : l'aile tourne vers l'arrière et se couche le long du flanc (bouts noirs croisés sur la queue).
 		aile.rotation = Vector3(0, s * 1.66, s * 0.1) if dort else Vector3.ZERO
-		aile.scale = Vector3(0.6, 1, 0.75) if dort else Vector3.ONE
+		aile.scale = Vector3(0.55, 1, 0.5) if dort else Vector3.ONE
 		aile.position = Vector3(s * 0.07, 0.225, 0.08) if dort else Vector3(s * 0.09, 0.2, 0.0)
 
 
@@ -153,6 +160,7 @@ func petits_crabes(centre: Vector3, rayon := 8.0, nombre := 6) -> void:
 		var c := _petit_crabe(k)
 		add_child(c)
 		var d := {"n": c, "centre": centre, "rayon": rayon, "etat": 0, "t": _rng.randf() * 3.0, "dir": Vector3.ZERO, "pas": 0.0}
+		c.scale = Vector3.ONE * 1.45   # carapace ~13 cm, ~25 cm pattes comprises : on les voit à 5 m
 		_crabes.append(d)
 		_replacer_crabe(d, null)
 
@@ -160,7 +168,7 @@ func petits_crabes(centre: Vector3, rayon := 8.0, nombre := 6) -> void:
 func _petit_crabe(graine: int) -> Node3D:
 	var c := Node3D.new(); c.name = "PetitCrabe%d" % graine
 	var st := KitBois._lot()
-	var teinte := CRABE.darkened(_rng.randf_range(0.0, 0.25))
+	var teinte := CRABE.darkened(_rng.randf_range(0.0, 0.12))
 	KitBois.boite(st, Transform3D(Basis(), Vector3(0, 0.035, 0)), Vector3(0.13, 0.04, 0.1), teinte, 0.018, 0.3)
 	for s in [-1.0, 1.0]:
 		KitBois.boite(st, Transform3D(Basis(Vector3.UP, s * 0.4), Vector3(s * 0.06, 0.04, 0.07)), Vector3(0.04, 0.025, 0.035), teinte.lightened(0.1), 0.008, 0.1)   # pinces
@@ -193,7 +201,8 @@ func _replacer_crabe(d: Dictionary, loin_de: Node3D) -> bool:
 
 
 ## Un fanion sur un mât de bois (le mât arrête la caméra, pas besoin d'y penser).
-func drapeau(ou: Vector3, hauteur_mat := 3.6, couleur := Color(0.62, 0.16, 0.12), longueur := 1.1) -> Node3D:
+## Un fanion de marin inventé (pas le drapeau d'un pays) : en pointe, délavé, une étoile cousue près du mât.
+func drapeau(ou: Vector3, hauteur_mat := 3.6, couleur := Color(0.7, 0.52, 0.26), longueur := 1.1, motif := Color(0.3, 0.38, 0.5)) -> Node3D:
 	var n := Node3D.new(); n.name = "Drapeau"
 	add_child(n)
 	n.global_position = ou
@@ -211,6 +220,7 @@ func drapeau(ou: Vector3, hauteur_mat := 3.6, couleur := Color(0.62, 0.16, 0.12)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://navigx/navigx_tissu.gdshader")
 	m.set_shader_parameter("couleur", couleur)
+	m.set_shader_parameter("bande", motif)
 	m.set_shader_parameter("longueur", longueur)
 	tissu.material_override = m
 	tissu.position = Vector3(longueur / 2.0 + 0.05, hauteur_mat - longueur * 0.3, 0)
@@ -346,8 +356,8 @@ func _vivre_crabe(d: Dictionary, pc: Vector3, delta: float) -> void:
 			d["t"] = 0.0
 			d["pas"] = _rng.randf_range(1.0, 3.5)
 			var a := _rng.randf() * TAU
-			d["dir"] = Vector3(cos(a), 0, sin(a)) if _rng.randf() < 0.6 else Vector3.ZERO
-		vitesse = 0.35
+			d["dir"] = Vector3(cos(a), 0, sin(a)) if _rng.randf() < 0.8 else Vector3.ZERO
+		vitesse = 0.5
 		if loin < 3.5:
 			d["etat"] = 1; d["t"] = 0.0
 	if int(d["etat"]) == 1:

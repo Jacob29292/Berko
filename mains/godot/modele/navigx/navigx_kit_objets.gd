@@ -322,11 +322,12 @@ static func algues(r: RandomNumberGenerator) -> Node3D:
 	for k in r.randi_range(4, 7):
 		var prec := Vector3(r.randf_range(-0.6, 0.6), 0.015, r.randf_range(-0.6, 0.6))
 		var a := r.randf() * TAU
-		var c := Color(0.16, 0.24, 0.12).lerp(Color(0.3, 0.28, 0.12), r.randf())
+		# Brun-vert lisible sous la lune (trop foncées et trop fines, elles faisaient des fissures noires au sol).
+		var c := Color(0.36, 0.38, 0.17).lerp(Color(0.5, 0.4, 0.2), r.randf())
 		for s in 5:
 			a += r.randf_range(-0.6, 0.6)
 			var p := prec + Vector3(cos(a), 0, sin(a)) * 0.18
-			KitDecor._poutre(st, prec, p, 0.07, 0.012, c, 0.0, 0.0)
+			KitDecor._poutre(st, prec, p, 0.12, 0.03, c.darkened(0.08 * s), 0.0, 0.0)
 			prec = p
 	return _fini(st, "Algues")
 

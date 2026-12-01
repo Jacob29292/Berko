@@ -1312,11 +1312,11 @@ func _vie() -> void:
 	var qd := (qb - qa).normalized(); var qc := Vector3(-qd.z, 0, qd.x)
 	if _niveau_quai > -50.0:
 		var niv := _niveau_quai
-		vie.oiseaux([qa.lerp(qb, 0.3) - qc * 0.5 + Vector3(0, niv, 0), qa.lerp(qb, 0.37) - qc * 0.25 + Vector3(0, niv, 0), qa.lerp(qb, 0.53) + qc * 0.5 + Vector3(0, niv, 0)])
+		vie.oiseaux([qa.lerp(qb, 0.38) - qc * 0.5 + Vector3(0, niv, 0), qa.lerp(qb, 0.46) + qc * 0.35 + Vector3(0, niv, 0), qa.lerp(qb, 0.55) + qc * 0.5 + Vector3(0, niv, 0)])
 	vie.petits_crabes(Vector3(0, 0, 20), 14.0, 7)
 	vie.petits_crabes(Vector3(-27, 0, 1), 5.0, 3)
 	var pd := qa - qd * 1.2 - qc * 1.9
-	var dr := vie.drapeau(Vector3(pd.x, hauteur(pd.x, pd.z) - 0.1, pd.z), 3.8, Color(0.6, 0.18, 0.13))
+	var dr := vie.drapeau(Vector3(pd.x, hauteur(pd.x, pd.z) - 0.1, pd.z), 3.8)   # fanion de marin du kit (ocre délavé, étoile bleue)
 	dr.set_meta("pose", "drapeau")
 	for c in get_children():
 		if c.has_meta("cheminee"):
