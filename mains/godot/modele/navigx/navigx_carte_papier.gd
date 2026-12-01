@@ -1,12 +1,24 @@
 # La carte de l'île en papier (interface dans le monde, 2e passe) : touche M (ou Tab), le gardien sort de sa poche
 # une vieille carte dessinée à l'encre. Elle glisse devant la caméra, ondule un peu, et se range de la même façon.
-# Dessinée une fois, au premier dépliage, d'après le relief du jeu (côte, courbes de niveau) et le plan (sentier,
+# Dessinée une fois, au premier dépliage, d'après le relief (côte, courbes de niveau) et les réglages (chemins,
 # lieux). Les noms sont écrits à la plume (Label3D posés sur le papier). Les coffres sont marqués d'un « ? »,
 # barré d'une croix rouge quand il a été ouvert. Pas de point « vous êtes ici » : on se repère comme un vrai marin.
-class_name CartePapier
+#
+# Kit Navigx — réglages (à donner avant la première ouverture, basculer()) :
+#   hauteur : func(x, z) -> float (le relief : la côte = la hauteur 0)   cadre : Rect2 du monde dessiné (x, z, largeur)
+#   titre : écrit en haut à gauche     chemins : Array de PackedVector3Array (pointillés)
+#   lieux : Array de {"nom": "Cabane", "ou": Vector3, "dessin": "phare"|"maison"|"grotte"|"ruines"|"ligne"|"",
+#                     "fin": Vector3 (pour « ligne »), "decalage": Vector2 (place du nom, en fraction de feuille)}
+#   groupe_marques : les nœuds de ce groupe ont un « ? », barré d'une croix rouge quand ils ont la méta « ouvert ».
+class_name NavigxCartePapier
 extends Node3D
 
-var jeu: Node3D
+var hauteur: Callable
+var cadre := Rect2(-70, -70, 140, 140)
+var titre := ""
+var chemins: Array = []
+var lieux: Array = []
+var groupe_marques := ""
 var ouverte := false
 var _feuille: MeshInstance3D
 var _t := 0.0                 # 0 = rangée, 1 = dépliée devant les yeux
@@ -58,18 +70,12 @@ func _vers_carte(p: Vector3) -> Vector2:
 
 
 func _fabriquer() -> void:
-	var plan: Dictionary = jeu.plan
-	# Le cadre : la côte du plan, plus une marge de mer.
-	var mn := Vector2(INF, INF); var mx := Vector2(-INF, -INF)
-	for c in plan["cote"]:
-		mn = mn.min(Vector2(c[0], c[1])); mx = mx.max(Vector2(c[0], c[1]))
-	var centre := (mn + mx) / 2.0
-	_taille = maxf(mx.x - mn.x, mx.y - mn.y) + 36.0
-	_x0 = centre.x - _taille / 2.0
-	_z0 = centre.y - _taille / 2.0
+	_taille = maxf(cadre.size.x, cadre.size.y)
+	_x0 = cadre.position.x + cadre.size.x / 2.0 - _taille / 2.0
+	_z0 = cadre.position.y + cadre.size.y / 2.0 - _taille / 2.0
 	var img := _dessiner()
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://scripts/carte_papier.gdshader")
+	mat.shader = load("res://navigx/navigx_carte_papier.gdshader")
 	mat.set_shader_parameter("papier", ImageTexture.create_from_image(img))
 	_feuille = MeshInstance3D.new()
 	_feuille.name = "CartePapier"
@@ -84,20 +90,13 @@ func _fabriquer() -> void:
 	add_child(_feuille)
 	_mains()
 	# Les noms, à la plume.
-	var lieux := [["Le phare", Vector3(plan["phare"][0], 0, plan["phare"][1]), Vector2(0, -0.045)]]
-	lieux.append(["Cabane", Vector3(plan["cabane"]["ou"][0], 0, plan["cabane"]["ou"][1]), Vector2(0, 0.04)])
-	lieux.append(["Grotte", Vector3(plan["grotte"]["ou"][0], 0, plan["grotte"]["ou"][1]), Vector2(0, 0.04)])
-	lieux.append(["Ruines", Vector3(plan["ruines"]["ou"][0], 0, plan["ruines"]["ou"][1]), Vector2(0, 0.04)])
-	var qa: Dictionary = plan["quai"]
-	lieux.append(["Quai", Vector3(qa["fin"][0], 0, qa["fin"][1]), Vector2(0, 0.035)])
-	if plan.has("epave"):
-		lieux.append(["Épave", Vector3(plan["epave"]["ou"][0], 0, plan["epave"]["ou"][1]), Vector2(0, 0.04)])
 	for l in lieux:
-		var uv: Vector2 = _vers_carte(l[1]) + l[2]
-		_ecrire(l[0], uv, 30, Color(0.22, 0.13, 0.07))
-	_ecrire("L'île du phare", Vector2(-0.18, -0.4), 36, Color(0.25, 0.13, 0.06))
+		var uv: Vector2 = _vers_carte(l["ou"]) + (l.get("decalage", Vector2(0, 0.04)) as Vector2)
+		_ecrire(str(l["nom"]), uv, 30, Color(0.22, 0.13, 0.07))
+	if titre != "":
+		_ecrire(titre, Vector2(-0.18, -0.4), 36, Color(0.25, 0.13, 0.06))
 	# Les coffres : « ? » à l'encre, et une croix rouge par-dessus une fois ouvert.
-	for c in get_tree().get_nodes_in_group("coffres_tous"):
+	for c in (get_tree().get_nodes_in_group(groupe_marques) if groupe_marques != "" else []):
 		var uv := _vers_carte((c as Node3D).global_position)
 		_ecrire("?", uv, 34, Color(0.3, 0.16, 0.08))
 		var croix := _ecrire("✕", uv, 52, Color(0.62, 0.12, 0.08))
@@ -135,7 +134,7 @@ func _dessiner() -> Image:
 		for i in G:
 			var x := _x0 + (i + 0.5) / G * _taille
 			var z := _z0 + (j + 0.5) / G * _taille
-			h[j * G + i] = float(jeu.hauteur(x, z))
+			h[j * G + i] = float(hauteur.call(x, z))
 	var hauteur_a := func(u: float, v: float) -> float:
 		var fx := clampf(u * G - 0.5, 0.0, G - 1.001); var fy := clampf(v * G - 0.5, 0.0, G - 1.001)
 		var ix := int(fx); var iy := int(fy); var tx := fx - ix; var ty := fy - iy
@@ -190,41 +189,44 @@ func _dessiner() -> Image:
 		if hauteur_a.call((x + 0.5) / N, (y + 0.5) / N) < -1.5:
 			for d in 14:
 				_tache(img, x + d, y + int(sin(d * 0.9) * 2.0), 0.6, encre, 0.35)
-	# Le sentier : des pointillés.
-	var sp: Array = jeu.plan["sentier"]
-	for i in sp.size() - 1:
-		var a := _vers_px(Vector3(sp[i][0], 0, sp[i][1])); var b := _vers_px(Vector3(sp[i + 1][0], 0, sp[i + 1][1]))
-		var long := a.distance_to(b)
-		var nb := int(long / 3.0)
-		for k in nb:
-			if k % 3 != 2:
-				var p := a.lerp(b, float(k) / maxf(nb, 1))
-				_tache(img, int(p.x), int(p.y), 1.0, Color(0.45, 0.2, 0.1), 0.7)
+	# Les chemins : des pointillés.
+	for sp in chemins:
+		for i in (sp as PackedVector3Array).size() - 1:
+			var a := _vers_px(sp[i]); var b := _vers_px(sp[i + 1])
+			var long := a.distance_to(b)
+			var nb := int(long / 3.0)
+			for k in nb:
+				if k % 3 != 2:
+					var p := a.lerp(b, float(k) / maxf(nb, 1))
+					_tache(img, int(p.x), int(p.y), 1.0, Color(0.45, 0.2, 0.1), 0.7)
 	# Les lieux : petits dessins à la plume.
-	var ph := _vers_px(Vector3(jeu.plan["phare"][0], 0, jeu.plan["phare"][1]))
-	for k in 10:
-		_trait(img, ph + Vector2(-4 + k * 0.2, 8 - k * 1.6), ph + Vector2(4 - k * 0.2, 8 - k * 1.6), encre, 0.8)
-	_trait(img, ph + Vector2(-4, 8), ph + Vector2(-2, -8), encre, 1.0)
-	_trait(img, ph + Vector2(4, 8), ph + Vector2(2, -8), encre, 1.0)
-	for a in 8:
-		var d := Vector2(cos(a * TAU / 8.0), sin(a * TAU / 8.0))
-		_trait(img, ph + Vector2(0, -10) + d * 4.0, ph + Vector2(0, -10) + d * 9.0, Color(0.6, 0.38, 0.1), 0.6)
-	var cb := _vers_px(Vector3(jeu.plan["cabane"]["ou"][0], 0, jeu.plan["cabane"]["ou"][1]))
-	_trait(img, cb + Vector2(-6, 0), cb + Vector2(6, 0), encre, 1.0)
-	_trait(img, cb + Vector2(-6, 0), cb + Vector2(0, -6), encre, 1.0)
-	_trait(img, cb + Vector2(6, 0), cb + Vector2(0, -6), encre, 1.0)
-	_trait(img, cb + Vector2(-5, 0), cb + Vector2(-5, 6), encre, 1.0)
-	_trait(img, cb + Vector2(5, 0), cb + Vector2(5, 6), encre, 1.0)
-	_trait(img, cb + Vector2(-5, 6), cb + Vector2(5, 6), encre, 1.0)
-	var gr := _vers_px(Vector3(jeu.plan["grotte"]["ou"][0], 0, jeu.plan["grotte"]["ou"][1]))
-	for k in 12:
-		var a0 := PI + k * PI / 12.0; var a1 := PI + (k + 1) * PI / 12.0
-		_trait(img, gr + Vector2(cos(a0), sin(a0)) * 6.0, gr + Vector2(cos(a1), sin(a1)) * 6.0, encre, 1.4)
-	var ru := _vers_px(Vector3(jeu.plan["ruines"]["ou"][0], 0, jeu.plan["ruines"]["ou"][1]))
-	for k in 3:
-		_trait(img, ru + Vector2(-5 + k * 5, 5), ru + Vector2(-5 + k * 5, -4 + (k % 2) * 3), encre, 1.1)
-	var qa: Dictionary = jeu.plan["quai"]
-	_trait(img, _vers_px(Vector3(qa["depart"][0], 0, qa["depart"][1])), _vers_px(Vector3(qa["fin"][0], 0, qa["fin"][1])), Color(0.4, 0.24, 0.1), 1.8)
+	for l in lieux:
+		var c := _vers_px(l["ou"])
+		match str(l.get("dessin", "")):
+			"phare":
+				for k in 10:
+					_trait(img, c + Vector2(-4 + k * 0.2, 8 - k * 1.6), c + Vector2(4 - k * 0.2, 8 - k * 1.6), encre, 0.8)
+				_trait(img, c + Vector2(-4, 8), c + Vector2(-2, -8), encre, 1.0)
+				_trait(img, c + Vector2(4, 8), c + Vector2(2, -8), encre, 1.0)
+				for a in 8:
+					var d := Vector2(cos(a * TAU / 8.0), sin(a * TAU / 8.0))
+					_trait(img, c + Vector2(0, -10) + d * 4.0, c + Vector2(0, -10) + d * 9.0, Color(0.6, 0.38, 0.1), 0.6)
+			"maison":
+				_trait(img, c + Vector2(-6, 0), c + Vector2(6, 0), encre, 1.0)
+				_trait(img, c + Vector2(-6, 0), c + Vector2(0, -6), encre, 1.0)
+				_trait(img, c + Vector2(6, 0), c + Vector2(0, -6), encre, 1.0)
+				_trait(img, c + Vector2(-5, 0), c + Vector2(-5, 6), encre, 1.0)
+				_trait(img, c + Vector2(5, 0), c + Vector2(5, 6), encre, 1.0)
+				_trait(img, c + Vector2(-5, 6), c + Vector2(5, 6), encre, 1.0)
+			"grotte":
+				for k in 12:
+					var a0 := PI + k * PI / 12.0; var a1 := PI + (k + 1) * PI / 12.0
+					_trait(img, c + Vector2(cos(a0), sin(a0)) * 6.0, c + Vector2(cos(a1), sin(a1)) * 6.0, encre, 1.4)
+			"ruines":
+				for k in 3:
+					_trait(img, c + Vector2(-5 + k * 5, 5), c + Vector2(-5 + k * 5, -4 + (k % 2) * 3), encre, 1.1)
+			"ligne":
+				_trait(img, c, _vers_px(l["fin"]), Color(0.4, 0.24, 0.1), 1.8)
 	# La rose des vents, en bas à droite.
 	var rv := Vector2(N * 0.84, N * 0.84)
 	for a in 4:

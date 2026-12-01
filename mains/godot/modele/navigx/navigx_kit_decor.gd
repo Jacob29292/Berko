@@ -230,7 +230,7 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 		return Vector3(-hx, 2.0 * e, -hz).normalized()
 	var cote := 9.0
 	var herbe: PackedScene = null
-	var ch: String = jeu.trouver(["grass_common_short"])
+	var ch: String = jeu.trouver(["grass_common_short"]) if jeu.has_method("trouver") else ""
 	if ch != "":
 		herbe = load(ch)
 	# Dalles : une grille irrégulière (rangées de largeurs variées), chaque dalle suit la pente et s'enfonce.

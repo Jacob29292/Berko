@@ -1,11 +1,15 @@
-# L'écume animée (semaine 4, 2e passe) :
+# Kit Navigx — l'écume animée (venue de « L'île du phare ») :
+#   var e := NavigxEcume.new(); e.suivre = joueur; e.hauteur = func(x, z): return hauteur_du_sol(x, z)
+#   e.rochers = [NavigxEcume.point_de_brisure(rocher, e.hauteur), ...]; add_child(e)   # (à côté de NavigxOcean)
+# Les pilotis des quais du kit (KitDecor) ont leur écume tout seuls.
 #   - des gerbes qui jaillissent quand une vague se brise sur un rocher du rivage (toutes les 3 à 7 s, au hasard) ;
 #   - le sillage du gardien quand il marche dans l'eau peu profonde.
 # Des petites taches blanches douces (pas de pastilles nettes), qui montent, retombent et s'effacent.
-class_name Ecume
+class_name NavigxEcume
 extends Node3D
 
-var jeu: Node3D
+var suivre: Node3D               # celui qui laisse un sillage dans l'eau peu profonde (le joueur)
+var hauteur: Callable             # func(x: float, z: float) -> float : la hauteur du sol (fond de l'eau)
 var rochers: Array[Vector3] = []
 var _minuteurs: Array[float] = []
 var _gerbes: Array[CPUParticles3D] = []
@@ -184,21 +188,37 @@ func _process(delta: float) -> void:
 			_brumes[i].restart()
 			_brumes[i].emitting = true
 	# Le sillage : seulement si le gardien avance les pieds dans l'eau peu profonde.
-	var j: Node3D = jeu.joueur
+	var j: Node3D = suivre
 	if j != null:
 		# Dans l'eau = le fond est sous le niveau de la mer à cet endroit (pas « assez bas » : sur le sable sec du quai,
 		# l'ancien test faisait mousser le sillage).
-		var fond: float = jeu.hauteur(j.global_position.x, j.global_position.z)
+		var fond: float = hauteur.call(j.global_position.x, j.global_position.z)
 		var dans_eau: bool = fond < -0.08 and fond > -1.0
 		var v := Vector2(j.velocity.x, j.velocity.z).length() if "velocity" in j else 0.0
 		_sillage.emitting = dans_eau and v > 0.5
 		_eclabousse.emitting = dans_eau and v > 0.5
 		# Posé SUR l'eau (la vague monte et descend : sinon la nappe passe dessous et disparaît).
 		if _mer == null:
-			for c in jeu.get_children():
+			for c in get_parent().get_children():
 				if c is NavigxOcean:
 					_mer = c
 		# (hauteur_a ne suit que la vague principale : on garde une marge pour rester au-dessus des petites vagues.)
 		var y_eau: float = maxf(_mer.hauteur_a(j.global_position), 0.0) + 0.03 if _mer != null else 0.1
 		_sillage.global_position = Vector3(j.global_position.x, y_eau + 0.1, j.global_position.z)
 		_eclabousse.global_position = Vector3(j.global_position.x, y_eau + 0.1, j.global_position.z)
+
+
+## Où une vague se brise sur ce rocher : la face tournée vers le large (là où le fond descend le plus), au ras de l'eau.
+static func point_de_brisure(rocher: Node3D, hauteur_sol: Callable) -> Vector3:
+	var q := rocher.global_position
+	var vers := Vector3.ZERO; var bas := INF
+	for k in 12:
+		var a := k * TAU / 12.0
+		var hh: float = hauteur_sol.call(q.x + cos(a) * 4.0, q.z + sin(a) * 4.0)
+		if hh < bas:
+			bas = hh; vers = Vector3(cos(a), 0, sin(a))
+	var rayon := 1.2
+	for mi in rocher.find_children("*", "MeshInstance3D", true, false):
+		var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		rayon = maxf(rayon, maxf(bb.size.x, bb.size.z) * 0.5)
+	return Vector3(q.x, 0.15, q.z) + vers * (rayon * 0.9)

@@ -1,4 +1,4 @@
-# L'assembleur de bâtiments : lit un plan JSON (res://plan/batiments/*.json) et pose les pièces du kit (kit_bois.gd)
+# Kit Navigx — l'assembleur de bâtiments : lit un plan (Dictionary, souvent un .json) et pose les pièces de KitBois
 # case par case, sur la grille de 2 m. Un bâtiment = un rectangle de cases, des murs par côté (plein, porte, fenêtre),
 # un plancher sur pilotis, un toit, des meubles et des lumières à l'intérieur. On peut y entrer.
 #
@@ -9,7 +9,10 @@
 #   "hauteur_toit": 1.6, "rehausse": 0.35     (plancher au-dessus du sol le plus haut sous la cabane)
 #   "meubles": [ { "type": "table", "ou": [2.2, 2.6], "tourne": 0 }, ... ]   positions en m dans le bâtiment
 #   "lumieres": [ { "ou": [3, 2.2, 2], "couleur": "ffbb77", "energie": 1.6, "portee": 7 } ]
-class_name Batisseur
+# Convention : « jeu » a hauteur(x, z) ; s'il a aussi trouver(mots), mettre_a_la_taille(n, h) et boite(n), les
+# meubles d'un type inconnu du kit et les lanternes sont pris parmi ses modèles.
+#   var b := NavigxBatisseur.construire(self, plan, centre, angle)   # b.get_meta("portes") : pour NavigxCamera.portes
+class_name NavigxBatisseur
 extends RefCounted
 
 const KIT := preload("res://navigx/navigx_kit_bois.gd")
@@ -181,7 +184,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 				n = KIT.objet(str(mb["type"]), graine)
 			_:
 				# Un modèle du jeu (coffre, tonneau, chaudron…) trouvé par son nom.
-				var chemin: String = jeu.trouver([str(mb["type"])])
+				var chemin: String = jeu.trouver([str(mb["type"])]) if jeu.has_method("trouver") else ""
 				if chemin != "":
 					n = (load(chemin) as PackedScene).instantiate()
 					b.add_child(n)
@@ -228,7 +231,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 		o.shadow_enabled = false
 		o.position = Vector3(l["ou"][0], l["ou"][1], l["ou"][2])
 		b.add_child(o)
-		var chemin: String = jeu.trouver(["gardien", "lanterne"])
+		var chemin: String = jeu.trouver(["gardien", "lanterne"]) if jeu.has_method("trouver") else ""
 		if chemin != "" and l.get("lanterne", true):
 			var lan := (load(chemin) as PackedScene).instantiate() as Node3D
 			b.add_child(lan)

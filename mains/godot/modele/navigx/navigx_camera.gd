@@ -34,6 +34,16 @@ var camera: Camera3D
 var _distance_voulue := 4.5
 var estomper_obstacles := true
 var _estompes := {}            # objet → quantité actuelle
+# Mode intérieur (règle IMMERSION, venu de « L'île du phare ») : voir vue_lieu().
+var reglage_dehors := {"epaule": 0.55, "hauteur": 1.6, "recul": 5.0}
+var reglage_dedans := {"epaule": 0.8, "hauteur": 1.55, "recul": 3.0, "inclinaison": -7.0}   # par-dessus l'épaule
+var portes: Array[Vector3] = []       # positions des portes (monde) : la caméra se rapproche en douceur avant de passer
+var recul_portes_dedans := 2.7        # m : jamais plus près aux portes, dedans (sinon le chapeau remplit l'image)
+var recul_portes_dehors := 2.2
+var fondus_pres: Array = []           # [GeometryInstance3D au shader peint, hauteur du point (m)] : trame tout près
+var groupes_effaces: Array = []       # groupes dont les membres s'effacent à moins de 1,8 m de la caméra
+var _hauteur_lieu := 1.6
+var dedans := false
 
 
 ## Crée la caméra et la fait suivre ce nœud. À appeler une fois (ex. dans _ready du joueur).
@@ -286,3 +296,88 @@ func direction(entree: Vector2) -> Vector3:
 	var droite := Vector3(-av.z, 0.0, av.x)
 	var d := droite * entree.x - av * entree.y
 	return d.limit_length(1.0)
+
+
+## À appeler à chaque image par le jeu (après avoir rempli « portes ») : dehors ou dedans, la caméra prend la bonne place.
+## reglage (facultatif) remplace des valeurs : epaule (m, négatif = à gauche), hauteur (m), recul (m), inclinaison (degrés).
+func vue_lieu(delta: float, est_dedans: bool, reglage := {}) -> void:
+	dedans = est_dedans
+	var r: Dictionary = (reglage_dedans if est_dedans else reglage_dehors).duplicate()
+	r.merge(reglage, true)
+	epaule = float(r["epaule"])
+	if r.has("inclinaison"):
+		tangage = lerp_angle(tangage, deg_to_rad(float(r["inclinaison"])), 1.0 - exp(-2.5 * delta))
+	# Plus la caméra est près (bras raccourci par un mur, un montant de porte), moins elle se décale sur le côté.
+	epaule *= clampf((distance - 0.5) / 2.0, 0.15, 1.0)
+	_hauteur_lieu = lerpf(_hauteur_lieu, float(r["hauteur"]), 1.0 - exp(-4.0 * delta))
+	hauteur = _hauteur_lieu
+	var dist := float(r["recul"])
+	var proche := INF
+	for pt in portes:
+		var dp: Vector3 = pt - cible.global_position
+		if absf(dp.y) < 2.5:
+			proche = minf(proche, Vector2(dp.x, dp.z).length())
+	if proche < 4.5:
+		dist = minf(dist, lerpf(recul_portes_dedans if est_dedans else recul_portes_dehors, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))
+	_distance_voulue = dist
+	if not is_inside_tree():
+		return     # la caméra entre dans l'arbre à l'image suivante (NavigxCamera.suivre)
+	var style := get_node_or_null("/root/NavigxStyle")
+	if style != null and camera != null:
+		for g in groupes_effaces:
+			for o in get_tree().get_nodes_in_group(g):
+				var d := camera.global_position.distance_to((o as Node3D).global_position + Vector3.UP * 0.5)
+				var voulu := 0.9 if d < 1.8 else 0.0
+				if o.get_meta("fondu_cam", 0.0) != voulu:
+					o.set_meta("fondu_cam", voulu)
+					style.estomper(o, voulu)
+	if camera != null:
+		for f in fondus_pres:
+			if is_instance_valid(f[0]):
+				var dch := camera.global_position.distance_to(cible.global_position + Vector3.UP * float(f[1]))
+				(f[0] as GeometryInstance3D).set_instance_shader_parameter("fondu", clampf((1.5 - dch) / 0.4, 0.0, 0.7))
+
+
+## Tout ce qui est construit en code au shader peint et plus grand que taille_min (poteaux, potences, mâts, rambardes,
+## quai…) arrête la CAMÉRA (couche 2 : le joueur n'y est pas bloqué). exclus : nœuds à ignorer (le joueur) ;
+## groupes_exclus : ce qui bouge (créatures). Renvoie le nombre d'objets. À appeler une fois après la construction.
+static func arreter_sur_objets_construits(racine: Node, exclus: Array = [], groupes_exclus: Array = [], taille_min := 1.2) -> int:
+	var formes := {}
+	var nb := 0
+	for mi in racine.find_children("*", "MeshInstance3D", true, false):
+		var m3 := mi as MeshInstance3D
+		if m3.mesh == null or exclus.any(func(e): return e != null and (e as Node).is_ancestor_of(m3)):
+			continue
+		var mat := m3.material_override as ShaderMaterial
+		if mat == null or mat.shader == null or not mat.shader.resource_path.ends_with("peint.gdshader"):
+			continue
+		var g := m3.get_parent()
+		var dans_groupe := false
+		while g != null and g != racine:
+			for gr in groupes_exclus:
+				if g.is_in_group(gr):
+					dans_groupe = true
+			g = g.get_parent()
+		if dans_groupe:
+			continue
+		var ab := m3.get_aabb()
+		if maxf(ab.size.x, maxf(ab.size.y, ab.size.z)) * m3.global_transform.basis.get_scale().x < taille_min:
+			continue
+		if not formes.has(m3.mesh):
+			var fa := m3.mesh.get_faces()
+			var propres := PackedVector3Array()
+			for t in range(0, fa.size() - 2, 3):
+				if (fa[t + 1] - fa[t]).cross(fa[t + 2] - fa[t]).length_squared() > 1e-10:
+					propres.append(fa[t]); propres.append(fa[t + 1]); propres.append(fa[t + 2])
+			var cp := ConcavePolygonShape3D.new()
+			cp.set_faces(propres)
+			formes[m3.mesh] = cp
+		var c := StaticBody3D.new()
+		c.collision_layer = 2
+		c.collision_mask = 0
+		var f := CollisionShape3D.new()
+		f.shape = formes[m3.mesh]
+		c.add_child(f)
+		m3.add_child(c)
+		nb += 1
+	return nb

@@ -1,6 +1,6 @@
 extends Node
 # Kit Navigx — mesure des images/seconde, aussi dans le jeu EXPORTÉ (où -s ne lance pas les outils) : main.gd l'ajoute
-# quand on lance le jeu avec  -- --mesure-fps [--qualite=bas|haut]. Le joueur = CharacterBody3D avec « camera » et « corps ».
+# quand on lance le jeu avec  -- --mesure-fps [--qualite=bas|haut]. Le joueur = le CharacterBody3D qui a « camera » (NavigxCamera).
 # V-Sync coupée, l'écran-titre passé, le gardien court tout droit 10 s puis tourne en rond ; la caméra suit.
 # Une mesure par seconde pendant 24 s ; on affiche la moyenne, le minimum et le 5e centile.
 var t := 0.0
@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 			ui._action_titre.call()
 			ui.pause_active = false
 		for c in get_tree().root.find_children("*", "CharacterBody3D", true, false):
-			if "camera" in c and "corps" in c:
+			if "camera" in c:
 				j = c
 		if j != null:
 			j.camera.sensibilite = 0.0

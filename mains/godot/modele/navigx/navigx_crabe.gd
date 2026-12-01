@@ -1,8 +1,19 @@
-# Un crabe géant : il erre, court de côté vers le gardien quand il le voit, et pince.
-# 3 coups de sabre pour le chasser. Son animation est faite par le code (il n'a pas de squelette).
+# Kit Navigx — un crabe géant : il erre autour de sa place, court de côté vers la cible quand elle approche et pince.
+# Au plus « attaquants_max » l'attaquent à la fois ; les suivants tournent autour en menaçant, les autres rentrent.
+# 3 coups (toucher()) pour le chasser : il se retourne sur le dos puis fuit vers la mer.
+#   var c := NavigxCrabe.new(); c.cible = joueur; c.centre_fuite = centre_de_l_ile
+#   c.zone_interdite = func(p: Vector3) -> bool: return dans_un_batiment(p)   # (facultatif)
+#   add_child(c); c.global_position = ...
+class_name NavigxCrabe
 extends CharacterBody3D
 
-var jeu: Node3D
+var cible: Node3D                # ce qu'il attaque (le joueur)
+var centre_fuite := Vector3.ZERO # il fuit en s'éloignant de ce point (le centre de l'île)
+var zone_interdite: Callable     # func(p: Vector3) -> bool : il n'y entre jamais (bâtiments)
+var groupe := "crabes"
+var rayon_poursuite := 8.0       # m : il ne poursuit qu'à cette distance de sa place
+var attaquants_max := 2
+var peau := ""                   # .glb de crabe à greffer sur le corps animé (voir NavigxCreaturePattes)
 var vie := 3
 var modele: Node3D
 var _corps_y := 0.0
@@ -22,7 +33,7 @@ var _sens_tour := 1.0
 
 
 func _ready() -> void:
-	add_to_group("crabes")
+	add_to_group(groupe)
 	# Couche 3 : la caméra ne s'y cogne pas (sinon, collée à un crabe, l'écran se remplissait de carapace rouge).
 	collision_layer = 4
 	collision_mask = 1 | 4
@@ -30,41 +41,18 @@ func _ready() -> void:
 	var b := SphereShape3D.new(); b.radius = 0.55
 	forme.shape = b; forme.position.y = 0.55
 	add_child(forme)
-	var chemin: String = jeu.trouver(["crabe"])
-	if not OS.get_cmdline_user_args().has("--anciens-crabes"):
-		# Le crabe fait en code, animé pattes par pattes (crabe_corps.gd).
-		corps = Node3D.new()
-		corps.set_script(load("res://scripts/crabe_corps.gd"))
-		modele = corps
-		add_child(modele)
-		modele.scale = Vector3.ONE * 0.85
-	else:
-		if chemin != "":
-			modele = (load(chemin) as PackedScene).instantiate()
-		else:
-			modele = _forme()
-		add_child(modele)
-		jeu.mettre_a_la_taille(modele, 0.9)
+	# Le crabe fait en code, animé pattes par pattes (NavigxCreaturePattes).
+	corps = NavigxCreaturePattes.new()
+	corps.peau = peau
+	modele = corps
+	add_child(modele)
+	modele.scale = Vector3.ONE * 0.85
 	_corps_y = modele.position.y
 	_phase = randf() * TAU
 	_menace = randf_range(0.5, 4.0)
 	_sens_tour = -1.0 if randf() < 0.5 else 1.0
 	_origine = global_position
 	_cible_errance = global_position
-
-
-func _forme() -> Node3D:
-	var n := Node3D.new()
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.82, 0.3, 0.16)
-	var c := MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = 0.6; s.height = 0.5
-	c.mesh = s; c.position.y = 0.55; c.material_override = mat; n.add_child(c)
-	for cote in [-1, 1]:
-		var p := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.35, 0.28, 0.45)
-		p.mesh = bm; p.position = Vector3(cote * 0.6, 0.65, 0.55); p.material_override = mat; n.add_child(p)
-		for k in 3:
-			var l := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.04; cy.bottom_radius = 0.05; cy.height = 0.7
-			l.mesh = cy; l.position = Vector3(cote * 0.65, 0.3, -0.25 + k * 0.25); l.rotation.z = cote * 0.9; l.material_override = mat; n.add_child(l)
-	return n
 
 
 func toucher(depuis: Vector3) -> void:
@@ -84,11 +72,11 @@ func fuir() -> void:
 	if _fuite:
 		return
 	_fuite = true
-	remove_from_group("crabes")
+	remove_from_group(groupe)
 	engage = false
 	_sur_le_dos = 2.2 if corps != null else 0.0
 	NavigxPunch.eclats(global_position + Vector3.UP * 0.5, Color(1.0, 0.75, 0.4), 14)
-	var dehors: Vector3 = (global_position - jeu.CENTRE); dehors.y = 0
+	var dehors: Vector3 = (global_position - centre_fuite); dehors.y = 0
 	_cible_errance = global_position + dehors.normalized() * 30.0
 	get_tree().create_timer(8.5).timeout.connect(queue_free)
 
@@ -96,7 +84,7 @@ func fuir() -> void:
 func _physics_process(delta: float) -> void:
 	_recharge = maxf(0.0, _recharge - delta)
 	_touche = maxf(0.0, _touche - delta)
-	var joueur: Node3D = jeu.joueur
+	var joueur: Node3D = cible
 	var vers := Vector3.ZERO
 	var vitesse := 1.5
 	var d := 999.0
@@ -106,19 +94,19 @@ func _physics_process(delta: float) -> void:
 		d = dj.length()
 		# Il ne poursuit le gardien qu'à moins de 8 m de son coffre (avant 18 m : tous les crabes de l'île finissaient
 		# en essaim autour de lui).
-		if d < 11.0 and _origine.distance_to(joueur.global_position) < 8.0:
+		if d < 11.0 and _origine.distance_to(joueur.global_position) < rayon_poursuite:
 			engage = true
 			# Deux attaquants au plus : les plus proches. Les autres tournent autour à 4 m en menaçant.
 			var devant := 0
-			for autre in get_tree().get_nodes_in_group("crabes"):
+			for autre in get_tree().get_nodes_in_group(groupe):
 				if autre != self and autre.engage and (autre as Node3D).global_position.distance_to(joueur.global_position) < d:
 					devant += 1
-			if devant >= 4:
+			if devant >= attaquants_max + 2:
 				# Au-delà de 4 crabes autour du gardien, les autres rentrent garder leur coffre (plus d'essaim).
 				engage = false
 				vers = ((_origine - global_position) * Vector3(1, 0, 1)).limit_length(1.0)
 				vitesse = 1.8
-			elif devant < 2:
+			elif devant < attaquants_max:
 				vers = dj.normalized()
 				vitesse = 3.4
 				if d < 2.3 and _recharge <= 0.0 and _elan <= 0.0:
@@ -128,7 +116,7 @@ func _physics_process(delta: float) -> void:
 						corps.attaquer()
 			else:
 				# Il tourne autour, à distance, de côté (comme un crabe), en gardant le gardien en face.
-				var rayon_v := 4.2 + 0.6 * float(devant - 2)
+				var rayon_v := 4.2 + 0.6 * float(devant - attaquants_max)
 				var radial := -dj.normalized()
 				var tangente := radial.cross(Vector3.UP) * _sens_tour
 				var vise := joueur.global_position + radial * rayon_v
@@ -161,10 +149,10 @@ func _physics_process(delta: float) -> void:
 	if _touche > 0.0 or _sur_le_dos > 0.0:
 		vers = Vector3.ZERO
 	# Les crabes n'entrent jamais dans les bâtiments (cabane, phare) : ils attendent dehors.
-	if vers != Vector3.ZERO and jeu.sous_batiment(global_position + vers * 0.8, 0.2) and not jeu.sous_batiment(global_position, 0.2):
+	if vers != Vector3.ZERO and zone_interdite.is_valid() and zone_interdite.call(global_position + vers * 0.8) and not zone_interdite.call(global_position):
 		vers = Vector3.ZERO
 	# Ils gardent leurs distances (avant : 3 ou 4 crabes s'entassaient en un amas rouge hérissé).
-	for autre in get_tree().get_nodes_in_group("crabes"):
+	for autre in get_tree().get_nodes_in_group(groupe):
 		if autre != self:
 			var ecart: Vector3 = global_position - (autre as Node3D).global_position
 			ecart.y = 0

@@ -406,7 +406,7 @@ func _peupler() -> void:
 	if cab.has("plan") and FileAccess.file_exists(cab["plan"]):
 		# La cabane est assemblée en kit (on peut y entrer) : scripts/batisseur.gd + plan/batiments/cabane.json.
 		var pb: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(cab["plan"]))
-		var bat := Batisseur.construire(self, pb, cabane, float(cab["tourne"]))
+		var bat := NavigxBatisseur.construire(self, pb, cabane, float(cab["tourne"]))
 		bat.set_meta("pose", "cabane")
 		bat.set_meta("dispo_type", "batiment")
 	else:
@@ -993,8 +993,11 @@ func _coffres() -> void:
 
 
 func _crabe(ou: Vector3) -> void:
-	var c := preload("res://scripts/crabe.gd").new()
-	c.jeu = self
+	var c := NavigxCrabe.new()
+	c.cible = joueur
+	c.centre_fuite = CENTRE
+	c.zone_interdite = func(p: Vector3) -> bool: return sous_batiment(p, 0.2)
+	c.peau = "res://modeles/crabe-geant/modele.glb"
 	add_child(c)
 	c.global_position = Vector3(ou.x, hauteur(ou.x, ou.z) + 0.5, ou.z)
 
@@ -1225,86 +1228,9 @@ func _plan_de_fin() -> void:
 	_cam_fin.current = true
 
 
-## La nuit passe à l'aube en « duree » secondes : la lune devient un soleil bas et rose-orangé à l'horizon (ombres
-## longues), le ciel s'éclaircit (les étoiles s'effacent), l'horizon rosit, la mer se réchauffe, la brume se teinte.
-## Utilisée à la fin de partie, et par la bande-annonce (plan final).
+## L'aube (fin de partie, bande-annonce) : voir NavigxStyle.aube (kit Navigx).
 func aube(duree := 7.0) -> void:
-	var soleil: DirectionalLight3D = null
-	for n in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
-		soleil = n
-		break
-	var env: Environment = null
-	for we in get_tree().root.find_children("*", "WorldEnvironment", true, false):
-		env = (we as WorldEnvironment).environment
-		break
-	var ciel: ShaderMaterial = env.sky.sky_material as ShaderMaterial if env != null and env.sky != null else null
-	var mer: NavigxOcean = null
-	for c in get_children():
-		if c is NavigxOcean:
-			mer = c
-	var depart := {}
-	if soleil != null:
-		depart["rot"] = soleil.rotation
-		depart["coul"] = soleil.light_color
-		depart["en"] = soleil.light_energy
-	if ciel != null:
-		for k in ["haut", "horizon", "soleil", "sol"]:
-			depart[k] = ciel.get_shader_parameter(k)
-		depart["nuit"] = float(ciel.get_shader_parameter("nuit"))
-	if env != null:
-		depart["amb"] = env.ambient_light_color
-		depart["amb_e"] = env.ambient_light_energy
-		depart["brume"] = env.fog_light_color
-		depart["vol"] = env.volumetric_fog_albedo
-		depart["glow"] = env.glow_hdr_threshold
-		depart["vol_d"] = env.volumetric_fog_density
-		depart["brume_deb"] = env.fog_depth_begin
-	var grad: Gradient = null
-	if env != null and env.adjustment_color_correction is GradientTexture1D:
-		grad = (env.adjustment_color_correction as GradientTexture1D).gradient
-		depart["grad"] = [grad.get_color(0), grad.get_color(1), grad.get_color(2)] if grad.get_point_count() >= 3 else []
-	var mer_nuit: Dictionary = NavigxOcean.AMBIANCES["nuit"]
-	var mer_aube := {"profonde": Color(0.06, 0.13, 0.26), "claire": Color(0.2, 0.5, 0.52), "ciel": Color(1.0, 0.66, 0.5), "ecume": Color(1, 0.93, 0.86), "lueur": 0.55}
-	# Le soleil se lève derrière l'île, un peu à droite du plan de fin, très bas : ombres longues vers la caméra.
-	var rot_aube := Vector3(deg_to_rad(-6.0), deg_to_rad(96.0), 0.0)
-	var etape := func(k: float) -> void:
-		# Le ciel et la lumière changent surtout dans la 2e moitié (avant : un passage pâle et délavé au milieu, quand
-		# le halo de la lune grandissait sur un ciel encore bleu). Les étoiles s'effacent en même temps que le rose monte.
-		var e := smoothstep(0.15, 1.0, k)
-		e = e * e * (3.0 - 2.0 * e)
-		if soleil != null:
-			soleil.rotation = Vector3(lerp_angle(depart["rot"].x, rot_aube.x, e), lerp_angle(depart["rot"].y, rot_aube.y, e), 0.0)
-			soleil.light_color = (depart["coul"] as Color).lerp(Color(1.0, 0.7, 0.48), e)
-			soleil.light_energy = lerpf(depart["en"], 1.7, e)   # lumière chaude rasante : les faces au soleil s'allument
-		if ciel != null:
-			ciel.set_shader_parameter("haut", (depart["haut"] as Color).lerp(Color(0.24, 0.32, 0.6), e))
-			ciel.set_shader_parameter("horizon", (depart["horizon"] as Color).lerp(Color(1.0, 0.55, 0.3), e))
-			ciel.set_shader_parameter("soleil", (depart["soleil"] as Color).lerp(Color(1.0, 0.78, 0.55), e))
-			ciel.set_shader_parameter("sol", (depart["sol"] as Color).lerp(Color(0.3, 0.24, 0.28), e))
-			ciel.set_shader_parameter("nuit", lerpf(depart["nuit"], 0.0, smoothstep(0.35, 0.85, k)))
-		if env != null:
-			env.ambient_light_color = (depart["amb"] as Color).lerp(Color(0.62, 0.58, 0.58), e)
-			env.ambient_light_energy = lerpf(depart["amb_e"], 0.45, e)   # moins d'ambiante : l'île garde son contraste
-			env.fog_light_color = (depart["brume"] as Color).lerp(Color(0.85, 0.6, 0.48), e)
-			env.volumetric_fog_albedo = (depart["vol"] as Color).lerp(Color(1.0, 0.8, 0.66), e)
-			env.glow_hdr_threshold = lerpf(depart["glow"], 1.0, e)
-			# Le voile rose reste au loin (ciel, horizon) : presque pas de brume sur l'île et le premier plan.
-			env.fog_depth_begin = lerpf(depart["brume_deb"], 170.0, e)
-			env.volumetric_fog_density = lerpf(depart["vol_d"], depart["vol_d"] * 0.3, e)
-			if grad != null and not (depart["grad"] as Array).is_empty():
-				var g0: Array = depart["grad"]
-				var cible := [Color(0.04, 0.02, 0.06), Color(0.53, 0.48, 0.5), Color(1, 0.96, 0.92)]
-				for i in 3:
-					grad.set_color(i, (g0[i] as Color).lerp(cible[i], e))
-		if mer != null:
-			var m := mer.material_override as ShaderMaterial
-			m.set_shader_parameter("couleur_profonde", (mer_nuit.profonde as Color).lerp(mer_aube.profonde, e))
-			m.set_shader_parameter("couleur_claire", (mer_nuit.claire as Color).lerp(mer_aube.claire, e))
-			m.set_shader_parameter("couleur_ciel", (mer_nuit.ciel as Color).lerp(mer_aube.ciel, e))
-			m.set_shader_parameter("couleur_ecume", (mer_nuit.ecume as Color).lerp(mer_aube.ecume, e))
-			m.set_shader_parameter("lueur", lerpf(mer_nuit.lueur, mer_aube.lueur, e))
-			m.set_shader_parameter("rugosite_min", lerpf(0.0, 0.2, e))   # une traînée de reflets sous le soleil, pas des paillettes
-	create_tween().tween_method(etape, 0.0, 1.0, duree)
+	NavigxStyle.aube(duree)
 
 
 # ---------- Départ ----------
@@ -1335,28 +1261,17 @@ func _ready() -> void:
 	_details()
 	_detritus_plage()
 	# L'écume animée : gerbes sur les rochers du rivage (pieds dans l'eau), sillage du gardien.
-	var ec := Ecume.new()
+	var ec := NavigxEcume.new()
 	ec.name = "Ecume"
-	ec.jeu = self
+	ec.suivre = joueur
+	ec.hauteur = func(x: float, z: float) -> float: return hauteur(x, z)
 	for c in get_children():
 		var pose := str(c.get_meta("pose", ""))
 		if pose.begins_with("rock") or pose.begins_with("falaise"):
 			var q := (c as Node3D).global_position
 			var h := hauteur(q.x, q.z)
 			if h < 0.6 and h > -2.5 and ec.rochers.size() < 16:
-				# La vague se brise du côté de la mer : on cherche la direction où le fond descend le plus,
-				# et la gerbe part de la face du rocher tournée vers le large (pas de son centre, caché dedans).
-				var vers := Vector3.ZERO; var bas := INF
-				for k in 12:
-					var a := k * TAU / 12.0
-					var hh := hauteur(q.x + cos(a) * 4.0, q.z + sin(a) * 4.0)
-					if hh < bas:
-						bas = hh; vers = Vector3(cos(a), 0, sin(a))
-				var rayon := 1.2
-				for mi in c.find_children("*", "MeshInstance3D", true, false):
-					var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
-					rayon = maxf(rayon, maxf(bb.size.x, bb.size.z) * 0.5)
-				ec.rochers.append(Vector3(q.x, 0.15, q.z) + vers * (rayon * 0.9))
+				ec.rochers.append(NavigxEcume.point_de_brisure(c, ec.hauteur))
 	add_child(ec)
 	_pierres_du_sentier()
 	_obstacles_camera.call_deferred()
@@ -1386,44 +1301,7 @@ func _ready() -> void:
 ## quai…) arrête la CAMÉRA (couche 2 : le gardien n'y est pas bloqué, ses collisions restent celles d'avant).
 ## Critique du testeur : la caméra passait dans les objets fins et l'image devenait noire.
 func _obstacles_camera() -> void:
-	var formes := {}
-	var nb := 0
-	for mi in find_children("*", "MeshInstance3D", true, false):
-		var m3 := mi as MeshInstance3D
-		if m3.mesh == null or joueur.is_ancestor_of(m3):
-			continue
-		var mat := m3.material_override as ShaderMaterial
-		if mat == null or mat.shader == null or not mat.shader.resource_path.ends_with("peint.gdshader"):
-			continue
-		var g := m3.get_parent()
-		var dans_crabe := false
-		while g != null and g != self:
-			if g.is_in_group("crabes"):
-				dans_crabe = true
-			g = g.get_parent()
-		if dans_crabe:
-			continue
-		var ab := m3.get_aabb()
-		if maxf(ab.size.x, maxf(ab.size.y, ab.size.z)) * m3.global_transform.basis.get_scale().x < 1.2:
-			continue
-		if not formes.has(m3.mesh):
-			# Faces du maillage sans les triangles plats (create_trimesh_shape les signale par centaines).
-			var fa := m3.mesh.get_faces()
-			var propres := PackedVector3Array()
-			for t in range(0, fa.size() - 2, 3):
-				if (fa[t + 1] - fa[t]).cross(fa[t + 2] - fa[t]).length_squared() > 1e-10:
-					propres.append(fa[t]); propres.append(fa[t + 1]); propres.append(fa[t + 2])
-			var cp := ConcavePolygonShape3D.new()
-			cp.set_faces(propres)
-			formes[m3.mesh] = cp
-		var c := StaticBody3D.new()
-		c.collision_layer = 2
-		c.collision_mask = 0
-		var f := CollisionShape3D.new()
-		f.shape = formes[m3.mesh]
-		c.add_child(f)
-		m3.add_child(c)
-		nb += 1
+	var nb := NavigxCamera.arreter_sur_objets_construits(self, [joueur], ["crabes"])
 	if OS.get_cmdline_user_args().has("--debug-obstacles"):
 		print("OBSTACLES caméra : ", nb)
 
@@ -1682,3 +1560,28 @@ func _couvercle(c: Node3D) -> void:
 	piv.add_child(lm)
 	c.set_meta("couvercle", piv)
 	c.set_meta("ouvre_x", -1.75)
+
+
+## La carte papier (kit NavigxCartePapier) réglée avec le plan de l'île : relief, sentier, lieux, coffres.
+func regler_carte_papier(carte: NavigxCartePapier) -> void:
+	carte.hauteur = func(x: float, z: float) -> float: return hauteur(x, z)
+	var mn := Vector2(INF, INF); var mx := Vector2(-INF, -INF)
+	for c in plan["cote"]:
+		mn = mn.min(Vector2(c[0], c[1])); mx = mx.max(Vector2(c[0], c[1]))
+	var centre := (mn + mx) / 2.0
+	var taille := maxf(mx.x - mn.x, mx.y - mn.y) + 36.0
+	carte.cadre = Rect2(centre - Vector2(taille, taille) / 2.0, Vector2(taille, taille))
+	carte.titre = "L'île du phare"
+	var sp := PackedVector3Array()
+	for p in plan["sentier"]:
+		sp.append(Vector3(p[0], 0, p[1]))
+	carte.chemins = [sp]
+	var qa: Dictionary = plan["quai"]
+	carte.lieux = [{"nom": "Le phare", "ou": _v3(plan["phare"]), "dessin": "phare", "decalage": Vector2(0, -0.045)},
+		{"nom": "Cabane", "ou": _v3(plan["cabane"]["ou"]), "dessin": "maison"},
+		{"nom": "Grotte", "ou": _v3(plan["grotte"]["ou"]), "dessin": "grotte"},
+		{"nom": "Ruines", "ou": _v3(plan["ruines"]["ou"]), "dessin": "ruines"},
+		{"nom": "Quai", "ou": _v3(qa["depart"]), "dessin": "ligne", "fin": _v3(qa["fin"]), "decalage": Vector2(0, 0.035) + (Vector2(qa["fin"][0], qa["fin"][1]) - Vector2(qa["depart"][0], qa["depart"][1])) / taille}]
+	if plan.has("epave"):
+		carte.lieux.append({"nom": "Épave", "ou": _v3(plan["epave"]["ou"])})
+	carte.groupe_marques = "coffres_tous"

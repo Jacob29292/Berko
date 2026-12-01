@@ -80,14 +80,21 @@ export function avecAutoloads(texte: string): string {
   return t;
 }
 
-const EXPORT_PRESETS = `[preset.0]
+/**
+ * Les préréglages d'export (venus de « L'île du phare ») : Web et Windows. Les fichiers .json et .bin (plans, cartes,
+ * terrains cuits) sont toujours inclus (Godot ne les embarque pas tout seul), web/ et export/ jamais.
+ * exclure : chemins à ne pas embarquer (ex. ce que le jeu ne charge jamais, liste faite avec --verbose).
+ */
+export function presetsExport(exclure: string[] = []): string {
+  const exclus = ["web/*", "export/*", ...exclure].join(", ");
+  return `[preset.0]
 
 name="Web"
 platform="Web"
 runnable=true
 export_filter="all_resources"
-include_filter="*.json"
-exclude_filter="web/*"
+include_filter="*.json, *.bin"
+exclude_filter="${exclus}"
 export_path="web/index.html"
 
 [preset.0.options]
@@ -97,7 +104,38 @@ vram_texture_compression/for_desktop=true
 vram_texture_compression/for_mobile=false
 html/canvas_resize_policy=2
 progressive_web_app/enabled=false
+
+[preset.1]
+
+name="Windows"
+platform="Windows Desktop"
+runnable=true
+dedicated_server=false
+custom_features=""
+export_filter="all_resources"
+include_filter="*.json, *.bin"
+exclude_filter="${exclus}"
+export_path="export/jeu.exe"
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+
+[preset.1.options]
+
+custom_template/debug=""
+custom_template/release=""
+debug/export_console_wrapper=1
+binary_format/embed_pck=false
+texture_format/s3tc_bptc=true
+texture_format/etc2_astc=false
+binary_format/architecture="x86_64"
+codesign/enable=false
+application/modify_resources=false
 `;
+}
+
+const EXPORT_PRESETS = presetsExport();
 
 const SCENE_DEPART = `[gd_scene load_steps=2 format=3]
 

@@ -70,3 +70,12 @@ test("deposerInterface dépose le kit et les polices du rendu", async () => {
     await rm(racine, { recursive: true, force: true });
   }
 });
+
+test("les préréglages d'export : Web et Windows, plans .json/.bin inclus, exclusions ajoutées", async () => {
+  const { presetsExport } = await import("../mains/godot/projet.js");
+  const t = presetsExport(["modeles/essais/*"]);
+  assert.match(t, /name="Web"/);
+  assert.match(t, /name="Windows"/);
+  assert.equal((t.match(/include_filter="\*\.json, \*\.bin"/g) ?? []).length, 2);
+  assert.match(t, /exclude_filter="web\/\*, export\/\*, modeles\/essais\/\*"/);
+});

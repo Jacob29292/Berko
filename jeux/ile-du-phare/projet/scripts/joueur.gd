@@ -21,7 +21,7 @@ var _indic: Label3D                # l'indication peinte près de l'objet (« E 
 var _indic_voulu := ""
 var indications := true          # false : pas d'indication peinte (tournage de la bande-annonce)
 var _indic_force := 0.0           # s : un message imposé (« il manque des éclats »)
-var carte: CartePapier
+var carte: NavigxCartePapier
 var _mat_cristal: StandardMaterial3D
 var _flamme: Node3D
 var _chapeau: MeshInstance3D
@@ -37,23 +37,10 @@ func _ready() -> void:
 	add_child(forme)
 	_modele()
 	camera = NavigxCamera.suivre(self, 5.0)
-	_indic = Label3D.new()
-	_indic.name = "IndicationPeinte"
-	_indic.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	if NavigxUI.police_texte != null:
-		_indic.font = NavigxUI.police_texte
-	_indic.font_size = 64
-	_indic.pixel_size = 0.0042
-	_indic.no_depth_test = true      # toujours lisible, même si un rocher passe devant
-	_indic.render_priority = 5
-	_indic.outline_size = 18
-	_indic.modulate = Color(0.96, 0.89, 0.72, 0.0)
-	_indic.outline_modulate = Color(0.24, 0.14, 0.07, 0.0)
-	_indic.top_level = true
-	_indic.visible = false
-	add_child(_indic)
-	carte = CartePapier.new()
-	carte.jeu = jeu
+	camera.groupes_effaces = ["crabes"]     # un crabe collé à la caméra s'efface (pas d'écran rempli de carapace)
+	_indic = NavigxMonde.indication(self)
+	carte = NavigxCartePapier.new()
+	jeu.regler_carte_papier(carte)
 	add_child(carte)
 
 
@@ -249,32 +236,9 @@ func recevoir_eclat(n: int) -> void:
 			lu.visible = true
 			cr.scale = echelle * 0.1
 			create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cr, "scale", echelle, 0.6)
-		# L'éclat jaillit du coffre et vole en arc jusqu'à sa place sur la ceinture (avec sa lueur).
+		# L'éclat jaillit du coffre et vole en arc jusqu'à sa place sur la ceinture (kit NavigxMonde.envoler).
 		if jeu.has_meta("dernier_coffre") and cr.is_inside_tree():
-			var vol := MeshInstance3D.new()
-			vol.mesh = (cr as MeshInstance3D).mesh
-			vol.material_override = (cr as MeshInstance3D).material_override.duplicate()
-			(vol.material_override as StandardMaterial3D).emission_energy_multiplier = 3.0
-			vol.top_level = true
-			add_child(vol)
-			var lv := OmniLight3D.new(); lv.light_color = Color(0.55, 0.82, 1.0); lv.light_energy = 1.6; lv.omni_range = 3.0
-			vol.add_child(lv)
-			var depart: Vector3 = jeu.get_meta("dernier_coffre")
-			vol.global_position = depart
-			vol.scale = Vector3.ONE * 2.2
-			var vole := func(u: float) -> void:
-				var arrivee := cr.global_position
-				var sommet := (depart + arrivee) / 2.0 + Vector3(0, 1.6, 0)
-				var a1 := depart.lerp(sommet, u); var a2 := sommet.lerp(arrivee, u)
-				vol.global_position = a1.lerp(a2, u)
-				vol.rotation.y = u * 9.0
-				vol.scale = Vector3.ONE * lerpf(2.2, 1.0, u)
-			var tv := create_tween()
-			tv.tween_interval(0.35)
-			tv.tween_method(vole, 0.0, 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			tv.tween_callback(func() -> void:
-				vol.queue_free()
-				montrer.call())
+			NavigxMonde.envoler(self, cr as MeshInstance3D, jeu.get_meta("dernier_coffre"), cr, montrer)
 		else:
 			montrer.call()
 	if corps != null:
@@ -379,20 +343,7 @@ func _aide(delta: float) -> void:
 			ou = _haut_porte()
 	if not indications or not NavigxUI.en_jeu or (carte != null and carte.ouverte):
 		texte = ""
-	if texte != "":
-		_indic.text = texte
-		_indic.global_position = ou + Vector3(0, 0.04 * sin(Time.get_ticks_msec() * 0.002), 0)
-		# Jamais plus grand que 6 % de la hauteur de l'écran (de près, dans une porte, il devenait géant et coupé).
-		var cam3 := get_viewport().get_camera_3d()
-		if cam3 != null:
-			var dcam := maxf(0.3, cam3.global_position.distance_to(_indic.global_position))
-			var haut_ecran := 2.0 * dcam * tan(deg_to_rad(cam3.fov) / 2.0)
-			_indic.pixel_size = minf(0.0042, 0.06 * haut_ecran / float(_indic.font_size))
-	var cible := 1.0 if texte != "" else 0.0
-	var al := lerpf(_indic.modulate.a, cible, 1.0 - exp(-6.0 * delta))
-	_indic.modulate.a = al
-	_indic.outline_modulate.a = al
-	_indic.visible = al > 0.01
+	NavigxMonde.montrer(_indic, texte, ou, delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -467,7 +418,6 @@ func _coup(delta: float) -> void:
 ## murs et plafonds (immersion). Elle se rapproche un peu et remonte légèrement ; dans l'escalier du phare, plus courte
 ## et un peu plus haute. Le bras de la caméra (SpringArm3D, sphère) bute sur tous les murs, plafonds et marches.
 var _dedans := ""
-var _hauteur_vue := 1.6
 func _camera_interieur(delta: float) -> void:
 	var lieu := ""
 	var phare: Node3D = jeu.phare
@@ -483,57 +433,27 @@ func _camera_interieur(delta: float) -> void:
 			if local.x > -0.1 and local.z > -0.1 and local.x < taille.x + 0.1 and local.z < taille.y + 0.1 and local.y > -0.6 and local.y < 3.5:
 				lieu = "cabane"
 	_dedans = lieu
-	# Dans l'escalier : la caméra se met côté vide (l'épaule vers le centre de la tour), plus courte et plus haute,
-	# pour ne pas se coller au mur extérieur dans la courbe.
-	# Dedans (2e passe, critique du testeur) : la caméra passe « par-dessus l'épaule » — décalée sur le côté, à hauteur
-	# de tête, presque à l'horizontale — au lieu de plonger sur le chapeau (on ne voyait qu'un disque ocre).
+	# La caméra (kit NavigxCamera.vue_lieu) : dehors, ou dedans par-dessus l'épaule. Dans l'escalier, l'épaule va côté
+	# vide (vers le centre de la tour) ; sous le plancher de la salle, la caméra redescend pour passer la trémie.
+	var reglage := {}
 	if lieu == "escalier":
 		var vers_centre := phare.global_position - global_position
 		vers_centre.y = 0
 		var droite := camera.global_basis.x
-		camera.epaule = 0.85 if droite.dot(vers_centre) > 0.0 else -0.85
-		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-6.0), 1.0 - exp(-2.5 * delta))
-	elif lieu != "":
-		camera.epaule = 0.8
-		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-7.0), 1.0 - exp(-2.5 * delta))
-	else:
-		camera.epaule = 0.55
-	# Plus la caméra est près (bras raccourci par un mur, un montant de porte), moins elle se décale sur le côté :
-	# sinon, à 70 cm, le gardien sortait de l'image (vu par le test caméra).
-	camera.epaule *= clampf((camera.distance - 0.5) / 2.0, 0.15, 1.0)
-	var haut_voulu: float = {"": 1.6, "cabane": 1.55, "phare": 1.55, "escalier": 1.65}[lieu]
-	# Sous le plancher de la salle (fin de l'escalier) : la caméra redescend à hauteur d'épaule pour passer la trémie.
-	if lieu == "escalier" and global_position.y - phare.global_position.y > float(phare.get_meta("hauteur_salle")) - 3.6:
-		haut_voulu = 1.5
-	_hauteur_vue = lerpf(_hauteur_vue, haut_voulu, 1.0 - exp(-4.0 * delta))
-	camera.hauteur = _hauteur_vue
-	var dist: float = {"": 5.0, "cabane": 3.0, "phare": 3.4, "escalier": 2.6}[lieu]
-	# Aux portes : la caméra anticipe et se rapproche en douceur quand le gardien approche d'une porte.
-	var proche := INF
+		reglage = {"epaule": 0.85 if droite.dot(vers_centre) > 0.0 else -0.85, "inclinaison": -6.0, "hauteur": 1.65, "recul": 2.6}
+		if global_position.y - phare.global_position.y > float(phare.get_meta("hauteur_salle")) - 3.6:
+			reglage["hauteur"] = 1.5
+	elif lieu == "phare":
+		reglage = {"recul": 3.4}
+	# Les portes des bâtiments (la caméra se rapproche en douceur avant de les passer).
+	var portes: Array[Vector3] = []
 	for b in jeu.get_children():
 		if b.has_meta("portes"):
 			for pt in b.get_meta("portes"):
-				var monde: Vector3 = pt if b.has_meta("dispo_type") else (b as Node3D).global_transform * (pt as Vector3)
-				var dp: Vector3 = monde - global_position
-				if absf(dp.y) < 2.5:
-					proche = minf(proche, Vector2(dp.x, dp.z).length())
-	if proche < 4.5:
-		dist = minf(dist, lerpf(2.7 if _dedans != "" else 2.2, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))   # dedans : pas trop près (le chapeau remplissait l'image)
-	camera._distance_voulue = dist
-	# Un crabe tout près de la caméra (entre elle et le gardien) : il s'efface presque entièrement, sinon l'écran se
-	# remplissait d'une carapace rouge géante.
-	var sty = get_node_or_null("/root/NavigxStyle")
-	if sty != null and camera.camera != null:
-		for cr in get_tree().get_nodes_in_group("crabes"):
-			var dcr := camera.camera.global_position.distance_to((cr as Node3D).global_position + Vector3.UP * 0.5)
-			var voulu := 0.9 if dcr < 1.8 else 0.0
-			if cr.get_meta("fondu_cam", 0.0) != voulu:
-				cr.set_meta("fondu_cam", voulu)
-				sty.estomper(cr, voulu)
-	# Caméra tout près (dedans, contre un mur) : seul le chapeau s'efface en trame, pour voir devant lui.
-	if _chapeau != null and camera.camera != null:
-		var dch := camera.camera.global_position.distance_to(global_position + Vector3.UP * 1.8)
-		_chapeau.set_instance_shader_parameter("fondu", clampf((1.5 - dch) / 0.4, 0.0, 0.7))   # seulement tout près : sinon on voyait le crâne rose à travers la trame
+				portes.append(pt if b.has_meta("dispo_type") else (b as Node3D).global_transform * (pt as Vector3))
+	camera.portes = portes
+	camera.fondus_pres = [[_chapeau, 1.8]] if _chapeau != null else []   # le chapeau s'efface en trame tout près
+	camera.vue_lieu(delta, lieu != "", reglage)
 
 
 func _lanterne(delta: float) -> void:
@@ -643,7 +563,7 @@ func _habiller() -> void:
 		KitBois._fermer(godet, sg, "Godet")
 		var cristal := MeshInstance3D.new()
 		cristal.name = "Eclat%d" % k
-		cristal.mesh = _cristal_mesh(hd * 0.24, hd * 0.06)
+		cristal.mesh = NavigxMonde.cristal(hd * 0.24, hd * 0.06)
 		cristal.material_override = mat_cristal
 		cristal.position = Vector3(0, hd * 0.02, 0)
 		cristal.rotation = Vector3(0.15 * (k - 1), k * 0.7, 0.1)
@@ -692,23 +612,6 @@ func _sabre_peint() -> Node3D:
 	var mi := KitBois._fermer(n, st, "Sabre")
 	mi.set_meta("navigx_garder", true)
 	return n
-
-
-## Un éclat de lentille : un cristal à 6 faces, pointu aux deux bouts (plus long en haut).
-static func _cristal_mesh(h: float, r: float) -> ArrayMesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var haut := Vector3(0, h * 0.75, 0)
-	var bas := Vector3(0, -h * 0.25, 0)
-	for i in 6:
-		var a0 := i * TAU / 6.0
-		var a1 := (i + 1) * TAU / 6.0
-		var p0 := Vector3(cos(a0) * r, h * 0.1, sin(a0) * r)
-		var p1 := Vector3(cos(a1) * r, h * 0.1, sin(a1) * r)
-		for v in [haut, p1, p0, bas, p0, p1]:
-			st.add_vertex(v)
-	st.generate_normals()
-	return st.commit()
 
 
 func _process(_delta: float) -> void:

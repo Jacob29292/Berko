@@ -47,6 +47,17 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Pour du bois, de la pierre, des objets ou des décors faits en code, utilise les kits Navigx (lis leur en-tête dans navigx/) : KitBois (planches, murs à poteaux, toits, escaliers, meubles), KitPierre (blocs aux arêtes cassées, murs, tour), KitObjets (tonneau, caisse, lanterne, barque, filet…), KitDecor (quai avec échelle, ruines, épave), KitRoche, KitVege (palmiers). Ils posent le matériau « peint » (navigx/navigx_peint.gdshader) : arêtes usées, creux sombres, fil du bois. KitDecor demande que main.gd ait une fonction hauteur(x, z).
 - Pour qu'un objet ne cache plus le joueur quand la caméra est tout près, mets-le en fondu tramé : mesh.set_instance_shader_parameter("fondu", 0.0 à 0.7) (objets au shader peint). Jamais de transparence pour ça.
 
+## Les API du kit pour un jeu « vivant » (lis l'en-tête du fichier dans navigx/ avant de t'en servir)
+- Caméra dans les bâtiments : chaque image, camera.portes = les portes (méta « portes » d'un NavigxBatisseur), puis camera.vue_lieu(delta, est_dedans) : dedans, elle passe par-dessus l'épaule et ralentit aux portes. camera.fondus_pres = [[chapeau, 1.85]] pour qu'un objet du perso s'efface en trame tout près ; camera.groupes_effaces = ["crabes"].
+- Après avoir tout construit : NavigxCamera.arreter_sur_objets_construits(self, [joueur], ["crabes"]) (poteaux, mâts, troncs arrêtent la caméra).
+- Bâtiment où l'on entre : NavigxBatisseur.construire(self, plan, centre, angle) (main.gd doit avoir hauteur(x, z)).
+- Interface dans le monde : var ind := NavigxMonde.indication(joueur) puis, chaque image, NavigxMonde.montrer(ind, "E  ouvrir", position, delta) (texte "" pour l'effacer). Un objet trouvé : NavigxMonde.envoler(joueur, objet, depart, cible, func(): …).
+- Personnage vivant : NavigxVivant dans son squelette après l'animation ; chaque image v.vitesse et v.blessure (0-1).
+- Carte en papier : NavigxCartePapier (hauteur, cadre, lieux, chemins, groupe_marques), enfant du joueur, basculer() sur une touche.
+- Fin de partie : NavigxStyle.aube(7.0) fait passer la nuit à l'aube.
+- Mer vivante : NavigxEcume (suivre, hauteur, rochers avec NavigxEcume.point_de_brisure) à côté de NavigxOcean. Créatures : NavigxCrabe (cible, zone_interdite).
+- Tests du kit : marque tes objets (set_meta("navigx_pose", nom), "navigx_solide" = rayon) et pose des Marker3D du groupe « navigx_visite » ; puis navigx/navigx_test_camera.gd, navigx_test_placement.gd, navigx_test_rives.gd et -- --mesure-fps (ajoute navigx_test_fps.gd quand le jeu reçoit cette option).
+
 ## Pièges appris (L'île du phare, déc. 2026) : vérifie-les toi-même
 - Faces à l'envers : un maillage fait par SurfaceTool doit avoir ses triangles dans le sens horaire vu de dehors. Sinon on voit l'intérieur (un chapeau « percé », un tonneau creux). Regarde chaque nouvelle forme de près, de plusieurs côtés.
 - Objets transparents près de l'eau (écume, particules, verre) : render_priority plus grand que celui de la mer, sinon la mer passe par-dessus et les efface.

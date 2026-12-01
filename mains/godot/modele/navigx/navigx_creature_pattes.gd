@@ -1,3 +1,5 @@
+# Kit Navigx — une créature à pattes faite en code (crabe géant) : carapace, 8 pattes IK à 2 segments, 2 pinces.
+# Utilisé par NavigxCrabe. Réglage : peau = chemin d'un .glb de crabe (carapace et pinces greffées), "" = tout en code.
 # Le corps du crabe géant fait en code (semaine 3) : carapace, 8 pattes à 2 segments, 2 pinces à 3 segments.
 # Animation procédurale « de studio » :
 #   - marche : les pattes se posent en alternance (4 et 4) ; pendant l'appui, le pied recule EXACTEMENT de la distance
@@ -6,7 +8,10 @@
 #   - la carapace tangue et se balance un peu ; les yeux sur pédoncules suivent ;
 #   - attaque : la pince se lève (anticipation), s'ouvre, claque, revient ;
 #   - « mort » : retourné sur le dos, pattes qui gigotent puis se replient (le jeu le fait ensuite fuir à la mer).
+class_name NavigxCreaturePattes
 extends Node3D
+
+var peau := ""              # .glb dont on greffe la carapace et les pinces ("" : tout en code)
 
 const L1 := 0.44            # segment haut de patte (m) : pattes courtes et trapues
 const L2 := 0.52            # segment bas
@@ -96,7 +101,7 @@ func _ready() -> void:
 		_pinces.append([bras, avant, machoire, s])
 	# Hybride (choisi après comparaison) : la carapace et les pinces du modèle Meshy (plus de caractère : piquants,
 	# gros yeux, bouche), découpées en morceaux et posées sur NOTRE squelette animé (pattes IK, pinces qui frappent).
-	if ResourceLoader.exists("res://modeles/crabe-geant/modele.glb") and not OS.get_cmdline_user_args().has("--crabe-code-pur"):
+	if peau != "" and ResourceLoader.exists(peau) and not OS.get_cmdline_user_args().has("--crabe-code-pur"):
 		_greffer_meshy()
 	for mi in find_children("*", "MeshInstance3D", true, false):
 		if mi.get_meta("meshy", false):
@@ -230,7 +235,7 @@ func _orienter(seg: Node3D, a: Vector3, b: Vector3) -> void:
 ## Découpe le crabe Meshy en carapace + pince gauche + pince droite (ses petites pattes sont retirées : ce sont les
 ## nôtres qui marchent), et remplace notre carapace et nos pinces par ces morceaux.
 func _greffer_meshy() -> void:
-	var src := (load("res://modeles/crabe-geant/modele.glb") as PackedScene).instantiate()
+	var src := (load(peau) as PackedScene).instantiate()
 	var mis := src.find_children("*", "MeshInstance3D", true, false)
 	if mis.is_empty():
 		src.free()
