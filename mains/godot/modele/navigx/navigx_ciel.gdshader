@@ -78,6 +78,11 @@ void sky() {
 		teinte_nuage += soleil.rgb * lisere * 0.6 * nuit;
 		c = mix(c, teinte_nuage, masque * 0.75);
 	}
+	// Un voile de brume au ras de l'horizon : le ciel rejoint la couleur de la mer lointaine (dans la brume) sans
+	// ligne nette entre les deux.
+	if (d.y > -0.02) {
+		c = mix(c, horizon.rgb, (1.0 - smoothstep(-0.02, 0.1, d.y)) * 0.85);
+	}
 	if (LIGHT0_ENABLED) {
 		if (nuit > 0.5) {
 			// La lune : un gros disque doux et un large halo.

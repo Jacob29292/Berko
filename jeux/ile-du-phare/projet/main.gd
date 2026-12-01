@@ -562,7 +562,9 @@ func _arche() -> void:
 	var o := _v3(a["ou"])
 	var t: float = a["tourne"]
 	var r := RandomNumberGenerator.new(); r.seed = 55
-	var pans := [["falaise-a", Vector3(0, 0, 0), 7.5, 0.0, Vector3(0.12, 0, -0.08)], ["falaise-b", Vector3(2.6, 0, 1.4), 5.2, 1.1, Vector3(-0.1, 0, 0.16)], ["falaise-a", Vector3(-2.2, 0, 1.8), 3.6, 2.3, Vector3(0.2, 0, 0.1)]]
+	# Des rochers ronds et penchés de tailles très différentes (les pans de falaise ont un dessus plat : vus de haut,
+	# ils faisaient une boîte).
+	var pans := [["rock_medium_1", Vector3(0, 0, 0), 6.5, 0.0, Vector3(0.25, 0, -0.15)], ["rock_medium_3", Vector3(2.8, 0, 1.2), 4.6, 1.1, Vector3(-0.3, 0, 0.35)], ["rock_medium_2", Vector3(-2.4, 0, 1.6), 3.2, 2.3, Vector3(0.4, 0, 0.2)], ["rock_medium_3", Vector3(0.9, 0, -2.4), 5.2, 3.6, Vector3(-0.2, 0, -0.4)], ["rock_medium_1", Vector3(-1.2, 0, -1.0), 7.8, 4.4, Vector3(0.1, 0, 0.28)]]
 	for pdef in pans:
 		var ou: Vector3 = o + Basis(Vector3.UP, t) * (pdef[1] as Vector3)
 		var n := poser([pdef[0]], ou, float(pdef[2]), t + float(pdef[3]), forme_rocher, true, 0.3, 0.0)
@@ -1071,6 +1073,7 @@ func _faisceau() -> void:
 	coeur.name = "Coeur"
 	coeur.light_color = Color(1, 0.85, 0.5); coeur.light_energy = 0.0; coeur.omni_range = 14
 	faisceau.add_child(coeur)
+	m.render_priority = 10          # dessiné après la mer (transparente) : le faisceau n'est jamais caché par l'eau
 	set_meta("faisceau_mat", m)
 
 
@@ -1117,7 +1120,7 @@ func allumer_phare() -> void:
 	t.tween_property(spot, "light_energy", 8.0, 2.0)
 	t.tween_property(coeur, "light_energy", 6.0, 2.0)
 	var mat: ShaderMaterial = get_meta("faisceau_mat")
-	t.tween_method(func(v: float): mat.set_shader_parameter("force", v), 0.0, 0.5, 2.0)
+	t.tween_method(func(v: float): mat.set_shader_parameter("force", v), 0.0, 0.85, 2.0)
 	t.tween_property(lampe.material_override, "emission_energy_multiplier", 8.0, 1.5)
 	for c in get_tree().get_nodes_in_group("crabes"):
 		c.fuir()

@@ -431,10 +431,13 @@ func _ambiance() -> void:
 	e.fog_enabled = true
 	e.fog_mode = Environment.FOG_MODE_DEPTH
 	e.fog_light_color = horizon
-	e.fog_depth_begin = 60.0 if str(style.get("eclairage", "")) == "interieur" else 35.0
-	e.fog_depth_end = 220.0 if str(style.get("eclairage", "")) == "interieur" else 160.0
+	# La brume de distance monte doucement jusqu'à l'horizon (perspective atmosphérique) : la mer lointaine se fond dans
+	# le ciel au lieu de s'arrêter sur une ligne nette ou de devenir un aplat clair à 160 m.
+	e.fog_depth_begin = 60.0 if str(style.get("eclairage", "")) == "interieur" else 50.0
+	e.fog_depth_end = 220.0 if str(style.get("eclairage", "")) == "interieur" else 1500.0
+	e.fog_depth_curve = 0.6
 	e.fog_density = 1.0
-	e.fog_sky_affect = 0.0
+	e.fog_sky_affect = 0.15   # un voile monte aussi sur le bas du ciel : mer et ciel se fondent à l'horizon
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# En plein jour, la lumière dépasse vite le blanc : on garde de la marge, sinon les couleurs claires deviennent blanches.
 	if ecl == "jour":
@@ -501,7 +504,7 @@ func _etalonnage(e: Environment) -> void:
 		etalonnage_actif = false
 	_lut = _table_etalonnage(reglages)
 	# Perspective atmosphérique : le brouillard prend la couleur du ciel au loin, les premiers plans ressortent.
-	e.fog_aerial_perspective = float(reglages.get("brume", 0.35))
+	e.fog_aerial_perspective = float(reglages.get("brume", 0.9))   # la brume prend la couleur du ciel derrière : pas de ligne à l'horizon
 	if _ecran_etalonnage == null:
 		var couche := CanvasLayer.new()
 		couche.layer = -5                     # au-dessus du monde 3D, sous l'interface
@@ -622,4 +625,4 @@ func _appliquer_qualite_ombres() -> void:
 		e2.volumetric_fog_anisotropy = 0.55
 		e2.volumetric_fog_length = 80.0
 		e2.volumetric_fog_ambient_inject = 0.05   # peu de brume « ambiante » : les halos restent, l'image ne se délave pas
-		e2.volumetric_fog_sky_affect = 0.0
+		e2.volumetric_fog_sky_affect = 1.0   # le ciel reçoit la même brume que la mer lointaine : pas de bande claire à l'horizon

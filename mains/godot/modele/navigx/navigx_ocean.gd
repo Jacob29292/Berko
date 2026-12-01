@@ -31,21 +31,36 @@ static func creer(parent: Node, niveau_eau := 0.0, ambiance := "jour") -> Navigx
 
 
 func _init() -> void:
-	var p := PlaneMesh.new()
-	p.size = Vector2(400, 400)
-	p.subdivide_width = 199
-	p.subdivide_depth = 199
-	mesh = p
+	# La mer détaillée : un disque en grille polaire (rayon 198 m, plus fine près du centre), puis un anneau large
+	# jusqu'à 6 km avec EXACTEMENT les mêmes secteurs : pas de recouvrement ni de couture entre les deux.
+	var st0 := SurfaceTool.new()
+	st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var secteurs := 240
+	var rs: Array[float] = []
+	var r := 0.0
+	while r < 198.0:
+		rs.append(r)
+		r += clampf(0.6 + r * 0.03, 0.6, 3.0)
+	rs.append(198.0)
+	for k in rs.size() - 1:
+		for i in secteurs:
+			var a0 := TAU * i / secteurs; var a1 := TAU * (i + 1) / secteurs
+			var r0: float = rs[k]; var r1: float = rs[k + 1]
+			var p00 := Vector3(cos(a0) * r0, 0, sin(a0) * r0); var p10 := Vector3(cos(a1) * r0, 0, sin(a1) * r0)
+			var p01 := Vector3(cos(a0) * r1, 0, sin(a0) * r1); var p11 := Vector3(cos(a1) * r1, 0, sin(a1) * r1)
+			for v in [p00, p11, p10, p00, p01, p11]:
+				st0.set_normal(Vector3.UP); st0.add_vertex(v)
+	mesh = st0.commit()
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://navigx/navigx_ocean.gdshader")
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 10.0
+	custom_aabb = AABB(Vector3(-200, -3, -200), Vector3(400, 6, 400))
 	# Un grand anneau d'eau autour (de 195 m à 6 km), peu détaillé : la mer va jusqu'à l'horizon, même de très haut.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var rayons := [195.0, 260.0, 380.0, 600.0, 1000.0, 1800.0, 3200.0, 6000.0]
-	var secteurs := 96
+	var rayons := [198.0, 260.0, 380.0, 600.0, 1000.0, 1800.0, 3200.0, 6000.0]
 	for k in rayons.size() - 1:
 		for i in secteurs:
 			var a0 := TAU * i / secteurs; var a1 := TAU * (i + 1) / secteurs
@@ -59,7 +74,6 @@ func _init() -> void:
 	anneau.mesh = st.commit()
 	anneau.material_override = _mat
 	anneau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	anneau.position.y = -0.02
 	add_child(anneau)
 
 

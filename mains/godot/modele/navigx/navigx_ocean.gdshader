@@ -101,7 +101,7 @@ void fragment() {
 	// Couleur peinte : profond -> turquoise sur les crêtes et près du bord.
 	float clair = clamp(crete * 0.8 + rivage * 0.55, 0.0, 1.0);
 	vec3 c = mix(couleur_profonde.rgb, couleur_claire.rgb, clair);
-	c = mix(c, couleur_ciel.rgb, fresnel * 0.55);
+	c = mix(c, couleur_ciel.rgb, fresnel * 0.55 * (1.0 - smoothstep(300.0, 2500.0, length(VERTEX)) * 0.8));
 
 	// Écume : sur les crêtes et le long du rivage, en lignes irrégulières.
 	vec2 q = pos_monde.xz * 0.35 + vec2(TIME * 0.05, TIME * 0.03);
@@ -129,6 +129,8 @@ void fragment() {
 	EMISSION = dessous * teinte_fond * eclat_fond * transp * (1.0 - profond * 0.6)
 		+ (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - transp);
 	ROUGHNESS = mix(mix(0.08, 0.04, smoothstep(20.0, 120.0, length(VERTEX))), 0.9, e);
-	SPECULAR = 0.75;
+	// Très loin, presque plus de reflet : la mer se fond dans le ciel à l'horizon (sinon une bande claire nette).
+	float tres_loin = smoothstep(300.0, 2500.0, length(VERTEX));
+	SPECULAR = mix(0.75, 0.15, tres_loin);
 	METALLIC = 0.0;
 }
