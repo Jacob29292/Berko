@@ -118,6 +118,8 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 			"lit": n = KIT.lit(graine)
 			"tabouret": n = KIT.tabouret(graine)
 			"etagere": n = KIT.etagere(graine)
+			"assiette", "chope", "carte", "bougie", "cordage", "caisse_petrole", "outils", "filet", "cire", "livre", "bouteille", "chaise":
+				n = KIT.objet(str(mb["type"]), graine)
 			_:
 				# Un modèle du jeu (coffre, tonneau, chaudron…) trouvé par son nom.
 				var chemin: String = jeu.trouver([str(mb["type"])])
@@ -134,7 +136,8 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 		if n == null:
 			continue
 		b.add_child(n)
-		n.position = Vector3(mb["ou"][0], 0, mb["ou"][1])
+		# « y » : posé sur un meuble (table : 0,8 m) ou accroché au mur.
+		n.position = Vector3(mb["ou"][0], float(mb.get("y", 0.0)), mb["ou"][1])
 		n.rotation.y = float(mb.get("tourne", 0.0))
 		n.set_meta("meuble", str(mb["type"]))
 	# Lumières (lanterne au plafond…).

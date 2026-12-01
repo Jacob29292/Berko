@@ -45,9 +45,9 @@ func _modele() -> void:
 	jeu.mettre_a_la_taille(lan, 0.42)
 	_faire_briller(lan)
 	lanterne = OmniLight3D.new()
-	lanterne.light_color = Color(1.0, 0.76, 0.52)   # orange doux (moins saturé)
-	lanterne.omni_range = 11.0
-	lanterne.light_energy = 1.2
+	lanterne.light_color = Color(1.0, 0.6, 0.32)    # orange chaud (le jaune pâle virait au vert sur l'herbe)
+	lanterne.omni_range = 10.0
+	lanterne.light_energy = 0.9
 	lanterne.omni_attenuation = 1.6                 # la lumière s'éteint doucement : pas de cercle net au sol
 	lanterne.shadow_enabled = false  # ombres de lampe : trop coûteuses et laides en rendu web
 	var sab_chemin: String = jeu.trouver(["gardien", "sabre"])
@@ -64,7 +64,7 @@ func _modele() -> void:
 		corps.tenir(lan_p, "LeftHand", Vector3.UP)
 		corps.lanterne_porteur = lan_p
 		lan_p.add_child(lanterne)
-		lanterne.position = Vector3(0, -0.2, 0.25)   # au milieu de la lanterne, un peu devant (pour éclairer dehors)
+		lanterne.position = Vector3(0.15, -0.25, 0.5)   # un peu devant et à côté : le gardien n'est pas brûlé d'orange de près
 		corps.tenir(_poignee(sabre, true, 0.85), "RightHand", Vector3(-0.12, -0.85, -0.5))
 	else:
 		modele.add_child(lan); lan.position = Vector3(-0.45, 0.85, 0.1)
@@ -167,7 +167,7 @@ func _forme_sabre() -> Node3D:
 func recevoir_eclat(n: int) -> void:
 	# Chaque éclat redonne de la vie et rend la lanterne un peu bleutée.
 	vie = mini(VIE_MAX, vie + 2)
-	lanterne.light_color = Color(1.0, 0.76, 0.52).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
+	lanterne.light_color = Color(1.0, 0.6, 0.32).lerp(Color(0.6, 0.85, 1.0), n / 6.0)
 
 
 func blesser(depuis: Vector3) -> void:
@@ -325,14 +325,15 @@ func _camera_interieur(delta: float) -> void:
 			if dedans_b:
 				lieu = "cabane"
 	_dedans = lieu
-	var haut_voulu := 1.6 if lieu == "" else (2.6 if lieu == "cabane" else 2.2)
+	var haut_voulu := 1.6 if lieu == "" else (2.3 if lieu == "cabane" else 1.9)
 	_hauteur_vue = lerpf(_hauteur_vue, haut_voulu, 1.0 - exp(-5.0 * delta))
 	camera.hauteur = _hauteur_vue
 	# Dedans, le bras de la caméra ne bute pas sur les murs (on les voit en coupe) : sinon il colle au dos du gardien.
 	camera._bras.collision_mask = 1 if lieu == "" else 0
-	camera._distance_voulue = 5.0 if lieu == "" else (2.8 if lieu == "cabane" else 2.4)
+	camera._distance_voulue = 5.0 if lieu == "" else (3.4 if lieu == "cabane" else 2.6)
 	if lieu != "":
-		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-48.0 if lieu == "cabane" else -40.0), 1.0 - exp(-3.0 * delta))
+		# Vue de 3/4, pas plongeante : on voit la pièce et le gardien, pas le dessus de sa tête.
+		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-30.0 if lieu == "cabane" else -24.0), 1.0 - exp(-3.0 * delta))
 		_sorti = 1.5
 	elif _sorti > 0.0:
 		# En sortant, la caméra redescend doucement à hauteur d'épaule.
@@ -344,6 +345,9 @@ func _camera_interieur(delta: float) -> void:
 		var a_cam := atan2(vers_cam.x, vers_cam.z)
 		for m in get_tree().get_nodes_in_group("phare_mur"):
 			(m as Node3D).visible = lieu != "phare" or absf(wrapf(float(m.get_meta("angle")) - a_cam, -PI, PI)) > 1.0
+		# Le palier du haut se cache tant qu'on est dessous (la caméra ne passe jamais « dans » le plancher).
+		for m in get_tree().get_nodes_in_group("phare_palier"):
+			(m as Node3D).visible = lieu != "phare"
 		for m in get_tree().get_nodes_in_group("phare_marche"):
 			(m as Node3D).visible = lieu != "phare" or float(m.get_meta("y")) < global_position.y - phare.global_position.y + 2.0
 
@@ -352,5 +356,5 @@ func _lanterne(delta: float) -> void:
 	# La vie se voit dans la lanterne : moins de portée, plus de vacillement.
 	var f := float(vie) / VIE_MAX
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
-	lanterne.light_energy = lerpf(lanterne.light_energy, (0.45 + 0.85 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
+	lanterne.light_energy = lerpf(lanterne.light_energy, (0.35 + 0.6 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
 	lanterne.omni_range = lerpf(lanterne.omni_range, 7.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))

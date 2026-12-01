@@ -1,26 +1,188 @@
 {
 	"nom": "Cabane",
 	"_lisez_moi": "La cabane du gardien, en kit de bois (scripts/kit_bois.gd), assemblée par scripts/batisseur.gd. Cases de 2 m. sud = devant (+Z), là où est la porte.",
-	"cases": [3, 2],
+	"cases": [
+		3,
+		2
+	],
 	"rehausse": 0.35,
 	"hauteur_toit": 1.6,
 	"murs": {
-		"sud": ["fenetre", "porte", "plein"],
-		"nord": ["plein", "fenetre", "plein"],
-		"ouest": ["plein", "fenetre"],
-		"est": ["plein", "plein"]
+		"sud": [
+			"fenetre",
+			"porte",
+			"plein"
+		],
+		"nord": [
+			"plein",
+			"fenetre",
+			"plein"
+		],
+		"ouest": [
+			"plein",
+			"fenetre"
+		],
+		"est": [
+			"plein",
+			"plein"
+		]
 	},
 	"meubles": [
-		{ "type": "table", "ou": [3.0, 1.6], "tourne": 0.05 },
-		{ "type": "tabouret", "ou": [2.4, 2.3] },
-		{ "type": "tabouret", "ou": [3.7, 1.0] },
-		{ "type": "lit", "ou": [5.3, 1.3], "tourne": 0.0 },
-		{ "type": "etagere", "ou": [0.35, 1.0], "tourne": 1.5708 },
-		{ "type": "barrel", "ou": [0.6, 3.3], "hauteur": 0.9 },
-		{ "type": "cauldron", "ou": [1.3, 0.5], "hauteur": 0.6 },
-		{ "type": "coffre", "ou": [5.3, 3.3], "hauteur": 0.7, "tourne": 3.3 }
+		{
+			"type": "table",
+			"ou": [
+				3.0,
+				1.6
+			],
+			"tourne": 0.05
+		},
+		{
+			"type": "tabouret",
+			"ou": [
+				2.4,
+				2.3
+			]
+		},
+		{
+			"type": "tabouret",
+			"ou": [
+				3.7,
+				1.0
+			]
+		},
+		{
+			"type": "lit",
+			"ou": [
+				5.3,
+				1.3
+			],
+			"tourne": 0.0
+		},
+		{
+			"type": "etagere",
+			"ou": [
+				0.35,
+				1.0
+			],
+			"tourne": 1.5708
+		},
+		{
+			"type": "barrel",
+			"ou": [
+				0.6,
+				3.3
+			],
+			"hauteur": 0.9
+		},
+		{
+			"type": "cauldron",
+			"ou": [
+				1.3,
+				0.5
+			],
+			"hauteur": 0.6
+		},
+		{
+			"type": "coffre",
+			"ou": [
+				5.3,
+				3.3
+			],
+			"hauteur": 0.7,
+			"tourne": 3.3
+		},
+		{
+			"type": "assiette",
+			"ou": [
+				2.8,
+				1.5
+			],
+			"y": 0.81
+		},
+		{
+			"type": "chope",
+			"ou": [
+				3.3,
+				1.75
+			],
+			"y": 0.81
+		},
+		{
+			"type": "carte",
+			"ou": [
+				3.0,
+				1.4
+			],
+			"y": 0.81,
+			"tourne": 0.2
+		},
+		{
+			"type": "bougie",
+			"ou": [
+				3.55,
+				1.35
+			],
+			"y": 0.81
+		},
+		{
+			"type": "livre",
+			"ou": [
+				2.5,
+				1.75
+			],
+			"y": 0.81
+		},
+		{
+			"type": "cire",
+			"ou": [
+				5.7,
+				3.85
+			],
+			"y": 1.75,
+			"tourne": 3.1416
+		},
+		{
+			"type": "filet",
+			"ou": [
+				1.8,
+				0.1
+			],
+			"y": 2.15
+		},
+		{
+			"type": "cordage",
+			"ou": [
+				1.0,
+				3.0
+			]
+		},
+		{
+			"type": "outils",
+			"ou": [
+				0.25,
+				2.4
+			],
+			"tourne": 1.5708
+		},
+		{
+			"type": "bouteille",
+			"ou": [
+				0.35,
+				1.25
+			],
+			"y": 1.22
+		}
 	],
 	"lumieres": [
-		{ "ou": [3.0, 2.15, 2.0], "couleur": "ffc58a", "energie": 2.2, "portee": 7.5 }
+		{
+			"ou": [
+				3.0,
+				2.15,
+				2.0
+			],
+			"couleur": "ffc58a",
+			"energie": 2.2,
+			"portee": 7.5
+		}
 	]
 }

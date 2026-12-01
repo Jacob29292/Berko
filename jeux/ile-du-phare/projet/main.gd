@@ -345,6 +345,7 @@ func _peupler() -> void:
 		var plateau := hauteur(COLLINE.x, COLLINE.z + 3.6)
 		phare.global_position = Vector3(COLLINE.x, plateau - 0.15, COLLINE.z)
 		phare.set_meta("pose", "phare")
+		_objets_du_phare()
 	else:
 		phare = poser(["phare"], COLLINE, 15.0, 0.0, forme_phare)
 	_porte_phare = _v3(plan["porte_phare"])
@@ -888,6 +889,32 @@ func _faisceau() -> void:
 	coeur.light_color = Color(1, 0.85, 0.5); coeur.light_energy = 0.0; coeur.omni_range = 14
 	faisceau.add_child(coeur)
 	set_meta("faisceau_mat", m)
+
+
+## Les objets du phare (plan-ile.json → phare_objets) : en bas, la réserve ; en haut, la salle du gardien.
+## Position en coordonnées polaires (angle, rayon, hauteur) dans le phare ; « palier » = sur le palier du haut :
+## posé sur la partie pleine, qui commence juste après la sortie de l'escalier.
+func _objets_du_phare() -> void:
+	var tours := 11.0 / 4.8
+	var a_fin := PI + tours * TAU
+	for o in plan.get("phare_objets", []):
+		var t := str(o["type"])
+		if t.begins_with("_"):
+			continue
+		var a := float(o["angle"]) + (a_fin + 0.9 if o.get("palier", false) else 0.0)
+		var rr := float(o["rayon"])
+		var n: Node3D
+		match t:
+			"table": n = KitBois.table(3)
+			_: n = KitBois.objet(t, 5)
+		phare.add_child(n)
+		n.position = Vector3(sin(a) * rr, float(o["y"]), cos(a) * rr)
+		if o.get("face_mur", false):
+			n.rotation.y = a + PI
+		elif o.get("face_centre", false):
+			n.rotation.y = a + PI / 2.0
+		else:
+			n.rotation.y = float(o.get("tourne", 0.0)) + a
 
 
 func pres_du_phare(p: Vector3) -> bool:

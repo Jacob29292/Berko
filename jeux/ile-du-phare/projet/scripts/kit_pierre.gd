@@ -118,27 +118,58 @@ static func phare(hauteur := 12.0, rayon := 2.6, graine := 7) -> Node3D:
 		sct.add_to_group("phare_mur")
 		n.add_child(sct)
 		secteurs.append(sct)
-	for k in rangs:
-		var y := (k + 0.5) * h_rang
-		var bande := int(y / 2.2) % 2 == 0
-		var base_c := ROUGE if bande else BLANC
-		var decale := (k % 2) * 0.5
-		var rr := rayon - k * 0.012          # le phare s'affine un peu en montant
-		for i in nb:
-			var a := (i + decale) / nb * TAU
-			var x := sin(a) * (rr - ep / 2.0); var z := cos(a) * (rr - ep / 2.0)
-			# La porte (vers +Z) et deux meurtrières qui tournent avec l'escalier.
-			if y < porte_h and absf(x) < porte_l / 2.0 and z > 0.0:
-				continue
-			var meur := false
-			for m in [3.5, 6.5, 9.5]:
-				if absf(y - m) < 0.35 and absf(wrapf(a - m * 0.9, -PI, PI)) < 0.15:
-					meur = true
-			if meur:
-				continue
-			var c := base_c.darkened(r.randf_range(0.0, 0.12)).lightened(r.randf_range(0.0, 0.05))
-			var largeur := TAU * rr / nb - 0.03
-			_bloc(secteurs[int(fposmod(a, TAU) / TAU * 8.0) % 8], Vector3(largeur * r.randf_range(0.96, 1.02), h_rang - 0.03, ep * r.randf_range(0.95, 1.05)), Vector3(x, y, z), a, c)
+	# Le mur : par secteur, un panneau courbe (dehors, dedans, chants), découpé en colonnes de 0,25 rad et
+	# rangées de 0,5 m pour ouvrir la porte et les meurtrières. Les pierres, le mortier, l'enduit et les bandes
+	# sont peints par le shader res://scripts/phare_mur.gdshader (petites pierres, enduit usé).
+	var mat_mur := ShaderMaterial.new()
+	mat_mur.shader = load("res://scripts/phare_mur.gdshader")
+	for s_i in 8:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var a0 := s_i / 8.0 * TAU; var a1 := (s_i + 1) / 8.0 * TAU
+		var cols := 6; var lignes := int(ceil(hauteur / 0.5))
+		for ci in cols:
+			var aa := lerpf(a0, a1, float(ci) / cols); var ab := lerpf(a0, a1, float(ci + 1) / cols)
+			for li in lignes:
+				var y0 := li * 0.5; var y1 := minf(hauteur, (li + 1) * 0.5)
+				var am := (aa + ab) / 2.0; var ym := (y0 + y1) / 2.0
+				var xm := sin(am) * rayon; var zm := cos(am) * rayon
+				if ym < porte_h and absf(xm) < porte_l / 2.0 and zm > 0.0:
+					continue
+				var meur := false
+				for m in [3.25, 6.25, 9.25]:
+					if absf(ym - m) < 0.3 and absf(wrapf(am - m * 0.9, -PI, PI)) < 0.14:
+						meur = true
+				if meur:
+					continue
+				for face in [[rayon, 1.0], [rayon - ep, 0.0]]:
+					var rf: float = face[0]
+					var col := Color(face[1], 0, 0)
+					var p00 := Vector3(sin(aa) * rf, y0, cos(aa) * rf); var p10 := Vector3(sin(ab) * rf, y0, cos(ab) * rf)
+					var p01 := Vector3(sin(aa) * rf, y1, cos(aa) * rf); var p11 := Vector3(sin(ab) * rf, y1, cos(ab) * rf)
+					var u0 := aa * rayon; var u1 := ab * rayon
+					var nrm_a := Vector3(sin(aa), 0, cos(aa)) * (1.0 if face[1] > 0.5 else -1.0)
+					var nrm_b := Vector3(sin(ab), 0, cos(ab)) * (1.0 if face[1] > 0.5 else -1.0)
+					var tri := [[p00, nrm_a, Vector2(u0, y0)], [p10, nrm_b, Vector2(u1, y0)], [p11, nrm_b, Vector2(u1, y1)], [p00, nrm_a, Vector2(u0, y0)], [p11, nrm_b, Vector2(u1, y1)], [p01, nrm_a, Vector2(u0, y1)]]
+					if face[1] > 0.5:   # (Godot : sens horaire = face avant) la face extérieure regarde dehors
+						tri = [tri[0], tri[2], tri[1], tri[3], tri[5], tri[4]]
+					for t in tri:
+						st.set_color(col); st.set_normal(t[1]); st.set_uv(t[2]); st.add_vertex(t[0])
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = mat_mur
+		mi.set_meta("navigx_garder", true)
+		secteurs[s_i].add_child(mi)
+	# Les chants (épaisseur) de la porte et des meurtrières : des pierres d'encadrement.
+	for m in [3.25, 6.25, 9.25]:
+		var am: float = m * 0.9
+		_bloc(n, Vector3(0.42, 0.62, ep + 0.04), Vector3(sin(am) * (rayon - ep / 2.0), m, cos(am) * (rayon - ep / 2.0)), am, PIERRE.darkened(0.35))
+	# Le soubassement : une couronne de grosses pierres au pied (le phare sort du rocher).
+	for i in 20:
+		var a := (i + 0.5) / 20.0 * TAU
+		if absf(sin(a) * rayon) < porte_l / 2.0 + 0.2 and cos(a) > 0.0:
+			continue
+		_bloc(n, Vector3(TAU * (rayon + 0.15) / 20.0 * r.randf_range(0.9, 1.05), r.randf_range(0.35, 0.55), 0.3), Vector3(sin(a) * (rayon + 0.08), 0.15, cos(a) * (rayon + 0.08)), a, PIERRE.darkened(r.randf_range(0.0, 0.2)))
 	# Collision du mur : des boîtes autour, sauf devant la porte.
 	for i in 16:
 		var a := (i + 0.5) / 16.0 * TAU
@@ -185,6 +216,7 @@ static func phare(hauteur := 12.0, rayon := 2.6, graine := 7) -> Node3D:
 		n.add_child(cb)
 	# Le palier sous la lanterne, en 12 parts : celle où arrive l'escalier reste ouverte (une trémie), sinon on se cogne.
 	var a_fin := PI + tours * TAU
+	var palier_n := Node3D.new(); palier_n.name = "Palier"; palier_n.add_to_group("phare_palier"); n.add_child(palier_n)
 	for i in 12:
 		var a := (i + 0.5) / 12.0 * TAU
 		# La trémie couvre le dernier quart de tour (+ une marge) : on y monte sans se cogner la tête.
@@ -199,7 +231,7 @@ static func phare(hauteur := 12.0, rayon := 2.6, graine := 7) -> Node3D:
 			_collision_box(n, Vector3(TAU * rayon / 12.0 + 0.1, 0.3, 0.5), ou_b, a)
 			continue
 		var ou := Vector3(sin(a) * (rayon + 0.25) / 2.0, hauteur + 0.15, cos(a) * (rayon + 0.25) / 2.0)
-		_bloc(n, Vector3(TAU * (rayon + 0.25) / 12.0 + 0.15, 0.3, rayon + 0.25), ou, a, PIERRE.darkened(r.randf_range(0.0, 0.1)))
+		_bloc(palier_n, Vector3(TAU * (rayon + 0.25) / 12.0 + 0.15, 0.3, rayon + 0.25), ou, a, PIERRE.darkened(r.randf_range(0.0, 0.1)))
 		_collision_box(n, Vector3(TAU * (rayon + 0.25) / 12.0 + 0.15, 0.3, rayon + 0.25), ou, a)
 	# La lanterne vitrée : montants de cuivre, vitres claires, un garde-corps, le toit conique et sa boule.
 	var h_lan := 2.2

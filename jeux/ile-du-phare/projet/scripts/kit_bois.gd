@@ -227,3 +227,91 @@ static func etagere(graine := 0) -> Node3D:
 		_planche(n, Vector3(0.1, r.randf_range(0.15, 0.3), 0.18), Vector3(-0.45 + k * 0.14, 0.62 + 0.6 * (k % 2) + 0.1, 0), c)
 	_collision(n, Vector3(1.2, 1.9, 0.34), Vector3(0, 0.95, 0))
 	return n
+
+
+# ---------------------------------------------------------------- Petits objets (la vie d'une pièce)
+
+static func _cyl(parent: Node3D, r_haut: float, r_bas: float, h: float, ou: Vector3, c: Color, segments := 12) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r_haut; cm.bottom_radius = r_bas; cm.height = h; cm.radial_segments = segments; cm.rings = 1
+	mi.mesh = cm
+	mi.material_override = _mat(c)
+	mi.position = ou
+	parent.add_child(mi)
+	return mi
+
+
+## Un objet par son nom : assiette, chope, carte, bougie, cordage, caisse_petrole, outils, filet, ciré, livre, bouteille.
+static func objet(nom: String, graine := 0) -> Node3D:
+	var n := Node3D.new(); n.name = nom
+	var r := _hasard(graine + nom.hash())
+	match nom:
+		"assiette":
+			_cyl(n, 0.12, 0.09, 0.025, Vector3(0, 0.012, 0), Color(0.82, 0.8, 0.74), 16)
+			_cyl(n, 0.07, 0.07, 0.01, Vector3(0, 0.026, 0), Color(0.55, 0.38, 0.2), 10)   # un reste de pain
+		"chope":
+			_cyl(n, 0.055, 0.06, 0.14, Vector3(0, 0.07, 0), Color(0.5, 0.36, 0.22))
+			_planche(n, Vector3(0.02, 0.09, 0.05), Vector3(0.075, 0.075, 0), BOIS_FONCE)
+		"carte":
+			_planche(n, Vector3(0.5, 0.005, 0.36), Vector3(0, 0.003, 0), Color(0.84, 0.76, 0.56), Vector3(0, r.randf_range(-0.3, 0.3), 0))
+			_planche(n, Vector3(0.18, 0.006, 0.12), Vector3(0.05, 0.006, 0.03), Color(0.36, 0.5, 0.45))   # une île dessinée
+			_cyl(n, 0.012, 0.012, 0.18, Vector3(-0.2, 0.012, -0.1), Color(0.3, 0.2, 0.12), 6).rotation.z = PI / 2.0
+		"bougie":
+			_cyl(n, 0.05, 0.06, 0.02, Vector3(0, 0.01, 0), Color(0.45, 0.4, 0.3))
+			_cyl(n, 0.022, 0.024, 0.12, Vector3(0, 0.08, 0), Color(0.92, 0.88, 0.75))
+			var flamme := _cyl(n, 0.0, 0.012, 0.035, Vector3(0, 0.16, 0), Color(1, 0.75, 0.35), 6)
+			var fm := StandardMaterial3D.new(); fm.albedo_color = Color(1, 0.75, 0.35); fm.emission_enabled = true
+			fm.emission = Color(1, 0.65, 0.3); fm.emission_energy_multiplier = 4.0; fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			flamme.material_override = fm
+			flamme.set_meta("navigx_garder", true)
+			var l := OmniLight3D.new(); l.light_color = Color(1, 0.68, 0.38); l.light_energy = 0.7; l.omni_range = 2.5
+			l.omni_attenuation = 1.5; l.position = Vector3(0, 0.22, 0)
+			n.add_child(l)
+		"cordage":
+			for k in 4:
+				var mi := MeshInstance3D.new(); var tm := TorusMesh.new()
+				tm.inner_radius = 0.16 - k * 0.012; tm.outer_radius = 0.22 - k * 0.012; tm.rings = 12; tm.ring_segments = 6
+				mi.mesh = tm; mi.material_override = _mat(Color(0.62, 0.52, 0.34).darkened(k * 0.04))
+				mi.position = Vector3(r.randf_range(-0.02, 0.02), 0.03 + k * 0.05, r.randf_range(-0.02, 0.02))
+				n.add_child(mi)
+		"caisse_petrole":
+			_planche(n, Vector3(0.5, 0.36, 0.34), Vector3(0, 0.18, 0), BOIS[r.randi() % BOIS.size()])
+			for x in [-0.23, 0.23]:
+				_planche(n, Vector3(0.04, 0.37, 0.35), Vector3(x, 0.18, 0), BOIS_FONCE)
+			_planche(n, Vector3(0.26, 0.12, 0.005), Vector3(0, 0.2, 0.172), Color(0.75, 0.62, 0.3))   # l'étiquette
+			_cyl(n, 0.06, 0.06, 0.06, Vector3(0.12, 0.39, 0.05), Color(0.35, 0.36, 0.38))           # un bidon dessus
+		"outils":
+			# Une pelle et une gaffe appuyées au mur.
+			var pelle := Node3D.new(); n.add_child(pelle); pelle.rotation.z = -0.25
+			_cyl(pelle, 0.02, 0.02, 1.1, Vector3(0, 0.65, 0), Color(0.5, 0.36, 0.22), 6)
+			_planche(pelle, Vector3(0.2, 0.26, 0.02), Vector3(0, 0.1, 0), Color(0.4, 0.4, 0.42))
+			var gaffe := Node3D.new(); n.add_child(gaffe); gaffe.position.x = 0.35; gaffe.rotation.z = -0.18
+			_cyl(gaffe, 0.018, 0.018, 1.6, Vector3(0, 0.8, 0), Color(0.45, 0.32, 0.2), 6)
+			_planche(gaffe, Vector3(0.1, 0.03, 0.02), Vector3(0.04, 1.58, 0), Color(0.35, 0.35, 0.37))
+		"filet":
+			# Un filet de pêche suspendu : une grille de fils un peu affaissée.
+			for i in 7:
+				var y := 0.0 - i * 0.14
+				_planche(n, Vector3(0.9, 0.012, 0.012), Vector3(0, y - sin(i * 0.5) * 0.02, 0), Color(0.55, 0.5, 0.38))
+			for i in 8:
+				_planche(n, Vector3(0.012, 0.9, 0.012), Vector3(-0.42 + i * 0.12, -0.42, 0), Color(0.55, 0.5, 0.38))
+			for i in 3:
+				_cyl(n, 0.035, 0.035, 0.03, Vector3(-0.3 + i * 0.3, -0.86, 0.02), Color(0.75, 0.45, 0.2), 8)   # flotteurs
+		"cire":
+			# Un vieux ciré jaune pendu à un clou.
+			_planche(n, Vector3(0.04, 0.04, 0.08), Vector3(0, 0, -0.03), BOIS_FONCE)
+			_planche(n, Vector3(0.5, 0.75, 0.08), Vector3(0, -0.42, 0), Color(0.78, 0.62, 0.18), Vector3(0, 0, r.randf_range(-0.05, 0.05)))
+			_planche(n, Vector3(0.18, 0.5, 0.07), Vector3(-0.28, -0.35, 0), Color(0.72, 0.57, 0.16), Vector3(0, 0, 0.15))
+			_planche(n, Vector3(0.18, 0.5, 0.07), Vector3(0.28, -0.35, 0), Color(0.72, 0.57, 0.16), Vector3(0, 0, -0.15))
+		"livre":
+			_planche(n, Vector3(0.22, 0.05, 0.16), Vector3(0, 0.025, 0), Color(0.42, 0.22, 0.16), Vector3(0, r.randf_range(-0.4, 0.4), 0))
+		"bouteille":
+			_cyl(n, 0.035, 0.04, 0.2, Vector3(0, 0.1, 0), Color(0.22, 0.38, 0.3))
+			_cyl(n, 0.012, 0.03, 0.08, Vector3(0, 0.24, 0), Color(0.22, 0.38, 0.3))
+		"chaise":
+			_planche(n, Vector3(0.42, 0.05, 0.42), Vector3(0, 0.45, 0), BOIS[1])
+			for p in [Vector2(-0.17, -0.17), Vector2(0.17, -0.17), Vector2(-0.17, 0.17), Vector2(0.17, 0.17)]:
+				_planche(n, Vector3(0.05, 0.45, 0.05), Vector3(p.x, 0.22, p.y), BOIS_FONCE)
+			_planche(n, Vector3(0.42, 0.5, 0.05), Vector3(0, 0.72, -0.19), BOIS[2])
+	return n
