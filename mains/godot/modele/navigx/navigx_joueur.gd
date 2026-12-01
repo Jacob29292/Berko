@@ -18,6 +18,8 @@ var vitesse_course := 5.0
 var modele: Node3D                 # ce qui est dessiné (le mannequin animé, la silhouette, ou ton modèle)
 var modele_anime := "res://animations/quaternius/UAL1_Standard.glb"
 var anims := {"repos": "Idle", "marche": "Walk", "course": "Jog_Fwd"}   # noms dans le modèle animé
+## La tenue du mannequin (couleurs sourdes) : peau, cheveux, chemise, ceinture, pantalon, bottes. {} = garder son matériau.
+var tenue := {"peau": Color(0.78, 0.6, 0.48), "cheveux": Color(0.28, 0.2, 0.14), "chemise": Color(0.66, 0.6, 0.47), "ceinture": Color(0.3, 0.2, 0.13), "pantalon": Color(0.3, 0.33, 0.37), "bottes": Color(0.25, 0.18, 0.13)}
 var _lecteur: AnimationPlayer
 var _anim := ""
 var camera: NavigxCamera
@@ -34,6 +36,8 @@ func _ready() -> void:
 	if modele == null and modele_anime != "" and ResourceLoader.exists(modele_anime):
 		modele = (load(modele_anime) as PackedScene).instantiate()
 		modele.name = "Personnage"
+		if not tenue.is_empty():
+			_habiller(modele)
 	if modele == null:
 		modele = _silhouette()
 	add_child(modele)
@@ -45,6 +49,41 @@ func _ready() -> void:
 				_lecteur.get_animation(nom).loop_mode = Animation.LOOP_LINEAR
 	camera = NavigxCamera.suivre(self, 5.0)
 	_indic = NavigxMonde.indication(self)
+
+
+## Habille le mannequin : des couleurs par zone du corps, calculées une fois sur sa pose de repos (bras écartés), puis
+## le shader peint du kit (critique DA : un mannequin orange nu en slip violet). Le maillage garde son squelette.
+func _habiller(n: Node) -> void:
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null:
+			continue
+		var neuf := ArrayMesh.new()
+		for s in mi.mesh.get_surface_count():
+			var arr: Array = mi.mesh.surface_get_arrays(s)
+			var pos: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+			var ab := mi.mesh.get_aabb()
+			var h := ab.size.y
+			var cols := PackedColorArray(); cols.resize(pos.size())
+			for i in pos.size():
+				var v := pos[i]
+				var y := (v.y - ab.position.y) / h          # 0 aux pieds, 1 au sommet du crâne
+				var x := absf(v.x - ab.get_center().x) / h  # écart au milieu du corps (bras en T)
+				var c: Color = tenue["pantalon"]
+				if y > 0.94: c = tenue["cheveux"]
+				elif y > 0.82 and x < 0.1: c = tenue["peau"]
+				elif x > 0.4: c = tenue["peau"]                 # les mains
+				elif y > 0.5: c = tenue["chemise"]
+				elif y > 0.47: c = tenue["ceinture"]
+				elif y < 0.11: c = tenue["bottes"]
+				cols[i] = Color(c.r, c.g, c.b, 0.0)
+			arr[Mesh.ARRAY_COLOR] = cols
+			var drapeaux := 0
+			if arr[Mesh.ARRAY_BONES] != null and (arr[Mesh.ARRAY_BONES] as PackedInt32Array).size() == pos.size() * 8:
+				drapeaux = Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+			neuf.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, drapeaux)
+		mi.mesh = neuf
+		mi.material_override = KitBois.mat_peint(Color.WHITE, 0.0, 0.0)
+		mi.set_meta("navigx_garder", true)
 
 
 ## Une silhouette simple et lisible (corps, tête, chapeau, sac) au shader peint : pour essayer un jeu sans modèle.

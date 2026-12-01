@@ -32,10 +32,12 @@ func _ready() -> void:
 	var rochers_eau := []
 	for k in 3:
 		var pr: Vector3 = [Vector3(13.6, 0, 8.0), Vector3(15.2, 0, 4.2), Vector3(9.5, 0, 22.0)][k]
-		var ro := KitRoche.rocher("rocher_%d" % (1 + k), 20 + k)
+		var ro := KitCampagne.galet(20 + k, 0.9 + 0.25 * k)
 		add_child(ro)
-		ro.scale = Vector3.ONE * (1.1 + 0.3 * k)
-		ro.global_position = Vector3(pr.x, hauteur(pr.x, pr.z) - 0.15, pr.z)
+		# Posé sur le lit et assez haut pour sortir de l'eau (le bas mouillé dedans) : pas un rocher qui flotte.
+		var fond := hauteur(pr.x, pr.z)
+		ro.global_position = Vector3(pr.x, fond - 0.1, pr.z)
+		ro.scale.y = maxf(1.0, (NavigxRiviere.niveau(lit, pr) - fond + 0.35) / (0.55 * (0.9 + 0.25 * k)))
 		ro.set_meta("navigx_pose", "rocher_riviere"); ro.set_meta("navigx_solide", 0.7)
 		rochers_eau.append([pr, 0.7 + 0.2 * k])
 	NavigxRiviere.creer(self, lit, 5.0, 0.9, rochers_eau)
@@ -59,7 +61,8 @@ func _ready() -> void:
 	# La forêt autour de la clairière (pas sur la rivière, le sentier ni le moulin).
 	var interdit := func(p: Vector3) -> bool:
 		return NavigxRiviere.distance(lit, p) < 5.5 or NavigxRiviere.distance(sentier, p) < 2.5 or Vector2(p.x - 4.5, p.z + 4.0).length() < 10.0
-	NavigxForet.peupler(self, _hauteur, Vector3.ZERO, 16.0, 58.0, 110, interdit, 11)
+	NavigxForet.peupler(self, _hauteur, Vector3.ZERO, 16.0, 58.0, 170, interdit, 11, 25.0)
+	NavigxForet.sol_forestier(self, _hauteur, Vector3.ZERO, 40.0, 1400, func(p: Vector3) -> bool: return NavigxRiviere.distance(lit, p) < 4.0 or NavigxRiviere.distance(sentier, p) < 1.2 or Vector2(p.x - 4.5, p.z + 4.0).length() < 7.5, 4, 4.0)
 	# Quelques rochers, souches et une lanterne à la porte du moulin.
 	var rng := RandomNumberGenerator.new(); rng.seed = 5
 	for k in 6:

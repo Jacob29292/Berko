@@ -344,7 +344,7 @@ static func plancher(graine := 0) -> Node3D:
 
 ## Un toit à deux pans qui couvre largeur (X) x profondeur (Z), faîtage le long de X : débord de 80 cm,
 ## voligeage épais, bardeaux en rangées qui se chevauchent, rives et chevrons apparents, faîtière, pignons doubles.
-static func toit(largeur: float, profondeur: float, hauteur: float, graine := 0, pignons_bois := true) -> Node3D:
+static func toit(largeur: float, profondeur: float, hauteur: float, graine := 0, pignons_bois := true, ardoise := false) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Toit"
 	var r := _hasard(graine * 15485863 + 11)
@@ -376,7 +376,14 @@ static func toit(largeur: float, profondeur: float, hauteur: float, graine := 0,
 			while x < lx / 2.0:
 				var l := r.randf_range(0.28, 0.5)
 				var x0 := maxf(x, -lx / 2.0); var x1 := minf(x + l, lx / 2.0)
-				if x1 - x0 > 0.08:
+				if x1 - x0 > 0.08 and ardoise:
+					# Ardoises (critique DA : « une plaque lisse ») : gris-bleu sombre, épaisses, chaque rang bien en relief.
+					var ca := Color(0.27, 0.29, 0.33).lerp(Color(0.36, 0.35, 0.36), r.randf()).darkened(r.randf_range(0.0, 0.2))
+					if r.randf() < 0.1:
+						ca = ca.lerp(Color(0.3, 0.36, 0.24), 0.4)
+					boite(st, pan * _xf(Vector3((x0 + x1) / 2.0, 0.06 + 0.012 * (rangs - k), cote * zr), Vector3(cote * -0.11, r.randf_range(-0.05, 0.05), 0)),
+						Vector3(x1 - x0 - 0.035, 0.07, 0.42), ca, 0.015, 0.45)
+				elif x1 - x0 > 0.08:
 					var c: Color = BOIS[r.randi() % BOIS.size()].darkened(r.randf_range(0.12, 0.32))
 					if r.randf() < 0.12:
 						c = c.lerp(Color(0.3, 0.36, 0.22), 0.45)

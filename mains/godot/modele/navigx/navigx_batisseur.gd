@@ -163,7 +163,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	if ruine <= 0.0:
 		KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, haut_total + 0.1, d / 2.0))
 		# Toit.
-		var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine, not pierre)
+		var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine, not pierre, pierre)   # pierre : toit d'ardoises
 		t.position = Vector3(0, haut_total, 0)
 		b.add_child(t)
 		if pierre:

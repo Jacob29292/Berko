@@ -139,15 +139,23 @@ static func fougere(graine: int, taille := 0.8) -> Node3D:
 ## Une forêt autour d'une clairière : d'abord la LISIÈRE (un anneau dense d'arbres serrés, de buissons et de fougères
 ## juste après rayon_vide : elle ferme la clairière), puis le reste de la forêt jusqu'à « rayon », avec du sous-bois
 ## (buissons, fougères) au pied des arbres. Jamais là où interdit(p) est vrai (rivière, chemin, bâtiment).
-static func peupler(parent: Node3D, hauteur: Callable, centre: Vector3, rayon_vide: float, rayon: float, nombre: int, interdit := Callable(), graine := 7) -> Array:
+## mur_a : où commence le « mur » de forêt (troncs serrés, couronnes qui se touchent, hauts buissons devant), qui
+## bouche la vue jusqu'à l'horizon (critique DA : on voyait entre les arbres) ; 0 = rayon_vide + 9 m.
+static func peupler(parent: Node3D, hauteur: Callable, centre: Vector3, rayon_vide: float, rayon: float, nombre: int, interdit := Callable(), graine := 7, mur_a := 0.0) -> Array:
 	var r := RandomNumberGenerator.new(); r.seed = graine
 	var poses: Array[Vector3] = []
 	var noeuds := []
-	for passe in 2:
-		var rmin := rayon_vide if passe == 0 else rayon_vide + 7.0
-		var rmax := rayon_vide + 7.0 if passe == 0 else rayon
-		var ecart := 2.4 if passe == 0 else 3.4
-		var n_voulu := int(nombre * (0.45 if passe == 0 else 0.55))
+	if mur_a <= 0.0:
+		mur_a = rayon_vide + 9.0
+	# Passes : la lisière (devant), le mur (dense), puis le reste de la forêt.
+	var passes := [[rayon_vide, rayon_vide + 6.0, 2.6, 0.22, Vector2(6.5, 10.0)], [mur_a, mur_a + 14.0, 1.9, 0.53, Vector2(10.0, 14.0)], [mur_a + 14.0, rayon, 3.2, 0.25, Vector2(9.0, 13.0)]]
+	for passe in 3:
+		var pp: Array = passes[passe]
+		var rmin: float = pp[0]
+		var rmax: float = pp[1]
+		var ecart: float = pp[2]
+		var n_voulu := int(nombre * float(pp[3]))
+		var tailles: Vector2 = pp[4]
 		var faits := 0
 		for essai in n_voulu * 14:
 			if faits >= n_voulu:
@@ -160,7 +168,7 @@ static func peupler(parent: Node3D, hauteur: Callable, centre: Vector3, rayon_vi
 			if poses.any(func(o): return o.distance_to(p) < ecart):
 				continue
 			poses.append(p)
-			var arb := arbre(r.randi(), r.randf_range(6.5, 10.0) if passe == 0 else r.randf_range(8.0, 13.0))
+			var arb := arbre(r.randi(), r.randf_range(tailles.x, tailles.y))
 			parent.add_child(arb)
 			arb.global_position = Vector3(p.x, float(hauteur.call(p.x, p.z)) - 0.1, p.z)
 			arb.rotation.y = r.randf() * TAU
@@ -168,12 +176,68 @@ static func peupler(parent: Node3D, hauteur: Callable, centre: Vector3, rayon_vi
 			noeuds.append(arb)
 			faits += 1
 			# Sous-bois au pied : buissons et fougères (plus dense dans la lisière).
-			for k in r.randi_range(2, 4) if passe == 0 else r.randi_range(1, 2):
+			for k in r.randi_range(2, 4) if passe < 2 else r.randi_range(1, 2):
 				var q := p + Vector3(r.randf_range(-2.2, 2.2), 0, r.randf_range(-2.2, 2.2))
 				if interdit.is_valid() and interdit.call(q):
 					continue
-				var sb: Node3D = buisson(r.randi(), r.randf_range(0.7, 1.5)) if r.randf() < 0.5 else fougere(r.randi(), r.randf_range(0.6, 1.0))
+				var grand := passe == 1 and r.randf() < 0.6   # devant le mur : hauts buissons (2-3 m) qui bouchent les trous
+				var sb: Node3D = buisson(r.randi(), r.randf_range(2.0, 3.2) if grand else r.randf_range(0.7, 1.5)) if (grand or r.randf() < 0.5) else fougere(r.randi(), r.randf_range(0.6, 1.0))
 				parent.add_child(sb)
 				sb.global_position = Vector3(q.x, float(hauteur.call(q.x, q.z)) - 0.02, q.z)
 				sb.rotation.y = r.randf() * TAU
 	return noeuds
+
+
+## Le sol d'un sous-bois ou d'une clairière : herbes hautes, fleurs et feuilles mortes, en MultiMesh (peu coûteux).
+## « nombre » touffes entre rayon_min et rayon autour de centre, jamais là où interdit(p) est vrai.
+static func sol_forestier(parent: Node3D, hauteur: Callable, centre: Vector3, rayon: float, nombre := 900, interdit := Callable(), graine := 3, rayon_min := 0.0) -> Node3D:
+	var r := RandomNumberGenerator.new(); r.seed = graine
+	var n := Node3D.new(); n.name = "SolForestier"
+	parent.add_child(n)
+	# Les trois touffes : herbe haute (brins fins penchés), fleurs (tiges + têtes de couleur), feuilles mortes (à plat).
+	var sh := KitBois._lot()
+	for k in 7:
+		var a := k * TAU / 7.0
+		var base := Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, 0.28)
+		var c := Color(0.36, 0.45, 0.2).lerp(Color(0.55, 0.52, 0.28), float(k % 3) / 3.0)
+		KitObjets.ellipsoide(sh, Transform3D(base * Basis.from_scale(Vector3(-1, 1, 1)), base * Vector3(0, 0.3, 0)), Vector3(0.025, 0.32, 0.012), c, c.darkened(0.3), 3, 5)
+	var sf := KitBois._lot()
+	var teintes := [Color(0.85, 0.82, 0.62), Color(0.72, 0.5, 0.62), Color(0.88, 0.7, 0.32), Color(0.62, 0.64, 0.8)]
+	for k in 5:
+		var a := k * TAU / 5.0
+		var p := Vector3(cos(a), 0, sin(a)) * 0.12
+		KitObjets.ellipsoide(sf, Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), p + Vector3(0, 0.15, 0)), Vector3(0.012, 0.15, 0.012), Color(0.3, 0.42, 0.2), Color(0.2, 0.3, 0.15), 3, 4)
+		var c2: Color = teintes[k % teintes.size()]
+		KitObjets.ellipsoide(sf, Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), p + Vector3(0, 0.31, 0)), Vector3(0.045, 0.03, 0.045), c2, c2.darkened(0.3), 3, 6)
+	var sl := KitBois._lot()
+	for k in 6:
+		var c3 := Color(0.5, 0.33, 0.18).lerp(Color(0.62, 0.48, 0.22), r.randf())
+		KitObjets.ellipsoide(sl, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3(-1, 1, 1)), Vector3(r.randf_range(-0.3, 0.3), 0.01, r.randf_range(-0.3, 0.3))), Vector3(0.07, 0.008, 0.04), c3, c3.darkened(0.2), 2, 5)
+	var sortes := [[sh, 0.55], [sf, 0.15], [sl, 0.3]]
+	for so in sortes:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = (so[0] as SurfaceTool).commit()
+		var places: Array[Transform3D] = []
+		for essai in int(nombre * float(so[1])) * 3:
+			if places.size() >= int(nombre * float(so[1])):
+				break
+			var a := r.randf() * TAU
+			var d := sqrt(r.randf_range(rayon_min * rayon_min, rayon * rayon))
+			var q := centre + Vector3(cos(a), 0, sin(a)) * d
+			if interdit.is_valid() and interdit.call(q):
+				continue
+			var s := r.randf_range(0.7, 1.4)
+			places.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * s), Vector3(q.x, float(hauteur.call(q.x, q.z)) - 0.02, q.z)))
+		mm.instance_count = places.size()
+		for i in places.size():
+			mm.set_instance_transform(i, places[i])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.multimesh = mm
+		mmi.material_override = KitBois.mat_peint(Color.WHITE, 0.0, 0.0)
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.visibility_range_end = 45.0
+		mmi.set_meta("navigx_garder", true)
+		mmi.set_meta("navigx_vie", true)
+		n.add_child(mmi)
+	return n

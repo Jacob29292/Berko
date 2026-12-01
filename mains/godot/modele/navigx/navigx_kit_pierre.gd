@@ -560,20 +560,25 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 # maillage par mur (couleurs par sommet, shader peint avec mousse).
 
 static func _moellons(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: float, y0: float, y1: float, e: float, trous: Array) -> void:
+	# Vieux moellons (critique DA : la 1re version faisait de la brique en papier peint) : chaque pierre a sa hauteur et
+	# sa forme, les assises ondulent, il y a de grosses pierres, des joints épais et irréguliers, de la mousse en bas.
 	var y := y0
 	var rang := 0
 	while y < y1 - 0.05:
-		var hb := minf(r.randf_range(0.26, 0.42), y1 - y)
-		var x := x0 - (r.randf_range(0.0, 0.3) if rang % 2 == 1 else 0.0)
+		var hb := minf(r.randf_range(0.22, 0.5), y1 - y)
+		var x := x0 - (r.randf_range(0.0, 0.35) if rang % 2 == 1 else 0.0)
 		while x < x1 - 0.04:
-			var lb := r.randf_range(0.32, 0.75)
+			var grosse := r.randf() < 0.12
+			var lb := r.randf_range(0.55, 1.0) if grosse else r.randf_range(0.22, 0.7)
+			var hs := hb * (r.randf_range(1.25, 1.5) if grosse else r.randf_range(0.6, 0.95))
+			var ys := y + hb * 0.5 + r.randf_range(-0.05, 0.05) + (hs - hb) * 0.35
 			var a := maxf(x, x0); var b := minf(x + lb, x1)
 			# Les ouvertures coupent les pierres.
 			var morceaux := [[a, b]]
 			for tr in trous:
 				var nouv := []
 				for m in morceaux:
-					if y + hb > tr.position.y and y < tr.end.y and m[1] > tr.position.x and m[0] < tr.end.x:
+					if ys + hs * 0.5 > tr.position.y and ys - hs * 0.5 < tr.end.y and m[1] > tr.position.x and m[0] < tr.end.x:
 						if m[0] < tr.position.x: nouv.append([m[0], tr.position.x])
 						if m[1] > tr.end.x: nouv.append([tr.end.x, m[1]])
 					else:
@@ -581,12 +586,21 @@ static func _moellons(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: 
 				morceaux = nouv
 			for m in morceaux:
 				var l: float = m[1] - m[0]
-				if l < 0.06:
+				if l < 0.08:
 					continue
-				var c := Color(0.58, 0.54, 0.48).lerp(Color(0.5, 0.5, 0.49), r.randf()).darkened(r.randf_range(0.0, 0.18))
-				if r.randf() < 0.12:
-					c = c.lerp(Color(0.62, 0.52, 0.38), 0.4)
-				KitBois.boite(st, Transform3D(Basis(), Vector3((m[0] + m[1]) * 0.5, y + hb * 0.5, r.randf_range(-0.01, 0.01))), Vector3(l - 0.035, hb - 0.03, e + r.randf_range(0.0, 0.05)), c, 0.05 if r.randf() < 0.25 else 0.015, 0.25)
+				var c := Color(0.6, 0.55, 0.47).lerp(Color(0.47, 0.47, 0.46), r.randf()).darkened(r.randf_range(0.0, 0.22))
+				if r.randf() < 0.18:
+					c = c.lerp(Color(0.64, 0.5, 0.36), r.randf_range(0.3, 0.6))
+				# Mousse : en bas du mur, et sous les appuis des fenêtres.
+				var sous_appui := false
+				for tr in trous:
+					if tr.position.y > 0.1 and absf(ys - (tr.position.y - 0.35)) < 0.3 and (m[0] + m[1]) * 0.5 > tr.position.x - 0.2 and (m[0] + m[1]) * 0.5 < tr.end.x + 0.2:
+						sous_appui = true
+				var mousse := (1.0 - smoothstep(0.15, 0.9, ys)) * r.randf_range(0.3, 0.8) + (r.randf_range(0.2, 0.5) if sous_appui else 0.0)
+				c = c.lerp(Color(0.3, 0.38, 0.2), clampf(mousse, 0.0, 0.7))
+				var joint := r.randf_range(0.045, 0.09)
+				var xf := Transform3D(Basis(Vector3.FORWARD, r.randf_range(-0.05, 0.05)), Vector3((m[0] + m[1]) * 0.5, ys, r.randf_range(-0.02, 0.03)))
+				KitBois.boite(st, xf, Vector3(l - joint, hs - joint, e + r.randf_range(0.0, 0.07)), c, r.randf_range(0.03, 0.09), 0.3)
 			x += lb
 		y += hb
 		rang += 1
@@ -604,7 +618,7 @@ static func mur_pierre(sorte := 0, graine := 0, dehors := 1.0, longueur := 3.0, 
 	elif sorte == 2:
 		trous.append(Rect2(0.8, 1.3, 1.4, 1.2))
 	# Le mortier, en retrait, derrière les joints (gris clair).
-	var mortier := Color(0.62, 0.6, 0.55)
+	var mortier := Color(0.5, 0.48, 0.43)   # joints épais un peu sombres (on lit chaque pierre)
 	var pleins := [Rect2(0, 0, longueur, hauteur)]
 	for tr in trous:
 		pleins = [Rect2(0, 0, tr.position.x, hauteur), Rect2(tr.end.x, 0, longueur - tr.end.x, hauteur), Rect2(tr.position.x, tr.end.y, tr.size.x, hauteur - tr.end.y), Rect2(tr.position.x, 0, tr.size.x, tr.position.y)]

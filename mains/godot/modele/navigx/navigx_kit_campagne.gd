@@ -1,6 +1,7 @@
 # Kit Navigx — objets de la campagne (2e scène test du kit) : roue à aubes qui tourne seule, souche.
 #   var roue := KitCampagne.roue_a_aubes(2.2, 1.0, 0.6)   # rayon, largeur, vitesse (rad/s) ; axe X
 #   var s := KitCampagne.souche(graine)
+#   var g := KitCampagne.galet(graine, 1.2)              # rocher de rivière arrondi, mouillé en bas (sombre et brillant)
 class_name KitCampagne
 extends RefCounted
 
@@ -47,4 +48,27 @@ static func souche(graine: int) -> Node3D:
 	KitBois._fermer(n, st, "SoucheMaillage")
 	KitBois._collision(n, Vector3(rr * 2, h, rr * 2), Vector3(0, h / 2.0, 0))
 	n.set_meta("navigx_solide", rr)
+	return n
+
+
+## Un rocher de rivière arrondi (critique DA : un rocher du kit posé dans l'eau faisait une dalle carrée) : deux ou trois
+## masses rondes fondues, grises-vertes, plus sombres en bas (la partie mouillée), un peu de mousse dessus.
+static func galet(graine: int, taille := 1.0) -> Node3D:
+	var r := RandomNumberGenerator.new(); r.seed = graine
+	var n := Node3D.new(); n.name = "Galet"
+	var st := KitBois._lot()
+	for k in r.randi_range(2, 3):
+		var c := Color(0.45, 0.45, 0.42).lerp(Color(0.4, 0.43, 0.38), r.randf()).darkened(r.randf_range(0.0, 0.15))
+		var rr := Vector3(r.randf_range(0.6, 1.0), r.randf_range(0.38, 0.55), r.randf_range(0.5, 0.85)) * taille * (1.0 if k == 0 else 0.7)
+		var ou := Vector3(r.randf_range(-0.35, 0.35), rr.y * 0.35, r.randf_range(-0.35, 0.35)) * (0.0 if k == 0 else 1.0) * taille
+		KitObjets.ellipsoide(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.2, 0.2), r.randf() * TAU, r.randf_range(-0.2, 0.2))) * Basis.from_scale(Vector3(-1, 1, 1)), ou), rr, c, c.darkened(0.5), 6, 11)
+		if r.randf() < 0.6:
+			KitObjets.ellipsoide(st, Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), ou + Vector3(0, rr.y * 0.82, 0)), Vector3(rr.x * 0.55, rr.y * 0.22, rr.z * 0.5), Color(0.32, 0.4, 0.22), Color(0.25, 0.3, 0.18), 4, 8)
+	var mi := KitBois._fermer(n, st, "GaletMaillage")
+	var m := KitBois.mat_peint(Color.WHITE, 0.0, 0.0).duplicate() as ShaderMaterial
+	mi.material_override = m
+	var c := StaticBody3D.new(); var f := CollisionShape3D.new(); var sp := SphereShape3D.new(); sp.radius = taille * 0.75
+	f.shape = sp; f.position.y = taille * 0.1
+	c.add_child(f); n.add_child(c)
+	n.set_meta("navigx_solide", taille * 0.8)
 	return n

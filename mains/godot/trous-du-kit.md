@@ -31,6 +31,14 @@ Classé par importance pour un jeu d'aventure à la 3e personne.
 Mesures de la 2e passe : caméra 3 fautes sur 1037 images (1 vue cachée par l'escalier du moulin, 2 joueur trop
 petit), placement 0 (117 objets), 482-483 images/s en Bas (jeu exporté).
 
+## 3e passe (critique DA)
+- Moellons de vieux moulin : chaque pierre sa taille, assises qui ondulent, grosses pierres, joints épais, mousse en bas et sous les appuis (KitPierre._moellons).
+- Toit d'ardoises en relief pour les bâtiments de pierre (KitBois.toit(..., ardoise)).
+- Joueur habillé (chemise, pantalon, bottes, cheveux) au shader peint : couleurs par zone sur le mannequin (NavigxJoueur.tenue).
+- Mur de forêt à 25-40 m (troncs serrés, couronnes qui se touchent, hauts buissons devant : peupler(..., mur_a)) et sol forestier (herbes hautes, fleurs, feuilles mortes en MultiMesh : NavigxForet.sol_forestier).
+- Rochers de rivière arrondis, moussus, posés sur le lit (KitCampagne.galet).
+Reste : l'écume autour des rochers fait des taches, la surface de l'eau laisse voir ses triangles de près ; les joints de pierre sont un peu clairs de près.
+
 ## Ce qui reste (pas réglé dans ce lot)
 1. **Bâtiments** : pierre et étage réglés ; il manque les colombages, les tours, les toits à 4 pans et une rampe
    autour de la trémie de l'étage (on peut tomber dans le trou). Le test caméra voit une fois l'escalier boucher la vue.
