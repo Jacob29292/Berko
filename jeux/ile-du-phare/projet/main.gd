@@ -202,7 +202,7 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 	# meilleures que le kit (trop bosselé). Le kit reste disponible avec --rochers-kit.
 	if sorte_roche != "" and OS.get_cmdline_user_args().has("--rochers-kit"):
 		n = KitRoche.rocher(sorte_roche, rng.randi())
-	elif mot0 == "palmier" and not OS.get_cmdline_user_args().has("--anciens-palmiers"):
+	elif mot0 == "palmier" and not OS.get_cmdline_user_args().has("--anciens-palmiers") and not OS.get_cmdline_user_args().has("--palmiers-corriges"):
 		n = KitVege.palmier(rng.randi())       # tronc gris-brun peu tordu, palmes qui bougent au vent
 	elif chemin != "":
 		n = (load(chemin) as PackedScene).instantiate()
@@ -212,6 +212,16 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		n = Node3D.new()
 	add_child(n)
 	n.set_meta("pose", str(mots[0]))
+	# Option de comparaison : l'ancien palmier, couleurs corrigées (tronc moins rouge, palmes plus vertes).
+	if mot0 == "palmier" and OS.get_cmdline_user_args().has("--palmiers-corriges"):
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var m3 := mi as MeshInstance3D
+			for i in m3.mesh.get_surface_count():
+				var mat := m3.get_active_material(i)
+				if mat is BaseMaterial3D:
+					var md := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					md.albedo_color = Color(0.85, 1.2, 0.85)
+					m3.set_surface_override_material(i, md)
 	mettre_a_la_taille(n, hauteur_m)
 	# Les rochers prennent la roche de l'île (la même que le sol des falaises) : ils se raccordent.
 	if str(mots[0]).begins_with("rock_medium") and not n.has_meta("kit_roche"):
@@ -404,6 +414,7 @@ func _peupler() -> void:
 	_bosquets_palmiers()
 	_touffes()
 	_herbes_du_bord()
+	_massifs()
 
 
 ## Les falaises : des pans de roche stratifiée (atelier) serrés le long de la ligne du plan, face à la mer,
@@ -673,6 +684,80 @@ func _herbes_du_bord() -> void:
 	add_child(mmi)
 
 
+## Des massifs d'herbe qui suivent le relief (semaine 2) : ils se groupent (un bruit les rassemble en taches),
+## s'épaississent au pied des rochers et dans les creux, s'inclinent avec la pente, s'enfoncent un peu (rien en
+## équilibre). Des buissons au pied des rochers et sur les flancs, et quelques fleurs, rares.
+func _massifs() -> void:
+	var taches := FastNoiseLite.new(); taches.seed = 4321; taches.frequency = 0.07
+	var rochers: Array[Vector3] = []
+	for c in get_children():
+		var pose := str(c.get_meta("pose", ""))
+		if pose.begins_with("rock") or pose.begins_with("falaise"):
+			rochers.append((c as Node3D).global_position)
+	var pres_rocher := func(x: float, z: float) -> float:
+		var d := INF
+		for q in rochers:
+			d = minf(d, Vector2(q.x - x, q.z - z).length())
+		return 1.0 - smoothstep(1.5, 5.0, d)
+	var ok_herbe := func(x: float, z: float) -> bool:
+		return hauteur(x, z) > 0.6 and plage(x, z) < 0.3 and falaise(x, z) < 0.35 and sentier(x, z) < 0.05 and not sous_batiment(Vector3(x, 0, z), 1.2)
+	for mots in [["grass_common_tall"], ["grass_wispy_short"]]:
+		var chemin := trouver(mots)
+		if chemin == "":
+			continue
+		var modele := (load(chemin) as PackedScene).instantiate()
+		var mis := modele.find_children("*", "MeshInstance3D", true, false)
+		if mis.is_empty():
+			modele.free()
+			continue
+		var mi := mis[0] as MeshInstance3D
+		var mesh := mi.mesh
+		var base := _relatif(modele, mi) if modele is Node3D else Transform3D()
+		var aabb := base * mesh.get_aabb()
+		modele.free()
+		var places: Array[Transform3D] = []
+		var essais := 0
+		while places.size() < 1100 and essais < 30000:
+			essais += 1
+			var p := Vector2(rng.randf_range(-40, 40), rng.randf_range(-50, 26))
+			if not ok_herbe.call(p.x, p.y):
+				continue
+			var garde := smoothstep(0.05, 0.45, taches.get_noise_2d(p.x, p.y)) * 0.85 + float(pres_rocher.call(p.x, p.y)) * 0.6
+			if rng.randf() > garde:
+				continue
+			var h := hauteur(p.x, p.y)
+			var taille := rng.randf_range(0.35, 0.75) * (1.25 if mots[0] == "grass_common_tall" else 0.9)
+			var e := taille / maxf(aabb.size.y, 0.001)
+			var haut := Vector3.UP.lerp(normale(p.x, p.y), 0.6).normalized()
+			var bs := Basis(Quaternion(Vector3.UP, haut)) * Basis(Vector3.UP, rng.randf() * TAU)
+			places.append(Transform3D(bs.scaled(Vector3.ONE * e), Vector3(p.x, h - aabb.position.y * e - 0.06, p.y)) * base)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = places.size()
+		for k in places.size():
+			mm.set_instance_transform(k, places[k])
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "Massifs_" + str(mots[0])
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+	# Buissons au pied des rochers et sur les flancs, et quelques fleurs, rares.
+	var buissons := 0; var fleurs := 0; var essais2 := 0
+	while (buissons < 22 or fleurs < 8) and essais2 < 4000:
+		essais2 += 1
+		var p := Vector2(rng.randf_range(-40, 40), rng.randf_range(-50, 26))
+		if not ok_herbe.call(p.x, p.y):
+			continue
+		var pr: float = pres_rocher.call(p.x, p.y)
+		if buissons < 22 and rng.randf() < 0.15 + pr * 0.6:
+			poser_type("buisson", ["bush_common"], Vector3(p.x, 0, p.y), rng.randf_range(0.8, 1.4), rng.randf() * TAU, Callable(), false)
+			buissons += 1
+		elif fleurs < 8 and rng.randf() < 0.05 and taches.get_noise_2d(p.x, p.y) > 0.3:
+			poser_type("buisson", ["flower_3_group"], Vector3(p.x, 0, p.y), rng.randf_range(0.28, 0.42), rng.randf() * TAU, Callable(), false)
+			fleurs += 1
+
+
 ## Vrai si le point (x, z) est dans l'emprise d'un bâtiment (cabane, phare + son balcon), agrandie de « marge » m.
 func sous_batiment(p: Vector3, marge := 1.0) -> bool:
 	if phare != null and phare.has_meta("escalier"):
@@ -731,10 +816,16 @@ func _bosquets_palmiers() -> void:
 				break
 			var q := o + Vector3(rng.randf_range(-2.8, 2.8), 0, rng.randf_range(-2.8, 2.8))
 			# Deux troncs jamais à moins de 1,8 m, jamais sur le sentier ni dans l'eau.
-			if sentier(q.x, q.z) > 0.05 or hauteur(q.x, q.z) < 0.4 or poses.any(func(x): return x.distance_to(q) < 1.8):
+			# Couronnes au-dessus de la caméra : jamais à moins de 3,5 m d'un sentier (règle immersion).
+			var pres_sentier := false
+			for dx in [-3.5, 0.0, 3.5]:
+				for dz in [-3.5, 0.0, 3.5]:
+					if sentier(q.x + dx, q.z + dz) > 0.05:
+						pres_sentier = true
+			if pres_sentier or hauteur(q.x, q.z) < 0.4 or poses.any(func(x): return x.distance_to(q) < 1.8):
 				continue
 			poses.append(q)
-			var n := poser_type("palmier", ["palmier"], q, rng.randf_range(6.5, 8.5), 0.0, forme_palmier)
+			var n := poser_type("palmier", ["palmier"], q, rng.randf_range(8.5, 10.5), 0.0, forme_palmier)
 			if n.has_meta("kit_vege"):
 				# Le palmier du kit penche vers +X : on tourne +X vers la mer.
 				var mer := Vector2(-normale(q.x, q.z).x, -normale(q.x, q.z).z)
