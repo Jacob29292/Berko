@@ -370,6 +370,40 @@
 			"rayon": 4.3,
 			"y": 16.04,
 			"face_centre": true
+		},
+		{
+			"type": "carte_murale",
+			"angle": 2.0,
+			"rayon": 4.52,
+			"y": 17.9,
+			"face_centre": true
+		},
+		{
+			"type": "bouee",
+			"angle": 2.85,
+			"rayon": 4.45,
+			"y": 17.8,
+			"face_centre": true
+		},
+		{
+			"type": "etagere",
+			"angle": 5.75,
+			"rayon": 4.3,
+			"y": 16.04,
+			"face_centre": true
+		},
+		{
+			"type": "cordage",
+			"angle": 2.95,
+			"rayon": 3.4,
+			"y": 16.04
+		},
+		{
+			"type": "carte_murale",
+			"angle": 2.2,
+			"rayon": 4.52,
+			"y": 2.1,
+			"face_centre": true
 		}
 	],
 	"aplats": [

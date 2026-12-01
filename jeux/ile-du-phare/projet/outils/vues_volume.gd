@@ -127,3 +127,7 @@ func _preparer() -> void:
 	if pal != null:
 		var bp := pal.global_position
 		vues.append([bp + Vector3(1.8, 1.6, 1.2), bp + Vector3(0.6, 9.0, 0.3)])
+	# Intérieurs : la chambre de la cabane, la salle du gardien (vers les murs).
+	vues.append([t * Vector3(9.0, 1.8, 7.5), t * Vector3(6.2, 1.6, 2.0)])
+	vues.append([t * Vector3(1.5, 1.8, 7.5), t * Vector3(5.8, 1.8, 1.6)])
+	vues.append([c + Vector3(-1.0, hs + 1.8, -1.2), c + Vector3(sin(2.3) * 4.5, hs + 1.6, cos(2.3) * 4.5)])

@@ -484,6 +484,22 @@ static func objet(nom: String, graine := 0) -> Node3D:
 		"chope":
 			_cyl(n, 0.055, 0.06, 0.14, Vector3(0, 0.07, 0), Color(0.5, 0.36, 0.22))
 			_planche(n, Vector3(0.02, 0.09, 0.05), Vector3(0.075, 0.075, 0), BOIS_FONCE)
+		"carte_murale":
+			# Une grande carte marine clouée au mur (1,4 x 1 m) : cadre de bois, parchemin, l'île et des routes.
+			_planche(n, Vector3(1.5, 1.1, 0.05), Vector3(0, 0, 0.0), BOIS_FONCE)
+			_planche(n, Vector3(1.38, 0.98, 0.02), Vector3(0, 0, 0.035), Color(0.84, 0.74, 0.52))
+			_planche(n, Vector3(0.42, 0.3, 0.01), Vector3(-0.15, 0.05, 0.05), Color(0.38, 0.52, 0.42))
+			_planche(n, Vector3(0.12, 0.09, 0.01), Vector3(0.35, -0.22, 0.05), Color(0.38, 0.52, 0.42))
+			for k in 4:
+				_planche(n, Vector3(0.26, 0.012, 0.008), Vector3(0.1 + k * 0.05, 0.18 - k * 0.11, 0.05), Color(0.55, 0.18, 0.12), Vector3(0, 0, 0.5 - k * 0.3))
+			_cyl(n, 0.03, 0.03, 0.02, Vector3(0.45, 0.32, 0.05), Color(0.6, 0.2, 0.12), 10).rotation.x = PI / 2.0   # la rose des vents
+		"bouee":
+			n.add_child(KitObjets.bouee(r))
+		"tonneau":
+			n.add_child(KitObjets.tonneau(r, 1.05))
+		"rame":
+			var rm := KitObjets.rame(r)
+			n.add_child(rm)
 		"carte":
 			_planche(n, Vector3(0.5, 0.005, 0.36), Vector3(0, 0.003, 0), Color(0.84, 0.76, 0.56), Vector3(0, r.randf_range(-0.3, 0.3), 0))
 			_planche(n, Vector3(0.18, 0.006, 0.12), Vector3(0.05, 0.006, 0.03), Color(0.36, 0.5, 0.45))   # une île dessinée

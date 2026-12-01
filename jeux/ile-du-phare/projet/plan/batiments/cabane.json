@@ -129,20 +129,18 @@
 			"hauteur": 0.7
 		},
 		{
-			"type": "barrel",
+			"type": "tonneau",
 			"ou": [
 				0.8,
 				0.8
-			],
-			"hauteur": 1.0
+			]
 		},
 		{
-			"type": "barrel",
+			"type": "tonneau",
 			"ou": [
 				1.9,
 				0.7
-			],
-			"hauteur": 1.0
+			]
 		},
 		{
 			"type": "cordage",
@@ -230,6 +228,82 @@
 				1.2
 			],
 			"y": 0.0
+		},
+		{
+			"type": "carte_murale",
+			"ou": [
+				5.75,
+				1.6
+			],
+			"y": 1.9,
+			"tourne": -1.5708
+		},
+		{
+			"type": "carte_murale",
+			"ou": [
+				6.25,
+				7.4
+			],
+			"y": 1.9,
+			"tourne": 1.5708
+		},
+		{
+			"type": "bouee",
+			"ou": [
+				7.6,
+				8.75
+			],
+			"y": 2.0,
+			"tourne": 3.1416
+		},
+		{
+			"type": "rame",
+			"ou": [
+				6.3,
+				1.0
+			],
+			"y": 0.0,
+			"tourne": 1.5708
+		},
+		{
+			"type": "rame",
+			"ou": [
+				6.3,
+				1.5
+			],
+			"y": 0.0,
+			"tourne": 1.5708
+		},
+		{
+			"type": "etagere",
+			"ou": [
+				11.62,
+				7.4
+			],
+			"tourne": -1.5708
+		},
+		{
+			"type": "livre",
+			"ou": [
+				11.6,
+				7.2
+			],
+			"y": 1.52
+		},
+		{
+			"type": "bouteille",
+			"ou": [
+				11.6,
+				7.7
+			],
+			"y": 1.06
+		},
+		{
+			"type": "cordage",
+			"ou": [
+				3.8,
+				8.4
+			]
 		}
 	],
 	"lumieres": [

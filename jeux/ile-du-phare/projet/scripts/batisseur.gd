@@ -177,7 +177,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 			"lit": n = KIT.lit(graine)
 			"tabouret": n = KIT.tabouret(graine)
 			"etagere": n = KIT.etagere(graine)
-			"assiette", "chope", "carte", "bougie", "cordage", "caisse_petrole", "outils", "filet", "cire", "livre", "bouteille", "chaise", "poele":
+			"assiette", "chope", "carte", "bougie", "cordage", "caisse_petrole", "outils", "filet", "cire", "livre", "bouteille", "chaise", "poele", "carte_murale", "bouee", "rame", "tonneau":
 				n = KIT.objet(str(mb["type"]), graine)
 			_:
 				# Un modèle du jeu (coffre, tonneau, chaudron…) trouvé par son nom.

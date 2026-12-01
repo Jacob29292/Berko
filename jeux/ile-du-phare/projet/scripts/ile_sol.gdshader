@@ -127,7 +127,14 @@ void fragment() {
 	float est_sentier = smoothstep(0.35, 0.55, m_sentier + (bruit(p.xz * 2.5) - 0.5) * 0.3);
 	c = mix(c, c_terre, est_sentier);
 	// La roche : pentes fortes, et partout où le plan dit « falaise » si ça monte.
-	float roche = smoothstep(0.32, 0.42, pente + (fbm(p.xz * 0.7) - 0.5) * 0.15 + m_falaise * 0.05);
+	float roche_brut = pente + (fbm(p.xz * 0.7) - 0.5) * 0.15 + m_falaise * 0.05;
+	float roche = smoothstep(0.32, 0.42, roche_brut);
+	// Au pied de la roche : une bande de gravier et de terre (éboulis fins), puis de la mousse qui grimpe dans
+	// les creux ; pas une coupure nette entre l'herbe et la pierre.
+	float pied_roche = smoothstep(0.18, 0.3, roche_brut) * (1.0 - roche);
+	vec3 gravier = mix(roche_fonce.rgb, terre.rgb, 0.5) * (0.8 + 0.4 * bruit(p.xz * 9.0));
+	c = mix(c, gravier, pied_roche * smoothstep(0.35, 0.6, bruit(p.xz * 4.0 + 2.0) + 0.25) * 0.85);
+	c_roche = mix(c_roche, mousse.rgb * 0.9, (1.0 - smoothstep(0.42, 0.6, roche_brut)) * smoothstep(0.5, 0.7, fbm(p.xz * 1.2 + 4.0)) * (1.0 - est_sable) * 0.7);
 	c = mix(c, c_roche, roche);
 
 	// Sous l'eau : sable clair et doux (vu à travers l'eau claire), pas la bande sombre du sable mouillé

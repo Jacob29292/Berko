@@ -113,8 +113,11 @@ static func caisse(r: RandomNumberGenerator, cote := 0.8, cassee := false) -> No
 ## Une bouée couronne rouge et blanche, avec sa corde.
 static func bouee(_r: RandomNumberGenerator) -> Node3D:
 	var st := KitBois._lot()
-	tore(st, _xf(Vector3.ZERO, Vector3(PI / 2.0, 0, 0)), 0.36, 0.11, ROUGE_BOUEE, 24, 8, func(i: int) -> Color: return ROUGE_BOUEE if (i / 3) % 2 == 0 else BLANC_BOUEE)
-	tore(st, _xf(Vector3.ZERO, Vector3(PI / 2.0, 0, 0)), 0.36, 0.118, CORDE, 4, 4)
+	tore(st, _xf(Vector3.ZERO, Vector3(PI / 2.0, 0, 0)), 0.36, 0.11, ROUGE_BOUEE, 32, 10, func(i: int) -> Color: return ROUGE_BOUEE if (i / 3) % 2 == 0 else BLANC_BOUEE)
+	# La corde : quatre petits liens autour de l'anneau.
+	for k in 4:
+		var ak := k * TAU / 4.0 + PI / 4.0
+		tore(st, _xf(Vector3(cos(ak) * 0.36, sin(ak) * 0.36, 0), Vector3(0, 0, ak)), 0.125, 0.015, CORDE, 12, 4)
 	return _fini(st, "Bouee")
 
 
