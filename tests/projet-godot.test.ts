@@ -8,7 +8,7 @@ import { MANNEQUIN, SCRIPT_DEPART, deposerKitGodot, deposerMannequin, presetsExp
 
 // Un jeu NEUF créé par Navigx doit avoir d'office : le kit intact, le joueur animé, un terrain, les crochets des tests.
 test("la scène de départ d'un jeu neuf est jouable avec le kit et prête pour les tests", () => {
-  for (const attendu of ["func hauteur(x: float, z: float) -> float", "NavigxIle.terrain(", "NavigxJoueur.new()", "navigx_visite", "navigx_pose", "navigx_solide", "--mesure-fps", "navigx_test_fps.gd", "arreter_sur_objets_construits"]) {
+  for (const attendu of ["func hauteur(x: float, z: float) -> float", "NavigxIle.terrain(", "NavigxLointain.creer(", "NavigxJoueur.new()", "navigx_visite", "navigx_pose", "navigx_solide", "--mesure-fps", "navigx_test_fps.gd", "arreter_sur_objets_construits"]) {
     assert.ok(SCRIPT_DEPART.includes(attendu), `scène de départ sans « ${attendu} »`);
   }
   assert.ok(!/^ {2,}\S/m.test(SCRIPT_DEPART), "GDScript : indentation par tabulations seulement");

@@ -32,6 +32,9 @@ var _branche := false
 
 
 func _initialize() -> void:
+	# Hasard fixé : les crabes, le vent, les errances tirent au hasard (randf) ; sans graine, deux passages ne voient pas
+	# la même chose (île test : 4 fautes « joueur trop petit » puis 0 au passage suivant).
+	seed(20261201)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--images="):
 			images = a.substr(9)
@@ -138,11 +141,13 @@ func _verifier() -> void:
 	if attente == 0:
 		if cam.is_position_behind(tete):
 			fautes_joueur += 1
+			if details.size() < 10: details.append("image %d : tete derriere la camera" % n)
 		else:
 			var st := cam.unproject_position(tete); var sp2 := cam.unproject_position(j.global_position)
 			var part := absf(sp2.y - st.y) / vp.y
 			if part < 0.10 or st.y < vp.y * 0.03 or st.y > vp.y * 0.97 or st.x < 0.0 or st.x > vp.x:
 				fautes_joueur += 1
+				if details.size() < 10: details.append("image %d : joueur %.0f %% de la hauteur, tete en (%.0f, %.0f), camera a %.1f m, point %d, joueur %s" % [n, part * 100.0, st.x, st.y, cam.global_position.distance_to(tete), i_point, str(j.global_position.snapped(Vector3.ONE * 0.1))])
 	if n % 3 == 0:
 		if NavigxCamera.part_obstacle(cam, j) > 0.25:
 			fautes_obstacle += 1

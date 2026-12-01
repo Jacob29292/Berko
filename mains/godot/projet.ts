@@ -111,9 +111,17 @@ export async function testerProjetGodot(lanceur: Lanceur, executableGodot: strin
   if (!lc || nombres(lc).slice(1).some((n) => n > 0) || nombres(lc)[0] < 100) ok = false;
   let fps: number | undefined;
   if (o.mesurerFps) {
-    const f = await lanceur.lancer(executableGodot, [...fen, "--path", racine, "--", "--mesure-fps", "--qualite=bas"], { cwd: racine, delaiMs: 180_000 });
+    // Sur le jeu EXPORTÉ (Windows) : c'est ce que le joueur aura. Si l'export échoue (modèles d'export absents),
+    // on mesure dans l'éditeur et on le dit.
+    const ex = await exporterWindows(lanceur, executableGodot, racine);
+    const exe = [path.join(racine, "export", "jeu.console.exe"), path.join(racine, "export", "jeu.exe")].find((f) => existsSync(f));
+    const exporte = ex.code === 0 && exe !== undefined;
+    const f = exporte && exe
+      ? await lanceur.lancer(exe, [...fen, "--", "--mesure-fps", "--qualite=bas"], { cwd: path.dirname(exe), delaiMs: 180_000 })
+      : await lanceur.lancer(executableGodot, [...fen, "--path", racine, "--", "--mesure-fps", "--qualite=bas"], { cwd: racine, delaiMs: 180_000 });
     const lf = f.sortie.split("\n").find((l) => l.startsWith("FPS moyenne"));
-    lignes.push(lf ?? "FPS : pas de résultat");
+    lignes.push(lf ? `${lf} — ${exporte ? "jeu exporté" : "dans l'éditeur (export impossible)"}` : "FPS : pas de résultat");
+    if (!exporte) lignes.push(`EXPORT Windows : échec\n${ex.sortie.slice(-600)}`);
     const m = lf?.match(/FPS moyenne (\d+)/);
     fps = m ? Number(m[1]) : undefined;
     if (!fps || fps < 60) ok = false;
@@ -261,6 +269,8 @@ func hauteur(x: float, z: float) -> float:
 
 func _ready() -> void:
 	NavigxIle.terrain(self, hauteur, 80.0, 1.0, [], 3.0, Callable(), -5.0, 0.0)
+	# Le lointain du kit : collines et forêt en silhouettes jusqu'à 2 km (on ne voit jamais le bord du terrain).
+	NavigxLointain.creer(self, hauteur, 80.0)
 	# Quelques rochers du kit, marqués pour le test de placement (rien ne flotte, rien ne se chevauche).
 	for k in 3:
 		var ou := [Vector3(9, 0, -6), Vector3(-11, 0, 4), Vector3(4, 0, 13)][k] as Vector3
@@ -380,6 +390,17 @@ export async function preparerProjetGodot(o: OptionsProjetGodot, titre: string |
   if (kit.changes.length || kit.manquants.length) throw new Error(`Le kit Navigx du projet n'est pas intact (changés : ${kit.changes.join(", ") || "aucun"} ; manquants : ${kit.manquants.join(", ") || "aucun"}).`);
   await o.noter("Projet Godot prêt.");
   return racine;
+}
+
+/** Fabrique la version Windows (export/jeu.exe ; préréglage « Windows » de export_presets.cfg). */
+export async function exporterWindows(lanceur: Lanceur, executableGodot: string, racine: string) {
+  await mkdir(path.join(racine, "export"), { recursive: true });
+  await ecrireSiDifferent(path.join(racine, "export", ".gdignore"), "");
+  return lanceur.lancer(
+    executableGodot,
+    ["--headless", "--path", racine, "--export-release", "Windows", path.join(racine, "export", "jeu.exe")],
+    { cwd: racine, delaiMs: 900_000 },
+  );
 }
 
 /** Fabrique la version web (Compatibility, sans threads : aucun en-tête spécial à servir). */

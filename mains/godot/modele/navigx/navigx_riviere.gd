@@ -5,6 +5,7 @@
 #   hauteur = NavigxRiviere.creuser(hauteur_de_base, lit, 5.0, 1.0)   # AVANT de faire le sol
 #   NavigxRiviere.creer(self, lit, 5.0)                                # l'eau
 #   NavigxRiviere.distance(lit, p) / niveau(lit, p)                     # pour placer des objets
+# Un lac : NavigxLac. Le test des rives (navigx_test_rives.gd) trouve les rivières et les lacs (groupe « navigx_eaux »).
 class_name NavigxRiviere
 extends RefCounted
 
@@ -40,13 +41,20 @@ static func creuser(hauteur: Callable, lit: PackedVector3Array, largeur := 5.0, 
 		var h: float = hauteur.call(x, z)
 		var pn := proche(lit, Vector3(x, 0, z))
 		var d := pn.x; var eau := pn.y
-		var bande := largeur * 0.5 + berge
-		if d >= bande:
+		var demi := largeur * 0.5
+		if d < demi:
+			# Sous l'eau : le fond, qui remonte en douceur jusqu'au bord (pente nulle au ras de l'eau).
+			return minf(h, eau - profondeur * (1.0 - smoothstep(largeur * 0.15, demi, d)))
+		# Au-dessus : une berge en pente douce (0,35 ≈ 19°, « berge » règle la largeur de la grève) taillée dans le terrain
+		# (vérifié par navigx_test_rives.gd : l'ancienne berge fondue dans une colline faisait 40 % de bords > 30°).
+		var pente := 1.2 / maxf(berge, 0.5)
+		var rive := eau + (d - demi) * minf(pente, 0.35)
+		if d > demi + 25.0:
 			return h
-		var fond := eau - profondeur * (1.0 - smoothstep(largeur * 0.15, largeur * 0.5, d))
-		var t := smoothstep(largeur * 0.4, bande, d)
-		var haut := maxf(h, eau + 0.25)
-		return lerpf(fond, lerpf(haut, h, smoothstep(0.6, 1.0, d / bande)), t)
+		var sol := minf(h, rive)
+		if d < demi + berge:
+			sol = maxf(sol, minf(rive, eau + 0.25))   # jamais un creux sous l'eau juste à côté de la rivière
+		return sol
 
 
 ## L'eau : un ruban qui suit le lit (un peu plus large que l'eau : ses bords passent sous les berges).
@@ -112,5 +120,8 @@ static func creer(parent: Node3D, lit: PackedVector3Array, largeur := 5.0, vites
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("navigx_garder", true)
+	# Le test des rives la trouve (on doit pouvoir sortir de l'eau partout).
+	mi.add_to_group("navigx_eaux")
+	mi.set_meta("navigx_eau", {"sorte": "riviere", "lit": lit, "largeur": largeur})
 	parent.add_child(mi)
 	return mi

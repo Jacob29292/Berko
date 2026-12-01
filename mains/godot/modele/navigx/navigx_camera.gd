@@ -193,6 +193,8 @@ func _process(delta: float) -> void:
 			monte_m = maxf(0.0, tete_l.distance_to(hh.position) - 0.4)
 	var voulu := cible.global_position + Vector3.UP * (hauteur + 0.6 * _combat_t + monte_m)
 	global_position = global_position.lerp(voulu, 1.0 - exp(-douceur * delta))
+	# Retard vertical plafonné (une chute ou un saut en bas d'une marche : la tête sortait de l'image, caméra proche).
+	global_position.y = clampf(global_position.y, voulu.y - 0.15, voulu.y + 0.15)
 	rotation = Vector3(tangage - 0.75 * _monte, lacet, 0.0)
 	# Le départ du bras ne doit JAMAIS être dans un mur (sinon le bras ne voit pas le mur et la caméra passe au travers) :
 	# on vérifie la ligne tête → pivot → épaule, et on la raccourcit si elle touche quelque chose.

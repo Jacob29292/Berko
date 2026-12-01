@@ -49,8 +49,7 @@ Reste : l'écume autour des rochers fait des taches, la surface de l'eau laisse 
    autour de la trémie de l'étage (on peut tomber dans le trou). Le test caméra voit une fois l'escalier boucher la vue.
 2. **L'eau de la rivière** : plus de carrés, courant et écume réglés ; pas de vraie cascade (une chute de 0,5 m
    seulement), la roue ne fait pas d'éclaboussures.
-3. **Les tests du kit sont faits pour une île** : navigx_test_rives.gd suppose la mer au niveau 0 (il ne voit pas la
-   rivière). Il faut un test « on peut sortir de toute eau » qui lit les niveaux d'eau du jeu.
+3. ~~Le test des rives ne voit que la mer~~ : réglé, il lit les rivières et lacs du kit (voir « Jeu neuf, 2e lot »).
 4. **Le sable mouillé du sol suit un seul niveau d'eau** : une rivière qui descend a un niveau qui change ; la grève
    n'est juste qu'à un endroit.
 5. **Arbres** : 5 formes réglées ; pas d'arbres morts ni de vent dans les feuillus (NavigxVent n'est pas branché).
@@ -77,20 +76,38 @@ Preuve : `npm run creer-jeu -- "Prairie neuve" --fps` (sans l'API Claude) → pr
 (jeu-neuf/jeu-neuf-marche.jpg). Test sans Godot : tests/projet-godot.test.ts.
 
 ## Ce qui manque encore pour qu'une IA bâtisse un jeu complet à partir de là
-1. **Une boucle de jeu toute prête** : rien pour les objectifs, l'inventaire, les quêtes, les dialogues, la sauvegarde
+1. **Une boucle de jeu toute prête** (plus tard : décembre reste le mois du graphisme) : rien pour les objectifs, l'inventaire, les quêtes, les dialogues, la sauvegarde
    (NavigxUI affiche, mais chaque jeu réécrit ses règles). Il faudrait NavigxQuete / NavigxInventaire / NavigxDialogue.
 2. **Ennemis et PNJ génériques** : NavigxCrabe est le seul ; pas de PNJ qui marche, parle, suit un horaire, ni
    d'ennemi humanoïde (le mannequin + les 120 animations UAL le permettraient).
 3. **Une partie automatique générique** : `-- --partie-auto` existe seulement pour L'île du phare ; un jeu neuf n'a pas
    de test « on finit le jeu ». Il faudrait un format d'objectifs que le test sait parcourir.
-4. **Le terrain de départ finit au bord** (80 m, on voit le bord à l'horizon) : il faut un horizon (collines lointaines,
-   brume, mer ou forêt) par défaut.
-5. **Le test des rives ne voit que la mer au niveau 0** (pas les rivières, lacs) : il doit lire les eaux du jeu.
+4. ~~Le terrain de départ finit au bord~~ : réglé (NavigxLointain).
+5. ~~Le test des rives ne voit que la mer~~ : réglé.
 6. **Choisir et habiller les personnages** : NavigxJoueur prend un seul mannequin ; la tenue par zones marche, mais pas
    de visages, de coiffures ni de vêtements en volume ; les autres modèles de la bibliothèque (UniversalBaseCharacters)
    ne sont pas branchés.
 7. **Sons et musique** : le kit n'a ni bruits de pas, ni ambiance, ni musique (en attente du choix de Jacob).
-8. **Mesurer le jeu exporté** : testerProjetGodot mesure les i/s dans l'éditeur ; l'export Windows et sa mesure ne sont
-   pas encore faits par la création (il faut les modèles d'export de Godot sur la machine).
+8. ~~Mesurer le jeu exporté~~ : réglé (testerProjetGodot exporte puis mesure ; dans l'éditeur seulement si l'export
+   échoue, et il le dit).
 9. **Autres genres** : le kit sait faire une île, une clairière, un bâtiment ; pas de ville, de donjon, d'intérieur à
    plusieurs pièces reliées, de véhicule ni de vue de dessus.
+
+## Jeu neuf, 2e lot (déc. 2026) : les trous visuels
+- **Lointain** (`NavigxLointain.creer(self, hauteur, taille)`) : de la bordure du terrain jusqu'à 2 km, des collines
+  (même sol peint que le terrain, roche sur les pentes) et une forêt en silhouettes (sapins et feuillus en 2 MultiMesh,
+  par bosquets, plus gros au loin), fondues dans la brume ; pas de collisions ni d'ombres. Dans la scène de départ et la
+  clairière. Avant/après vu du sol : jeu-neuf/horizon-avant-apres.jpg ; de haut : jeu-neuf/lointain-de-haut.jpg.
+- **Rives** : navigx_test_rives.gd lit chaque eau du kit (groupe « navigx_eaux » : NavigxRiviere, et le nouveau
+  NavigxLac, un étang à berges douces) ; il compte à part les berges raides des rivières et lacs et les pièges.
+  Vérifié avec un étang (0 berge raide) et un trou à bords droits (le test trouve le piège et ses berges raides).
+- **i/s du jeu exporté** : testerProjetGodot fait l'export Windows (export/jeu.exe) puis mesure le jeu exporté en Bas.
+- **Test caméra reproductible** : la cause des écarts d'un passage à l'autre était le hasard non fixé (crabes, vent,
+  errances tirent avec randf sans graine). Le test fixe maintenant la graine : trois passages identiques. Il donnait alors
+  3 vraies fautes sur l'île test (tête sous le bas de l'image pendant une chute d'une marche, caméra à 1,3 m) : la
+  caméra du kit plafonne maintenant son retard vertical à 15 cm → 0 faute. Le test écrit le détail de chaque faute
+  « joueur trop petit » (taille, position de la tête, distance de la caméra, point de visite).
+- **Berges de rivière** : le nouveau test a trouvé 40 % de bords > 30° dans la clairière (la berge était fondue dans la colline). NavigxRiviere.creuser taille maintenant une berge à 19° dans le terrain : 1 % (seulement aux deux bouts du lit, au bord de la carte), 0 piège.
+- **Coût** : clairière exportée 406 i/s en Bas avec le lointain (465-473 sans) ; jeu neuf exporté 447 i/s.
+Reste : le bord de l'étang se voit comme un polygone de près (64 côtés), les arbres du lointain se ressemblent (2 formes),
+le lointain ne suit pas une rivière qui sort du terrain (elle s'arrête au bord).

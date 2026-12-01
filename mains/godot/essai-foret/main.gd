@@ -28,6 +28,7 @@ func _ready() -> void:
 	var chemin := func(x: float, z: float) -> float:
 		return 1.0 - smoothstep(0.7, 1.5, NavigxRiviere.distance(sentier, Vector3(x, 0, z)))
 	NavigxIle.terrain(self, _hauteur, 120.0, 1.0, [], 3.0, chemin, 2.3, 0.5)
+	NavigxLointain.creer(self, _hauteur, 120.0, 7, 0.9)   # collines et forêt lointaines : pas de bord du monde
 	# Quelques rochers dans le courant (l'écume les entoure).
 	var rochers_eau := []
 	for k in 3:
