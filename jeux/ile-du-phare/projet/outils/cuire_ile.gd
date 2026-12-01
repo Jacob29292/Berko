@@ -184,7 +184,8 @@ func _lisser_sentier(h: PackedFloat32Array, m: PackedByteArray, n: int) -> Packe
 			for dj in range(-2, 3):
 				for di in range(-2, 3):
 					moy += h[(j + dj) * n + i + di]
-			sortie[j * n + i] = lerpf(h[j * n + i], moy / 25.0 - 0.04, w)
+			# Le sentier est un peu creusé par les pas (plus au milieu), sans tranchée : on y marche toujours à plat.
+			sortie[j * n + i] = lerpf(h[j * n + i], moy / 25.0 - 0.04 - 0.1 * w * w, w)
 	return sortie
 
 

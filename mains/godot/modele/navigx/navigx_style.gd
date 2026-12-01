@@ -395,11 +395,7 @@ func _ambiance() -> void:
 	_soleil.light_color = lumiere
 	_soleil.light_energy = energie
 	_soleil.shadow_enabled = true
-	# Ombres nettes de près (pas de gros carrés sur le sable ni à travers l'eau) : portée limitée, 4 cascades douces.
-	_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-	_soleil.directional_shadow_max_distance = 70.0
-	_soleil.directional_shadow_blend_splits = true
-	_soleil.shadow_blur = 1.5
+	_appliquer_qualite_ombres()
 
 	# Le ciel et l'ambiance.
 	_environnement = null
@@ -478,6 +474,7 @@ func _ambiance() -> void:
 	_correction_sans = e.adjustment_color_correction
 	_environnement.environment = e
 	_etalonnage(e)
+	_appliquer_qualite_ombres()
 
 
 # ---------------------------------------------------------------- L'étalonnage (embellit tout le jeu)
@@ -577,3 +574,41 @@ func _table_etalonnage(r: Dictionary) -> ImageTexture3D:
 	var tex := ImageTexture3D.new()
 	tex.create(Image.FORMAT_RGB8, n, n, n, false, images)
 	return tex
+
+
+# ---------------------------------------------------------------- Niveaux de qualité
+# style.json → "qualite": "auto" (défaut : Haut sur PC, Bas sur le web), "bas", "moyen", "haut", "ultra".
+# Option de lancement : --qualite=ultra (nos captures et vidéos : la version la plus jolie).
+const QUALITES := {
+	"bas": {"ombre": 2048, "cascades": 2, "portee": 40.0, "ssao": false, "ssao_q": 0, "ssao_demi": true, "flou": 0, "msaa": 0},
+	"moyen": {"ombre": 4096, "cascades": 2, "portee": 55.0, "ssao": true, "ssao_q": 0, "ssao_demi": true, "flou": 1, "msaa": 0},
+	"haut": {"ombre": 4096, "cascades": 4, "portee": 70.0, "ssao": true, "ssao_q": 1, "ssao_demi": true, "flou": 2, "msaa": 2},
+	"ultra": {"ombre": 8192, "cascades": 4, "portee": 90.0, "ssao": true, "ssao_q": 3, "ssao_demi": false, "flou": 3, "msaa": 2},
+}
+var qualite := "haut"
+
+
+func niveau_qualite() -> String:
+	var q := str(style.get("qualite", "auto"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--qualite="):
+			q = a.substr(10)
+	if q == "auto" or not QUALITES.has(q):
+		q = "bas" if OS.has_feature("web") else "haut"
+	return q
+
+
+func _appliquer_qualite_ombres() -> void:
+	qualite = niveau_qualite()
+	var r: Dictionary = QUALITES[qualite]
+	RenderingServer.directional_shadow_atlas_set_size(int(r["ombre"]), true)
+	if _soleil != null:
+		_soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if int(r["cascades"]) == 4 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		_soleil.directional_shadow_max_distance = float(r["portee"])
+		_soleil.directional_shadow_blend_splits = int(r["cascades"]) == 4
+		_soleil.shadow_blur = 1.5
+	RenderingServer.environment_set_ssao_quality(int(r["ssao_q"]) as RenderingServer.EnvironmentSSAOQuality, bool(r["ssao_demi"]), 0.5, int(r["flou"]), 50.0, 300.0)
+	if get_viewport() != null:
+		get_viewport().msaa_3d = int(r["msaa"]) as Viewport.MSAA
+	if _environnement != null and _environnement.environment != null:
+		_environnement.environment.ssao_enabled = bool(r["ssao"])

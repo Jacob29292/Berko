@@ -258,16 +258,33 @@ static func _ajoute_liseres(st: SurfaceTool) -> void:
 			prec = p
 
 
-## Une branche de bois flotté (2 à 3,5 m) : tronc blanchi par le sel, deux ou trois branches cassées.
+## Du bois flotté : un gros tronc tordu (3 à 4,5 m) avec sa souche et ses racines, deux branches cassées,
+## blanchi par le sel mais chaud ; il est posé à moitié enfoncé dans le sable (poser avec enfonce).
 static func bois_flotte(r: RandomNumberGenerator) -> Node3D:
 	var st := KitBois._lot()
-	var c := Color(0.78, 0.72, 0.62).darkened(r.randf_range(0.0, 0.15))
-	var long := r.randf_range(2.0, 3.5)
-	KitObjets.cylindre(st, Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), Vector3(long / 2.0, 0.12, 0)), 0.13, 0.07, long, c, 9, 0.15)
-	for k in r.randi_range(2, 3):
-		var x := r.randf_range(-long * 0.3, long * 0.35)
-		var a := r.randf_range(0.5, 1.1) * (1.0 if k % 2 == 0 else -1.0)
-		KitObjets.cylindre(st, Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), PI / 2.0 - 0.3), Vector3(x, 0.14, 0)), 0.05, 0.025, r.randf_range(0.5, 1.0), c.darkened(0.05), 7, 0.1)
+	var c := Color(0.8, 0.7, 0.56).darkened(r.randf_range(0.0, 0.12))
+	var long := r.randf_range(3.0, 4.5)
+	# Le tronc en 5 tronçons qui se tordent un peu.
+	var prec := Vector3(0, 0.22, 0)
+	var dir := Vector3(1, 0, 0)
+	var rayon := 0.24
+	for k in 5:
+		dir = (dir + Vector3(0, r.randf_range(-0.06, 0.08), r.randf_range(-0.25, 0.25))).normalized()
+		var p := prec + dir * long / 5.0
+		var rh := rayon * 0.86
+		var bs := Basis(Quaternion(Vector3.UP, (p - prec).normalized()))
+		KitObjets.cylindre(st, Transform3D(bs, prec), rayon, rh, (p - prec).length() + 0.02, c.darkened(r.randf_range(0.0, 0.06)), 10, 0.15)
+		if k == 2 or k == 4:
+			var br := Basis(Quaternion(Vector3.UP, (dir + Vector3(0, 0.6, r.randf_range(-0.8, 0.8))).normalized()))
+			KitObjets.cylindre(st, Transform3D(br, p), rh * 0.45, rh * 0.15, r.randf_range(0.6, 1.2), c, 8, 0.1)
+		prec = p
+		rayon = rh
+	# La souche et ses racines (côté départ), qui s'écartent comme des doigts.
+	KitObjets.cylindre(st, Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), Vector3(0.05, 0.22, 0)), 0.42, 0.26, 0.35, c.darkened(0.05), 12, 0.15)
+	for k in 6:
+		var a := k * TAU / 6.0 + r.randf() * 0.4
+		var dr := Vector3(-0.4, sin(a) * 0.8, cos(a) * 0.8).normalized()
+		KitObjets.cylindre(st, Transform3D(Basis(Quaternion(Vector3.UP, dr)), Vector3(-0.05, 0.22, 0)), 0.09, 0.02, r.randf_range(0.6, 1.0), c.darkened(r.randf_range(0.05, 0.15)), 7, 0.1)
 	return _fini(st, "BoisFlotte")
 
 
@@ -278,9 +295,9 @@ static func coquillages(r: RandomNumberGenerator) -> Node3D:
 		var p := Vector3(r.randf_range(-0.5, 0.5), 0.0, r.randf_range(-0.5, 0.5))
 		var c: Color = [Color(0.95, 0.88, 0.8), Color(0.92, 0.78, 0.7), Color(0.85, 0.82, 0.76), Color(0.6, 0.58, 0.55)][r.randi() % 4]
 		if r.randf() < 0.5:
-			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, 1.3)), p + Vector3(0, 0.03, 0)), 0.035, 0.0, 0.09, c, 7, 0.1)
+			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, 1.3)), p + Vector3(0, 0.05, 0)), 0.06, 0.0, 0.15, c, 7, 0.1)
 		else:
-			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)), p), 0.05, 0.04, 0.025, c, 9, 0.1)
+			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)), p), 0.09, 0.07, 0.04, c, 9, 0.1)
 	return _fini(st, "Coquillages")
 
 

@@ -419,13 +419,13 @@ static func epave(jeu: Node3D, ou: Vector3, tourne: float, r: RandomNumberGenera
 	col.call(Vector3(long * 0.32, creux, 0.3), Vector3(-long * 0.34, creux / 2.0, larg / 2.0))
 	col.call(Vector3(long * 0.38, creux, 0.3), Vector3(long * 0.31, creux / 2.0, larg / 2.0))
 	# Le sable accumulé contre le flanc bas et qui remplit le fond : des monticules aplatis.
-	var mat_sable := KitBois.mat_peint(Color(0.86, 0.72, 0.52), 0.0, 0.0)
+	var mat_sable := KitBois.mat_peint(Color(0.74, 0.6, 0.42), 0.0, 0.0)   # même teinte que le sable autour (la nuit)
 	for k in 4:
 		var tas := MeshInstance3D.new(); var sm := SphereMesh.new()
 		sm.radius = 1.0; sm.height = 2.0; sm.radial_segments = 16; sm.rings = 8
 		tas.mesh = sm; tas.material_override = mat_sable
 		tas.position = Vector3(-long * 0.35 + k * long * 0.24, 0.1, -larg * 0.75 + r.randf_range(-0.3, 0.3))
-		tas.scale = Vector3(r.randf_range(2.2, 3.0), r.randf_range(0.55, 0.85), r.randf_range(1.2, 1.8))
+		tas.scale = Vector3(r.randf_range(2.2, 3.0), r.randf_range(0.35, 0.55), r.randf_range(1.4, 2.0))
 		n.add_child(tas)
 	# Le haut du mât, couché dans le sable, et des planches éparpillées.
 	var st2 := KitBois._lot()

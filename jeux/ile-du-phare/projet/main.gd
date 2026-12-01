@@ -1135,6 +1135,7 @@ func _ready() -> void:
 	_coffres()
 	_details()
 	_detritus_plage()
+	_pierres_du_sentier()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	_ciel_de_l_ile.call_deferred()
 	# Aperçus pour les captures de test : -- --ile-vue=1 (plage), 2 (coffre et crabes), 3 (phare rallumé).
@@ -1227,12 +1228,34 @@ func _poser_objet(o: Node3D, p: Vector3, rot_y := 0.0, enfonce := 0.0, incl := V
 	return o
 
 
+## Des pierres au bord du sentier (à moitié enfoncées, de tailles variées) : on voit qu'il a été tracé et entretenu.
+func _pierres_du_sentier() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 2468
+	var pts: Array = plan["sentier"]
+	var demi: float = float(plan["largeur_sentier"]) * 0.5 + 0.35
+	for i in pts.size() - 1:
+		var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[i + 1][0], pts[i + 1][1])
+		var d := (b - a).normalized(); var lat := Vector2(-d.y, d.x)
+		var long := a.distance_to(b)
+		var t := r.randf_range(0.3, 1.2)
+		while t < long:
+			var s := -1.0 if r.randf() < 0.5 else 1.0
+			var q := a + d * t + lat * s * (demi + r.randf_range(-0.1, 0.35))
+			t += r.randf_range(0.9, 2.6)
+			if sous_batiment(Vector3(q.x, 0, q.y), 0.8) or plage(q.x, q.y) > 0.5 or hauteur(q.x, q.y) < 0.4:
+				continue
+			var tl := Vector3(r.randf_range(0.25, 0.55), r.randf_range(0.14, 0.26), r.randf_range(0.22, 0.45))
+			var ton := Color(0.6, 0.53, 0.43).darkened(r.randf_range(0.0, 0.25))
+			var y := hauteur(q.x, q.y) + tl.y * 0.15
+			KitPierre._bloc_xf(self, tl, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.15, 0.15), r.randf() * TAU, r.randf_range(-0.15, 0.15))), Vector3(q.x, y, q.y)), ton)
+
+
 ## Les petits détails de la plage : bois flotté et algues le long de la laisse de mer (sable mouillé), coquillages
 ## sur le sable sec ; jamais sur le sentier ni près des coffres.
 func _detritus_plage() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 999
 	var poses := {"bois": 0, "algues": 0, "coquillages": 0}
-	var buts := {"bois": 9, "algues": 14, "coquillages": 16}
+	var buts := {"bois": 7, "algues": 14, "coquillages": 24}
 	var essais := 0
 	while essais < 6000 and (poses["bois"] < buts["bois"] or poses["algues"] < buts["algues"] or poses["coquillages"] < buts["coquillages"]):
 		essais += 1
@@ -1258,7 +1281,7 @@ func _detritus_plage() -> void:
 			"algues": o = KitObjets.algues(r)
 			_: o = KitObjets.coquillages(r)
 		var n := normale(p.x, p.z)
-		_poser_objet(o, p, r.randf() * TAU, 0.06 if sorte == "bois" else 0.0, Vector3(n.z * 0.6, 0, -n.x * 0.6))
+		_poser_objet(o, p, r.randf() * TAU, 0.18 if sorte == "bois" else 0.0, Vector3(n.z * 0.6, 0, -n.x * 0.6))
 		poses[sorte] += 1
 
 
