@@ -74,6 +74,9 @@ void fragment() {
 	vec2 piste = vec2(p.x * 0.7 + p.z * 0.7, -p.x * 0.7 + p.z * 0.7);
 	float pas_g = smoothstep(0.75, 0.82, bruit(vec2(piste.x * 2.2, floor(piste.y * 1.6) * 3.1)));
 	c_sable = mix(c_sable, sable_ombre.rgb * 0.8, pas_g * smoothstep(0.6, 0.7, fbm(p.xz * 0.05)) * 0.5);
+	// De près : grain moyen (petites taches claires et sombres de 10-30 cm) pour que le sable ne soit pas uni.
+	float grain_m = bruit(p.xz * 4.0 + 1.7) * 0.6 + bruit(p.xz * 9.0) * 0.4;
+	c_sable *= 0.9 + 0.2 * grain_m;
 	// De près : petites ondulations fines, cailloux sombres et bouts de coquillages clairs.
 	float fines = sin(p.x * 9.0 + p.z * 3.5 + bruit(p.xz * 1.3) * 5.0) * 0.5 + 0.5;
 	c_sable *= 0.94 + 0.06 * fines;

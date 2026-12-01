@@ -519,9 +519,11 @@ func _grotte() -> void:
 			for i in m3.mesh.get_surface_count():
 				var mat := m3.get_active_material(i)
 				if mat is BaseMaterial3D:
-					var md := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-					md.albedo_color = Color(1.32, 1.02, 0.7)
-					m3.set_surface_override_material(i, md)
+					var mg := ShaderMaterial.new()
+					mg.shader = load("res://scripts/grotte_teinte.gdshader")
+					mg.set_shader_parameter("texture_albedo", (mat as BaseMaterial3D).albedo_texture)
+					m3.set_surface_override_material(i, mg)
+					m3.set_meta("navigx_garder", true)
 		for s in [-1.0, 1.0]:
 			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
 			_ancrer(pan)

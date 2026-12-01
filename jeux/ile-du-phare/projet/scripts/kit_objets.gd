@@ -69,19 +69,20 @@ static func _fini(st: SurfaceTool, nom: String, col := Vector3.ZERO, col_y := 0.
 ## Un tonneau de 1,1 m (règle ESPACE : objets 1,2 fois le vrai), douelles bombées, trois cercles de fer, couvercle.
 static func tonneau(r: RandomNumberGenerator, h := 1.15) -> Node3D:
 	var st := KitBois._lot()
-	var douelles := 14
+	# Le corps en 3 troncs de cône lisses (ombrage arrondi), légèrement bombé ; de fines lignes de douelles foncées.
 	var r_bout := 0.36; var r_ventre := 0.45
-	for i in douelles:
-		var a := (i + 0.5) * TAU / douelles
-		var c: Color = KitBois.BOIS[r.randi() % 4].lightened(r.randf_range(0.0, 0.12))
-		var larg := TAU * r_ventre / douelles + 0.01
-		# Trois tronçons par douelle pour le ventre du tonneau.
-		var prof := [[0.0, r_bout], [h * 0.3, r_ventre * 0.97], [h * 0.7, r_ventre * 0.97], [h, r_bout]]
+	var c: Color = KitBois.BOIS[r.randi() % 4].lightened(0.1)
+	var prof := [[0.0, r_bout], [h * 0.3, r_ventre * 0.97], [h * 0.7, r_ventre * 0.97], [h, r_bout]]
+	for k in 3:
+		var y0: float = prof[k][0]; var y1: float = prof[k + 1][0]
+		cylindre(st, _xf(Vector3(0, y0, 0)), float(prof[k][1]), float(prof[k + 1][1]), y1 - y0, c, 24, 0.1 if k == 0 else 0.0)
+	for i in 12:
+		var a := (i + 0.5) * TAU / 12.0
 		for k in 3:
 			var y0: float = prof[k][0]; var y1: float = prof[k + 1][0]
-			var rr0: float = prof[k][1]; var rr1: float = prof[k + 1][1]
-			var p0 := Vector3(cos(a) * rr0, y0, sin(a) * rr0); var p1 := Vector3(cos(a) * rr1, y1, sin(a) * rr1)
-			KitDecor._poutre(st, p0, p1, larg * (rr0 + rr1) / (2.0 * r_ventre), 0.045, c, 0.0, 0.15)
+			var p0 := Vector3(cos(a) * (float(prof[k][1]) + 0.004), y0, sin(a) * (float(prof[k][1]) + 0.004))
+			var p1 := Vector3(cos(a) * (float(prof[k + 1][1]) + 0.004), y1, sin(a) * (float(prof[k + 1][1]) + 0.004))
+			KitDecor._poutre(st, p0, p1, 0.012, 0.006, c.darkened(0.45), 0.0, 0.0)
 	for y in [0.12, h * 0.5, h - 0.12]:
 		var rc: float = lerpf(r_bout, r_ventre, sin(y / h * PI)) + 0.02
 		tore(st, _xf(Vector3(0, y, 0)), rc, 0.028, FER.lerp(ROUILLE, r.randf() * 0.6), 20, 4)
@@ -301,6 +302,14 @@ static func coquillages(r: RandomNumberGenerator) -> Node3D:
 			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.4, 0.4), r.randf() * TAU, 1.3)), p + Vector3(0, 0.05, 0)), 0.06, 0.0, 0.15, c, 7, 0.1)
 		else:
 			KitObjets.cylindre(st, Transform3D(Basis.from_euler(Vector3(0, r.randf() * TAU, 0)), p), 0.09, 0.07, 0.04, c, 9, 0.1)
+	# Parfois une grosse conque (35 cm) : spirale de cônes, intérieur rose.
+	if r.randf() < 0.45:
+		var base := Basis.from_euler(Vector3(0, r.randf() * TAU, 1.35))
+		for k in 5:
+			var t := float(k) / 5.0
+			var rr := lerpf(0.13, 0.03, t)
+			cylindre(st, Transform3D(base, Vector3(0.0, 0.1, 0.0) + base * Vector3(0, t * 0.32, 0)), rr, rr * 0.75, 0.08, Color(0.95, 0.86, 0.74).darkened(t * 0.15), 12, 0.1)
+		cylindre(st, Transform3D(base, Vector3(0, 0.1, 0) + base * Vector3(0, -0.03, 0)), 0.1, 0.12, 0.03, Color(0.95, 0.62, 0.58), 12, 0.0)
 	return _fini(st, "Coquillages")
 
 
