@@ -126,8 +126,17 @@ void fragment() {
 	float bord_sentier = smoothstep(0.05, 0.3, m_sentier) * (1.0 - smoothstep(0.35, 0.55, m_sentier));
 	c = mix(c, c * 0.72, bord_sentier * 0.7);
 	c = mix(c, terre.rgb * 0.9, bord_sentier * smoothstep(0.55, 0.75, bruit(p.xz * 3.3 + 8.0)) * 0.8);
-	// Le sentier.
-	float est_sentier = smoothstep(0.35, 0.55, m_sentier + (bruit(p.xz * 2.5) - 0.5) * 0.3);
+	// Le sentier (revue DA 3 : un ruban brun uni aux bords nets). Bords mangés par l'herbe à deux échelles, deux
+	// ornières plus sombres, une bande d'herbe rase au milieu par endroits, la terre plus claire sur les bosses.
+	float est_sentier = 0.0;
+	if (m_sentier > 0.01) {   // seulement sur le sentier et ses bords (coût : le sol couvre tout l'écran)
+	est_sentier = smoothstep(0.35, 0.55, m_sentier + (bruit(p.xz * 2.5) - 0.5) * 0.3 + (fbm(p.xz * 0.7 + 11.0) - 0.5) * 0.3);
+	float orniere = smoothstep(0.13, 0.03, abs(m_sentier - 0.86 + (bruit(p.xz * 1.3) - 0.5) * 0.06)) * 0.55;
+	c_terre = mix(c_terre, terre.rgb * 0.62, orniere);
+	c_terre = mix(c_terre, c_terre * 1.22, clamp(-courbure * 8.0, 0.0, 1.0) * 0.6);
+	float milieu = smoothstep(0.985, 1.0, m_sentier) * smoothstep(0.38, 0.6, fbm(p.xz * 0.6 + 21.0) + (bruit(p.xz * 4.0) - 0.5) * 0.25);
+	c_terre = mix(c_terre, mix(herbe_fonce.rgb, terre.rgb, 0.35), milieu * 0.85);
+	}
 	c = mix(c, c_terre, est_sentier);
 	// La roche : pentes fortes, et partout où le plan dit « falaise » si ça monte.
 	float roche_brut = pente + (fbm(p.xz * 0.7) - 0.5) * 0.15 + m_falaise * 0.05;

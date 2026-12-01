@@ -78,11 +78,14 @@ void fragment() {
 			}
 		}
 		float bas = 1.0 - smoothstep(0.0, 1.4, p.y);
-		float chance = 0.08 + bas * 0.4 + pres_ouv * 0.5;
+		// Revue DA 3 : semés partout, les éclats faisaient une tour criblée de trous. L'usure raconte une histoire : en bas
+		// (embruns), autour des ouvertures, et quelques grandes zones battues par le vent ; ailleurs la peinture tient.
+		float zone = smoothstep(0.55, 0.8, fbm(p * vec2(0.12, 0.09) + 3.0));
+		float chance = bas * 0.5 + pres_ouv * 0.5 + zone * 0.45;
 		// Forme des éclats : bruit déformé, coupé net (bord de 1 cm) ; un liseré sombre (l'épaisseur de l'enduit).
 		vec2 q = p * vec2(2.2, 2.6) + vec2(bruit(p * 1.7), bruit(p * 1.7 + 5.0)) * 0.9;
 		float n = fbm(q) * 0.75 + bruit(p * 9.0) * 0.25;
-		float seuil = 0.74 - chance * 0.45;
+		float seuil = 0.8 - chance * 0.5;
 		float eclat = smoothstep(seuil, seuil + 0.012, n);
 		float lisere = smoothstep(seuil - 0.03, seuil, n) * (1.0 - eclat);
 		vec3 c_enduit = chaux.rgb * (0.93 + 0.07 * fbm(p * vec2(3.0, 0.5)));
@@ -99,8 +102,9 @@ void fragment() {
 		// Coulures d'humidité et de rouille sous les ouvertures, et un léger salissement en bas.
 		c_enduit = mix(c_enduit, c_enduit * vec3(0.72, 0.66, 0.58), coul * 0.6);
 		c_enduit *= 1.0 - bas * 0.12;
-		c_enduit *= 1.0 - lisere * 0.35;
-		c = mix(c_enduit, c * 0.92, eclat);
+		c_enduit *= 1.0 - lisere * 0.2;
+		// Sous l'enduit : la pierre, claire et poussiéreuse (pas des trous noirs).
+		c = mix(c_enduit, mix(c, mortier.rgb, 0.35) * 0.95, eclat);
 	} else {
 		// Dedans : grosses pierres brutes. Rangées de hauteur très variable, pierres de largeur très variable, certaines
 		// pierres coupées en deux (deux petites l'une sur l'autre), teintes très différentes (gris, ocre, verdâtre),

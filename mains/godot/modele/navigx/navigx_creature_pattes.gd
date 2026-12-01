@@ -278,7 +278,10 @@ func _greffer_meshy() -> void:
 	_yeux.clear()
 	var teinte := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D if mat is BaseMaterial3D else null
 	if teinte != null:
-		teinte.albedo_color = Color(0.95, 0.74, 0.66)        # un peu plus sombre et moins saturé : moins criard la nuit
+		# Un peu plus sombre et moins saturé (moins criard la nuit), et chaque crabe le sien (revue DA 3 : des clones) :
+		# du rouge brique à l'orange brûlé, certains plus vieux et plus sombres.
+		var v := randf()
+		teinte.albedo_color = Color(0.72, 0.5, 0.48).lerp(Color(1.0, 0.95, 0.5), v).darkened(randf() * 0.12)   # brique sombre → orange brûlé
 	var corps_mi := MeshInstance3D.new(); corps_mi.name = "CarapaceMeshy"
 	corps_mi.mesh = (groupes["corps"] as SurfaceTool).commit()
 	if teinte != null:

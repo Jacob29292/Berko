@@ -21,6 +21,7 @@ var _indic: Label3D                # l'indication peinte près de l'objet (« E 
 var _indic_voulu := ""
 var indications := true          # false : pas d'indication peinte (tournage de la bande-annonce)
 var _indic_force := 0.0           # s : un message imposé (« il manque des éclats »)
+var _indic_sur_moi := false       # le message imposé s'écrit au-dessus du gardien (pas à la porte du phare)
 var carte: NavigxCartePapier
 var _mat_cristal: StandardMaterial3D
 var _flamme: Node3D
@@ -339,11 +340,22 @@ func _aide(delta: float) -> void:
 	_indic_force = maxf(0.0, _indic_force - delta)
 	if _indic_force > 0.0:
 		texte = _indic_voulu
-		if ou == Vector3.INF:
+		if _indic_sur_moi:
+			ou = global_position + Vector3(0, 2.25, 0)
+		elif ou == Vector3.INF:
 			ou = _haut_porte()
+	else:
+		_indic_sur_moi = false
 	if not indications or not NavigxUI.en_jeu or (carte != null and carte.ouverte):
 		texte = ""
 	NavigxMonde.montrer(_indic, texte, ou, delta)
+
+
+## Un message court, peint dans le monde au-dessus du gardien (interface dans le monde, jamais en plein écran).
+func message_monde(texte: String, duree := 3.0) -> void:
+	_indic_voulu = texte
+	_indic_force = duree
+	_indic_sur_moi = true
 
 
 func _physics_process(delta: float) -> void:

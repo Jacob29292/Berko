@@ -1024,7 +1024,28 @@ func ouvrir_coffre(c: Node3D) -> void:
 	# Interface dans le monde : pas de « 1 / 3 » à l'écran, l'éclat va briller sur la ceinture du gardien.
 	c.set_meta("ouvert", true)
 	if eclats >= 3:
-		NavigxUI.annonce("La lentille est complète. Va au phare.", "#ffd27a")
+		# Pas d'annonce plein écran (revue DA 3) : la lampe du phare palpite deux fois dans la nuit, là-haut, et une
+		# courte indication peinte au-dessus du gardien.
+		joueur.message_monde("Au phare !", 4.0)
+		_appel_du_phare()
+
+
+## La lampe du phare (éteinte) palpite deux fois : le phare « appelle » le gardien, sans texte à l'écran.
+func _appel_du_phare() -> void:
+	if phare == null:
+		return
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.78, 0.45)
+	l.omni_range = 9.0
+	l.light_energy = 0.0
+	l.shadow_enabled = false
+	add_child(l)
+	l.global_position = phare.global_position + Vector3(0, HAUT_LAMPE + 0.4, 0)
+	var t := create_tween()
+	for k in 2:
+		t.tween_property(l, "light_energy", 4.0, 0.35).set_delay(0.6 if k == 0 else 0.25)
+		t.tween_property(l, "light_energy", 0.0, 0.9)
+	t.tween_callback(l.queue_free)
 
 
 # ---------- Le phare ----------
@@ -1417,6 +1438,7 @@ func _poser_objet(o: Node3D, p: Vector3, rot_y := 0.0, enfonce := 0.0, incl := V
 ## Des pierres au bord du sentier (à moitié enfoncées, de tailles variées) : on voit qu'il a été tracé et entretenu.
 func _pierres_du_sentier() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 2468
+	var st_galets := KitBois._lot()
 	var pts: Array = plan["sentier"]
 	var demi: float = float(plan["largeur_sentier"]) * 0.5 + 0.35
 	for i in pts.size() - 1:
@@ -1430,10 +1452,22 @@ func _pierres_du_sentier() -> void:
 			t += r.randf_range(0.9, 2.6)
 			if sous_batiment(Vector3(q.x, 0, q.y), 0.8) or plage(q.x, q.y) > 0.5 or hauteur(q.x, q.y) < 0.4:
 				continue
-			var tl := Vector3(r.randf_range(0.25, 0.55), r.randf_range(0.14, 0.26), r.randf_range(0.22, 0.45))
-			var ton := Color(0.6, 0.53, 0.43).darkened(r.randf_range(0.0, 0.25))
-			var y := hauteur(q.x, q.y) + tl.y * 0.15
-			KitPierre._bloc_xf(self, tl, Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.15, 0.15), r.randf() * TAU, r.randf_range(-0.15, 0.15))), Vector3(q.x, y, q.y)), ton)
+			# Revue DA 3 : des boîtes grises aux arêtes nettes faisaient « cubes de test ». Maintenant un petit groupe de
+			# 2 à 4 galets aplatis, à moitié enfoncés, de la couleur de la roche de l'île (un peu de mousse dessus).
+			for g in r.randi_range(2, 4):
+				var o := Vector2(r.randf_range(-0.35, 0.35), r.randf_range(-0.35, 0.35)) * (0.0 if g == 0 else 1.0)
+				var qq := q + o
+				var ray := Vector3(r.randf_range(0.2, 0.38), 0.0, r.randf_range(0.16, 0.3)) * (1.0 if g == 0 else 0.65)
+				ray.y = ray.x * r.randf_range(0.45, 0.65)
+				var ton := Color(0.5, 0.46, 0.4).lerp(Color(0.62, 0.55, 0.45), r.randf()).darkened(r.randf_range(0.0, 0.2))
+				var dessus := ton.lerp(Color(0.34, 0.42, 0.24), r.randf_range(0.0, 0.45))
+				var xf := Transform3D(Basis.from_euler(Vector3(r.randf_range(-0.2, 0.2), r.randf() * TAU, r.randf_range(-0.2, 0.2))), Vector3(qq.x, hauteur(qq.x, qq.y) - ray.y * 0.15, qq.y))
+				xf.basis = xf.basis * Basis.from_scale(Vector3(-1, 1, 1))   # miroir : retourne l'ordre des faces (culling du lot peint)
+				KitObjets.ellipsoide(st_galets, xf, ray, dessus, ton.darkened(0.3), 4, 7)
+
+	var galets := Node3D.new(); galets.name = "GaletsDuSentier"
+	add_child(galets)
+	KitBois._fermer(galets, st_galets, "Galets").set_meta("navigx_garder", true)
 
 
 ## Les petits détails de la plage : bois flotté et algues le long de la laisse de mer (sable mouillé), coquillages

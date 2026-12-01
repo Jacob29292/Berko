@@ -46,7 +46,7 @@ func _ready() -> void:
 	corps.peau = peau
 	modele = corps
 	add_child(modele)
-	modele.scale = Vector3.ONE * 0.85
+	modele.scale = Vector3.ONE * 0.85 * randf_range(0.75, 1.22)   # pas deux crabes de la même taille
 	_corps_y = modele.position.y
 	_phase = randf() * TAU
 	_menace = randf_range(0.5, 4.0)
