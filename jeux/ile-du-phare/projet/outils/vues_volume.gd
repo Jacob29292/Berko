@@ -107,3 +107,7 @@ func _preparer() -> void:
 			perp = -perp
 		m.y = jeu.hauteur(m.x, m.z)
 		vues.append([m + perp * 16.0 + Vector3(0, 3.0, 0), m + Vector3(0, 2.0, 0)])
+	# La barque de près.
+	var bq: Node3D = jeu.find_child("Barque", true, false)
+	if bq != null:
+		vues.append([bq.global_position + Vector3(3.5, 2.2, 3.5), bq.global_position + Vector3(0, 0.3, 0)])

@@ -16,5 +16,5 @@ func _process(delta: float) -> void:
 	if t == 0.0:
 		_ready()   # le script peut être posé après l'entrée dans l'arbre
 	t += delta
-	position = base + Vector3(0, sin(t * 0.9 + phase) * 0.12, 0)
+	position = base + Vector3(0, sin(t * 0.9 + phase) * 0.08, 0)
 	rotation = rot0 + Vector3(sin(t * 0.7 + phase) * 0.035, 0, sin(t * 1.1 + phase * 0.5) * 0.05)

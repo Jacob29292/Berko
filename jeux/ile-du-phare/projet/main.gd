@@ -198,7 +198,9 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		sorte_roche = "falaise"
 	elif mot0.begins_with("rock_medium_"):
 		sorte_roche = "rocher_" + mot0.substr(12, 1)
-	if sorte_roche != "" and not OS.get_cmdline_user_args().has("--anciens-rochers"):
+	# Comparaison faite (1er déc.) : les formes taillées des modèles achetés + la roche chaude du jeu (ile_roche) sont
+	# meilleures que le kit (trop bosselé). Le kit reste disponible avec --rochers-kit.
+	if sorte_roche != "" and OS.get_cmdline_user_args().has("--rochers-kit"):
 		n = KitRoche.rocher(sorte_roche, rng.randi())
 	elif chemin != "":
 		n = (load(chemin) as PackedScene).instantiate()
@@ -496,6 +498,15 @@ func _grotte() -> void:
 		# outils/partie_complete.gd). Les pans de falaise autour et au fond font les murs.
 		var gr := poser(["grotte"], o - vers * 1.0, 5.5, face + tourne_modele, forme_rocher, false, 0.24, 0.0)
 		_ancrer(gr)
+		# Sa texture est bleue : on la réchauffe pour qu'elle aille avec la roche de l'île (gris chaud ocre).
+		for mi in gr.find_children("*", "MeshInstance3D", true, false):
+			var m3 := mi as MeshInstance3D
+			for i in m3.mesh.get_surface_count():
+				var mat := m3.get_active_material(i)
+				if mat is BaseMaterial3D:
+					var md := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					md.albedo_color = Color(1.32, 1.02, 0.7)
+					m3.set_surface_override_material(i, md)
 		for s in [-1.0, 1.0]:
 			var pan := poser(["falaise-b" if s < 0 else "falaise-a"], o - vers * 2.0 + cote * s * 5.2, 7.5, face + s * 0.4, forme_rocher, true, 0.55, 0.0)
 			_ancrer(pan)
