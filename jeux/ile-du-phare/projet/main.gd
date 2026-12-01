@@ -1016,6 +1016,7 @@ func ouvrir_coffre(c: Node3D) -> void:
 		var t := create_tween()
 		t.tween_property(l, "light_energy", (l as OmniLight3D).light_energy * 3.0, 0.25)
 		t.tween_property(l, "light_energy", 0.0, 1.6)
+	set_meta("dernier_coffre", c.global_position + Vector3(0, 0.9, 0))   # l'éclat s'envole de là vers la ceinture
 	joueur.recevoir_eclat(eclats)
 	# Interface dans le monde : pas de « 1 / 3 » à l'écran, l'éclat va briller sur la ceinture du gardien.
 	c.set_meta("ouvert", true)

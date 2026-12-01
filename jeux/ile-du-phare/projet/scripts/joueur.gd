@@ -243,11 +243,40 @@ func recevoir_eclat(n: int) -> void:
 	if n >= 1 and n <= _eclats_ceinture.size():
 		var cr: Node3D = _eclats_ceinture[n - 1][0]
 		var lu: OmniLight3D = _eclats_ceinture[n - 1][1]
-		cr.visible = true
-		lu.visible = true
 		var echelle := cr.scale
-		cr.scale = echelle * 0.1
-		create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cr, "scale", echelle, 0.6)
+		var montrer := func() -> void:
+			cr.visible = true
+			lu.visible = true
+			cr.scale = echelle * 0.1
+			create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(cr, "scale", echelle, 0.6)
+		# L'éclat jaillit du coffre et vole en arc jusqu'à sa place sur la ceinture (avec sa lueur).
+		if jeu.has_meta("dernier_coffre") and cr.is_inside_tree():
+			var vol := MeshInstance3D.new()
+			vol.mesh = (cr as MeshInstance3D).mesh
+			vol.material_override = (cr as MeshInstance3D).material_override.duplicate()
+			(vol.material_override as StandardMaterial3D).emission_energy_multiplier = 3.0
+			vol.top_level = true
+			add_child(vol)
+			var lv := OmniLight3D.new(); lv.light_color = Color(0.55, 0.82, 1.0); lv.light_energy = 1.6; lv.omni_range = 3.0
+			vol.add_child(lv)
+			var depart: Vector3 = jeu.get_meta("dernier_coffre")
+			vol.global_position = depart
+			vol.scale = Vector3.ONE * 2.2
+			var vole := func(u: float) -> void:
+				var arrivee := cr.global_position
+				var sommet := (depart + arrivee) / 2.0 + Vector3(0, 1.6, 0)
+				var a1 := depart.lerp(sommet, u); var a2 := sommet.lerp(arrivee, u)
+				vol.global_position = a1.lerp(a2, u)
+				vol.rotation.y = u * 9.0
+				vol.scale = Vector3.ONE * lerpf(2.2, 1.0, u)
+			var tv := create_tween()
+			tv.tween_interval(0.35)
+			tv.tween_method(vole, 0.0, 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tv.tween_callback(func() -> void:
+				vol.queue_free()
+				montrer.call())
+		else:
+			montrer.call()
 	if corps != null:
 		corps.regard_ceinture = 1.6
 
@@ -557,7 +586,7 @@ func _habiller() -> void:
 	# Le chapeau ciré (sou'wester) : calotte ronde, large bord plus long derrière, jugulaire.
 	var ocre := Color(0.72, 0.57, 0.24)
 	var st := KitBois._lot()
-	var rb := hd * 0.84
+	var rb := hd * 0.72     # bord réduit de 15 % : en intérieur, il prenait trop de place dans l'image
 	KitObjets.cylindre(st, Transform3D(Basis(Vector3.RIGHT, -0.16) * Basis.from_scale(Vector3(1.0, 1.0, 1.2)), Vector3(0, 0, -hd * 0.1)), rb, rb * 0.92, hd * 0.05, ocre.darkened(0.08), 24, 0.25)
 	# Calotte plus haute (2e passe) : le haut de la tête la perçait (un point rose au sommet du chapeau, vu de haut).
 	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, -hd * 0.02, 0)), hd * 0.5, hd * 0.45, hd * 0.34, ocre, 20, 0.2)

@@ -16,6 +16,8 @@ var combat := 0
 var seq := ""
 var k_img := 0
 var cam_ceinture: Camera3D
+var cam_plan: Camera3D
+var _pause := 0
 var _fin_t := 0
 
 
@@ -62,24 +64,24 @@ func _preparer() -> void:
 	points.append([porte_dehors + (porte_dehors - porte).normalized() * 1.5, "carte", 120])
 	# 4. Le combat et le coffre (le coffre gardé par le plus de crabes).
 	var c_choisi: Vector3 = jeu.COFFRES[0]
-	var plus := -1
+	var plus := -1.0
 	for ic in range(1, jeu.COFFRES.size()):     # pas celui de la grotte : trop serré pour filmer un combat
 		var c: Vector3 = jeu.COFFRES[ic]
 		if jeu.hauteur(c.x, c.z) < 0.4:
 			continue     # celui du quai : on s'y retrouve dans l'eau, coincé sous le quai
-		var nb := 0
-		for cr in jeu.get_tree().get_nodes_in_group("crabes"):
-			if (cr as Node3D).global_position.distance_to(c) < 7.0:
-				nb += 1
-		if nb > plus:
-			plus = nb; c_choisi = c
+		# Le coffre de la plage (le plus bas après le quai) : terrain dégagé pour filmer combat et ouverture.
+		var hh: float = jeu.hauteur(c.x, c.z)
+		if plus < 0 or hh < plus:
+			plus = hh; c_choisi = c
 	points.append([c_choisi, "tp_pres", 0])
+	points.append([c_choisi, "crabes", 0])     # mise en scène : deux crabes gardent ce coffre (2e combat, de près)
 	points.append([Vector3.ZERO, "seq:combat", 0])
-	points.append([c_choisi, "coffre", 75])
+	points.append([c_choisi, "coffre", 95])
 	# 5. L'éclat sur la ceinture (plan rapproché).
 	points.append([Vector3.ZERO, "seq:ceinture", 0])
 	points.append([Vector3.ZERO, "ceinture", 100])
 	points.append([Vector3.ZERO, "eclats", 0])     # (hors champ) les deux autres coffres
+	points.append([Vector3.ZERO, "pause", 70])     # le temps que leurs éclats arrivent à la ceinture (hors champ)
 	# 6. Le phare : le sentier, la porte, l'escalier, la salle.
 	var cp: Vector3 = jeu.phare.global_position
 	var e: Dictionary = jeu.phare.get_meta("escalier")
@@ -98,8 +100,10 @@ func _preparer() -> void:
 	points.append([cp + Vector3(sin(af + 0.4) * rm, hs + 0.1, cos(af + 0.4) * rm), "marche", 0])
 	points.append([cp + Vector3(sin(af + 1.0) * 1.8, hs + 0.1, cos(af + 1.0) * 1.8), "marche", 0])
 	# 7. Rallumer : la lampe, puis la fin du jeu (aube et titre).
+	points.append([cp + Vector3(0, hs + 0.2, 2.5), "marche", 0])
 	points.append([Vector3.ZERO, "seq:phare", 0])
-	points.append([cp + Vector3(0, hs + 0.2, 1.5), "phare", 0])
+	points.append([cp + Vector3(0, hs + 0.2, 6.3), "marche", 0])
+	points.append([cp + Vector3(sin(0.5) * 6.3, hs + 0.2, cos(0.5) * 6.3), "phare", 0])
 	var dp: Dictionary = p
 	j.global_position = Vector3(_v(dp["depart"]).x, jeu.hauteur(dp["depart"][0], dp["depart"][1]) + 0.5, _v(dp["depart"]).z)
 
@@ -174,6 +178,26 @@ func _process(_d: float) -> bool:
 		seq = ""     # pas d'image pendant le saut
 		i_point += 1
 		return false
+	if sorte == "crabes":
+		var libres := []
+		for crb in jeu.get_tree().get_nodes_in_group("crabes"):
+			if (crb as Node3D).global_position.distance_to(j.global_position) > 15.0:
+				libres.append(crb)
+		for k2 in mini(2, libres.size()):
+			var crb: Node3D = libres[k2]
+			var pc2: Vector3 = j.global_position.lerp(cible, 0.45) + Vector3(cos(k2 * 2.5) * 2.0, 0, sin(k2 * 2.5) * 2.0)
+			crb.global_position = Vector3(pc2.x, float(jeu.hauteur(pc2.x, pc2.z)) + 0.3, pc2.z)
+			crb._origine = crb.global_position
+		combat = 0
+		i_point += 1
+		return false
+	if sorte == "pause":
+		seq = ""
+		_pause += 1
+		if _pause >= int(p[2]):
+			_pause = 0
+			i_point += 1
+		return false
 	if sorte == "eclats":
 		for c in jeu.get_tree().get_nodes_in_group("coffres"):
 			jeu.ouvrir_coffre(c)
@@ -217,14 +241,39 @@ func _process(_d: float) -> bool:
 		if sorte == "marche":
 			j.camera.lacet += 0.012
 		if attente == 0:
+			if cam_plan != null and sorte == "coffre":
+				cam_plan.current = false
+				j.camera.camera.current = true
 			i_point += 1
 		return false
 	var rayon := 1.5 if sorte in ["coffre", "phare"] else 0.6
 	if plat.length() < rayon and (absf(d.y) < 1.2 or cible.y == 0.0):
 		if sorte == "coffre":
+			# Gros plan : caméra basse, de côté, qui voit le couvercle, la lueur et l'éclat qui vole vers la ceinture.
+			# Le vrai coffre (le plan ne donne pas sa hauteur : la caméra se retrouvait sous la colline).
+			for cf in jeu.get_tree().get_nodes_in_group("coffres_tous"):
+				if Vector2(cf.global_position.x - cible.x, cf.global_position.z - cible.z).length() < 1.0:
+					cible = cf.global_position
+			var vers_g: Vector3 = j.global_position - cible; vers_g.y = 0; vers_g = vers_g.normalized()
+			var lat := vers_g.cross(Vector3.UP)
+			cam_plan = Camera3D.new(); cam_plan.fov = 50.0
+			jeu.add_child(cam_plan)
+			var pc: Vector3 = cible + lat * 2.4 + vers_g * 0.8
+			pc.y = maxf(cible.y, float(jeu.hauteur(pc.x, pc.z))) + 1.2
+			cam_plan.global_position = pc
+			cam_plan.look_at(cible + vers_g * 0.5 + Vector3(0, 0.7, 0))
+			cam_plan.current = true
 			j._agir()
 		elif sorte == "phare":
-			jeu.allumer_phare()     # en haut, près de la lampe (dans le jeu : touche E à la porte)
+			# Depuis le balcon : on regarde la lanterne au-dessus, la lampe s'allume et le faisceau part.
+			var lampe: Vector3 = jeu.faisceau.global_position
+			var dh: Vector3 = j.global_position - jeu.phare.global_position; dh.y = 0; dh = dh.normalized()
+			cam_plan = Camera3D.new(); cam_plan.fov = 60.0
+			jeu.add_child(cam_plan)
+			cam_plan.global_position = j.global_position + dh * 1.2 + dh.cross(Vector3.UP) * 1.6 + Vector3(0, 0.9, 0)
+			cam_plan.look_at(lampe + Vector3(0, -0.5, 0))
+			cam_plan.current = true
+			jeu.allumer_phare()     # en haut, sur le balcon (dans le jeu : touche E à la porte)
 		attente = int(p[2])
 		if attente == 0:
 			i_point += 1

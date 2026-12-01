@@ -130,6 +130,18 @@ static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D
 		for s in [-1.0, 1.0]:
 			var p: Vector3 = a.lerp(b, tt) + cote * s * (largeur * 0.5 - 0.15)
 			KitBois._collision(n, Vector3(0.4, 0.7, 0.4), Vector3(p.x, niveau + 0.35, p.z))
+	# L'échelle se monte pour de vrai (2e passe : tombé à l'eau, le gardien ne pouvait plus remonter sur le quai) :
+	# une rampe invisible de 40° environ part du fond, au pied de l'échelle, jusqu'au bord du plancher.
+	var bas_e: Vector3 = pe + cote * 1.9
+	bas_e.y = float(jeu.hauteur(bas_e.x, bas_e.z))
+	var haut_e: Vector3 = pe - cote * 0.15 + Vector3(0, niveau, 0)
+	var rampe := StaticBody3D.new(); rampe.name = "RampeEchelle"
+	var fr := CollisionShape3D.new(); var br := BoxShape3D.new()
+	br.size = Vector3(0.9, 0.12, bas_e.distance_to(haut_e))
+	fr.shape = br; rampe.add_child(fr)
+	rampe.transform = Transform3D(Basis.looking_at((haut_e - bas_e).normalized(), Vector3.UP), (bas_e + haut_e) / 2.0 - Vector3(0, 0.06, 0))
+	n.add_child(rampe)
+	n.set_meta("echelle", [bas_e, haut_e])
 	# La barque du gardien, amarrée le long du quai (c'est comme ça qu'il est arrivé), avec son bout.
 	var tb := casse * 0.8
 	var pb := a.lerp(b, tb) - cote * (largeur * 0.5 + 1.25)
