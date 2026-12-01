@@ -22,6 +22,7 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 	var cases: Array = plan["cases"]
 	var w: float = cases[0] * KIT.GRILLE
 	var d: float = cases[1] * KIT.GRILLE
+	b.set_meta("taille", Vector2(w, d))
 	# Le bâtiment est centré sur « ou » ; on cherche le sol le plus haut sous lui pour poser le plancher.
 	var base := Basis(Vector3.UP, tourne)
 	var haut := -INF
@@ -86,11 +87,27 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 			lueur.light_color = Color(1.0, 0.7, 0.4); lueur.light_energy = 0.9; lueur.omni_range = 3.5; lueur.omni_attenuation = 1.6
 			lueur.position = centre + dehors * 0.7
 			b.add_child(lueur)
+	# Cloisons intérieures (deux pièces) : un mur le long de Z à x = cloison.x cases, avec une porte.
+	for c in plan.get("cloisons", []):
+		for k in cases[1]:
+			var m := KIT.mur(KIT.PORTE if k in c.get("portes", []) else KIT.PLEIN, graine); graine += 1
+			m.position = Vector3(float(c["x"]) * KIT.GRILLE, 0, k * KIT.GRILLE)
+			m.rotation.y = -PI / 2.0
+			b.add_child(m)
+	# Le plafond : de vraies planches sous les solives, et une collision (la caméra ne monte pas dans le toit).
+	var plafond := Node3D.new(); plafond.name = "Plafond"; b.add_child(plafond)
+	var rp := RandomNumberGenerator.new(); rp.seed = graine
+	var nb_l := int(w / 0.25)
+	for i in nb_l:
+		KIT._planche(plafond, Vector3(0.24, 0.04, d), Vector3((i + 0.5) * w / nb_l, KIT.HAUTEUR - 0.02, d / 2.0), KIT.BOIS[rp.randi() % KIT.BOIS.size()].darkened(0.2))
+	for j in int(d / KIT.GRILLE) + 1:
+		KIT._planche(plafond, Vector3(w, 0.22, 0.18), Vector3(w / 2.0, KIT.HAUTEUR - 0.15, j * KIT.GRILLE), KIT.BOIS_FONCE)
+	KIT._collision(plafond, Vector3(w, 0.3, d), Vector3(w / 2.0, KIT.HAUTEUR + 0.1, d / 2.0))
 	# Toit.
 	var t := KIT.toit(w, d, float(plan.get("hauteur_toit", 1.6)), graine)
 	t.position = Vector3(0, KIT.HAUTEUR, 0)
 	b.add_child(t)
-	# Marches devant chaque porte : elles descendent jusqu'au vrai sol au pied de la porte (pente comprise).
+	# Marches devant chaque porte (2,2 m de large) : elles descendent jusqu'au vrai sol au pied de la porte.
 	for cote in murs:
 		var liste: Array = murs[cote]
 		for i in liste.size():
@@ -98,17 +115,16 @@ static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float
 				continue
 			var sens := 1.0 if cote == "sud" else -1.0
 			var bord := d if cote == "sud" else 0.0
-			var pied_local := Vector3(i * KIT.GRILLE + 1.0, 0, bord + sens * 1.2)
-			var pied := b.global_transform * pied_local
+			var centre := i * KIT.GRILLE + KIT.GRILLE / 2.0
+			var pied := b.global_transform * Vector3(centre, 0, bord + sens * 1.6)
 			var monte := maxf(0.25, plancher_y - float(jeu.hauteur(pied.x, pied.z)) + 0.05)
-			var e := KIT.escalier(1.2, monte, graine)
+			var e := KIT.escalier(2.2, monte, graine)
 			var long := int(monte / 0.2) * 0.28
-			# L'escalier monte vers +Z dans son repère : on le tourne pour qu'il monte vers la porte.
 			if cote == "sud":
 				e.rotation.y = PI
-				e.position = Vector3(i * KIT.GRILLE + 1.6, -monte, bord + long + 0.05)
+				e.position = Vector3(centre + 1.1, -monte, bord + long + 0.05)
 			else:
-				e.position = Vector3(i * KIT.GRILLE + 0.4, -monte, bord - long - 0.05)
+				e.position = Vector3(centre - 1.1, -monte, bord - long - 0.05)
 			b.add_child(e)
 	# Meubles et objets.
 	for mb in plan.get("meubles", []):

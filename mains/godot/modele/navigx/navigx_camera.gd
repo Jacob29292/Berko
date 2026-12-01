@@ -29,6 +29,7 @@ var douceur := 14.0            # suivi (plus grand = plus collé)
 var lacet := 0.0               # rotation gauche-droite
 var tangage := -0.3            # rotation haut-bas
 var _bras: SpringArm3D
+var _epaule_lisse := 0.55
 var camera: Camera3D
 var _distance_voulue := 4.5
 var estomper_obstacles := true
@@ -53,15 +54,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_bras = SpringArm3D.new()
 	_bras.spring_length = distance
-	_bras.margin = 0.25
+	_bras.margin = 0.12
 	var forme := SphereShape3D.new()
-	forme.radius = 0.25
+	forme.radius = 0.3
 	_bras.shape = forme
 	add_child(_bras)
 	if cible is CollisionObject3D:
 		_bras.add_excluded_object((cible as CollisionObject3D).get_rid())
 	camera = Camera3D.new()
 	camera.fov = 62.0
+	camera.near = 0.05      # plan proche petit : collée contre un mur, la caméra ne « coupe » pas le mur
 	_bras.add_child(camera)
 	camera.current = true
 	if cible != null:
@@ -135,8 +137,43 @@ func _process(delta: float) -> void:
 	var voulu := cible.global_position + Vector3.UP * hauteur
 	global_position = global_position.lerp(voulu, 1.0 - exp(-douceur * delta))
 	rotation = Vector3(tangage, lacet, 0.0)
+	# Le départ du bras ne doit JAMAIS être dans un mur (sinon le bras ne voit pas le mur et la caméra passe au travers) :
+	# on vérifie la ligne tête → pivot → épaule, et on la raccourcit si elle touche quelque chose.
+	var espace := get_world_3d().direct_space_state
+	var tete := cible.global_position + Vector3.UP * minf(hauteur, 1.5)
+	var exclus: Array[RID] = []
+	if cible is CollisionObject3D:
+		exclus.append((cible as CollisionObject3D).get_rid())
+	var q := PhysicsRayQueryParameters3D.create(tete, global_position)
+	q.exclude = exclus
+	var h := espace.intersect_ray(q)
+	if not h.is_empty():
+		global_position = h.position + (tete - h.position).normalized() * 0.45
+	var epaule_monde := global_basis.x * epaule
+	var q2 := PhysicsRayQueryParameters3D.create(global_position, global_position + epaule_monde * 1.6)
+	q2.exclude = exclus
+	var h2 := espace.intersect_ray(q2)
+	var ep := epaule
+	if not h2.is_empty():
+		ep = maxf(0.0, epaule * (global_position.distance_to(h2.position) / (epaule * 1.6)) - 0.3)
+	if epaule < 0.0:
+		# Épaule gauche : même vérification de l'autre côté.
+		var q2b := PhysicsRayQueryParameters3D.create(global_position, global_position + epaule_monde * 1.6)
+		q2b.exclude = exclus
+		var h2b := espace.intersect_ray(q2b)
+		ep = epaule if h2b.is_empty() else minf(0.0, epaule * (global_position.distance_to(h2b.position) / (absf(epaule) * 1.6)) + 0.3)
+	_epaule_lisse = lerpf(_epaule_lisse, ep, 1.0 - exp(-6.0 * delta)) if (absf(ep) >= absf(_epaule_lisse) or signf(ep) != signf(_epaule_lisse)) else ep
 	# Décalage d'épaule : le bras part un peu à droite du joueur.
-	_bras.position = Vector3(epaule, 0, 0)
+	_bras.position = Vector3(_epaule_lisse, 0, 0)
+	# Le joueur doit rester visible : si un montant de porte ou un coin de mur passe entre la caméra et sa tête,
+	# la caméra se rapproche tout de suite (et repart en douceur ensuite, avec « distance »).
+	if camera != null and camera.is_inside_tree():
+		var q3 := PhysicsRayQueryParameters3D.create(tete, camera.global_position)
+		q3.exclude = exclus
+		var h3 := espace.intersect_ray(q3)
+		if not h3.is_empty():
+			distance = maxf(0.4, minf(distance, tete.distance_to(h3.position) - 0.35))
+			_bras.spring_length = distance
 	if estomper_obstacles:
 		_estomper_obstacles(delta)
 	_estomper_joueur()

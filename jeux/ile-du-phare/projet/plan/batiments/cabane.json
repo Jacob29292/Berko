@@ -1,188 +1,242 @@
 {
 	"nom": "Cabane",
-	"_lisez_moi": "La cabane du gardien, en kit de bois (scripts/kit_bois.gd), assemblée par scripts/batisseur.gd. Cases de 2 m. sud = devant (+Z), là où est la porte.",
+	"_lisez_moi": "La cabane du gardien, en kit de bois (scripts/kit_bois.gd, cases de 3 m, plafond 3,8 m), assemblée par scripts/batisseur.gd. Échelle « 3e personne » (≈ 1,5 fois le vrai) : 12 × 9 m, deux pièces, passages de 2 m au moins. sud = devant (+Z), là où est la porte.",
 	"cases": [
-		3,
-		2
+		4,
+		3
 	],
 	"rehausse": 0.35,
-	"hauteur_toit": 1.6,
+	"hauteur_toit": 2.6,
 	"murs": {
 		"sud": [
 			"fenetre",
 			"porte",
-			"plein"
+			"plein",
+			"fenetre"
 		],
 		"nord": [
 			"plein",
 			"fenetre",
-			"plein"
-		],
-		"ouest": [
 			"plein",
 			"fenetre"
 		],
+		"ouest": [
+			"plein",
+			"fenetre",
+			"plein"
+		],
 		"est": [
 			"plein",
+			"fenetre",
 			"plein"
 		]
 	},
+	"cloisons": [
+		{
+			"x": 2,
+			"portes": [
+				1
+			],
+			"_note": "pièce à vivre à l'ouest (porte d'entrée), chambre à l'est"
+		}
+	],
 	"meubles": [
 		{
 			"type": "table",
 			"ou": [
-				3.0,
-				1.6
+				2.6,
+				3.4
 			],
 			"tourne": 0.05
 		},
 		{
 			"type": "tabouret",
 			"ou": [
-				2.4,
-				2.3
+				1.6,
+				3.9
 			]
 		},
 		{
 			"type": "tabouret",
 			"ou": [
-				3.7,
-				1.0
+				3.6,
+				2.6
 			]
-		},
-		{
-			"type": "lit",
-			"ou": [
-				5.3,
-				1.3
-			],
-			"tourne": 0.0
-		},
-		{
-			"type": "etagere",
-			"ou": [
-				0.35,
-				1.0
-			],
-			"tourne": 1.5708
-		},
-		{
-			"type": "barrel",
-			"ou": [
-				0.6,
-				3.3
-			],
-			"hauteur": 0.9
-		},
-		{
-			"type": "cauldron",
-			"ou": [
-				1.3,
-				0.5
-			],
-			"hauteur": 0.6
-		},
-		{
-			"type": "coffre",
-			"ou": [
-				5.3,
-				3.3
-			],
-			"hauteur": 0.7,
-			"tourne": 3.3
 		},
 		{
 			"type": "assiette",
 			"ou": [
-				2.8,
-				1.5
+				2.3,
+				3.3
 			],
-			"y": 0.81
+			"y": 0.97
 		},
 		{
 			"type": "chope",
 			"ou": [
-				3.3,
-				1.75
+				2.9,
+				3.6
 			],
-			"y": 0.81
+			"y": 0.97
 		},
 		{
 			"type": "carte",
 			"ou": [
-				3.0,
-				1.4
+				2.7,
+				3.1
 			],
-			"y": 0.81,
+			"y": 0.97,
 			"tourne": 0.2
 		},
 		{
 			"type": "bougie",
 			"ou": [
-				3.55,
-				1.35
+				3.2,
+				3.0
 			],
-			"y": 0.81
+			"y": 0.97
 		},
 		{
 			"type": "livre",
 			"ou": [
-				2.5,
-				1.75
+				2.0,
+				3.6
 			],
-			"y": 0.81
+			"y": 0.97
 		},
 		{
-			"type": "cire",
+			"type": "etagere",
 			"ou": [
-				5.7,
-				3.85
-			],
-			"y": 1.75,
-			"tourne": 3.1416
-		},
-		{
-			"type": "filet",
-			"ou": [
-				1.8,
-				0.1
-			],
-			"y": 2.15
-		},
-		{
-			"type": "cordage",
-			"ou": [
-				1.0,
-				3.0
-			]
-		},
-		{
-			"type": "outils",
-			"ou": [
-				0.25,
-				2.4
+				0.35,
+				1.6
 			],
 			"tourne": 1.5708
 		},
 		{
 			"type": "bouteille",
 			"ou": [
-				0.35,
-				1.25
+				0.38,
+				1.8
 			],
-			"y": 1.22
+			"y": 1.52
+		},
+		{
+			"type": "cauldron",
+			"ou": [
+				0.9,
+				7.9
+			],
+			"hauteur": 0.7
+		},
+		{
+			"type": "barrel",
+			"ou": [
+				0.8,
+				0.8
+			],
+			"hauteur": 1.0
+		},
+		{
+			"type": "barrel",
+			"ou": [
+				1.9,
+				0.7
+			],
+			"hauteur": 1.0
+		},
+		{
+			"type": "cordage",
+			"ou": [
+				4.9,
+				0.9
+			]
+		},
+		{
+			"type": "outils",
+			"ou": [
+				0.25,
+				6.0
+			],
+			"tourne": 1.5708
+		},
+		{
+			"type": "filet",
+			"ou": [
+				3.0,
+				0.12
+			],
+			"y": 2.9
+		},
+		{
+			"type": "lit",
+			"ou": [
+				10.6,
+				2.2
+			],
+			"tourne": 0.0
+		},
+		{
+			"type": "coffre",
+			"ou": [
+				10.4,
+				6.9
+			],
+			"hauteur": 0.85,
+			"tourne": 3.3
+		},
+		{
+			"type": "chaise",
+			"ou": [
+				8.0,
+				1.2
+			],
+			"tourne": 3.1416
+		},
+		{
+			"type": "cire",
+			"ou": [
+				11.75,
+				4.5
+			],
+			"y": 2.4,
+			"tourne": -1.5708
+		},
+		{
+			"type": "caisse_petrole",
+			"ou": [
+				7.2,
+				7.9
+			]
+		},
+		{
+			"type": "bougie",
+			"ou": [
+				8.0,
+				7.5
+			],
+			"y": 0.0
 		}
 	],
 	"lumieres": [
 		{
 			"ou": [
 				3.0,
-				2.15,
-				2.0
+				3.0,
+				4.5
 			],
 			"couleur": "ffc58a",
-			"energie": 2.2,
-			"portee": 7.5
+			"energie": 2.6,
+			"portee": 10
+		},
+		{
+			"ou": [
+				9.0,
+				3.0,
+				4.5
+			],
+			"couleur": "ffbe80",
+			"energie": 2.0,
+			"portee": 9
 		}
 	]
 }

@@ -339,10 +339,10 @@ func _peupler() -> void:
 	# Le phare sur la colline, la cabane à mi-chemin du sentier.
 	if plan.get("phare_creux", false):
 		# Le phare est bâti en pierre, creux : on entre et on monte jusqu'à la lampe (scripts/kit_pierre.gd).
-		phare = KitPierre.phare(11.0)
+		phare = KitPierre.phare(16.0, 5.2)
 		add_child(phare)
 		# Posé au niveau du plateau (pris hors de l'aplat creusé sous lui), pas au fond du creux.
-		var plateau := hauteur(COLLINE.x, COLLINE.z + 3.6)
+		var plateau := hauteur(COLLINE.x, COLLINE.z + 6.0)
 		phare.global_position = Vector3(COLLINE.x, plateau - 0.15, COLLINE.z)
 		phare.set_meta("pose", "phare")
 		_objets_du_phare()
@@ -355,7 +355,7 @@ func _peupler() -> void:
 		var d := Vector3(cos(a), 0, sin(a))
 		if d.dot((_porte_phare - COLLINE).normalized()) > 0.6:
 			continue
-		poser(["rock_medium_" + str(1 + k % 3)], COLLINE + d * rng.randf_range(4.5, 6.0), rng.randf_range(2.0, 3.4), rng.randf() * TAU, forme_rocher, true, 0.45, 0.5)
+		poser(["rock_medium_" + str(1 + k % 3)], COLLINE + d * rng.randf_range(8.0, 9.5), rng.randf_range(2.0, 3.4), rng.randf() * TAU, forme_rocher, true, 0.45, 0.5)
 	var cab: Dictionary = plan["cabane"]
 	var cabane := _v3(cab["ou"])
 	if cab.has("plan") and FileAccess.file_exists(cab["plan"]):
@@ -895,24 +895,22 @@ func _faisceau() -> void:
 ## Position en coordonnées polaires (angle, rayon, hauteur) dans le phare ; « palier » = sur le palier du haut :
 ## posé sur la partie pleine, qui commence juste après la sortie de l'escalier.
 func _objets_du_phare() -> void:
-	var tours := 11.0 / 4.8
-	var a_fin := PI + tours * TAU
 	for o in plan.get("phare_objets", []):
 		var t := str(o["type"])
 		if t.begins_with("_"):
 			continue
-		var a := float(o["angle"]) + (a_fin + 0.9 if o.get("palier", false) else 0.0)
+		var a := float(o["angle"])
 		var rr := float(o["rayon"])
 		var n: Node3D
 		match t:
 			"table": n = KitBois.table(3)
+			"lit": n = KitBois.lit(4)
+			"etagere": n = KitBois.etagere(6)
 			_: n = KitBois.objet(t, 5)
 		phare.add_child(n)
 		n.position = Vector3(sin(a) * rr, float(o["y"]), cos(a) * rr)
-		if o.get("face_mur", false):
+		if o.get("face_centre", false):
 			n.rotation.y = a + PI
-		elif o.get("face_centre", false):
-			n.rotation.y = a + PI / 2.0
 		else:
 			n.rotation.y = float(o.get("tourne", 0.0)) + a
 

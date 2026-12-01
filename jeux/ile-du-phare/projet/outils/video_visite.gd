@@ -12,12 +12,18 @@ var i_point := 0
 var attente := 0
 var bloque := 0
 var avant := Vector3.ZERO
+var verifier := false
+var fautes := 0
+var images_testees := 0
+var details := []
 
 
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--images="):
 			images = a.substr(9)
+		if a == "--verifier":
+			verifier = true
 	if images != "":
 		DirAccess.make_dir_recursive_absolute(images)
 	jeu = load("res://main.tscn").instantiate()
@@ -32,41 +38,41 @@ func _touche(k: Key, bas: bool) -> void:
 
 
 func _preparer() -> void:
-	# La cabane : devant la porte, dedans, regarder la pièce, ressortir.
-	var cab: Dictionary = jeu.plan["cabane"]
-	var t := float(cab["tourne"])
+	# La cabane : devant la porte, la pièce à vivre, la porte de la cloison, la chambre, puis ressortir.
 	var bat: Node3D = null
 	for b in jeu.get_children():
 		if b.has_meta("dispo_type") and b.get_meta("dispo_type") == "batiment":
 			bat = b
 	var g := bat.global_transform
-	var porte_dehors := g * Vector3(3.0, 0, 5.6)
-	var porte := g * Vector3(3.0, 0, 3.6)
-	var milieu := g * Vector3(3.0, 0, 2.0)
-	var lit := g * Vector3(4.6, 0, 1.6)
-	points = [[porte_dehors, "marche", 0], [porte, "marche", 0], [milieu, "marche", 25], [lit, "marche", 30], [porte, "marche", 0], [porte_dehors, "marche", 0]]
-	# Le phare : la porte, puis l'hélice de l'escalier (rayon 1,25 m), puis le balcon.
+	var porte_dehors := g * Vector3(4.5, 0, 11.2)
+	var porte := g * Vector3(4.5, 0, 8.2)
+	points = [[porte_dehors, "marche", 0], [porte, "marche", 0], [g * Vector3(3.2, 0, 5.0), "marche", 20],
+		[g * Vector3(5.2, 0, 4.5), "marche", 0], [g * Vector3(7.6, 0, 4.5), "marche", 0], [g * Vector3(9.2, 0, 4.0), "marche", 25],
+		[g * Vector3(7.0, 0, 4.5), "marche", 0], [g * Vector3(4.6, 0, 5.5), "marche", 0], [porte, "marche", 0], [porte_dehors, "marche", 0]]
+	# Le phare : le sentier, la porte, le tour du vide central jusqu'au pied de l'escalier, l'hélice, la salle, le balcon.
 	var c: Vector3 = jeu.phare.global_position
-	var h := 11.0
-	var tours := h / 4.8
-	# Par le sentier (il contourne les rochers), jusqu'à la porte.
+	var e: Dictionary = jeu.phare.get_meta("escalier")
+	var hs: float = jeu.phare.get_meta("hauteur_salle")
 	var sentier: Array = jeu.plan["sentier"]
 	for k in range(4, sentier.size()):
 		points.append([Vector3(sentier[k][0], 0, sentier[k][1]), "course", 0])
-	points.append([c + Vector3(0, 0, 4.5), "marche", 0])
-	points.append([c + Vector3(0, 0, 1.4), "marche", 10])
-	# On contourne le pilier par la droite jusqu'au pied de l'escalier.
-	points.append([c + Vector3(1.3, 0, 0.4), "marche", 0])
-	points.append([c + Vector3(1.0, 0, -0.9), "marche", 0])
-	var nb := 34
+	points.append([c + Vector3(0, 0, 7.0), "marche", 0])
+	points.append([c + Vector3(0, 0.1, 3.9), "marche", 15])
+	points.append([c + Vector3(3.7, 0.1, 1.2), "marche", 0])
+	points.append([c + Vector3(3.6, 0.1, -1.6), "marche", 0])
+	var nb := 40
+	var a0: float = e["a0"]; var af: float = e["a_fin"]; var rm: float = e["r_mi"]
 	for k in nb + 1:
-		var a := PI + float(k) / nb * tours * TAU
-		points.append([c + Vector3(sin(a) * 1.25, h * k / nb, cos(a) * 1.25), "marche", 0])
-	var a_fin := PI + tours * TAU
-	points.append([c + Vector3(sin(a_fin + 0.5) * 2.7, h + 0.3, cos(a_fin + 0.5) * 2.7), "saut", 0])
-	points.append([c + Vector3(sin(a_fin + 1.6) * 2.7, h + 0.3, cos(a_fin + 1.6) * 2.7), "marche", 50])
-	# On commence devant la cabane.
-	j.global_position = porte_dehors + Vector3(0, 1.0, 0) + (porte_dehors - porte).normalized() * 3.0
+		var a := lerpf(a0, af, float(k) / nb)
+		points.append([c + Vector3(sin(a) * rm, hs * k / nb + 0.1, cos(a) * rm), "marche", 0])
+	# Sortie de la trémie vers la salle, puis la porte du balcon (+Z) et le balcon.
+	# En haut, on sort de l'escalier tout droit (la rambarde longe la marche jusqu'au bout), puis on va au centre.
+	points.append([c + Vector3(sin(af + 0.4) * rm, hs + 0.1, cos(af + 0.4) * rm), "marche", 0])
+	points.append([c + Vector3(sin(af + 1.0) * 1.8, hs + 0.1, cos(af + 1.0) * 1.8), "marche", 15])
+	points.append([c + Vector3(0, hs + 0.2, 2.5), "marche", 0])
+	points.append([c + Vector3(0, hs + 0.2, 6.3), "marche", 0])
+	points.append([c + Vector3(sin(0.7) * 6.3, hs + 0.2, cos(0.7) * 6.3), "marche", 40])
+	j.global_position = porte_dehors + (porte_dehors - porte).normalized() * 3.0
 	j.global_position.y = jeu.hauteur(j.global_position.x, j.global_position.z) + 0.5
 
 
@@ -88,6 +94,9 @@ func _process(_d: float) -> bool:
 		return false
 	if i_point >= points.size():
 		_touche(KEY_W, false)
+		if verifier:
+			print("VERIF_CAMERA images testées : %d, images fautives : %d" % [images_testees, fautes])
+			for dtl in details: print("  ", dtl)
 		return true
 	var p: Array = points[i_point]
 	var cible: Vector3 = p[0]
@@ -116,12 +125,39 @@ func _process(_d: float) -> bool:
 		if j.global_position.distance_to(avant) < 0.005:
 			bloque += 1
 			if bloque > 45:
-				print("BLOQUE au point ", i_point, " ", j.global_position)
+				print("BLOQUE au point ", i_point, " ", j.global_position, " vitesse ", j.velocity, " sur_sol ", j.is_on_floor(), " mur ", j.is_on_wall())
+				for ci in j.get_slide_collision_count():
+					var col := j.get_slide_collision(ci)
+					var cc := col.get_collider() as Node3D
+					print("   contact ", cc.global_position - jeu.phare.global_position if cc != null else Vector3.ZERO, " normale ", col.get_normal())
 				i_point += 1
 				bloque = 0
 		else:
 			bloque = 0
 		avant = j.global_position
+	if verifier and n > 45:
+		_verifier()
 	if images != "" and n % 3 == 0:
 		root.get_viewport().get_texture().get_image().save_png(images.path_join("img-%04d.png" % (n / 3)))
-	return n > 2400
+	return n > 3000
+
+
+## À chaque image : la caméra n'est dans aucun objet solide, et elle voit la tête du gardien (rien entre les deux).
+func _verifier() -> void:
+	var cam: Camera3D = j.camera.camera
+	var espace := j.get_world_3d().direct_space_state
+	var p := cam.global_position
+	var sp := PhysicsShapeQueryParameters3D.new()
+	var boule := SphereShape3D.new(); boule.radius = 0.06
+	sp.shape = boule
+	sp.transform = Transform3D(Basis(), p)
+	sp.exclude = [j.get_rid()]
+	var dedans := espace.intersect_shape(sp, 1)
+	var q := PhysicsRayQueryParameters3D.create(p, j.global_position + Vector3.UP * 1.5)
+	q.exclude = [j.get_rid()]
+	var cache := espace.intersect_ray(q)
+	images_testees += 1
+	if not dedans.is_empty() or not cache.is_empty():
+		fautes += 1
+		if details.size() < 12:
+			details.append("image %d (%s) : %s (caméra à %.2f m du gardien)" % [n, j._dedans if j._dedans != "" else "dehors", "caméra DANS " + str(dedans[0].collider.get_parent().name) if not dedans.is_empty() else "vue cachée par " + str((cache.collider as Node).get_parent().name), p.distance_to(j.global_position + Vector3.UP * 1.5)])

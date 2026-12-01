@@ -301,55 +301,43 @@ func _coup(delta: float) -> void:
 				c.toucher(global_position)
 
 
-## Dans un lieu fermé (cabane, phare), comme dans les jeux de studio :
-##  - la caméra monte au-dessus de l'épaule et regarde vers le bas, plus près (on voit la pièce, pas un mur) ;
-##  - le toit de la cabane disparaît ; dans le phare, les pans de mur côté caméra et l'escalier au-dessus
-##    de la tête se cachent (vue en coupe).
+## Dans un lieu fermé (cabane, phare) : la MÊME caméra 3e personne qu'à l'extérieur, derrière l'épaule, avec les vrais
+## murs et plafonds (immersion). Elle se rapproche un peu et remonte légèrement ; dans l'escalier du phare, plus courte
+## et un peu plus haute. Le bras de la caméra (SpringArm3D, sphère) bute sur tous les murs, plafonds et marches.
 var _dedans := ""
 var _hauteur_vue := 1.6
-var _sorti := 0.0
 func _camera_interieur(delta: float) -> void:
 	var lieu := ""
 	var phare: Node3D = jeu.phare
-	if phare != null and phare.has_meta("lampe"):
-		var dp := Vector2(global_position.x - phare.global_position.x, global_position.z - phare.global_position.z).length()
-		if dp < 2.3 and global_position.y < phare.global_position.y + 11.2:
-			lieu = "phare"
+	if phare != null and phare.has_meta("escalier"):
+		var e: Dictionary = phare.get_meta("escalier")
+		var rel := global_position - phare.global_position
+		if Vector2(rel.x, rel.z).length() < float(e["interieur"]) and rel.y < float(phare.get_meta("hauteur_salle")) + 4.0:
+			lieu = "escalier" if rel.y > 0.6 and rel.y < float(phare.get_meta("hauteur_salle")) - 0.3 else "phare"
 	for b in jeu.get_children():
 		if b.has_meta("dispo_type") and b.get_meta("dispo_type") == "batiment":
 			var local: Vector3 = (b as Node3D).global_transform.affine_inverse() * global_position
-			var dedans_b: bool = local.x > -0.1 and local.z > -0.1 and local.x < 6.1 and local.z < 4.1 and local.y > -0.6 and local.y < 2.5
-			var toit := (b as Node3D).find_child("Toit", false, false) as Node3D
-			if toit != null:
-				toit.visible = not dedans_b
-			if dedans_b:
+			var taille: Vector2 = b.get_meta("taille", Vector2(12, 9))
+			if local.x > -0.1 and local.z > -0.1 and local.x < taille.x + 0.1 and local.z < taille.y + 0.1 and local.y > -0.6 and local.y < 3.5:
 				lieu = "cabane"
 	_dedans = lieu
-	var haut_voulu := 1.6 if lieu == "" else (2.3 if lieu == "cabane" else 1.9)
-	_hauteur_vue = lerpf(_hauteur_vue, haut_voulu, 1.0 - exp(-5.0 * delta))
+	# Dans l'escalier : la caméra se met côté vide (l'épaule vers le centre de la tour), plus courte et plus haute,
+	# pour ne pas se coller au mur extérieur dans la courbe.
+	if lieu == "escalier":
+		var vers_centre := phare.global_position - global_position
+		vers_centre.y = 0
+		var droite := camera.global_basis.x
+		camera.epaule = 0.7 if droite.dot(vers_centre) > 0.0 else -0.7
+		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-24.0), 1.0 - exp(-2.0 * delta))
+	else:
+		camera.epaule = 0.55
+	var haut_voulu: float = {"": 1.6, "cabane": 1.75, "phare": 1.75, "escalier": 2.3}[lieu]
+	# Sous le plancher de la salle (fin de l'escalier) : la caméra redescend à hauteur d'épaule pour passer la trémie.
+	if lieu == "escalier" and global_position.y - phare.global_position.y > float(phare.get_meta("hauteur_salle")) - 3.6:
+		haut_voulu = 1.5
+	_hauteur_vue = lerpf(_hauteur_vue, haut_voulu, 1.0 - exp(-4.0 * delta))
 	camera.hauteur = _hauteur_vue
-	# Dedans, le bras de la caméra ne bute pas sur les murs (on les voit en coupe) : sinon il colle au dos du gardien.
-	camera._bras.collision_mask = 1 if lieu == "" else 0
-	camera._distance_voulue = 5.0 if lieu == "" else (3.4 if lieu == "cabane" else 2.6)
-	if lieu != "":
-		# Vue de 3/4, pas plongeante : on voit la pièce et le gardien, pas le dessus de sa tête.
-		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-30.0 if lieu == "cabane" else -24.0), 1.0 - exp(-3.0 * delta))
-		_sorti = 1.5
-	elif _sorti > 0.0:
-		# En sortant, la caméra redescend doucement à hauteur d'épaule.
-		_sorti -= delta
-		camera.tangage = lerp_angle(camera.tangage, deg_to_rad(-12.0), 1.0 - exp(-3.0 * delta))
-	# La vue en coupe du phare.
-	if phare != null:
-		var vers_cam := camera.camera.global_position - phare.global_position
-		var a_cam := atan2(vers_cam.x, vers_cam.z)
-		for m in get_tree().get_nodes_in_group("phare_mur"):
-			(m as Node3D).visible = lieu != "phare" or absf(wrapf(float(m.get_meta("angle")) - a_cam, -PI, PI)) > 1.0
-		# Le palier du haut se cache tant qu'on est dessous (la caméra ne passe jamais « dans » le plancher).
-		for m in get_tree().get_nodes_in_group("phare_palier"):
-			(m as Node3D).visible = lieu != "phare"
-		for m in get_tree().get_nodes_in_group("phare_marche"):
-			(m as Node3D).visible = lieu != "phare" or float(m.get_meta("y")) < global_position.y - phare.global_position.y + 2.0
+	camera._distance_voulue = {"": 5.0, "cabane": 3.6, "phare": 3.8, "escalier": 2.4}[lieu]
 
 
 func _lanterne(delta: float) -> void:

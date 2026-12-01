@@ -10,8 +10,10 @@
 class_name KitBois
 extends RefCounted
 
-const GRILLE := 2.0          # m : la taille d'une case
-const HAUTEUR := 2.6         # m : hauteur d'un mur
+# Échelle « 3e personne » (studio) : environ 1,5 fois le vrai : la caméra a de la place derrière le gardien.
+const GRILLE := 3.0          # m : la taille d'une case
+const HAUTEUR := 3.8         # m : hauteur d'un mur (plafond)
+const PORTE_H := 3.0         # m : hauteur d'une porte (2 m de large)
 const EPAISSEUR := 0.12      # m
 const PLEIN := 0
 const PORTE := 1
@@ -62,7 +64,7 @@ static func _hasard(graine: int) -> RandomNumberGenerator:
 	return r
 
 
-## Un pan de mur de GRILLE m le long de X (de 0 à 2), planches verticales, poteaux aux coins.
+## Un pan de mur de GRILLE m le long de X (de 0 à GRILLE), planches verticales, poteaux aux coins.
 ## sorte : PLEIN, PORTE (ouverture de 1 m x 2 m au milieu) ou FENETRE (ouverture de 0,8 x 0,7 m).
 static func mur(sorte := PLEIN, graine := 0) -> Node3D:
 	var n := Node3D.new()
@@ -70,8 +72,8 @@ static func mur(sorte := PLEIN, graine := 0) -> Node3D:
 	var r := _hasard(graine * 7919 + sorte)
 	var largeur_planche := 0.24
 	var nb := int(GRILLE / largeur_planche)
-	var porte := Vector2(0.5, 1.5)     # x de l'ouverture de porte
-	var fen_x := Vector2(0.6, 1.4); var fen_y := Vector2(1.0, 1.75)
+	var porte := Vector2(0.5, 2.5)     # x de l'ouverture de porte (2 m)
+	var fen_x := Vector2(0.8, 2.2); var fen_y := Vector2(1.3, 2.5)
 	for i in nb:
 		var x := (i + 0.5) * largeur_planche
 		var c: Color = BOIS[r.randi() % BOIS.size()]
@@ -79,7 +81,7 @@ static func mur(sorte := PLEIN, graine := 0) -> Node3D:
 		var penche := Vector3(0, 0, r.randf_range(-0.012, 0.012))
 		if sorte == PORTE and x > porte.x and x < porte.y:
 			# Au-dessus de la porte seulement.
-			_planche(n, Vector3(largeur_planche - 0.02, h - 2.05, EPAISSEUR), Vector3(x, 2.05 + (h - 2.05) / 2.0, 0), c, penche)
+			_planche(n, Vector3(largeur_planche - 0.02, h - PORTE_H, EPAISSEUR), Vector3(x, PORTE_H + (h - PORTE_H) / 2.0, 0), c, penche)
 			continue
 		if sorte == FENETRE and x > fen_x.x and x < fen_x.y:
 			_planche(n, Vector3(largeur_planche - 0.02, fen_y.x, EPAISSEUR), Vector3(x, fen_y.x / 2.0, 0), c, penche)
@@ -91,21 +93,22 @@ static func mur(sorte := PLEIN, graine := 0) -> Node3D:
 		_planche(n, Vector3(GRILLE, 0.14, 0.06), Vector3(GRILLE / 2.0, y, EPAISSEUR * 0.5 + 0.03), BOIS_FONCE, Vector3(0, 0, r.randf_range(-0.01, 0.01)))
 	_planche(n, Vector3(0.16, HAUTEUR + 0.1, 0.16), Vector3(0.0, (HAUTEUR + 0.1) / 2.0, 0.02), BOIS_FONCE)
 	if sorte == PORTE:
-		_planche(n, Vector3(0.12, 2.1, 0.18), Vector3(porte.x, 1.05, 0.0), BOIS_FONCE)
-		_planche(n, Vector3(0.12, 2.1, 0.18), Vector3(porte.y, 1.05, 0.0), BOIS_FONCE)
-		_planche(n, Vector3(1.15, 0.14, 0.2), Vector3(1.0, 2.1, 0.0), BOIS_FONCE)
+		_planche(n, Vector3(0.14, PORTE_H + 0.05, 0.18), Vector3(porte.x, (PORTE_H + 0.05) / 2.0, 0.0), BOIS_FONCE)
+		_planche(n, Vector3(0.14, PORTE_H + 0.05, 0.18), Vector3(porte.y, (PORTE_H + 0.05) / 2.0, 0.0), BOIS_FONCE)
+		_planche(n, Vector3(porte.y - porte.x + 0.2, 0.16, 0.2), Vector3(GRILLE / 2.0, PORTE_H + 0.05, 0.0), BOIS_FONCE)
 		# Collisions : de chaque côté de la porte et au-dessus (on passe par l'ouverture).
 		_collision(n, Vector3(porte.x, HAUTEUR, 0.2), Vector3(porte.x / 2.0, HAUTEUR / 2.0, 0))
 		_collision(n, Vector3(GRILLE - porte.y, HAUTEUR, 0.2), Vector3((GRILLE + porte.y) / 2.0, HAUTEUR / 2.0, 0))
-		_collision(n, Vector3(1.0, HAUTEUR - 2.05, 0.2), Vector3(1.0, 2.05 + (HAUTEUR - 2.05) / 2.0, 0))
+		_collision(n, Vector3(porte.y - porte.x, HAUTEUR - PORTE_H, 0.2), Vector3(GRILLE / 2.0, PORTE_H + (HAUTEUR - PORTE_H) / 2.0, 0))
 	else:
 		if sorte == FENETRE:
 			for x in [fen_x.x, fen_x.y]:
 				_planche(n, Vector3(0.08, fen_y.y - fen_y.x + 0.1, 0.18), Vector3(x, (fen_y.x + fen_y.y) / 2.0, 0.0), BOIS_FONCE)
 			for y in [fen_y.x, fen_y.y]:
-				_planche(n, Vector3(fen_x.y - fen_x.x + 0.12, 0.08, 0.2), Vector3(1.0, y, 0.0), BOIS_FONCE)
+				_planche(n, Vector3(fen_x.y - fen_x.x + 0.12, 0.08, 0.2), Vector3(GRILLE / 2.0, y, 0.0), BOIS_FONCE)
 			# Une croix de bois dans la fenêtre.
-			_planche(n, Vector3(0.04, fen_y.y - fen_y.x, 0.04), Vector3(1.0, (fen_y.x + fen_y.y) / 2.0, 0.0), BOIS_FONCE)
+			_planche(n, Vector3(0.04, fen_y.y - fen_y.x, 0.04), Vector3(GRILLE / 2.0, (fen_y.x + fen_y.y) / 2.0, 0.0), BOIS_FONCE)
+			_planche(n, Vector3(fen_x.y - fen_x.x, 0.04, 0.04), Vector3(GRILLE / 2.0, (fen_y.x + fen_y.y) / 2.0, 0.0), BOIS_FONCE)
 		_collision(n, Vector3(GRILLE, HAUTEUR, 0.2), Vector3(GRILLE / 2.0, HAUTEUR / 2.0, 0))
 	return n
 
@@ -184,6 +187,7 @@ static func escalier(largeur: float, hauteur: float, graine := 0) -> Node3D:
 
 static func table(graine := 0) -> Node3D:
 	var n := Node3D.new(); n.name = "Table"
+	n.scale = Vector3.ONE * 1.2   # les meubles un peu plus grands que nature, comme la pièce
 	var r := _hasard(graine + 5)
 	for i in 5:
 		_planche(n, Vector3(1.4, 0.05, 0.16), Vector3(0, 0.78, -0.32 + i * 0.16), BOIS[r.randi() % BOIS.size()], Vector3(0, r.randf_range(-0.02, 0.02), 0))
@@ -195,6 +199,7 @@ static func table(graine := 0) -> Node3D:
 
 static func lit(graine := 0) -> Node3D:
 	var n := Node3D.new(); n.name = "Lit"
+	n.scale = Vector3.ONE * 1.2
 	var r := _hasard(graine + 9)
 	_planche(n, Vector3(0.95, 0.3, 2.0), Vector3(0, 0.2, 0), BOIS_FONCE)
 	# Matelas et couverture (tissu : on garde des teintes chaudes et passées).
@@ -216,6 +221,7 @@ static func tabouret(graine := 0) -> Node3D:
 
 static func etagere(graine := 0) -> Node3D:
 	var n := Node3D.new(); n.name = "Etagere"
+	n.scale = Vector3.ONE * 1.25
 	var r := _hasard(graine + 13)
 	for y in [0.0, 0.6, 1.2, 1.8]:
 		_planche(n, Vector3(1.2, 0.04, 0.32), Vector3(0, y + 0.02, 0), BOIS[r.randi() % BOIS.size()])
