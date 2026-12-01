@@ -583,8 +583,8 @@ func _table_etalonnage(r: Dictionary) -> ImageTexture3D:
 # style.json → "qualite": "auto" (défaut : Haut sur PC, Bas sur le web), "bas", "moyen", "haut", "ultra".
 # Option de lancement : --qualite=ultra (nos captures et vidéos : la version la plus jolie).
 const QUALITES := {
-	"bas": {"ombre": 2048, "cascades": 2, "portee": 40.0, "ssao": false, "ssao_q": 0, "ssao_demi": true, "flou": 0, "msaa": 0},
-	"moyen": {"ombre": 4096, "cascades": 2, "portee": 55.0, "ssao": true, "ssao_q": 0, "ssao_demi": true, "flou": 1, "msaa": 0},
+	"bas": {"ombre": 2048, "cascades": 2, "portee": 40.0, "ssao": false, "ssao_q": 0, "ssao_demi": true, "flou": 0, "msaa": 0, "echelle": 0.75},
+	"moyen": {"ombre": 4096, "cascades": 2, "portee": 55.0, "ssao": true, "ssao_q": 0, "ssao_demi": true, "flou": 1, "msaa": 0, "echelle": 0.9},
 	"haut": {"ombre": 4096, "cascades": 4, "portee": 70.0, "ssao": true, "ssao_q": 1, "ssao_demi": true, "flou": 2, "msaa": 2},
 	"ultra": {"ombre": 8192, "cascades": 4, "portee": 90.0, "ssao": true, "ssao_q": 3, "ssao_demi": false, "flou": 3, "msaa": 2},
 }
@@ -613,6 +613,11 @@ func _appliquer_qualite_ombres() -> void:
 	RenderingServer.environment_set_ssao_quality(int(r["ssao_q"]) as RenderingServer.EnvironmentSSAOQuality, bool(r["ssao_demi"]), 0.5, int(r["flou"]), 50.0, 300.0)
 	if get_viewport() != null:
 		get_viewport().msaa_3d = int(r["msaa"]) as Viewport.MSAA
+		# Bas et Moyen : la 3D est calculée en plus petit puis agrandie (FSR) : c'est ce qui soulage le plus une
+		# carte graphique moyenne. L'interface reste nette.
+		var ech := float(r.get("echelle", 1.0))
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if ech < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+		get_viewport().scaling_3d_scale = ech
 	if _environnement != null and _environnement.environment != null:
 		_environnement.environment.ssao_enabled = bool(r["ssao"])
 		# Brume volumétrique très légère (Haut et Ultra) : halos autour des lanternes, faisceau du phare visible,
