@@ -77,3 +77,4 @@ func _preparer() -> void:
 	vues.append([c + Vector3(3.5, 1.7, 10.5), c + Vector3(0, 2.2, 5.2)])                          # 8 pied, porte
 	vues.append([c + Vector3(3.0, hs - 3.5, 10.5), c + Vector3(0, hs + 0.5, 5.5)])                # 9 balcon d'en bas
 	vues.append([c + Vector3(1.0, 2.0, 3.0), c + Vector3(-2.5, 3.5, -3.8)])                       # 10 dedans
+	vues.append([c + Vector3(-5.5, 1.4, 6.5), c + Vector3(-3.0, 0.6, 4.6)])                       # 11 socle de près

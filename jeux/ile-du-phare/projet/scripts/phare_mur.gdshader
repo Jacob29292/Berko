@@ -9,6 +9,10 @@ uniform vec4 mortier : source_color = vec4(0.7, 0.67, 0.6, 1.0);
 uniform vec4 chaux : source_color = vec4(0.88, 0.86, 0.8, 1.0);
 uniform vec4 rouge : source_color = vec4(0.6, 0.16, 0.13, 1.0);
 uniform float hauteur_bande = 2.2;
+// Les ouvertures (porte, meurtrières) : (u centre, demi-largeur, y bas, y haut), u = longueur le long du mur (m).
+uniform vec4 ouvertures[8];
+uniform int nb_ouvertures = 0;
+uniform float tour = 32.67;    // longueur du tour du mur (m), pour le raccord en u = 0
 
 varying float dehors;
 
@@ -55,19 +59,44 @@ void fragment() {
 	vec3 c = mix(c_pierre, mortier.rgb * 0.8, est_joint);
 
 	if (dehors > 0.5) {
-		// L'enduit chaulé : il couvre presque tout, sauf là où il est tombé (taches irrégulières), plus usé en bas.
-		float usure = fbm(p * vec2(0.6, 0.9) + 3.0) + (1.0 - smoothstep(0.0, 1.6, p.y)) * 0.25 + bruit(p * 7.0) * 0.12;
-		float enduit = 1.0 - smoothstep(0.7, 0.74, usure);
-		// L'enduit garde la trace des joints sous lui (léger creux) et des coulures verticales.
-		vec3 c_enduit = chaux.rgb * (0.9 + 0.1 * fbm(p * vec2(4.0, 0.6)));
-		c_enduit *= 1.0 - est_joint * 0.08;
-		c_enduit *= 1.0 - smoothstep(0.55, 0.85, bruit(vec2(p.x * 5.0, p.y * 0.4))) * 0.08;
-		// Bandes rouges peintes sur l'enduit, au bord tremblé.
-		float bord_bande = (bruit(vec2(p.x * 4.0, 1.0)) - 0.5) * 0.08;
+		// L'enduit chaulé est PEINT, pas taché : il couvre presque tout ; il s'écaille par éclats aux bords nets et
+		// irréguliers, surtout près des arêtes des ouvertures, en bas, et sous les fenêtres ; des coulures verticales
+		// descendent sous chaque ouverture. Bandes rouges franches.
+		float pres_ouv = 0.0; float coul = 0.0;
+		for (int i = 0; i < 8; i++) {
+			if (i >= nb_ouvertures) break;
+			vec4 o = ouvertures[i];
+			float du = abs(mod(p.x - o.x + tour * 0.5, tour) - tour * 0.5);
+			// Distance au bord du rectangle de l'ouverture (dehors).
+			vec2 d = vec2(max(du - o.y, 0.0), max(max(o.z - p.y, p.y - o.w), 0.0));
+			pres_ouv = max(pres_ouv, 1.0 - smoothstep(0.05, 0.7, length(d)));
+			// Coulures : sous l'appui, dans la largeur de l'ouverture, sur 2,5 m.
+			float sous = o.z - p.y;
+			if (sous > 0.0 && du < o.y + 0.15) {
+				float filet = smoothstep(0.55, 0.75, bruit(vec2(p.x * 7.0 + float(i) * 3.0, 0.5)));
+				coul = max(coul, filet * (1.0 - smoothstep(0.0, 2.5 + bruit(vec2(p.x * 3.0, 1.0)) * 1.5, sous)));
+			}
+		}
+		float bas = 1.0 - smoothstep(0.0, 1.4, p.y);
+		float chance = 0.08 + bas * 0.4 + pres_ouv * 0.5;
+		// Forme des éclats : bruit déformé, coupé net (bord de 1 cm) ; un liseré sombre (l'épaisseur de l'enduit).
+		vec2 q = p * vec2(2.2, 2.6) + vec2(bruit(p * 1.7), bruit(p * 1.7 + 5.0)) * 0.9;
+		float n = fbm(q) * 0.75 + bruit(p * 9.0) * 0.25;
+		float seuil = 0.74 - chance * 0.45;
+		float eclat = smoothstep(seuil, seuil + 0.012, n);
+		float lisere = smoothstep(seuil - 0.03, seuil, n) * (1.0 - eclat);
+		vec3 c_enduit = chaux.rgb * (0.93 + 0.07 * fbm(p * vec2(3.0, 0.5)));
+		c_enduit *= 1.0 - est_joint * 0.05;
+		// Bandes rouges franches, bord à peine tremblé.
+		float bord_bande = (bruit(vec2(p.x * 3.0, 1.0)) - 0.5) * 0.03;
 		float dans_bande = step(1.0, mod(floor((p.y + bord_bande) / hauteur_bande), 2.0));
-		vec3 peinture = rouge.rgb * (0.85 + 0.2 * fbm(p * vec2(3.0, 0.8)));
-		c_enduit = mix(c_enduit, peinture, (1.0 - dans_bande) * (1.0 - smoothstep(0.64, 0.7, usure)));
-		c = mix(c, c_enduit, enduit);
+		vec3 peinture = rouge.rgb * (0.92 + 0.1 * fbm(p * vec2(2.0, 0.6)));
+		c_enduit = mix(c_enduit, peinture, 1.0 - dans_bande);
+		// Coulures d'humidité et de rouille sous les ouvertures, et un léger salissement en bas.
+		c_enduit = mix(c_enduit, c_enduit * vec3(0.72, 0.66, 0.58), coul * 0.6);
+		c_enduit *= 1.0 - bas * 0.12;
+		c_enduit *= 1.0 - lisere * 0.35;
+		c = mix(c_enduit, c * 0.92, eclat);
 	} else {
 		// Dedans : grosses pierres brutes. Rangées de hauteur très variable, pierres de largeur très variable, certaines
 		// pierres coupées en deux (deux petites l'une sur l'autre), teintes très différentes (gris, ocre, verdâtre),

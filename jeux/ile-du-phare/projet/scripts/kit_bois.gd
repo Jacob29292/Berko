@@ -25,10 +25,12 @@ const PLEIN := 0
 const PORTE := 1
 const FENETRE := 2
 
-const BOIS := [Color(0.42, 0.29, 0.18), Color(0.36, 0.25, 0.16), Color(0.47, 0.33, 0.21), Color(0.31, 0.22, 0.14)]
-const BOIS_FONCE := Color(0.24, 0.17, 0.11)
+const BOIS := [Color(0.5, 0.31, 0.17), Color(0.43, 0.27, 0.15), Color(0.55, 0.36, 0.2), Color(0.39, 0.24, 0.13)]
+const BOIS_FONCE := Color(0.22, 0.13, 0.07)   # la structure (poteaux, cadres, poutres) : nettement plus foncée que le remplissage
 # Le bois du dehors, délavé par le sel et le soleil : plus clair, un peu gris.
-const BOIS_DEHORS := [Color(0.56, 0.43, 0.3), Color(0.51, 0.4, 0.29), Color(0.59, 0.46, 0.33), Color(0.52, 0.42, 0.32)]
+const BOIS_DEHORS := [Color(0.64, 0.41, 0.22), Color(0.56, 0.36, 0.2), Color(0.7, 0.48, 0.27), Color(0.6, 0.42, 0.25), Color(0.62, 0.38, 0.2)]
+# Quelques planches remplacées, plus claires et plus jaunes (1 sur 9 environ).
+const BOIS_NEUF := Color(0.8, 0.62, 0.38)
 
 static var _mats := {}
 static var _mat_lot: StandardMaterial3D
@@ -71,7 +73,7 @@ static func boite(st: SurfaceTool, xf: Transform3D, taille: Vector3, c: Color, c
 			var t := b; b = d; d = t
 			nrm = -nrm
 		var nm := (xf.basis * nrm).normalized()
-		for v in [a, b, d]:
+		for v in [a, d, b]:   # sens horaire vu de dehors (face avant pour Godot)
 			var f := 1.0 - ombre * (1.0 - clampf((v.y + h.y) / maxf(taille.y, 0.001), 0.0, 1.0))
 			st.set_color(Color(c.r * f, c.g * f, c.b * f))
 			st.set_normal(nm)
@@ -169,6 +171,8 @@ static func _planches(st: SurfaceTool, r: RandomNumberGenerator, x0: float, x1: 
 		var t := r.randf_range(0.045, 0.07)
 		var c: Color = teintes[r.randi() % teintes.size()]
 		c = c.darkened(r.randf_range(-0.03, 0.07))
+		if teintes == BOIS_DEHORS and r.randf() < 0.11:
+			c = BOIS_NEUF.darkened(r.randf_range(0.0, 0.08))
 		var bas := y0 + r.randf_range(-0.03, 0.02); var haut := y1 + r.randf_range(-0.03, 0.03)
 		boite(st, _xf(Vector3(x + l / 2.0, (bas + haut) / 2.0, z + sens * (r.randf_range(0.0, 0.018) - t / 2.0)), Vector3(r.randf_range(-0.01, 0.01), 0, r.randf_range(-0.012, 0.012))),
 			Vector3(l - 0.018, haut - bas, t), c, 0.018, 0.3)

@@ -106,7 +106,7 @@ Règle commune (shader « peint ») : **bords éclaircis** (usure, la lumière a
 | Phare de loin : silhouette ![](captures/bible/phare-loin.jpg) | Balcon : consoles, garde-corps ![](captures/bible/phare-balcon.jpg) |
 | Dedans du phare : pierre brute, meurtrière ![](captures/bible/phare-dedans.jpg) | Gardien dans l'île ![](captures/bible/gardien-dehors.jpg) |
 
-Ce qui reste à corriger (sem. 1) : écaillures du phare (§6), bois chaud la nuit (§5), escalier du phare (§4), socle du phare enterré de loin.
+Corrigé le 1er déc. : écaillures nettes du phare, bois chaud la nuit, vrai escalier (limon, consoles, rampe), socle dégagé. Attention (Godot) : les faces avant tournent dans le sens horaire vu de dehors ; un maillage émis à l'envers paraît creux (on voit le mur derrière).
 
 ## 10. Les tests à garder verts
 

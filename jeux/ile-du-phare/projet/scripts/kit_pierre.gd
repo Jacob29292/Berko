@@ -43,7 +43,8 @@ static func _boite_biseautee() -> ArrayMesh:
 		if nrm.dot((a + b + d) / 3.0) < 0.0:
 			var t := b; b = d; d = t
 			nrm = -nrm
-		st.set_normal(nrm); st.add_vertex(a); st.set_normal(nrm); st.add_vertex(b); st.set_normal(nrm); st.add_vertex(d)
+		# Godot : les faces avant tournent dans le sens des aiguilles d'une montre (vues de dehors) : on émet a, d, b.
+		st.set_normal(nrm); st.add_vertex(a); st.set_normal(nrm); st.add_vertex(d); st.set_normal(nrm); st.add_vertex(b)
 	var quad := func(a: Vector3, b: Vector3, d: Vector3, e: Vector3) -> void:
 		tri.call(a, b, d); tri.call(a, d, e)
 	# 6 faces.
@@ -99,6 +100,15 @@ static func _bloc(parent: Node3D, taille: Vector3, ou: Vector3, angle: float, c:
 	mi.material_override = _mat_bloc(c)
 	mi.position = ou
 	mi.rotation.y = angle
+	parent.add_child(mi)
+
+
+## Un bloc posé par une transformation complète (penché le long d'une pente, par exemple).
+static func _bloc_xf(parent: Node3D, taille: Vector3, xf: Transform3D, c: Color) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = _boite_biseautee()
+	mi.transform = Transform3D(xf.basis * Basis.from_scale(taille), xf.origin)
+	mi.material_override = _mat_bloc(c)
 	parent.add_child(mi)
 
 
@@ -212,6 +222,15 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		var larg := 2.0 * ha * rayon
 		_bloc(n, Vector3(larg + 0.45, 0.2, ep + 0.35), Vector3(sin(ac) * (rm + 0.15), y0 - 0.06, cos(ac) * (rm + 0.15)), ac, PIERRE.lightened(0.05))
 		_bloc(n, Vector3(larg + 0.55, 0.3, ep + 0.12), Vector3(sin(ac) * (rm + 0.03), y1 + 0.12, cos(ac) * (rm + 0.03)), ac, PIERRE.darkened(0.08))
+	# Les ouvertures pour le shader (éclats de l'enduit autour, coulures dessous).
+	var ouv := []
+	for t in trous:
+		if ouv.size() < 8:
+			ouv.append(Vector4(wrapf(float(t[0]), 0.0, TAU) * rayon, float(t[1]) * rayon, maxf(float(t[2]), 0.0), float(t[3])))
+	mat_mur.set_shader_parameter("ouvertures", PackedVector4Array(ouv))
+	mat_mur.set_shader_parameter("nb_ouvertures", ouv.size())
+	mat_mur.set_shader_parameter("tour", TAU * rayon)
+	mat_mur.set_shader_parameter("rouge", Color(0.62, 0.14, 0.11))
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_panneau(st, rayon, ep, 0.0, TAU, 0.0, haut_mur, trous)
@@ -294,17 +313,30 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 		var y := (k + 1) * marche_h
 		var ou := Vector3(sin(a) * r_mi, y, cos(a) * r_mi)
 		var arc := da * r_mi
-		_bloc(n, Vector3(giron * 1.15, 0.08, largeur_esc), ou, a, BOIS.lightened(r.randf_range(0.3, 0.45)))
-		_bloc(n, Vector3(0.12, 0.18, largeur_esc * 0.9), ou + Vector3(0, -0.13, 0), a, BOIS.darkened(0.3))
+		# Vraie marche épaisse (12 cm), un peu de travers, qui entre dans le mur.
+		_bloc(n, Vector3(giron * 1.18, 0.12, largeur_esc + 0.25), ou + Vector3(sin(a), 0, cos(a)) * 0.12 + Vector3(0, -0.02, 0), a + r.randf_range(-0.02, 0.02), BOIS.lightened(r.randf_range(0.28, 0.42)))
+		# Le limon : une poutre de 30 cm qui suit la pente côté vide et porte les marches.
+		var pente_esc := atan2(marche_h, arc)
+		var xf_l := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), pente_esc), Vector3(sin(a) * (r_esc + 0.1), y - 0.2, cos(a) * (r_esc + 0.1)))
+		_bloc_xf(n, Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.04, 0.34, 0.16), xf_l, BOIS.darkened(0.35))
+		# Côté mur : une console de pierre toutes les 4 marches sous le limon mural.
+		if k % 4 == 0:
+			_bloc(n, Vector3(0.34, 0.42, 0.55), Vector3(sin(a) * (interieur - 0.22), y - 0.36, cos(a) * (interieur - 0.22)), a, PIERRE.darkened(r.randf_range(0.05, 0.2)))
+		var xf_m := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), pente_esc), Vector3(sin(a) * (interieur - 0.06), y - 0.16, cos(a) * (interieur - 0.06)))
+		_bloc_xf(n, Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.04, 0.24, 0.12), xf_m, BOIS.darkened(0.3))
 		var cb := StaticBody3D.new(); var cf := CollisionShape3D.new(); var bb := BoxShape3D.new()
 		bb.size = Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.14, 0.12, largeur_esc)
 		cf.shape = bb; cb.add_child(cf)
 		cb.transform = Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), atan2(marche_h, arc)), ou - Vector3(0, 0.1, 0))
 		n.add_child(cb)
 		var pr := Vector3(sin(a) * (r_esc + 0.08), y, cos(a) * (r_esc + 0.08))
+		# Rampe continue : poteaux de 10 cm toutes les 3 marches, main courante qui suit la pente.
 		if k % 3 == 0:
-			_bloc(n, Vector3(0.07, 1.0, 0.07), pr + Vector3(0, 0.5, 0), a, BOIS.darkened(0.25))
-		_bloc(n, Vector3(arc + 0.05, 0.07, 0.09), pr + Vector3(0, 1.0, 0), a, BOIS.darkened(0.15))
+			_bloc(n, Vector3(0.1, 1.05, 0.1), pr + Vector3(0, 0.5, 0), a, BOIS.darkened(0.3))
+		var xf_r := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), atan2(marche_h, arc)), pr + Vector3(0, 1.02, 0))
+		_bloc_xf(n, Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.03, 0.09, 0.11), xf_r, BOIS.darkened(0.2))
+		var xf_r2 := Transform3D(Basis(Vector3.UP, a) * Basis(Vector3(0, 0, 1), atan2(marche_h, arc)), pr + Vector3(0, 0.55, 0))
+		_bloc_xf(n, Vector3(sqrt(arc * arc + marche_h * marche_h) + 0.03, 0.06, 0.07), xf_r2, BOIS.darkened(0.25))
 		_collision_box(n, Vector3(arc + 0.1, 1.1, 0.12), pr + Vector3(0, 0.55, 0), a)
 	# La salle du gardien : plancher sur tout le diamètre, sauf la trémie au-dessus des dernières marches.
 	var trou_a0 := a_fin - (2.4 / marche_h) * da - 0.15
