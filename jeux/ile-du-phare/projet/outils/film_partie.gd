@@ -270,7 +270,7 @@ func _process(_d: float) -> bool:
 			var dh: Vector3 = j.global_position - jeu.phare.global_position; dh.y = 0; dh = dh.normalized()
 			cam_plan = Camera3D.new(); cam_plan.fov = 60.0
 			jeu.add_child(cam_plan)
-			cam_plan.global_position = j.global_position + dh * 1.2 + dh.cross(Vector3.UP) * 1.6 + Vector3(0, 0.9, 0)
+			cam_plan.global_position = j.global_position + dh * 5.0 + dh.cross(Vector3.UP) * 2.5 + Vector3(0, 1.2, 0)   # hors de la rambarde : on voit toute la lanterne
 			cam_plan.look_at(lampe + Vector3(0, -0.5, 0))
 			cam_plan.current = true
 			jeu.allumer_phare()     # en haut, sur le balcon (dans le jeu : touche E à la porte)

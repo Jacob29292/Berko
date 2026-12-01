@@ -1177,7 +1177,13 @@ func allumer_phare() -> void:
 	t.tween_property(lampe.material_override, "emission_energy_multiplier", 8.0, 1.5)
 	for c in get_tree().get_nodes_in_group("crabes"):
 		c.fuir()
-	NavigxUI.annonce("Le phare brille de nouveau !", "#ffd27a")
+	# (plus d'annonce à l'écran : la lampe qui s'allume et l'aube suffisent)
+	var verre := phare.find_child("VerreLanterne", true, false) as MeshInstance3D
+	if verre != null:
+		# L'intérieur de la lanterne devient doré et lumineux (vu du balcon, il restait gris sombre).
+		var vm := verre.material_override as StandardMaterial3D
+		t.tween_property(vm, "emission_energy_multiplier", 2.2, 1.5)
+		t.tween_property(vm, "albedo_color:a", 0.5, 1.5)
 	await get_tree().create_timer(3.0).timeout
 	if not fin_auto:
 		return      # la bande-annonce filme elle-même l'aube (outils/tournage.gd)

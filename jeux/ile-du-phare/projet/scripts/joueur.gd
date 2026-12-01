@@ -518,7 +518,7 @@ func _camera_interieur(delta: float) -> void:
 				if absf(dp.y) < 2.5:
 					proche = minf(proche, Vector2(dp.x, dp.z).length())
 	if proche < 4.5:
-		dist = minf(dist, lerpf(2.2, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))
+		dist = minf(dist, lerpf(2.7 if _dedans != "" else 2.2, dist, clampf((proche - 1.0) / 3.5, 0.0, 1.0)))   # dedans : pas trop près (le chapeau remplissait l'image)
 	camera._distance_voulue = dist
 	# Un crabe tout près de la caméra (entre elle et le gardien) : il s'efface presque entièrement, sinon l'écran se
 	# remplissait d'une carapace rouge géante.
@@ -533,7 +533,7 @@ func _camera_interieur(delta: float) -> void:
 	# Caméra tout près (dedans, contre un mur) : seul le chapeau s'efface en trame, pour voir devant lui.
 	if _chapeau != null and camera.camera != null:
 		var dch := camera.camera.global_position.distance_to(global_position + Vector3.UP * 1.8)
-		_chapeau.set_instance_shader_parameter("fondu", clampf((1.15 - dch) / 0.5, 0.0, 0.6))   # seulement tout près : sinon on voyait le crâne rose à travers la trame
+		_chapeau.set_instance_shader_parameter("fondu", clampf((1.5 - dch) / 0.4, 0.0, 0.7))   # seulement tout près : sinon on voyait le crâne rose à travers la trame
 
 
 func _lanterne(delta: float) -> void:

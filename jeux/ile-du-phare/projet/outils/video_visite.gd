@@ -16,6 +16,8 @@ var verifier := false
 var fautes := 0
 var fautes_gardien := 0
 var fautes_texte := 0
+var fautes_chapeau := 0
+var chapeau_testees := 0
 var images_testees := 0
 var details := []
 
@@ -105,6 +107,7 @@ func _process(_d: float) -> bool:
 		if verifier:
 			print("VERIF_CAMERA images testées : %d, images fautives : %d" % [images_testees, fautes])
 			print("VERIF_GARDIEN images où le gardien est trop petit ou sa tête hors de l'écran : %d" % fautes_gardien)
+			print("VERIF_CHAPEAU images d'intérieur où le chapeau prend plus d'un tiers de la largeur : %d / %d" % [fautes_chapeau, chapeau_testees])
 			print("VERIF_TEXTE images avec une indication peinte trop grande : %d" % fautes_texte)
 			for dtl in details: print("  ", dtl)
 		return true
@@ -182,6 +185,15 @@ func _verifier() -> void:
 			fautes_gardien += 1
 			if details.size() < 12:
 				details.append("image %d (%s) : gardien %.0f %% de l'image, tête en (%.0f, %.0f), caméra à %.2f m" % [n, j._dedans, part * 100.0, st.x, st.y, cam.global_position.distance_to(tete)])
+	# Dedans, le chapeau reste dans le tiers bas (son sommet sous le premier tiers... de haut en bas : y > 0,5).
+	if j._dedans != "" and attente == 0 and not cam.is_position_behind(j.global_position + Vector3.UP * 2.05):
+		chapeau_testees += 1
+		# Le chapeau (Ø ~0,75 m autour de 1,9 m) ne doit pas occuper plus d'un tiers de la largeur de l'image.
+		var hc := j.global_position + Vector3.UP * 1.9
+		var dcam := cam.global_position.distance_to(hc)
+		var part_ch := 0.75 / maxf(0.01, 2.0 * dcam * tan(deg_to_rad(cam.fov) / 2.0) * vp.x / vp.y)
+		if part_ch > 0.33 and dcam > 1.5:     # (plus près, le chapeau s'efface en trame : il ne cache plus rien)
+			fautes_chapeau += 1
 	# Aucune indication peinte plus haute que 8 % de l'écran.
 	if j._indic != null and j._indic.visible and j._indic.modulate.a > 0.5:
 		var dl := cam.global_position.distance_to(j._indic.global_position)

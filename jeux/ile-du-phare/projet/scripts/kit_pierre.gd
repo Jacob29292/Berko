@@ -486,6 +486,10 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	vc.cap_top = false; vc.cap_bottom = false
 	vitre.mesh = vc; vitre.material_override = verre; vitre.position.y = y_lan + h_lan / 2.0
 	vitre.set_meta("navigx_garder", true)
+	vitre.name = "VerreLanterne"
+	verre.emission_enabled = true
+	verre.emission = Color(1.0, 0.78, 0.4)
+	verre.emission_energy_multiplier = 0.0
 	n.add_child(vitre)
 	var toit := MeshInstance3D.new(); var tc := CylinderMesh.new()
 	tc.top_radius = 0.08; tc.bottom_radius = r_lan + 0.7; tc.height = 2.3; tc.radial_segments = 10
