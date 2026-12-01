@@ -25,7 +25,7 @@ const PLEIN := 0
 const PORTE := 1
 const FENETRE := 2
 
-const BOIS := [Color(0.47, 0.32, 0.2), Color(0.41, 0.28, 0.18), Color(0.52, 0.37, 0.24), Color(0.37, 0.25, 0.16)]
+const BOIS := [Color(0.46, 0.34, 0.24), Color(0.4, 0.3, 0.22), Color(0.5, 0.38, 0.28), Color(0.36, 0.27, 0.2)]   # dedans : moins saturé (sous les lanternes, sinon tout vire à l'orange)
 const BOIS_FONCE := Color(0.22, 0.13, 0.07)   # la structure (poteaux, cadres, poutres) : nettement plus foncée que le remplissage
 # Le bois du dehors, délavé par le sel et le soleil : plus clair, un peu gris.
 const BOIS_DEHORS := [Color(0.6, 0.43, 0.28), Color(0.53, 0.38, 0.25), Color(0.66, 0.5, 0.33), Color(0.57, 0.43, 0.3), Color(0.58, 0.4, 0.26)]
