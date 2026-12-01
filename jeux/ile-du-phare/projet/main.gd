@@ -383,7 +383,7 @@ func _peupler() -> void:
 	# Tout vient du plan de level design (res://plan/plan-ile.json) : rien n'est posé au hasard sans règle.
 	# Le phare sur la colline, la cabane à mi-chemin du sentier.
 	if plan.get("phare_creux", false):
-		# Le phare est bâti en pierre, creux : on entre et on monte jusqu'à la lampe (scripts/kit_pierre.gd).
+		# Le phare est bâti en pierre, creux : on entre et on monte jusqu'à la lampe (navigx/navigx_kit_pierre.gd).
 		phare = KitPierre.phare(16.0, 5.6)
 		add_child(phare)
 		# Posé au niveau du plateau (pris hors de l'aplat creusé sous lui), pas au fond du creux.
@@ -1364,7 +1364,7 @@ func _ready() -> void:
 	# Test de bout en bout dans le jeu exporté (l'option -s n'y lance pas les outils) : -- --partie-auto
 	if OS.get_cmdline_user_args().has("--mesure-fps"):
 		var mf := Node.new()
-		mf.set_script(load("res://outils/mesure_fps_auto.gd"))
+		mf.set_script(load("res://navigx/navigx_test_fps.gd"))
 		mf.process_mode = Node.PROCESS_MODE_ALWAYS
 		get_tree().root.add_child.call_deferred(mf)
 	if OS.get_cmdline_user_args().has("--partie-auto"):

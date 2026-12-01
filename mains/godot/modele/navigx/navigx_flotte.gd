@@ -1,3 +1,4 @@
+# Kit Navigx — script à poser sur un objet qui flotte (barque) : il monte, descend et roule avec la houle.
 extends Node3D
 # Fait danser doucement un objet posé sur l'eau (barque) : il monte et descend avec la houle et roule un peu.
 var base := Vector3.ZERO

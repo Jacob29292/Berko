@@ -1,9 +1,10 @@
 extends SceneTree
-# Vérifie qu'on ne reste jamais coincé dans l'eau (outil de développement).
+# Kit Navigx — vérifie qu'on ne reste jamais coincé dans l'eau. Convention : la scène principale a hauteur(x, z),
+# la mer est au niveau 0.
 # Grille de 0,5 m autour de l'île : les cases d'eau où le gardien a pied (fond entre 0 et -1,6 m) sont regroupées en
 # « bassins » (on passe d'une case à l'autre si la pente fait moins de 45°). Chaque bassin doit toucher une case de
 # terre où l'on peut remonter (pente < 45°, ou marche de moins de 0,5 m : le gardien enjambe). Sinon : PIÈGE.
-#   godot --headless --path . -s res://outils/verif_rives.gd
+#   godot --headless --path . -s res://navigx/navigx_test_rives.gd
 var n := 0
 var jeu
 

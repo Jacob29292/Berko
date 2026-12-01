@@ -1,3 +1,5 @@
+# Kit Navigx — décors construits en code : quai sur pilotis (avec échelle praticable), ruines, épave, entrée de grotte.
+# Convention : le nœud « jeu » passé en paramètre a une fonction hauteur(x, z) -> float (hauteur du sol).
 # Le décor construit en code avec les kits (même volume, même shader peint que les bâtiments) :
 # le quai, les ruines de la butte ouest, l'entrée de la grotte, l'épave de la plage.
 # Bible artistique : tout est épais, biseauté, un peu de travers, usé aux arêtes, plus sombre au pied.
@@ -149,7 +151,7 @@ static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D
 	n.add_child(barque)
 	barque.global_position = Vector3(pb.x, 0.3, pb.z)   # au-dessus des vagues (sinon l'eau passe dans la coque)
 	barque.rotation = Vector3(0.02, atan2(dir.x, dir.z) + PI / 2.0 + 0.08, 0.03)
-	barque.set_script(load("res://scripts/flotte.gd"))
+	barque.set_script(load("res://navigx/navigx_flotte.gd"))
 	var bitte := a.lerp(b, 0.2) - cote * (largeur * 0.5 - 0.15) + Vector3(0, niveau + 0.45, 0)
 	var proue: Vector3 = barque.global_transform * Vector3(2.0, 0.7, 0)
 	var stc := KitBois._lot()

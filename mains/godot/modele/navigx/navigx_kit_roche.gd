@@ -1,3 +1,4 @@
+# Kit Navigx — rochers et pans de falaise construits en code (strates, fissures, mousse).
 # Les rochers et les falaises faits en code (semaine 2) : formes grosses et lisibles, en strates, avec des fissures,
 # des arêtes éclaircies, de la mousse sur les dessus et un pied plus sombre (shader peint, couleurs par sommet).
 # Le maillage est construit à 1 m de haut, posé sur y = 0 ; main.gd → poser() le met à la taille voulue.

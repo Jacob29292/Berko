@@ -1,3 +1,5 @@
+# Kit Navigx — la pierre construite en code : blocs aux arêtes cassées (mousse au pied possible), murs, planchers ronds,
+# et une tour de phare complète (creuse, escalier à vis, salle, balcon, lanterne).
 # Le kit de pierre : un phare CREUX bâti bloc par bloc (on y entre et on monte jusqu'à la lampe).
 # Rangées de pierres taillées un peu irrégulières, bandes rouges et blanches, une porte, des meurtrières,
 # un escalier en colimaçon autour d'un pilier, un palier sous la lanterne vitrée, un toit conique vert.
@@ -215,7 +217,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	var h_salle := 4.0
 	var porte_l := 2.0; var porte_h := 3.0
 	var mat_mur := ShaderMaterial.new()
-	mat_mur.shader = load("res://scripts/phare_mur.gdshader")
+	mat_mur.shader = load("res://navigx/navigx_phare_mur.gdshader")
 	mat_mur.set_shader_parameter("hauteur_bande", 3.2)
 	var marche_h := 0.2
 	var marches := int(hauteur / marche_h)
@@ -362,7 +364,7 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 	var cy := CylinderMesh.new(); cy.top_radius = interieur + 0.1; cy.bottom_radius = interieur + 0.1; cy.height = 0.3
 	cy.radial_segments = 64
 	disque.mesh = cy
-	var mat_sol := ShaderMaterial.new(); mat_sol.shader = load("res://scripts/phare_sol.gdshader")
+	var mat_sol := ShaderMaterial.new(); mat_sol.shader = load("res://navigx/navigx_phare_sol.gdshader")
 	disque.material_override = mat_sol
 	disque.position = Vector3(0, 0.12 - 0.15, 0)
 	disque.set_meta("navigx_garder", true)

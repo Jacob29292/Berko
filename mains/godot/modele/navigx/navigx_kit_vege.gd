@@ -1,3 +1,4 @@
+# Kit Navigx — végétation construite en code : palmiers (tronc courbe, palmes au vent, collision caméra sur le tronc).
 # La végétation faite en code (semaine 2) : palmiers (tronc annelé gris-brun peu tordu, palmes qui bougent au vent),
 # buissons. Shader peint pour le tronc, feuille.gdshader (deux faces + vent) pour le feuillage.
 class_name KitVege
@@ -10,7 +11,7 @@ static var _cache := {}
 static func mat_feuille() -> ShaderMaterial:
 	if _mat_feuille == null:
 		_mat_feuille = ShaderMaterial.new()
-		_mat_feuille.shader = load("res://scripts/feuille.gdshader")
+		_mat_feuille.shader = load("res://navigx/navigx_feuille.gdshader")
 	return _mat_feuille
 
 

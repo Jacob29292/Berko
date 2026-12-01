@@ -1,3 +1,5 @@
+# Kit Navigx — objets construits en code : tonneau, caisse, bouée, ancre, rame, lanterne (et lanterne_main), casier,
+# cordage, filet, seau, barque, bois flotté, coquillages, algues, ciré pendu. Fonctions de base : cylindre, tore, ellipsoïde.
 # Les petits objets « qui racontent » (bible artistique §8), faits en code avec le shader peint :
 # tonneau, caisse, bouée, ancre, rame, lanterne, casier, cordage, filet qui sèche, seau.
 # Ils se posent en GROUPES avec une intention (voir main.gd → _details), jamais semés au hasard.

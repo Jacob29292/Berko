@@ -12,7 +12,7 @@
 class_name Batisseur
 extends RefCounted
 
-const KIT := preload("res://scripts/kit_bois.gd")
+const KIT := preload("res://navigx/navigx_kit_bois.gd")
 
 
 static func construire(jeu: Node3D, plan: Dictionary, ou: Vector3, tourne: float) -> Node3D:

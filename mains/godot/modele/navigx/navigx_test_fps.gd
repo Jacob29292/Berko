@@ -1,5 +1,6 @@
 extends Node
-# Mesure des images/seconde dans le jeu (aussi dans le jeu EXPORTÉ) : -- --mesure-fps [--qualite=haut]
+# Kit Navigx — mesure des images/seconde, aussi dans le jeu EXPORTÉ (où -s ne lance pas les outils) : main.gd l'ajoute
+# quand on lance le jeu avec  -- --mesure-fps [--qualite=bas|haut]. Le joueur = CharacterBody3D avec « camera » et « corps ».
 # V-Sync coupée, l'écran-titre passé, le gardien court tout droit 10 s puis tourne en rond ; la caméra suit.
 # Une mesure par seconde pendant 24 s ; on affiche la moyenne, le minimum et le 5e centile.
 var t := 0.0

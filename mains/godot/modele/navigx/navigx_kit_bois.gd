@@ -1,3 +1,6 @@
+# Kit Navigx — le bois construit en code (planches, murs à poteaux, planchers, toits, escaliers, meubles) dans un
+# SurfaceTool, avec le shader peint (navigx_peint.gdshader : arêtes usées, creux sombres, veinage, nœuds, cernes).
+# Venu de « L'île du phare » (déc. 2026). Utilisé par les autres navigx_kit_*.
 # Le kit de construction en bois de l'île : des pièces sur une grille de 3 m, comme un kit modulaire de studio.
 # Tout est en VOLUME (règle de Jacob : « jamais de bâtiments en papier ») :
 #   - murs à double paroi de 40 cm (planches dehors ET dedans), embrasures profondes aux portes et fenêtres ;
@@ -54,13 +57,13 @@ static func mat_lot() -> ShaderMaterial:
 	return _mat_lot
 
 
-## Le matériau « peint » commun (scripts/peint.gdshader) : bords éclaircis, creux assombris, pinceau, veinage, mousse.
+## Le matériau « peint » commun (navigx/navigx_peint.gdshader) : bords éclaircis, creux assombris, pinceau, veinage, mousse.
 static var _peints := {}
 static func mat_peint(c: Color, veinage := 1.0, mousse := 0.0) -> ShaderMaterial:
 	var cle := "%s_%.1f_%.1f" % [c.to_html(), veinage, mousse]
 	if not _peints.has(cle):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://scripts/peint.gdshader")
+		m.shader = load("res://navigx/navigx_peint.gdshader")
 		m.set_shader_parameter("couleur", c)
 		m.set_shader_parameter("veinage", veinage)
 		m.set_shader_parameter("mousse", mousse)
