@@ -66,6 +66,8 @@ func _modele() -> void:
 		lan_p.add_child(lanterne)
 		lanterne.position = Vector3(0.15, -0.25, 0.5)   # un peu devant et à côté : le gardien n'est pas brûlé d'orange de près
 		corps.tenir(_poignee(sabre, true, 0.85), "RightHand", Vector3(-0.12, -0.85, -0.5))
+		if not OS.get_cmdline_user_args().has("--sans-tenue"):
+			_habiller()
 	else:
 		modele.add_child(lan); lan.position = Vector3(-0.45, 0.85, 0.1)
 		modele.add_child(lanterne); lanterne.position = Vector3(-0.45, 0.9, 0.1)
@@ -358,3 +360,79 @@ func _lanterne(delta: float) -> void:
 	var vacille := (1.0 - f) * 0.6 * (sin(Time.get_ticks_msec() * 0.023) * 0.5 + randf() * 0.5)
 	lanterne.light_energy = lerpf(lanterne.light_energy, (0.35 + 0.6 * f) * (1.0 - vacille), 1.0 - exp(-12.0 * delta))
 	lanterne.omni_range = lerpf(lanterne.omni_range, 7.0 + 6.0 * f, 1.0 - exp(-4.0 * delta))
+
+
+## La tenue du gardien en morceaux, attachés aux os (semaine 3) : chapeau ciré à large bord (tête), écharpe rouge
+## brique avec deux bouts qui pendent (cou), ceinture de cuir à boucle de laiton avec clé, gourde et corne (hanches).
+## Faits en code avec le kit (shader peint) : silhouette lisible de loin (chapeau + lanterne).
+func _habiller() -> void:
+	var sk: Skeleton3D = corps.sk
+	var os_pos := func(nom: String) -> Vector3:
+		var i := sk.find_bone(nom)
+		return sk.global_transform * sk.get_bone_global_pose(i).origin if i >= 0 else Vector3.INF
+	var tete: Vector3 = os_pos.call("Head")
+	var cou: Vector3 = os_pos.call("Neck")
+	var hanches: Vector3 = os_pos.call("Hips")
+	if tete == Vector3.INF or cou == Vector3.INF or hanches == Vector3.INF:
+		var noms := []
+		for i in sk.get_bone_count(): noms.append(sk.get_bone_name(i))
+		print("TENUE : os introuvables ", noms)
+		return
+	var rot := Basis(Vector3.UP, modele.global_rotation.y)
+	var avant := rot * Vector3(0, 0, 1)
+	# La taille de la tête et des hanches d'après l'écart des épaules et des cuisses (le gardien a une grosse tête).
+	var ep_g: Vector3 = os_pos.call("LeftUpperArm"); var ep_d: Vector3 = os_pos.call("RightUpperArm")
+	var cu_g: Vector3 = os_pos.call("LeftUpperLeg"); var cu_d: Vector3 = os_pos.call("RightUpperLeg")
+	var epaules := ep_g.distance_to(ep_d) if ep_g != Vector3.INF and ep_d != Vector3.INF else 0.4
+	var bassin := cu_g.distance_to(cu_d) if cu_g != Vector3.INF and cu_d != Vector3.INF else 0.25
+	var hd := maxf(epaules * 0.95, 0.3)                        # « taille de tête » (m)
+	var poser_sur := func(nom_os: String, noeud: Node3D, ou: Vector3) -> void:
+		var b := BoneAttachment3D.new(); b.bone_name = nom_os; b.name = "Tenue_" + nom_os
+		sk.add_child(b)
+		b.add_child(noeud)
+		# La pose de l'os maintenant (l'attache ne sera à jour qu'à la prochaine image).
+		var os_g := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(nom_os))
+		noeud.transform = os_g.affine_inverse() * Transform3D(rot, ou)
+	# Le chapeau ciré (sou'wester) : calotte ronde, large bord plus long derrière, jugulaire.
+	var ocre := Color(0.72, 0.57, 0.24)
+	var st := KitBois._lot()
+	var rb := hd * 0.74
+	KitObjets.cylindre(st, Transform3D(Basis(Vector3.RIGHT, -0.16) * Basis.from_scale(Vector3(1.0, 1.0, 1.2)), Vector3(0, 0, -hd * 0.1)), rb, rb * 0.92, hd * 0.05, ocre.darkened(0.08), 24, 0.25)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.0, 0)), hd * 0.46, hd * 0.42, hd * 0.26, ocre, 20, 0.2)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.26, 0)), hd * 0.42, hd * 0.28, hd * 0.1, ocre.lightened(0.05), 20, 0.0)
+	KitObjets.cylindre(st, Transform3D(Basis(), Vector3(0, hd * 0.01, 0)), hd * 0.47, hd * 0.47, hd * 0.05, ocre.darkened(0.35), 20, 0.0)
+	var chapeau := Node3D.new(); chapeau.name = "Chapeau"
+	KitBois._fermer(chapeau, st, "Chapeau")
+	poser_sur.call("Head", chapeau, tete + Vector3.UP * hd * 0.36 - avant * hd * 0.04)
+	# L'écharpe : un gros boudin autour du cou, deux bouts qui pendent devant à gauche.
+	var brique := Color(0.58, 0.2, 0.14)
+	var se := KitBois._lot()
+	KitObjets.tore(se, Transform3D(Basis(Vector3.RIGHT, 0.15), Vector3(0, hd * 0.02, hd * 0.05)), hd * 0.42, hd * 0.12, brique, 18, 6)
+	for k in 2:
+		var x := hd * (0.12 + k * 0.14)
+		KitDecor._poutre(se, Vector3(x, -hd * 0.05, hd * 0.36), Vector3(x + hd * 0.05, -hd * (0.7 - k * 0.15), hd * 0.46), hd * 0.16, hd * 0.05, brique.darkened(k * 0.08), 0.0, 0.1)
+	var echarpe := Node3D.new(); echarpe.name = "Echarpe"
+	KitBois._fermer(echarpe, se, "Echarpe")
+	poser_sur.call("Neck", echarpe, cou + Vector3.UP * hd * 0.05)
+	# La ceinture, sa boucle et les outils accrochés.
+	var cuir := Color(0.3, 0.19, 0.11)
+	var sc := KitBois._lot()
+	var rc := maxf(bassin * 1.6, hd * 0.78)
+	KitObjets.cylindre(sc, Transform3D(Basis.from_scale(Vector3(1.0, 1.0, 0.78)), Vector3.ZERO), rc, rc, hd * 0.2, cuir, 24, 0.1)
+	KitBois.boite(sc, Transform3D(Basis(), Vector3(0, hd * 0.1, rc * 0.8)), Vector3(hd * 0.3, hd * 0.26, hd * 0.06), Color(0.72, 0.56, 0.24), hd * 0.03, 0.0)
+	# Grosse clé (côté gauche), gourde (côté droit), corne à poudre (derrière).
+	var cle_p := Vector3(-rc * 0.95, -hd * 0.1, rc * 0.2)
+	KitDecor._poutre(sc, cle_p, cle_p + Vector3(0, -hd * 0.55, 0), hd * 0.05, hd * 0.05, Color(0.35, 0.33, 0.3))
+	KitObjets.tore(sc, Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), cle_p + Vector3(0, hd * 0.02, 0)), hd * 0.09, hd * 0.025, Color(0.35, 0.33, 0.3), 12, 4)
+	KitBois.boite(sc, Transform3D(Basis(), cle_p + Vector3(0, -hd * 0.5, hd * 0.06)), Vector3(hd * 0.04, hd * 0.12, hd * 0.12), Color(0.35, 0.33, 0.3), hd * 0.01, 0.0)
+	var gourde := Vector3(rc * 0.95, -hd * 0.32, rc * 0.1)
+	KitObjets.cylindre(sc, Transform3D(Basis(Vector3(0, 0, 1), PI / 2.0), gourde + Vector3(hd * 0.1, 0, 0)), hd * 0.22, hd * 0.22, hd * 0.2, Color(0.5, 0.36, 0.2), 16, 0.2)
+	KitObjets.cylindre(sc, Transform3D(Basis(), gourde + Vector3(0, hd * 0.2, 0)), hd * 0.05, hd * 0.05, hd * 0.1, Color(0.2, 0.14, 0.1), 8, 0.0)
+	var corne := Vector3(rc * 0.3, -hd * 0.2, -rc * 0.85)
+	KitObjets.cylindre(sc, Transform3D(Basis(Vector3(0, 0, 1), -1.1), corne), hd * 0.12, hd * 0.03, hd * 0.6, Color(0.82, 0.76, 0.62), 12, 0.1)
+	var ceinture := Node3D.new(); ceinture.name = "Ceinture"
+	KitBois._fermer(ceinture, sc, "Ceinture")
+	poser_sur.call("Hips", ceinture, hanches + Vector3.UP * hd * 0.15)
+	for mi in [chapeau, echarpe, ceinture]:
+		for m in (mi as Node3D).find_children("*", "MeshInstance3D", true, false):
+			m.set_meta("navigx_garder", true)

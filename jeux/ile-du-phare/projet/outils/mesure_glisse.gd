@@ -72,7 +72,7 @@ func _physics_process(_delta: float) -> bool:
 			ui._action_titre.call()
 	if n == 40:
 		for c in root.find_children("*", "CharacterBody3D", true, false):
-			if "corps" in c and c.corps != null:
+			if "camera" in c and "corps" in c and c.corps != null:
 				j = c
 		j.corps.sk.skeleton_updated.connect(_image)
 	if n == 90:

@@ -41,7 +41,7 @@ func _process(_d: float) -> bool:
 			ui._action_titre.call()
 	if n == 20:
 		for c in root.find_children("*", "CharacterBody3D", true, false):
-			if "corps" in c and c.corps != null:
+			if "camera" in c and "corps" in c and c.corps != null:
 				j = c
 		for p in jeu.plan["sentier"]:
 			chemin.append(Vector3(p[0], 0, p[1]))

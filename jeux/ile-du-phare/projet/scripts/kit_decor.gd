@@ -323,7 +323,10 @@ static func entree_grotte(jeu: Node3D, bouche: Vector3, vers: Vector3, r: Random
 	KitBois._fermer(n, st, "Pieu")
 	KitBois._collision(n, Vector3(0.35, 3.0, 0.35), pieu + Vector3(0, 1.3, 0))
 	KitBois._planche(n, Vector3(0.03, 0.35, 0.03), pieu + Vector3(-0.85, 2.45, 0), Color(0.2, 0.18, 0.15))
-	KitBois._planche(n, Vector3(0.28, 0.38, 0.28), pieu + Vector3(-0.85, 2.1, 0), Color(0.3, 0.27, 0.22))
+	# La lanterne de la potence est allumée : une lueur chaude qui signale l'entrée de loin.
+	var lan := KitObjets.lanterne(true, 2.6, 10.0)
+	n.add_child(lan)
+	lan.position = pieu + Vector3(-0.85, 1.85, 0)
 	var l := 3.6
 	# Éboulis de part et d'autre.
 	for k in 9:

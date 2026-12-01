@@ -49,7 +49,7 @@ func _process(_d: float) -> bool:
 func _preparer() -> void:
 	# On écarte le gardien (il ne cache rien) et on prend une caméra libre.
 	for c in root.find_children("*", "CharacterBody3D", true, false):
-		if "corps" in c:
+		if "camera" in c:
 			c.global_position = Vector3(0, -200, 0)
 			c.set_physics_process(false)
 			c.set_process(false)

@@ -75,7 +75,7 @@ func _process(_d: float) -> bool:
 		if ui._action_titre.is_valid():
 			ui._action_titre.call()   # comme un clic sur « Jouer »
 		for c in root.find_children("*", "CharacterBody3D", true, false):
-			if "corps" in c and c.corps != null:
+			if "camera" in c and "corps" in c and c.corps != null:
 				j = c
 		if sans_ik and j != null:
 			j.corps._ik.active = false

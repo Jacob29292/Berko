@@ -69,7 +69,7 @@ func _process(_d: float) -> bool:
 		ui.pause_active = false
 	if n == 25:
 		for c in root.find_children("*", "CharacterBody3D", true, false):
-			if "corps" in c and c.corps != null:
+			if "camera" in c and "corps" in c and c.corps != null:
 				j = c
 				# La souris de la personne qui passe devant l'écran ne doit pas bouger la caméra pendant le test.
 				j.camera.sensibilite = 0.0
