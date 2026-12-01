@@ -202,6 +202,8 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 	# meilleures que le kit (trop bosselé). Le kit reste disponible avec --rochers-kit.
 	if sorte_roche != "" and OS.get_cmdline_user_args().has("--rochers-kit"):
 		n = KitRoche.rocher(sorte_roche, rng.randi())
+	elif mot0 == "palmier" and not OS.get_cmdline_user_args().has("--anciens-palmiers"):
+		n = KitVege.palmier(rng.randi())       # tronc gris-brun peu tordu, palmes qui bougent au vent
 	elif chemin != "":
 		n = (load(chemin) as PackedScene).instantiate()
 	elif secours.is_valid():
@@ -245,6 +247,8 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 		var cyl := CylinderShape3D.new()
 		# corps annule l'échelle du modèle : ici on compte en vrais mètres.
 		cyl.radius = maxf(0.2, minf(aabb.size.x, aabb.size.z) * n.scale.x * 0.35)
+		if n.has_meta("kit_vege"):
+			cyl.radius = 0.4                    # le tronc seulement (pas la couronne de palmes)
 		cyl.height = aabb.size.y * n.scale.y
 		f.shape = cyl
 		f.position.y = (aabb.position.y + aabb.size.y / 2.0) * n.scale.y
@@ -730,8 +734,15 @@ func _bosquets_palmiers() -> void:
 			if sentier(q.x, q.z) > 0.05 or hauteur(q.x, q.z) < 0.4 or poses.any(func(x): return x.distance_to(q) < 1.8):
 				continue
 			poses.append(q)
-			var n := poser_type("palmier", ["palmier"], q, rng.randf_range(6.0, 8.0), 0.0, forme_palmier)
-			_pencher_vers_la_mer(n, q)
+			var n := poser_type("palmier", ["palmier"], q, rng.randf_range(6.5, 8.5), 0.0, forme_palmier)
+			if n.has_meta("kit_vege"):
+				# Le palmier du kit penche vers +X : on tourne +X vers la mer.
+				var mer := Vector2(-normale(q.x, q.z).x, -normale(q.x, q.z).z)
+				if mer.length() < 0.02:
+					mer = Vector2(q.x - CENTRE.x, q.z - CENTRE.z)
+				n.rotation.y = atan2(mer.x, mer.y) - PI / 2.0 + rng.randf_range(-0.6, 0.6)
+			else:
+				_pencher_vers_la_mer(n, q)
 
 
 ## Le palmier Meshy a un tronc très courbé : vu de travers, il faisait un anneau. On le redresse un peu

@@ -230,11 +230,29 @@ static func seau(r: RandomNumberGenerator) -> Node3D:
 ## La barque du gardien (4,4 m) : coque peinte (vert d'eau, liseré blanc), bancs, deux rames dedans.
 static func barque(r: RandomNumberGenerator) -> Node3D:
 	var st := KitBois._lot()
-	var peinture := [Color(0.24, 0.4, 0.36), Color(0.27, 0.43, 0.38), Color(0.22, 0.37, 0.34), Color(0.3, 0.42, 0.36)]
+	var peinture := [Color(0.13, 0.25, 0.24), Color(0.15, 0.28, 0.26), Color(0.12, 0.23, 0.22), Color(0.16, 0.27, 0.24)]   # vert sombre opaque : se lit de loin
 	KitDecor.coque(st, r, 4.4, 1.7, 0.8, 9, peinture, Vector4(-1, -1, 0, 0), 0.0, 0.06)
 	for x in [-0.9, 0.3, 1.2]:
 		KitBois.boite(st, _xf(Vector3(x, 0.6, 0)), Vector3(0.28, 0.06, 1.45), KitBois.BOIS_DEHORS[1], 0.015, 0.1)
+	# Deux rames posées en travers, qui dépassent des deux bords (on les voit de loin), pelles claires.
 	for s in [-1.0, 1.0]:
-		KitBois.boite(st, _xf(Vector3(0.2, 0.68, s * 0.35), Vector3(0, s * 0.08, 0.04)), Vector3(2.6, 0.05, 0.08), KitBois.BOIS_DEHORS[2], 0.012, 0.0)
-		KitBois.boite(st, _xf(Vector3(1.4, 0.68, s * 0.35), Vector3(0, s * 0.08, 0.04)), Vector3(0.5, 0.04, 0.18), KitBois.BOIS_DEHORS[2], 0.01, 0.0)
+		var axe := Basis(Vector3.UP, s * 0.35)
+		KitDecor._poutre(st, Vector3(0.1 + s * 0.5, 0.72, -1.25) * Vector3(1, 1, s), Vector3(0.1 - s * 0.3, 0.72, 1.45) * Vector3(1, 1, s), 0.07, 0.07, KitBois.BOIS_DEHORS[2])
+		KitBois.boite(st, Transform3D(axe, Vector3(0.1 - s * 0.45, 0.7, 1.75 * s)), Vector3(0.22, 0.04, 0.6), KitBois.BOIS_DEHORS[0].lightened(0.15), 0.012, 0.0)
+	# Un liseré clair sous le plat-bord (bande peinte) : la silhouette de la coque se détache.
+	_ajoute_liseres(st)
 	return _fini(st, "Barque", Vector3(4.4, 0.9, 1.7), 0.45)
+
+
+static func _ajoute_liseres(st: SurfaceTool) -> void:
+	# Bande claire le long du haut de la coque, de chaque côté (suit la forme de la coque de la barque).
+	var long := 4.4; var larg := 1.7; var creux := 0.8
+	for s in [-1.0, 1.0]:
+		var prec := Vector3.ZERO
+		for i in 9:
+			var t := float(i) / 8.0
+			var w := sin(clampf(t, 0.0, 1.0) * PI * 0.94 + 0.1)
+			var p := Vector3(-long / 2.0 + t * long, creux * (0.82 + 0.18 * maxf(w, 0.0)) - 0.04, s * (larg / 2.0 * pow(maxf(w, 0.0), 0.6) + 0.13))
+			if i > 0:
+				KitDecor._poutre(st, prec, p, 0.04, 0.14, Color(0.82, 0.78, 0.68), 0.0, 0.0)
+			prec = p
