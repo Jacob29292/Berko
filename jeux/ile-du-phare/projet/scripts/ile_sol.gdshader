@@ -148,6 +148,16 @@ void fragment() {
 	NORMAL = normalize(mix(NORMAL, (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz, sous_eau));
 	ALBEDO = c;
 	EMISSION = c * 0.04;
+	// Caustiques douces sur le fond près du bord : un réseau de lignes claires qui ondule (deux couches qui se croisent).
+	if (sous_eau > 0.01) {
+		vec2 q1 = p.xz * 0.9 + vec2(TIME * 0.12, TIME * 0.07);
+		vec2 q2 = p.xz * 1.3 - vec2(TIME * 0.09, -TIME * 0.11);
+		float c1 = 1.0 - abs(bruit(q1) - 0.5) * 2.0;
+		float c2 = 1.0 - abs(bruit(q2 + 4.0) - 0.5) * 2.0;
+		float caust = pow(clamp(c1 * c2, 0.0, 1.0), 6.0);
+		float pres_bord = sous_eau * (1.0 - smoothstep(0.3, 2.5, -p.y));
+		EMISSION += vec3(0.35, 0.6, 0.6) * caust * pres_bord * 0.5;
+	}
 	float mouille = laisse * est_sable * m_humide;
 	ROUGHNESS = mix(0.95, 0.18, mouille);   // le sable mouillé brille (il reflète la lune)
 	SPECULAR = mix(0.3, 0.6, mouille);

@@ -49,20 +49,26 @@ func _process(_d: float) -> bool:
 		root.get_child(root.get_child_count() - 1).add_child(cam); cam.current = true
 	if j == null or n < 60:
 		return false
-	if n == 70:
+	var repos := OS.get_cmdline_user_args().has("--repos")
+	if n == 70 and not repos:
 		j._recharge = 0.0
 		j._frapper()
-	if n == 130:
+	if n == 130 and not repos:
 		_touche(KEY_W, true)
 	if n == 230:
 		return true
-	if n < 130:
+	if repos:
+		var av2 := Vector3(sin(j.modele.rotation.y), 0, cos(j.modele.rotation.y))
+		cam.global_position = j.global_position + av2 * 1.9 + av2.cross(Vector3.UP) * 0.6 + Vector3(0, 1.6, 0)
+		cam.look_at(j.global_position + Vector3(0, 1.45, 0), Vector3.UP)
+	elif n < 130:
 		# Attaque, de 3/4 face.
 		cam.global_position = j.global_position + Vector3(2.2, 1.3, -2.6)
 	else:
 		var av := Vector3(sin(j.modele.rotation.y), 0, cos(j.modele.rotation.y))
 		cam.global_position = j.global_position + av * 3.2 + av.cross(Vector3.UP) * 1.4 + Vector3(0, 1.2, 0)
-	cam.look_at(j.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	if not repos:
+		cam.look_at(j.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 	var sty = root.get_node_or_null("NavigxStyle")
 	if sty != null:
 		sty.estomper(j, 0.0)

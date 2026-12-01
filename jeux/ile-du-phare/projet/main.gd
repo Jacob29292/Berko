@@ -1166,6 +1166,30 @@ func _ready() -> void:
 	_coffres()
 	_details()
 	_detritus_plage()
+	# L'écume animée : gerbes sur les rochers du rivage (pieds dans l'eau), sillage du gardien.
+	var ec := Ecume.new()
+	ec.name = "Ecume"
+	ec.jeu = self
+	for c in get_children():
+		var pose := str(c.get_meta("pose", ""))
+		if pose.begins_with("rock") or pose.begins_with("falaise"):
+			var q := (c as Node3D).global_position
+			var h := hauteur(q.x, q.z)
+			if h < 0.6 and h > -2.5 and ec.rochers.size() < 16:
+				# La vague se brise du côté de la mer : on cherche la direction où le fond descend le plus,
+				# et la gerbe part de la face du rocher tournée vers le large (pas de son centre, caché dedans).
+				var vers := Vector3.ZERO; var bas := INF
+				for k in 12:
+					var a := k * TAU / 12.0
+					var hh := hauteur(q.x + cos(a) * 4.0, q.z + sin(a) * 4.0)
+					if hh < bas:
+						bas = hh; vers = Vector3(cos(a), 0, sin(a))
+				var rayon := 1.2
+				for mi in c.find_children("*", "MeshInstance3D", true, false):
+					var bb: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+					rayon = maxf(rayon, maxf(bb.size.x, bb.size.z) * 0.5)
+				ec.rochers.append(Vector3(q.x, 0.15, q.z) + vers * (rayon * 0.9))
+	add_child(ec)
 	_pierres_du_sentier()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	_ciel_de_l_ile.call_deferred()

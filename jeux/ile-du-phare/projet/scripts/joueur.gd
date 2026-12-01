@@ -54,6 +54,17 @@ func _modele() -> void:
 				if mat is BaseMaterial3D:
 					var md := (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
 					md.albedo_color = Color(1.1, 1.02, 0.84)
+					# Détail de près (2e passe) : la trame du tissu (sergé doux, fils d'environ 9 mm) sur le manteau,
+					# le chapeau et le tablier seulement (masque tiré de la texture : pas sur la peau, la barbe, le cuir).
+					if ResourceLoader.exists("res://modeles/gardien-v2/trame-tissu.png") and not OS.get_cmdline_user_args().has("--sans-trame"):
+						md.detail_enabled = true
+						md.detail_albedo = load("res://modeles/gardien-v2/trame-tissu.png")
+						md.detail_mask = load("res://modeles/gardien-v2/gardien-v2-masque-tissu.png")
+						md.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+						md.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+						md.uv2_triplanar = true
+						md.uv2_triplanar_sharpness = 4.0
+						md.uv2_scale = Vector3(14, 14, 14)
 					m3.set_surface_override_material(i, md)
 	jeu.mettre_a_la_taille(modele, 1.8)
 	# La lanterne (main gauche) et le sabre (main droite).

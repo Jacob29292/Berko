@@ -76,6 +76,15 @@ static func boite(st: SurfaceTool, xf: Transform3D, taille: Vector3, c: Color, c
 	var pt := func(s: Vector3, plein: int) -> Vector3:
 		return Vector3(s.x * (h.x if plein == 0 else h.x - ch), s.y * (h.y if plein == 1 else h.y - ch), s.z * (h.z if plein == 2 else h.z - ch))
 	var ar := [0.0]          # 1 sur les arêtes biseautées (le shader peint les éclaircit : usure)
+	# Le fil du bois (2e passe, détail de près) : UV = (le long de la pièce, en travers), UV2 = (graine de la pièce, sorte)
+	# sorte 1 = face en long (veinage, nœuds), 2 = bout de la pièce (cernes). Le shader peint s'en sert.
+	var long_ax := 0
+	if taille.y > taille[long_ax]: long_ax = 1
+	if taille.z > taille[long_ax]: long_ax = 2
+	var graine := fposmod(sin(xf.origin.dot(Vector3(12.9898, 78.233, 37.719))) * 43758.5453, 1.0)
+	# Une pièce trapue (bloc, cube) n'a ni nœud ni cernes : seulement un fil discret (sorte 3).
+	var autres := maxf(taille[(long_ax + 1) % 3], taille[(long_ax + 2) % 3])
+	var trapue := taille[long_ax] < autres * 2.2
 	var tri := func(a: Vector3, b: Vector3, d: Vector3) -> void:
 		var nrm := (b - a).cross(d - a)
 		if nrm.length_squared() < 1e-12:
@@ -85,7 +94,16 @@ static func boite(st: SurfaceTool, xf: Transform3D, taille: Vector3, c: Color, c
 			var t := b; b = d; d = t
 			nrm = -nrm
 		var nm := (xf.basis * nrm).normalized()
+		var an := nrm.abs()
+		var n_ax := 0 if (an.x >= an.y and an.x >= an.z) else (1 if an.y >= an.z else 2)
+		var o1 := (long_ax + 1) % 3; var o2 := (long_ax + 2) % 3
 		for v in [a, d, b]:   # sens horaire vu de dehors (face avant pour Godot)
+			if trapue:
+				st.set_uv(Vector2(v[long_ax], v[o2] if n_ax != o2 else v[o1])); st.set_uv2(Vector2(graine, 3.0))
+			elif n_ax == long_ax:
+				st.set_uv(Vector2(v[o1], v[o2])); st.set_uv2(Vector2(graine, 2.0))
+			else:
+				st.set_uv(Vector2(v[long_ax], v[o2] if n_ax == o1 else v[o1])); st.set_uv2(Vector2(graine, 1.0))
 			var bas := 1.0 - clampf((v.y + h.y) / maxf(taille.y, 0.001), 0.0, 1.0)
 			var f := 1.0 - ombre * bas
 			# En bas, l'ombre tire vers le brun (terre et humidité au pied des pièces).
@@ -130,6 +148,7 @@ static func _xf(ou: Vector3, rot := Vector3.ZERO) -> Transform3D:
 static func _lot() -> SurfaceTool:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_uv(Vector2.ZERO); st.set_uv2(Vector2.ZERO)   # le format porte le fil du bois (voir boite)
 	return st
 
 

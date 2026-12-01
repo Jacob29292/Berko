@@ -7,6 +7,8 @@ extends RefCounted
 const BOIS_QUAI := [Color(0.55, 0.42, 0.3), Color(0.5, 0.39, 0.29), Color(0.6, 0.47, 0.34), Color(0.47, 0.4, 0.33)]
 const BOIS_MOUILLE := Color(0.26, 0.24, 0.18)    # le bas des pilotis : mouillé, algues
 const PIERRE_CHAUDE := Color(0.62, 0.54, 0.43)
+## Les pilotis qui ont les pieds dans l'eau (l'écume animée s'y accroche, voir ecume.gd).
+static var pilotis_dans_eau: Array[Vector3] = []
 
 
 static func _xf(ou: Vector3, rot := Vector3.ZERO) -> Transform3D:
@@ -40,6 +42,7 @@ static func _pierre(n: Node3D, r: RandomNumberGenerator, taille: Vector3, ou: Ve
 ## contreventements en croix, planches de 9 cm de largeurs variées avec des jours, bittes d'amarrage, échelle,
 ## et le bout casse_ici qui s'affaisse dans l'eau. Renvoie le nœud (collision jusqu'à la cassure).
 static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D:
+	pilotis_dans_eau.clear()
 	var a := Vector3(q["depart"][0], 0, q["depart"][1]); var b := Vector3(q["fin"][0], 0, q["fin"][1])
 	var dir := (b - a).normalized()
 	var cote := Vector3(-dir.z, 0, dir.x)
@@ -66,9 +69,9 @@ static func quai(jeu: Node3D, q: Dictionary, r: RandomNumberGenerator) -> Node3D
 			var pen := Vector3(r.randf_range(-0.04, 0.04), 0, r.randf_range(-0.04, 0.04))
 			KitBois.boite(st, _xf(Vector3(p.x, (bas + hy) / 2.0, p.z), pen), Vector3(0.36, hy - bas, 0.36), KitBois.BOIS_FONCE.lightened(0.08), 0.1, 0.0)
 			# De l'écume au pied des pilotis qui sont dans l'eau.
+			# (2e passe : l'anneau fixe est remplacé par de l'écume animée qui tourne et dérive, voir ecume.gd.)
 			if bas < -0.3:
-				KitObjets.tore(st, _xf(Vector3(p.x, 0.04, p.z)), 0.3, 0.06, Color(0.82, 0.88, 0.88), 14, 4)
-				KitObjets.tore(st, _xf(Vector3(p.x + 0.05, 0.02, p.z - 0.04)), 0.45, 0.035, Color(0.7, 0.8, 0.82), 16, 4)
+				pilotis_dans_eau.append(Vector3(p.x, 0.06, p.z))
 			# Le bas mouillé (algues, coquillages) : un manchon plus sombre jusqu'à la marée haute.
 			var mouille := minf(0.35, hy) - bas
 			if mouille > 0.1:

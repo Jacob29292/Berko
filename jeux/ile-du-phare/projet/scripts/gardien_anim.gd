@@ -62,6 +62,8 @@ var verrou_pieds := true        # verrou des pieds en course (mesuré : 2-8 % au
 var _roulis := 0.0
 var _cap_avant := 0.0
 var _pieds: PiedsAuSol
+var _vivant: Vivant
+var vitesse_actuelle := 0.0
 var _ik: TwoBoneIK3D
 var lanterne_porteur: Node3D    # suit la main gauche mais reste pendue droite (pendule)
 var _pendule := Vector2.ZERO
@@ -336,6 +338,7 @@ func _melange(v: float) -> Vector2:
 
 
 func mettre_a_jour(vitesse: float, au_sol: bool, delta: float) -> void:
+	vitesse_actuelle = vitesse
 	if arbre == null:
 		return
 	var m := _melange(vitesse)
@@ -405,6 +408,11 @@ func _ik_pieds() -> void:
 	_ik.name = "IKPieds"
 	sk.add_child(_ik)
 	_ik.set_setting_count(2)
+	# 3) La vie au repos (après l'IK) : respiration, regard qui balaie, poids qui change.
+	_vivant = Vivant.new()
+	_vivant.name = "Vivant"
+	_vivant.corps = self
+	sk.add_child(_vivant)
 	var os_jambes := [["LeftUpperLeg", "LeftLowerLeg", "LeftFoot"], ["RightUpperLeg", "RightLowerLeg", "RightFoot"]]
 	for i in 2:
 		_ik.set_root_bone_name(i, os_jambes[i][0])
@@ -421,6 +429,59 @@ var sol_fixe := NAN          # outils de mesure : un sol plat de test à cette h
 
 func sol(x: float, z: float) -> float:
 	return sol_fixe if not is_nan(sol_fixe) else jeu.hauteur(x, z)
+
+
+class Vivant extends SkeletonModifier3D:
+	# Le gardien ne reste jamais figé : quand il marche peu ou s'arrête, il respire (poitrine et épaules qui se
+	# soulèvent), son regard balaie les alentours par petits coups (tête puis cou, avec des pauses), et de temps en
+	# temps il redresse le dos ou penche la tête. Tout s'efface en douceur dès qu'il court.
+	var corps
+	var _t := 0.0
+	var _regard := Vector2.ZERO       # lacet, tangage voulus (rad)
+	var _regard_lisse := Vector2.ZERO
+	var _prochain := 1.5
+	var _calme := 1.0
+
+	func _tourner(sq: Skeleton3D, nom: String, axe: Vector3, angle: float) -> void:
+		var b := sq.find_bone(nom)
+		if b < 0 or absf(angle) < 0.0001:
+			return
+		var g := sq.get_bone_global_pose(b)
+		var parent := sq.get_bone_parent(b)
+		var pg := sq.get_bone_global_pose(parent) if parent >= 0 else Transform3D()
+		var axe_local: Vector3 = (sq.global_transform.basis.inverse() * axe).normalized()
+		sq.set_bone_pose_rotation(b, (pg.basis.inverse() * (Basis(axe_local, angle) * g.basis)).get_rotation_quaternion())
+
+	func _process_modification_with_delta(delta: float) -> void:
+		var sq := get_skeleton()
+		if sq == null or corps == null or delta <= 0.0:
+			return
+		_t += delta
+		var v: float = corps.vitesse_actuelle
+		_calme = lerpf(_calme, 1.0 - clampf((v - 0.3) / 2.0, 0.0, 1.0), 1.0 - exp(-3.0 * delta))
+		if _calme < 0.02:
+			return
+		var m: Node3D = corps.modele
+		var haut := Vector3.UP
+		var droite := m.global_transform.basis.x.normalized()
+		# Respiration : 4,5 s par souffle, la poitrine se soulève, les épaules suivent.
+		var souffle := sin(_t * TAU / 4.5)
+		_tourner(sq, "Chest", droite, -0.025 * souffle * _calme)
+		_tourner(sq, "LeftShoulder", m.global_transform.basis.z, 0.03 * souffle * _calme)
+		_tourner(sq, "RightShoulder", m.global_transform.basis.z, -0.03 * souffle * _calme)
+		# Regard : un nouveau point toutes les 1,5 à 4 s, la tête y va vite puis se pose (saccade + pause).
+		_prochain -= delta
+		if _prochain <= 0.0:
+			_prochain = randf_range(1.5, 4.0)
+			_regard = Vector2(randf_range(-0.6, 0.6), randf_range(-0.12, 0.18))
+			if randf() < 0.25:
+				_regard = Vector2.ZERO          # revient regarder devant lui
+		_regard_lisse = _regard_lisse.lerp(_regard, 1.0 - exp(-6.0 * delta))
+		_tourner(sq, "Neck", haut, _regard_lisse.x * 0.4 * _calme)
+		_tourner(sq, "Head", haut, _regard_lisse.x * 0.6 * _calme)
+		_tourner(sq, "Head", droite, _regard_lisse.y * _calme)
+		# Le poids passe d'une jambe à l'autre très lentement (le bassin se balance de quelques degrés).
+		_tourner(sq, "Spine", m.global_transform.basis.z, 0.025 * sin(_t * TAU / 9.0) * _calme)
 
 
 class PiedsAuSol extends SkeletonModifier3D:
