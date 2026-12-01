@@ -8,6 +8,9 @@ uniform vec4 sol : source_color = vec4(0.42, 0.42, 0.4, 1.0);
 uniform vec4 soleil : source_color = vec4(1.0, 0.95, 0.85, 1.0);
 uniform float nuit = 0.0;
 uniform float nuages = 0.5;
+uniform vec4 faisceau_couleur : source_color = vec4(1.0, 0.86, 0.6, 1.0);
+uniform vec2 faisceau_dir = vec2(0.0, 1.0);   // direction horizontale du faisceau du phare (NavigxLumiere.faisceau)
+uniform float faisceau_force = 0.0;
 uniform float taille_astre = 1.0;
 
 // Hasard sans sinus (même résultat sur toutes les cartes graphiques).
@@ -77,6 +80,12 @@ void sky() {
 		float lisere = smoothstep(0.5 - nuages * 0.25, 0.62, n) * (1.0 - smoothstep(0.62, 0.78, n)) * pow(s, 12.0);
 		teinte_nuage += soleil.rgb * lisere * 0.6 * nuit;
 		c = mix(c, teinte_nuage, masque * 0.75);
+		// Le faisceau du phare éclaire un peu le dessous des nuages bas quand il passe.
+		if (faisceau_force > 0.0) {
+			float axe = abs(dot(normalize(d.xz), normalize(faisceau_dir)));
+			float bas = 1.0 - smoothstep(0.05, 0.35, d.y);
+			c += faisceau_couleur.rgb * masque * smoothstep(0.93, 0.995, axe) * bas * faisceau_force * 0.35;
+		}
 	}
 	// Un voile de brume au ras de l'horizon : le ciel rejoint la couleur de la mer lointaine (dans la brume) sans
 	// ligne nette entre les deux.

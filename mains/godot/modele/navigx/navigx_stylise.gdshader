@@ -10,6 +10,7 @@ uniform vec2 uv_echelle = vec2(1.0);
 uniform vec2 uv_decalage = vec2(0.0);
 uniform float paliers = 0.0;        // 0 = ombres douces ; 1, 2, 3 = ombres en aplats
 uniform float douceur = 0.05;       // largeur du bord des ombres en aplats
+instance uniform float lisere_lune = 0.0;   // personnages (NavigxLumiere.contour_personnages) : terme de bord des lumières
 uniform float unifier = 0.0;        // 0 à 1 : ramène les couleurs vers la palette
 uniform float niveaux = 0.0;        // 0 = toutes les couleurs ; 4 à 8 = rétro
 uniform float bord = 0.15;          // lumière de bord
@@ -74,6 +75,8 @@ void fragment() {
 		c = mix(c, c * vec3(1.06, 1.0, 0.92), smoothstep(0.55, 0.8, bruit(position_monde * 0.35)) * pinceau);
 	}
 	ALBEDO = c;
+	RIM = lisere_lune;
+	RIM_TINT = 0.0;
 	ROUGHNESS = 1.0;
 }
 

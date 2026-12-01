@@ -394,6 +394,8 @@ func _ambiance() -> void:
 	# Le soleil : celui de la scène s'il y en a un, sinon un nouveau.
 	_soleil = null
 	for n in racine.find_children("*", "DirectionalLight3D", true, false):
+		if n.has_meta("navigx_pas_soleil"):
+			continue   # la lumière de contour des personnages (NavigxLumiere) n'est pas la lune
 		_soleil = n
 		break
 	if _soleil == null:
@@ -555,6 +557,7 @@ func _table_etalonnage(r: Dictionary) -> ImageTexture3D:
 	var saturation := float(r.get("saturation", 0.12))
 	var t_ombres: Color = Color(str(r.get("teinte_ombres", "#e6f5f7")))      # sarcelle très pâle
 	var t_lum: Color = Color(str(r.get("teinte_lumieres", "#fff4e2")))       # crème chaud très pâle
+	var noir: Color = Color(str(r.get("point_noir", "#080813")))           # le noir le plus profond : bleu-violet très foncé
 	var images: Array[Image] = []
 	for bz in n:
 		var img := Image.create(n, n, false, Image.FORMAT_RGB8)
@@ -583,6 +586,9 @@ func _table_etalonnage(r: Dictionary) -> ImageTexture3D:
 				c = Color(c.r * lerpf(1.0, t_ombres.r, w_o) * lerpf(1.0, t_lum.r, w_l),
 					c.g * lerpf(1.0, t_ombres.g, w_o) * lerpf(1.0, t_lum.g, w_l),
 					c.b * lerpf(1.0, t_ombres.b, w_o) * lerpf(1.0, t_lum.b, w_l))
+				# Point noir relevé bleu-violet (la courbe en S écrasait les ombres en noir pur, ex. une rambarde la nuit) :
+				# rien ne descend sous ce plancher, les tons moyens et clairs ne bougent presque pas.
+				c = Color(c.r + noir.r * (1.0 - c.r), c.g + noir.g * (1.0 - c.g), c.b + noir.b * (1.0 - c.b))
 				img.set_pixel(rx, gy, Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0)))
 		images.append(img)
 	var tex := ImageTexture3D.new()
@@ -651,6 +657,8 @@ func aube(duree := 7.0) -> void:
 	# Réglages : soleil levant à 6° au-dessus de l'horizon, azimut 96° (venus de l'île) ; voir les couleurs ci-dessous.
 	var soleil: DirectionalLight3D = null
 	for n in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		if n.has_meta("navigx_pas_soleil"):
+			continue
 		soleil = n
 		break
 	var env: Environment = null

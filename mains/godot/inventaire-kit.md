@@ -90,7 +90,9 @@ Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 26
 |---|---|
 | NavigxLumiere.flaque / flaques_aux_lanternes | flaque de lumière chaude nette au sol sous chaque lanterne (lumière courte, chute plate) |
 | NavigxLumiere.reglages_nuit (appelé par NavigxStyle « nuit ») | brume plus dense au loin, brume basse au ras de l'eau, ombres bleu-violet |
-| NavigxLumiere.contour + navigx_contour.gdshader | liseré de lune (essai : pas encore bon sur un personnage coloré, voir jeux/ile-du-phare/lumiere-nuit.md) |
+| NavigxLumiere.faisceau(racine, ou, direction) | faisceau d'un phare : reflet sur la mer + nuages bas éclairés (shaders navigx_ocean / navigx_ciel) |
+| étalonnage « point_noir » (NavigxStyle) | les ombres ne tombent plus au noir pur (bleu-violet très foncé) |
+| NavigxLumiere.contour_personnages (+ instance lisere_lune des shaders peints) | essai de liseré à contre-jour, pas encore convaincant (voir jeux/ile-du-phare/lumiere-nuit.md) |
 
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire

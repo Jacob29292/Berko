@@ -86,6 +86,7 @@ func lucioles_aux_lanternes(racine: Node, exclus: Array = []) -> int:
 func oiseaux(places: Array) -> void:
 	for k in places.size():
 		var o := _oiseau(k)
+		o.add_to_group("navigx_oiseaux")
 		add_child(o)
 		var pl: Vector3 = places[k]
 		o.global_position = pl

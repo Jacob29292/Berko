@@ -71,4 +71,9 @@ func _process(_d):
 			cam.global_position = v[2]; cam.look_at(v[3])
 		if n == f0 + 25:
 			root.get_viewport().get_texture().get_image().save_png(D + "/" + str(vues[k][0]) + ".png")
+		if n == f0 + 26 and k in [0, 1, 3]:
+			j.visible = false
+		if n == f0 + 28 and k in [0, 1, 3]:
+			root.get_viewport().get_texture().get_image().save_png(D + "/masque-" + str(vues[k][0]) + ".png")
+			j.visible = true
 	return n >= 30 + 12 * 30 + 2

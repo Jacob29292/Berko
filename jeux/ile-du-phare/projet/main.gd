@@ -1241,6 +1241,7 @@ func allumer_phare() -> void:
 func _process(delta: float) -> void:
 	if allume and faisceau != null:
 		faisceau.rotation.y += delta * 0.5
+		NavigxLumiere.faisceau(self, faisceau.global_position, -faisceau.global_basis.z, 1.0)
 	if _cam_fin != null and _cam_fin.current:
 		_t_fin += delta
 		var u := clampf(_t_fin / 14.0, 0.0, 1.0)
@@ -1361,7 +1362,10 @@ func _ready() -> void:
 ## réglées par NavigxStyle (NavigxLumiere.reglages_nuit).
 func _lumiere_de_nuit() -> void:
 	NavigxLumiere.flaques_aux_lanternes(self, [joueur])
-	# (NavigxLumiere.contour essayé sur le gardien et les crabes : taches rose-blanc sur le col, retiré à l'image.)
+	# Lumière de contour des personnages : essayée (contraste bord/fond +4 à +37 %), mais elle teintait le foulard rouge
+	# en lilas sans dessiner de vrai liseré : désactivée (option -- --avec=contour pour la revoir).
+	if OS.get_cmdline_user_args().has("--avec=contour"):
+		NavigxLumiere.contour_personnages(self, joueur.camera, [joueur], ["crabes", "navigx_oiseaux"])
 
 
 ## La petite vie de la nuit (kit NavigxVie) : lucioles et papillons aux lanternes, oiseaux de mer endormis sur le

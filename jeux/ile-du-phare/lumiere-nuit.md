@@ -32,3 +32,19 @@ captures/lumiere-nuit/12-vues-avant-apres.jpg. Mesure « noir » = part des pixe
 - Reflets : la mer reflète déjà la lune et les lanternes proches (rien ajouté).
 - Faisceau du phare sur les nuages et la mer : non fait (le phare n'est allumé qu'à la fin).
 - « Rien de complètement noir » : la rambarde du balcon et la pièce sous la lune restent à 20-26 % de noir.
+
+## 2e passe (même jour)
+- **Correction** : la 1re passe avait écrasé par erreur navigx_contour.gdshader (le contour d'encre des modèles) avec
+  l'essai de liseré : restauré à l'identique ; l'essai de 2e passe additive est retiré du kit.
+- **Noirs** : la courbe en S de l'étalonnage écrasait les ombres en noir pur. Point noir relevé bleu-violet
+  (style.json → etalonnage.point_noir, défaut #080813). Pixels presque noirs : balcon 20 % → 4 %, pièce sous la lune
+  26 % → 4 %, ailleurs ≤ 0,2 % ; le contraste (écart-type) ne bouge presque pas, l'image est ~6/255 plus claire.
+- **Faisceau du phare** (NavigxLumiere.faisceau, chaque image quand il tourne) : une bande de reflet sur la mer qui suit
+  l'angle (accroche les vaguelettes) et le dessous des nuages bas éclairé quand il passe. Shader seulement.
+- **Contour des personnages** (NavigxLumiere.contour_personnages) : lumière directionnelle bleu lune à contre-jour qui
+  suit la caméra, couche « personnages » seulement, sans ombres ni brume. Pièges trouvés : NavigxStyle la prenait pour
+  la lune (méta navigx_pas_soleil), et elle éclairait la brume volumétrique (tout délavé). Contraste bord/fond mesuré
+  (outils/contraste_contour.py) : plage 32,7 → 34,1, quai 7,8 → 9,5, ruines 6,5 → 8,9. Visuellement, pas de vrai liseré :
+  le foulard rouge vire au lilas. Le terme RIM des shaders peints (instance lisere_lune) donnait plus (41 / 19 / 16)
+  mais blanchissait le chapeau et rosissait les pinces. **Désactivé sur l'île** (option -- --avec=contour).
+  Prochaine piste : un vrai liseré en post-traitement (profondeur / normales autour de la silhouette du personnage).

@@ -22,6 +22,11 @@ uniform sampler2D profondeur : hint_depth_texture, filter_linear;
 uniform sampler2D ecran : hint_screen_texture, filter_linear;
 
 varying vec3 pos_monde;
+// Le faisceau d'un phare qui balaie la mer (NavigxLumiere.faisceau) : une bande de reflet qui suit son angle.
+uniform vec4 faisceau_couleur : source_color = vec4(1.0, 0.86, 0.6, 1.0);
+uniform vec3 faisceau_pos = vec3(0.0);
+uniform vec2 faisceau_dir = vec2(0.0, 1.0);
+uniform float faisceau_force = 0.0;
 varying float crete;
 
 vec3 gerstner(vec2 p, vec2 dir, float longueur, float raideur, float t, inout vec3 tangente, inout vec3 binormale) {
@@ -130,6 +135,14 @@ void fragment() {
 	ALBEDO = c * (1.0 - transp);
 	EMISSION = dessous * teinte_fond_ici * eclat_fond * transp * (1.0 - profond * 0.6)
 		+ (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - transp);
+	if (faisceau_force > 0.0) {
+		vec2 vf = pos_monde.xz - faisceau_pos.xz;
+		float df = length(vf);
+		float axe = abs(dot(vf / max(df, 0.001), normalize(faisceau_dir)));   // les deux faisceaux, dos à dos
+		float bande = smoothstep(0.993, 0.999, axe) * smoothstep(15.0, 40.0, df) * (1.0 - smoothstep(80.0, 260.0, df));
+		// Un reflet qui accroche les vaguelettes (pas un aplat) : vérifié à l'image, en aplat il faisait une dalle claire.
+		EMISSION += faisceau_couleur.rgb * bande * faisceau_force * 0.3 * (0.1 + 0.9 * clair * clair) * (1.0 - e);
+	}
 	ROUGHNESS = mix(mix(0.08, 0.04, smoothstep(20.0, 120.0, length(VERTEX))), 0.9, e);
 	// Très loin, presque plus de reflet : la mer se fond dans le ciel à l'horizon (sinon une bande claire nette).
 	float tres_loin = smoothstep(300.0, 2500.0, length(VERTEX));

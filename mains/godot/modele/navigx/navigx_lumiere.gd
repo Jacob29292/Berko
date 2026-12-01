@@ -1,6 +1,5 @@
 # Kit Navigx — l'éclairage de nuit « comme un éclairagiste » (venu de « L'île du phare ») :
-#   NavigxLumiere.contour(personnage)                  # liseré bleu lune (2e passe) — ESSAI : sur le gardien de l'île il
-#                                                     # faisait des taches rose-blanc (col rouge + bleu) ; à revoir à l'image
+#   NavigxLumiere.contour_personnages(self, cam, [joueur], ["crabes"])  # liseré bleu lune à contre-jour (couche à part)
 #   NavigxLumiere.flaques_aux_lanternes(self, [joueur]) # une flaque de lumière chaude, nette, au sol sous chaque lanterne
 #   NavigxLumiere.flaque(lanterne, rayon, couleur)     # la même pour une lumière précise
 #   NavigxLumiere.reglages_nuit(env)                   # appelé par NavigxStyle pour « nuit » : brume plus dense au loin,
@@ -12,39 +11,75 @@ const BLEU_LUNE := Color(0.55, 0.7, 1.0)
 const CHAUD := Color(1.0, 0.66, 0.36)
 
 
-## Ajoute le liseré de lune à toutes les surfaces de noeud (MeshInstance3D, y compris animés).
-static func contour(noeud: Node, couleur := BLEU_LUNE, force := 0.6) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://navigx/navigx_contour.gdshader")
-	m.set_shader_parameter("couleur", couleur)
-	m.set_shader_parameter("force", force)
-	var lune := _vers_lune(noeud)
-	m.set_shader_parameter("vers_lune", lune)
-	var liste: Array = noeud.find_children("*", "MeshInstance3D", true, false)
-	if noeud is MeshInstance3D:
-		liste.append(noeud)
+const COUCHE_PERSONNAGES := 1 << 18   # couche 19 : seuls les personnages reçoivent la lumière de contour
+
+
+## Lumière de contour des personnages (comme au cinéma) : une lumière directionnelle bleu lune placée à contre-jour par
+## rapport à la caméra (elle suit son angle), sans ombres, qui n'éclaire QUE la couche « personnages ». Les faces
+## tournées vers la caméra ne la reçoivent pas : il reste un liseré net sur la silhouette.
+##   NavigxLumiere.contour_personnages(self, camera, [joueur], ["crabes"])
+static func contour_personnages(parent: Node, camera_suivie: Node, noeuds: Array = [], groupes: Array = [], couleur := Color(0.72, 0.8, 0.96), force := 1.6) -> DirectionalLight3D:
+	var l := DirectionalLight3D.new()
+	l.name = "ContourPersonnages"
+	l.set_meta("navigx_pas_soleil", true)
+	l.light_color = couleur
+	l.light_energy = force
+	l.light_specular = 0.6
+	l.shadow_enabled = false
+	l.light_cull_mask = COUCHE_PERSONNAGES
+	l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	l.light_volumetric_fog_energy = 0.0   # (la couche ne compte pas pour la brume : sans ça, toute l'image était délavée)
+	parent.add_child(l)
+	var suivi := Node.new()
+	suivi.name = "SuiviContour"
+	var script := GDScript.new()
+	script.source_code = """extends Node
+var lumiere: DirectionalLight3D
+var cam: Node
+var noeuds: Array = []
+var groupes: Array = []
+var _t := 0.0
+func _process(delta: float) -> void:
+	var c: Camera3D = get_viewport().get_camera_3d()
+	if c == null or lumiere == null:
+		return
+	# À contre-jour : la lumière vient de derrière les personnages et un peu d'en haut, vers la caméra.
+	var arriere := c.global_basis.z
+	arriere.y = 0.0
+	var dir := (arriere.normalized() * 0.9 + Vector3.DOWN * 0.22 + c.global_basis.x * 0.3).normalized()   # rasant : les côtés, pas le dessus
+	lumiere.global_basis = Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.FORWARD)
+	_t -= delta
+	if _t <= 0.0:
+		_t = 1.0   # les créatures qui apparaissent après coup entrent dans la couche
+		for n in noeuds:
+			if is_instance_valid(n): NavigxLumiere.mettre_en_couche(n)
+		for g in groupes:
+			for n in get_tree().get_nodes_in_group(g): NavigxLumiere.mettre_en_couche(n)
+"""
+	script.reload()
+	suivi.set_script(script)
+	suivi.set("lumiere", l)
+	suivi.set("cam", camera_suivie)
+	suivi.set("noeuds", noeuds)
+	suivi.set("groupes", groupes)
+	parent.add_child(suivi)
+	return l
+
+
+## Ajoute la couche « personnages » aux maillages de ce nœud (ils gardent leurs autres couches : le reste de
+## l'éclairage ne change pas).
+static var lisere_materiau := 0.0
+
+static func mettre_en_couche(n: Node) -> void:
+	var liste: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		liste.append(n)
 	for mi: MeshInstance3D in liste:
-		if mi.mesh == null:
+		if mi.layers & COUCHE_PERSONNAGES:
 			continue
-		if mi.material_override != null:
-			var o := mi.material_override.duplicate() as Material
-			o.next_pass = m
-			mi.material_override = o
-			continue
-		for i in mi.mesh.get_surface_count():
-			var a := mi.get_active_material(i)
-			if a == null:
-				continue
-			var b := a.duplicate() as Material
-			b.next_pass = m
-			mi.set_surface_override_material(i, b)
-
-
-static func _vers_lune(n: Node) -> Vector3:
-	if n.is_inside_tree():
-		for l in n.get_tree().root.find_children("*", "DirectionalLight3D", true, false):
-			return (l as Node3D).global_basis.z.normalized()
-	return Vector3(0.3, 0.8, 0.5).normalized()
+		mi.layers |= COUCHE_PERSONNAGES
+		if lisere_materiau > 0.0:
+			mi.set_instance_shader_parameter("lisere_lune", lisere_materiau)   # terme RIM des shaders peints (essai : 0,9 blanchissait le chapeau)
 
 
 ## Une flaque de lumière chaude au sol sous une lumière : une 2e lumière courte, posée bas, à la chute presque plate
@@ -99,3 +134,26 @@ static func nuit_profonde(vp: Viewport, densite := 1.0) -> void:
 	for w in vp.get_tree().root.find_children("*", "WorldEnvironment", true, false):
 		if (w as WorldEnvironment).environment != null:
 			reglages_nuit((w as WorldEnvironment).environment, densite)
+
+
+static var _mats_faisceau: Array = []
+
+## Le faisceau d'un phare qui balaie : une bande de reflet sur la mer et le dessous des nuages bas éclairé, dans les
+## shaders (aucune vraie lumière, aucune ombre). À appeler chaque image : position de la lampe, direction (horizontale)
+## du faisceau, force (0 = éteint).
+static func faisceau(racine: Node, ou: Vector3, direction: Vector3, force := 1.0) -> void:
+	if _mats_faisceau.is_empty() or not is_instance_valid(_mats_faisceau[0]):
+		_mats_faisceau.clear()
+		for o in racine.get_tree().root.find_children("*", "NavigxOcean", true, false):
+			if (o as GeometryInstance3D).material_override != null:
+				_mats_faisceau.append((o as GeometryInstance3D).material_override)
+		for w in racine.get_tree().root.find_children("*", "WorldEnvironment", true, false):
+			var e: Environment = (w as WorldEnvironment).environment
+			if e != null and e.sky != null and e.sky.sky_material != null:
+				_mats_faisceau.append(e.sky.sky_material)
+	var d2 := Vector2(direction.x, direction.z)
+	for m in _mats_faisceau:
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("faisceau_pos", ou)
+			(m as ShaderMaterial).set_shader_parameter("faisceau_dir", d2)
+			(m as ShaderMaterial).set_shader_parameter("faisceau_force", force)

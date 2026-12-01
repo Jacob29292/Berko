@@ -14,6 +14,7 @@ uniform float mousse = 0.0;       // 1 = pierre (mousse sur les dessus)
 uniform float pinceau = 1.0;
 uniform float rebond = 0.07;
 instance uniform float fondu = 0.0;   // 0..1 : fondu tramé (le chapeau du gardien quand la caméra est tout près)
+instance uniform float lisere_lune = 0.0;   // personnages (NavigxLumiere.contour_personnages) : terme de bord des lumières
 uniform float mousse_pied = 0.0;   // 1 = mousse au pied de la pierre (bas du bloc, côté sol), par plaques     // un peu de lumière « renvoyée » : la nuit, la matière garde sa couleur (bible §5)
 
 varying vec3 p_monde;
@@ -126,6 +127,8 @@ void fragment() {
 		c = mix(c, vec3(0.2, 0.29, 0.13) * (0.75 + 0.5 * b2), mp * 0.8);
 	}
 	ALBEDO = c;
+	RIM = lisere_lune;
+	RIM_TINT = 0.0;
 	EMISSION = c * rebond;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.3;
