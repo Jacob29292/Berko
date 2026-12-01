@@ -85,6 +85,13 @@ Coût mesuré sur l'île du phare exportée, qualité Bas (RTX 4090 Laptop) : 26
 | KitBois « tapis » | tapis ovale tressé (catalogne) au shader peint |
 | KitPierre (porte du phare) | pierres de taille : faces plates, arêtes vives, un coin éclaté sur quatre, joints de mortier |
 
+## Lumière de nuit (7e lot, 1er décembre 2026)
+| API du kit | Effet |
+|---|---|
+| NavigxLumiere.flaque / flaques_aux_lanternes | flaque de lumière chaude nette au sol sous chaque lanterne (lumière courte, chute plate) |
+| NavigxLumiere.reglages_nuit (appelé par NavigxStyle « nuit ») | brume plus dense au loin, brume basse au ras de l'eau, ombres bleu-violet |
+| NavigxLumiere.contour + navigx_contour.gdshader | liseré de lune (essai : pas encore bon sur un personnage coloré, voir jeux/ile-du-phare/lumiere-nuit.md) |
+
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire
   sur navigx_test_camera (points de visite) le jour où un 2e jeu en a besoin.

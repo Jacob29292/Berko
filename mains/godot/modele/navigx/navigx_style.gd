@@ -100,6 +100,14 @@ func _process(_delta: float) -> void:
 
 # ---------------------------------------------------------------- Les matériaux
 
+## Une 2e passe (liseré de lune, NavigxLumiere.contour) survit à la conversion au shader peint.
+func _garder_passe(avant: Material, apres: Material) -> Material:
+	if apres != avant and avant != null and avant.next_pass != null and apres != null and apres.next_pass == null:
+		apres = apres.duplicate()
+		apres.next_pass = avant.next_pass
+	return apres
+
+
 func _appliquer() -> void:
 	if style.is_empty() or str(style.get("rendu", "doux")) == "realiste":
 		return
@@ -116,7 +124,8 @@ func _appliquer() -> void:
 		# Un material_override passe avant tout le reste : on le convertit lui aussi.
 		if mi.material_override != null:
 			if not (mi.material_override is ShaderMaterial):
-				mi.material_override = _convertir(mi.material_override, petit)
+				var mo: Material = mi.material_override
+				mi.material_override = _garder_passe(mo, _convertir(mo, petit))
 			continue
 		for i in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(i)
@@ -124,7 +133,7 @@ func _appliquer() -> void:
 				continue
 			if m is BaseMaterial3D and (m as BaseMaterial3D).albedo_texture == null and not _convertis.has(m):
 				_retrouver_texture(m as BaseMaterial3D, _dossier_modele(mi))
-			var nouveau := _convertir(m, petit)
+			var nouveau := _garder_passe(m, _convertir(m, petit))
 			if nouveau != m:
 				mi.set_surface_override_material(i, nouveau)
 
@@ -438,6 +447,8 @@ func _ambiance() -> void:
 	e.fog_depth_curve = 0.6
 	e.fog_density = 1.0
 	e.fog_sky_affect = 0.15   # un voile monte aussi sur le bas du ciel : mer et ciel se fondent à l'horizon
+	if ecl == "nuit":
+		NavigxLumiere.reglages_nuit(e)   # brume plus dense au loin et dans les creux, ombres bleu-violet (jamais noires)
 	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	# En plein jour, la lumière dépasse vite le blanc : on garde de la marge, sinon les couleurs claires deviennent blanches.
 	if ecl == "jour":

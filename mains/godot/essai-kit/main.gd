@@ -95,6 +95,9 @@ func _ready() -> void:
 		var v: Vector3 = visite[k]
 		m.global_position = Vector3(v.x, maxf(hauteur(v.x, v.z), float(q.get_meta("niveau")) if k >= 6 else -INF), v.z)
 	NavigxCamera.arreter_sur_objets_construits.call_deferred(self, [joueur], ["crabes"])
+	# L'éclairage de nuit du kit : flaques sous les lanternes, liseré de lune, brume et ombres lisibles.
+	(func():
+		NavigxLumiere.flaques_aux_lanternes(self, [joueur])).call_deferred()
 	if OS.get_cmdline_user_args().has("--mesure-fps"):
 		var mf := Node.new()
 		mf.set_script(load("res://navigx/navigx_test_fps.gd"))

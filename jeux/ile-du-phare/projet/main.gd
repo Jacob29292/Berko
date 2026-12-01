@@ -1348,12 +1348,20 @@ func _ready() -> void:
 		t.process_mode = Node.PROCESS_MODE_ALWAYS   # l'écran-titre met le jeu en pause
 		get_tree().root.add_child.call_deferred(t)
 	_ciel_de_l_ile.call_deferred()
+	_lumiere_de_nuit.call_deferred()
 	# Aperçus pour les captures de test : -- --ile-vue=1 (plage), 2 (coffre et crabes), 3 (phare rallumé).
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ile-vue="):
 			_apercu(int(a.substr(10)))
 			return
 	NavigxUI.ecran_titre("L'île du phare", "Retrouve les 3 éclats de lentille et rallume le phare", func(): pass)
+
+
+## L'éclairage de nuit (kit NavigxLumiere) : flaques chaudes sous les lanternes ; la brume et les ombres de nuit sont
+## réglées par NavigxStyle (NavigxLumiere.reglages_nuit).
+func _lumiere_de_nuit() -> void:
+	NavigxLumiere.flaques_aux_lanternes(self, [joueur])
+	# (NavigxLumiere.contour essayé sur le gardien et les crabes : taches rose-blanc sur le col, retiré à l'image.)
 
 
 ## La petite vie de la nuit (kit NavigxVie) : lucioles et papillons aux lanternes, oiseaux de mer endormis sur le

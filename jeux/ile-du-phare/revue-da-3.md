@@ -114,3 +114,9 @@ placement 0, npm test 59/59. Images par seconde (jeu exporté, qualité Bas, RTX
 252, 259, 260, 252. La carte graphique n'est pas la limite (2,1 ms par image, elle tiendrait environ 470 i/s) :
 c'est le processeur. Depuis ce matin la moyenne est passée d'environ 272 à environ 255. À faire au prochain lot :
 une passe de profilage du processeur (crabes, vie de nuit, test des obstacles de la caméra).
+
+## Caméra : état arrêté pour décembre (lot du 1er décembre, 986e985)
+Testeur (même partie à chaque lancer, seed fixe) : obstacle > 25 % de l'image : 2 images sur 1469 (une contre la
+toiture de la cabane quand la caméra plonge au-dessus du gardien, une contre les piliers de l'arche des ruines) ;
+caméra à moins de 1,5 m de la tête dehors : 27 images, toutes en plongée de 3/4 (le gardien et son chapeau visibles,
+jamais la tête nue). Gardien effacé : 0. Rendement trop faible pour continuer ce mois-ci.
