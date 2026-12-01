@@ -293,7 +293,13 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= 14.0 * delta
 	move_and_slide()
 	if dir.length() > 0.1:
-		modele.rotation.y = lerp_angle(modele.rotation.y, atan2(dir.x, dir.z), 1.0 - exp(-12.0 * delta))
+		# Pivot progressif : le corps tourne à vitesse limitée (les pieds ont le temps de se replanter), plus vite
+		# en course qu'à l'arrêt ; pas de demi-tour instantané (les pieds tordus à 60° dans les virages).
+		var voulu := atan2(dir.x, dir.z)
+		var ecart := wrapf(voulu - modele.rotation.y, -PI, PI)
+		var vmax := lerpf(5.0, 8.0, clampf(Vector2(velocity.x, velocity.z).length() / 5.0, 0.0, 1.0)) * delta
+		var pas := clampf(ecart * (1.0 - exp(-10.0 * delta)), -vmax, vmax)
+		modele.rotation.y = wrapf(modele.rotation.y + pas, -PI, PI)
 	_coup(delta)
 	if corps != null:
 		corps.mettre_a_jour(Vector3(velocity.x, 0, velocity.z).length(), is_on_floor(), delta)

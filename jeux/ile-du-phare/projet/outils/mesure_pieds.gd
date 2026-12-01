@@ -11,9 +11,15 @@ var phase := ""
 var echant := {}            # phase → liste de [temps, pos pied G, pos pied D, vitesse corps]
 var angles := {}            # phase → liste d'écarts d'angle
 var poignees: Array[float] = []
+var images := ""
+var cam: Camera3D
 
 
 func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--images="):
+			images = a.substr(9)
+			DirAccess.make_dir_recursive_absolute(images)
 	root.add_child(load("res://main.tscn").instantiate())
 
 
@@ -49,6 +55,17 @@ func _physics_process(delta: float) -> bool:
 			if "camera" in c and "corps" in c and c.corps != null:
 				j = c
 		j.camera.sensibilite = 0.0
+		# Sol plat de test, très grand, en hauteur (loin de tout relief) : la mesure n'est faussée ni par les pentes
+		# ni par les obstacles.
+		if not OS.get_cmdline_user_args().has("--sur-l-ile"):
+			var plat := StaticBody3D.new(); var f := CollisionShape3D.new(); var bx := BoxShape3D.new()
+			bx.size = Vector3(400, 1, 400); f.shape = bx; plat.add_child(f)
+			root.get_child(root.get_child_count() - 1).add_child(plat)
+			plat.global_position = Vector3(0, 59.5, 0)
+			j.global_position = Vector3(0, 60.2, 150.0)
+			j.velocity = Vector3.ZERO
+			j.corps.sol_fixe = 60.0
+			j.camera.lacet = 0.0
 		phase = "repos"
 	if j == null:
 		return false
@@ -61,15 +78,42 @@ func _physics_process(delta: float) -> bool:
 	if n == 440: phase = "course"
 	if n == 600:
 		phase = ""; _touche(KEY_SHIFT, false); _touche(KEY_W, false)
+	if n == 600:
+		phase = "virage"; _touche(KEY_W, true)
+	if n == 610:
+		j.camera.lacet += PI * 0.75        # virage serré : 135° d'un coup (la souris)
 	if n == 640:
+		_touche(KEY_W, false)
 		phase = "attaque"
 		j._recharge = 0.0
 		j._frapper()
 	if n == 700:
 		_bilan()
 		return true
-	if phase == "":
-		return false
+	if images != "" and j != null and n >= 130 and n % 3 == 0:
+		if cam == null:
+			cam = Camera3D.new(); cam.fov = 45.0
+			root.get_child(root.get_child_count() - 1).add_child(cam); cam.current = true
+		var c3 := (n / 150) % 2 == 0
+		var off := Vector3(3.2, 1.0, 0.0) if c3 else Vector3(2.3, 1.2, -2.3)
+		cam.global_position = j.global_position + off
+		cam.look_at(j.global_position + Vector3(0, 0.8, 0), Vector3.UP)
+		root.get_viewport().get_texture().get_image().save_png(images.path_join("img-%04d.png" % n))
+	if not _relie and j != null:
+		j.corps.sk.skeleton_updated.connect(_echantillon)
+		_relie = true
+	return false
+
+
+var _relie := false
+var _dernier_n := -1
+
+
+## Lue après l'animation ET les modificateurs (IK, pieds au sol) : la pose réellement affichée.
+func _echantillon() -> void:
+	if phase == "" or n == _dernier_n:
+		return
+	_dernier_n = n
 	var g := _os("LeftFoot"); var d := _os("RightFoot")
 	var v := Vector2(j.velocity.x, j.velocity.z).length()
 	if not echant.has(phase):
@@ -96,9 +140,6 @@ func _physics_process(delta: float) -> bool:
 			if majeur >= 0:
 				paume = paume.lerp((j.corps.sk.global_transform * j.corps.sk.get_bone_global_pose(majeur)).origin, 0.6)
 			poignees.append(prise.distance_to(paume))
-			if n == 200:
-				print("PIEDS debug ", nom, " prise ", prise, " poignet ", _os(os_main).origin, " majeur ", majeur)
-	return false
 
 
 func _glisse(liste: Array) -> String:
@@ -132,7 +173,7 @@ func _glisse(liste: Array) -> String:
 func _bilan() -> void:
 	for ph in ["marche", "course"]:
 		print("PIEDS glisse %s :%s" % [ph, _glisse(echant.get(ph, []))])
-	for ph in ["repos", "marche"]:
+	for ph in ["repos", "marche", "virage"]:
 		var a: Array = angles.get(ph, [])
 		if a.is_empty():
 			continue

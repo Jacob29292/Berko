@@ -53,6 +53,7 @@ var longueur_jambe := 0.8       # m (cuisse + tibia), mesurée au départ
 var cycles := {}               # infos des cycles tirés des animations avec déplacement
 var vitesse_racine := {}       # m/s : avance réelle du bassin dans une animation « avec déplacement » (mesurée)
 var cadence_corr := 1.0         # réglage fin de la cadence (essais : -- --gardien-cadence=1.2)
+var course_corr := 0.8          # réglage de la cadence en course (mesuré sur sol plat : outils/mesure_pieds.gd)
 # Verrou des pieds posés : DÉSACTIVÉ. Mesuré (outils/mesure_glisse.gd) : sans verrou, glisse médiane 0,3 m/s en marche
 # et 0,5 m/s en course, sans à-coups ; avec verrou, 0,05 à 0,14 m/s mais le pied saute de 30 cm quand l'appui lâche.
 # Un saut se voit plus qu'une petite glisse. À reprendre avec une animation dont les pieds sont vraiment immobiles au sol.
@@ -82,6 +83,8 @@ func preparer(le_jeu: Node3D, le_modele: Node3D) -> bool:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--gardien-cadence="):
 			cadence_corr = float(arg.substr(18))
+		if arg.begins_with("--gardien-course="):
+			course_corr = float(arg.substr(17))
 		if arg == "--gardien-verrou":
 			verrou_pieds = true
 		if arg.begins_with("--gardien-anim="):
@@ -309,7 +312,8 @@ func _melange(v: float) -> Vector2:
 		pos = lerpf(vm, vc, clampf((v - VITESSE_MARCHE) / (VITESSE_COURSE - VITESSE_MARCHE), 0.0, 1.0))
 	# Cadence = vitesse voulue / vitesse des pieds de l'animation à ce point du mélange.
 	var cadence := v / maxf(pos, 0.05) if pos >= vm * 0.5 else v / maxf(vm * 0.5, 0.05)
-	return Vector2(pos, clampf(cadence * cadence_corr, 0.6, 3.0))
+	var c_course := lerpf(1.0, course_corr, clampf((pos - vm) / maxf(vc - vm, 0.01), 0.0, 1.0))
+	return Vector2(pos, clampf(cadence * cadence_corr * c_course, 0.5, 3.0))
 
 
 func mettre_a_jour(vitesse: float, au_sol: bool, delta: float) -> void:
@@ -393,8 +397,11 @@ func _ik_pieds() -> void:
 
 
 ## Hauteur du sol sous un point (terrain du jeu).
+var sol_fixe := NAN          # outils de mesure : un sol plat de test à cette hauteur (NAN = le vrai terrain)
+
+
 func sol(x: float, z: float) -> float:
-	return jeu.hauteur(x, z)
+	return sol_fixe if not is_nan(sol_fixe) else jeu.hauteur(x, z)
 
 
 class PiedsAuSol extends SkeletonModifier3D:
