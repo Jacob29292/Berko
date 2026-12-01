@@ -553,8 +553,26 @@ func _arche() -> void:
 	if trouver(["arche-rocheuse"]) == "" or not plan.has("arche"):
 		return
 	var a: Dictionary = plan["arche"]
-	var n := poser(["arche-rocheuse"], _v3(a["ou"]), a["hauteur"], a["tourne"], forme_rocher, true, 0.2, 0.0)
-	_roche_commune(n)
+	if OS.get_cmdline_user_args().has("--ancienne-arche"):
+		var n0 := poser(["arche-rocheuse"], _v3(a["ou"]), a["hauteur"], a["tourne"], forme_rocher, true, 0.2, 0.0)
+		_roche_commune(n0)
+		return
+	# L'ancienne arche faisait une « pile de crêpes » (strates régulières). À la place : un éperon rocheux irrégulier
+	# — deux pans de falaise penchés l'un contre l'autre, à des hauteurs différentes, et des blocs éboulés dans l'eau.
+	var o := _v3(a["ou"])
+	var t: float = a["tourne"]
+	var r := RandomNumberGenerator.new(); r.seed = 55
+	var pans := [["falaise-a", Vector3(0, 0, 0), 7.5, 0.0, Vector3(0.12, 0, -0.08)], ["falaise-b", Vector3(2.6, 0, 1.4), 5.2, 1.1, Vector3(-0.1, 0, 0.16)], ["falaise-a", Vector3(-2.2, 0, 1.8), 3.6, 2.3, Vector3(0.2, 0, 0.1)]]
+	for pdef in pans:
+		var ou: Vector3 = o + Basis(Vector3.UP, t) * (pdef[1] as Vector3)
+		var n := poser([pdef[0]], ou, float(pdef[2]), t + float(pdef[3]), forme_rocher, true, 0.3, 0.0)
+		n.rotation.x += (pdef[4] as Vector3).x; n.rotation.z += (pdef[4] as Vector3).z
+		_roche_commune(n)
+	for k in 6:
+		var ang := r.randf() * TAU
+		var ou2 := o + Vector3(cos(ang), 0, sin(ang)) * r.randf_range(3.0, 5.5)
+		var nb := poser(["rock_medium_" + str(1 + k % 3)], ou2, r.randf_range(1.0, 2.2), r.randf() * TAU, forme_rocher, true, 0.45, 0.6)
+		nb.rotation.x += r.randf_range(-0.3, 0.3)
 
 
 ## Les ruines sur la butte ouest : un sol de dalles, des bouts de murets, des pierres tombées.

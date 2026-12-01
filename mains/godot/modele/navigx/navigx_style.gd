@@ -615,11 +615,11 @@ func _appliquer_qualite_ombres() -> void:
 		# Brume volumétrique très légère (Haut et Ultra) : halos autour des lanternes, faisceau du phare visible,
 		# profondeur la nuit. Réglable : style.json → "brume_volumetrique" (0 = sans).
 		var e2 := _environnement.environment
-		var dens := float(style.get("brume_volumetrique", 0.012))
+		var dens := float(style.get("brume_volumetrique", 0.0075))
 		e2.volumetric_fog_enabled = qualite in ["haut", "ultra"] and dens > 0.0 and not OS.has_feature("web")
 		e2.volumetric_fog_density = dens
 		e2.volumetric_fog_albedo = Color(0.75, 0.82, 0.95)
 		e2.volumetric_fog_anisotropy = 0.55
 		e2.volumetric_fog_length = 80.0
-		e2.volumetric_fog_ambient_inject = 0.15
+		e2.volumetric_fog_ambient_inject = 0.05   # peu de brume « ambiante » : les halos restent, l'image ne se délave pas
 		e2.volumetric_fog_sky_affect = 0.0

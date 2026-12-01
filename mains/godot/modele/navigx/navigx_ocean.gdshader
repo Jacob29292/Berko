@@ -91,7 +91,10 @@ void fragment() {
 	float rx = bruit(rp + vec2(eps, 0.0) + vec2(TIME * 0.4, TIME * 0.25)) + bruit((rp + vec2(eps, 0.0)) * 2.3 - vec2(TIME * 0.3, -TIME * 0.5)) * 0.5;
 	float rz = bruit(rp + vec2(0.0, eps) + vec2(TIME * 0.4, TIME * 0.25)) + bruit((rp + vec2(0.0, eps)) * 2.3 - vec2(TIME * 0.3, -TIME * 0.5)) * 0.5;
 	vec3 ride = vec3(r0 - rx, 0.0, r0 - rz) / eps;
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ride * 0.07, 0.0)).xyz);
+	// Plus loin, les rides comptent davantage : la lune y dessine une traînée de paillettes au lieu d'un aplat.
+	float dist_vue = length(VERTEX);
+	float force_ride = mix(0.07, 0.22, smoothstep(15.0, 120.0, dist_vue));
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ride * force_ride, 0.0)).xyz);
 	vec3 vue = normalize(-VERTEX);
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, vue), 0.0, 1.0), 4.0);
 
@@ -125,7 +128,7 @@ void fragment() {
 	ALBEDO = c * (1.0 - transp);
 	EMISSION = dessous * teinte_fond * eclat_fond * transp * (1.0 - profond * 0.6)
 		+ (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - transp);
-	ROUGHNESS = mix(0.08, 0.9, e);
-	SPECULAR = 0.6;
+	ROUGHNESS = mix(mix(0.08, 0.04, smoothstep(20.0, 120.0, length(VERTEX))), 0.9, e);
+	SPECULAR = 0.75;
 	METALLIC = 0.0;
 }

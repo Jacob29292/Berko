@@ -41,6 +41,26 @@ func _init() -> void:
 	material_override = _mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_cull_margin = 10.0
+	# Un grand anneau d'eau autour (de 195 m à 6 km), peu détaillé : la mer va jusqu'à l'horizon, même de très haut.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rayons := [195.0, 260.0, 380.0, 600.0, 1000.0, 1800.0, 3200.0, 6000.0]
+	var secteurs := 96
+	for k in rayons.size() - 1:
+		for i in secteurs:
+			var a0 := TAU * i / secteurs; var a1 := TAU * (i + 1) / secteurs
+			var r0: float = rayons[k]; var r1: float = rayons[k + 1]
+			var p00 := Vector3(cos(a0) * r0, 0, sin(a0) * r0); var p10 := Vector3(cos(a1) * r0, 0, sin(a1) * r0)
+			var p01 := Vector3(cos(a0) * r1, 0, sin(a0) * r1); var p11 := Vector3(cos(a1) * r1, 0, sin(a1) * r1)
+			for v in [p00, p11, p10, p00, p01, p11]:
+				st.set_normal(Vector3.UP); st.add_vertex(v)
+	var anneau := MeshInstance3D.new()
+	anneau.name = "Large"
+	anneau.mesh = st.commit()
+	anneau.material_override = _mat
+	anneau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	anneau.position.y = -0.02
+	add_child(anneau)
 
 
 func appliquer_ambiance(nom: String) -> void:
