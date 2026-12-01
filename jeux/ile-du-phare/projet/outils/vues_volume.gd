@@ -115,3 +115,5 @@ func _preparer() -> void:
 	var pl := Vector3(-4.0, 0, 19.0); pl.y = jeu.hauteur(pl.x, pl.z)
 	vues.append([pl + Vector3(-6.0, 1.8, -5.0), pl + Vector3(3.0, 0.0, 6.0)])
 	vues.append([pl + Vector3(0.0, 14.0, -8.0), pl + Vector3(0.0, 0.0, 6.0)])
+	# L'île de haut (vue d'ensemble).
+	vues.append([Vector3(-55, 32, 45), Vector3(0, 0, -5)])

@@ -466,6 +466,109 @@ func _ambiance() -> void:
 		var gt := GradientTexture1D.new()
 		gt.gradient = g
 		e.adjustment_color_correction = gt
+		_degrade_heure = g
 	else:
 		e.adjustment_color_correction = null
+		_degrade_heure = null
+	_correction_sans = e.adjustment_color_correction
 	_environnement.environment = e
+	_etalonnage(e)
+
+
+# ---------------------------------------------------------------- L'étalonnage (embellit tout le jeu)
+# Courbe en S douce, saturation +12 % protégée sur les tons chair et les rouges forts, ombres un peu sarcelle,
+# hautes lumières un peu chaudes (moins si la couleur est déjà chaude : la cabane ne devient pas plus orange),
+# vignette très douce, grain presque invisible, perspective atmosphérique. F3 : avec / sans (pour comparer).
+# Réglages : style.json → "etalonnage": {"contraste", "saturation", "teinte_ombres", "teinte_lumieres", "vignette",
+# "grain", "brume"} ; "etalonnage": false pour l'enlever. Option de lancement : --sans-etalonnage.
+var _degrade_heure: Gradient
+var _correction_sans: Texture
+var _lut: ImageTexture3D
+var _ecran_etalonnage: ColorRect
+var etalonnage_actif := true
+
+
+func _etalonnage(e: Environment) -> void:
+	var reglages = style.get("etalonnage", {})
+	if reglages is bool and not reglages:
+		etalonnage_actif = false
+		return
+	if not (reglages is Dictionary):
+		reglages = {}
+	if OS.get_cmdline_user_args().has("--sans-etalonnage"):
+		etalonnage_actif = false
+	_lut = _table_etalonnage(reglages)
+	# Perspective atmosphérique : le brouillard prend la couleur du ciel au loin, les premiers plans ressortent.
+	e.fog_aerial_perspective = float(reglages.get("brume", 0.35))
+	if _ecran_etalonnage == null:
+		var couche := CanvasLayer.new()
+		couche.layer = -5                     # au-dessus du monde 3D, sous l'interface
+		couche.name = "Etalonnage"
+		add_child(couche)
+		_ecran_etalonnage = ColorRect.new()
+		_ecran_etalonnage.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_ecran_etalonnage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var m := ShaderMaterial.new()
+		m.shader = load("res://navigx/navigx_etalonnage.gdshader")
+		_ecran_etalonnage.material = m
+		couche.add_child(_ecran_etalonnage)
+	var mat := _ecran_etalonnage.material as ShaderMaterial
+	mat.set_shader_parameter("vignette", float(reglages.get("vignette", 0.16)))
+	mat.set_shader_parameter("grain", float(reglages.get("grain", 0.012)))
+	_basculer_etalonnage(etalonnage_actif)
+
+
+func _basculer_etalonnage(oui: bool) -> void:
+	etalonnage_actif = oui
+	if _environnement != null and _environnement.environment != null:
+		_environnement.environment.adjustment_color_correction = _lut if oui else _correction_sans
+		_environnement.environment.adjustment_enabled = true
+	if _ecran_etalonnage != null:
+		(_ecran_etalonnage.material as ShaderMaterial).set_shader_parameter("actif", oui)
+
+
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and (ev as InputEventKey).keycode == KEY_F3 and _lut != null:
+		_basculer_etalonnage(not etalonnage_actif)
+
+
+## La table de couleurs 3D (24³) : entrée = couleur affichée (0-1), sortie = couleur étalonnée.
+func _table_etalonnage(r: Dictionary) -> ImageTexture3D:
+	var n := 24
+	var contraste := float(r.get("contraste", 0.12))
+	var saturation := float(r.get("saturation", 0.12))
+	var t_ombres: Color = Color(str(r.get("teinte_ombres", "#e6f5f7")))      # sarcelle très pâle
+	var t_lum: Color = Color(str(r.get("teinte_lumieres", "#fff4e2")))       # crème chaud très pâle
+	var images: Array[Image] = []
+	for bz in n:
+		var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+		for gy in n:
+			for rx in n:
+				var c := Color(float(rx) / (n - 1), float(gy) / (n - 1), float(bz) / (n - 1))
+				# D'abord la teinte de l'heure (le dégradé qu'avait déjà l'ambiance), canal par canal.
+				if _degrade_heure != null:
+					c = Color(_degrade_heure.sample(c.r).r, _degrade_heure.sample(c.g).g, _degrade_heure.sample(c.b).b)
+				var l := clampf(c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722, 0.0, 1.0)
+				# Courbe en S douce autour du milieu.
+				var ls := clampf(l + contraste * (l - 0.5) * (1.0 - absf(2.0 * l - 1.0)) * 2.0, 0.0, 1.0)
+				var k := ls / maxf(l, 0.0001)
+				c = Color(clampf(c.r * k, 0.0, 1.0), clampf(c.g * k, 0.0, 1.0), clampf(c.b * k, 0.0, 1.0))
+				# Saturation, protégée sur les tons chair et les rouges déjà forts.
+				var mx := maxf(c.r, maxf(c.g, c.b))
+				var rouge := clampf((c.r - maxf(c.g, c.b)) / maxf(mx, 0.0001) * 2.0, 0.0, 1.0)
+				var chair := clampf(1.0 - absf(c.h - 0.07) / 0.06, 0.0, 1.0) * clampf(c.s * 3.0, 0.0, 1.0)
+				var sat := saturation * (1.0 - maxf(rouge, chair))
+				var lc := c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
+				c = Color(clampf(lc + (c.r - lc) * (1.0 + sat), 0.0, 1.0), clampf(lc + (c.g - lc) * (1.0 + sat), 0.0, 1.0), clampf(lc + (c.b - lc) * (1.0 + sat), 0.0, 1.0))
+				# Ombres un peu sarcelle, lumières un peu chaudes (moins si déjà chaudes).
+				var w_o := 1.0 - smoothstep(0.0, 0.35, ls)
+				var chaud := clampf((c.r - c.b) / maxf(mx, 0.0001) * 1.5, 0.0, 1.0)
+				var w_l := smoothstep(0.45, 1.0, ls) * (1.0 - chaud)
+				c = Color(c.r * lerpf(1.0, t_ombres.r, w_o) * lerpf(1.0, t_lum.r, w_l),
+					c.g * lerpf(1.0, t_ombres.g, w_o) * lerpf(1.0, t_lum.g, w_l),
+					c.b * lerpf(1.0, t_ombres.b, w_o) * lerpf(1.0, t_lum.b, w_l))
+				img.set_pixel(rx, gy, Color(clampf(c.r, 0.0, 1.0), clampf(c.g, 0.0, 1.0), clampf(c.b, 0.0, 1.0)))
+		images.append(img)
+	var tex := ImageTexture3D.new()
+	tex.create(Image.FORMAT_RGB8, n, n, n, false, images)
+	return tex
