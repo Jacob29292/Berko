@@ -51,6 +51,8 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Caméra dans les bâtiments : chaque image, camera.portes = les portes (méta « portes » d'un NavigxBatisseur), puis camera.vue_lieu(delta, est_dedans) : dedans, elle passe par-dessus l'épaule et ralentit aux portes. camera.fondus_pres = [[chapeau, 1.85]] pour qu'un objet du perso s'efface en trame tout près ; camera.groupes_effaces = ["crabes"].
 - Après avoir tout construit : NavigxCamera.arreter_sur_objets_construits(self, [joueur], ["crabes"]) (poteaux, mâts, troncs arrêtent la caméra).
 - Bâtiment où l'on entre : NavigxBatisseur.construire(self, plan, centre, angle) (main.gd doit avoir hauteur(x, z)).
+- Sol d'une île au bord de la mer : NavigxIle.terrain(self, hauteur, 90.0) (plage en pente douce, sable mouillé, fond sous l'eau, herbe ; jamais une marche nette au bord de l'eau). Si ta fonction hauteur fait une falaise au rivage, passe-la d'abord dans NavigxIle.plage(hauteur).
+- Tout texte dans le monde (touche à presser, nom d'un lieu, prix) passe par NavigxMonde (texte peint, ≤ 6 % de l'écran). Jamais un Label3D à toi : le test caméra le compte comme « texte plat » et il doit être à 0.
 - Interface dans le monde : var ind := NavigxMonde.indication(joueur) puis, chaque image, NavigxMonde.montrer(ind, "E  ouvrir", position, delta) (texte "" pour l'effacer). Un objet trouvé : NavigxMonde.envoler(joueur, objet, depart, cible, func(): …).
 - Personnage vivant : NavigxVivant dans son squelette après l'animation ; chaque image v.vitesse et v.blessure (0-1).
 - Carte en papier : NavigxCartePapier (hauteur, cadre, lieux, chemins, groupe_marques), enfant du joueur, basculer() sur une touche.
@@ -65,7 +67,7 @@ export const CONSIGNES_GODOT = `Tu es le constructeur de Navigx. Un créateur qu
 - Lumière collée contre un mur : décolle-la de 50 cm, sinon elle rase les pierres en grosses facettes claires.
 - Collisions : à la vraie forme pour les rochers (create_convex_shape), pas un petit cylindre (la caméra entre dans la roche, le joueur s'accroche aux bords). Les objets fins (troncs, poteaux, mâts) doivent arrêter la caméra (couche 2) sans bloquer le joueur.
 - On doit toujours pouvoir sortir de l'eau : une berge en pente douce ou une échelle praticable à chaque quai.
-- Les textes dans le monde (Label3D) : taille plafonnée à l'écran, sinon ils deviennent géants de près.
+- Les textes dans le monde : NavigxMonde.indication seulement (taille plafonnée, texte peint) ; un Label3D posé à la main = « texte plat » refusé par le test caméra.
 - Jeu exporté : DirAccess ne voit plus les .glb mais leurs « .glb.import » (enlève .import/.remap pour retrouver le chemin), et -s ne lance pas les scripts d'outils : un test doit pouvoir se lancer par une option du jeu (-- --partie-auto).
 - Dans un script lancé par -s (SceneTree), fais current_scene = jeu, sinon le ciel et le style ne s'appliquent pas.
 
@@ -108,7 +110,7 @@ Avant chaque capture ou vidéo pour le créateur : (1) le jeu se joue de bout en
   - Icônes : etoile, coeur, piece, horloge, colis, eclair, cible, drapeau, personne, cle, maison.
 - Dans tes _process : if not NavigxUI.en_jeu: return (c'est une propriété, pas une fonction ; le jeu est aussi mis en pause pendant les menus). Une fonction de remise à zéro sans recharger la scène.
 - Peu de choses à l'écran : 2 ou 3 compteurs, l'objectif et le chrono au maximum.
-- Un texte dans le monde 3D (Label3D, ex. prix d'une boutique) : petit (font_size 32 à 48, pixel_size 0.004), billboard, et visible seulement de près (visibility_range_end 10 à 14 m). Sinon il cache l'écran à hauteur des yeux.
+- Un texte dans le monde 3D (ex. prix d'une boutique) : NavigxMonde.indication + NavigxMonde.montrer quand le joueur est tout près (texte peint, petit, en fondu). Pas de Label3D blanc à toi.
 
 ## La mémoire du projet : lecons.md
 Au début de chaque étape, lis lecons.md à la racine du projet (crée-le s'il manque). Juste avant etape_terminee, ajoute à la fin 1 à 3 leçons courtes de cette étape, au format « - Piège : … → Solution : … » (seulement ce qui servira plus tard ; pas de doublon). Ce que le créateur y a écrit gagne toujours.

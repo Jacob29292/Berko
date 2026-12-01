@@ -6,7 +6,9 @@ extends SceneTree
 # « attente » (en images) le fait s'arrêter et regarder autour. À chaque image on vérifie :
 #   - la caméra n'est jamais dans un objet solide et voit la tête du joueur (rien entre les deux) ;
 #   - le joueur occupe au moins 10 % de la hauteur de l'image et sa tête est dans l'écran ;
-#   - aucun texte peint (groupe « navigx_indication », voir NavigxMonde) ne dépasse 8 % de la hauteur de l'écran.
+#   - aucun texte peint (groupe « navigx_indication », voir NavigxMonde) ne dépasse 8 % de la hauteur de l'écran ;
+#   - aucun texte « plat » dans le monde : un Label3D visible qui n'est pas une indication du kit (NavigxMonde) ni
+#     écrit sur la carte papier (le look par défaut d'un jeu Navigx : textes peints, jamais d'étiquette blanche).
 var n := 0
 var jeu: Node
 var j: CharacterBody3D
@@ -20,7 +22,9 @@ var testees := 0
 var fautes_camera := 0
 var fautes_joueur := 0
 var fautes_texte := 0
+var textes_plats := {}
 var details := []
+var _branche := false
 
 
 func _initialize() -> void:
@@ -67,7 +71,8 @@ func _process(_d: float) -> bool:
 		return false
 	if i_point >= points.size() or n > 6000:
 		_touche(KEY_W, false)
-		print("TEST_CAMERA images testées : %d, caméra dans un objet ou vue cachée : %d, joueur trop petit ou tête hors de l'écran : %d, texte trop grand : %d" % [testees, fautes_camera, fautes_joueur, fautes_texte])
+		print("TEST_CAMERA images testées : %d, caméra dans un objet ou vue cachée : %d, joueur trop petit ou tête hors de l'écran : %d, texte trop grand : %d, textes plats : %d" % [testees, fautes_camera, fautes_joueur, fautes_texte, textes_plats.size()])
+		for t in textes_plats: print("  TEXTE PLAT ", t)
 		for d in details: print("  ", d)
 		return true
 	var p: Array = points[i_point]
@@ -97,8 +102,10 @@ func _process(_d: float) -> bool:
 		else:
 			bloque = 0
 		avant = j.global_position
-	if n > 45:
-		_verifier()
+	# Vérifié juste avant le dessin de l'image (la caméra a fini de bouger) : ce que le joueur voit vraiment.
+	if n > 45 and not _branche:
+		_branche = true
+		RenderingServer.frame_pre_draw.connect(func(): if j != null and i_point < points.size(): _verifier())
 	if images != "" and n % 6 == 0:
 		root.get_viewport().get_texture().get_image().save_png(images.path_join("c-%05d.png" % n))
 	return false
@@ -132,6 +139,11 @@ func _verifier() -> void:
 			var part := absf(sp2.y - st.y) / vp.y
 			if part < 0.10 or st.y < vp.y * 0.03 or st.y > vp.y * 0.97 or st.x < 0.0 or st.x > vp.x:
 				fautes_joueur += 1
+	if n % 30 == 0:
+		for l in jeu.find_children("*", "Label3D", true, false):
+			var lab3 := l as Label3D
+			if lab3.is_visible_in_tree() and not lab3.is_in_group("navigx_indication") and not (lab3.get_parent() != null and lab3.get_parent().name == "CartePapier"):
+				textes_plats[str(lab3.get_path())] = true
 	for l in jeu.get_tree().get_nodes_in_group("navigx_indication"):
 		var lab := l as Label3D
 		if lab.visible and lab.modulate.a > 0.5:

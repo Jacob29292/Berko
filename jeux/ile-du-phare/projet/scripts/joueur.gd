@@ -617,4 +617,12 @@ func _sabre_peint() -> Node3D:
 func _process(_delta: float) -> void:
 	# Les éclats de la ceinture respirent doucement (lueur qui pulse).
 	if _mat_cristal != null:
-		_mat_cristal.emission_energy_multiplier = 0.4 + 0.15 * sin(Time.get_ticks_msec() * 0.003)   # lueur discrète (c'étaient deux lampes)
+		# Vus de loin, ils s'éteignent (pas de points bleus qui accrochent l'œil à 10 m) : pleine lueur jusqu'à 5 m,
+		# presque rien passé 10 m ; leurs petites lampes aussi.
+		var vue := get_viewport().get_camera_3d()
+		var pres := 1.0
+		if vue != null:
+			pres = 1.0 - smoothstep(5.0, 10.0, vue.global_position.distance_to(global_position + Vector3.UP))
+		_mat_cristal.emission_energy_multiplier = (0.4 + 0.15 * sin(Time.get_ticks_msec() * 0.003)) * lerpf(0.12, 1.0, pres)   # lueur discrète (c'étaient deux lampes)
+		for e in _eclats_ceinture:
+			(e[1] as OmniLight3D).light_energy = 0.12 * pres

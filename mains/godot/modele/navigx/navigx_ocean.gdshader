@@ -16,7 +16,8 @@ uniform float largeur_rivage = 2.5;
 uniform float lueur = 0.6;
 uniform float transparence_rivage = 0.45;   // 0 = opaque, 1 = on voit bien le fond près du bord
 uniform float eclat_fond = 1.6;
-uniform float rugosite_min = 0.0;           // > 0 : reflets plus larges et regroupés (soleil bas : une traînée, pas des paillettes)             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
+uniform float rugosite_min = 0.0;
+uniform vec4 teinte_fond : source_color = vec4(0.75, 0.95, 0.92, 1.0);   // teinte du fond vu à travers l'eau mince (la nuit : plus sombre)           // > 0 : reflets plus larges et regroupés (soleil bas : une traînée, pas des paillettes)             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
 uniform sampler2D profondeur : hint_depth_texture, filter_linear;
 uniform sampler2D ecran : hint_screen_texture, filter_linear;
 
@@ -124,10 +125,10 @@ void fragment() {
 	// et assombrie avec la profondeur.
 	vec3 dessous = texture(ecran, SCREEN_UV + NORMAL.xz * 0.012).rgb;
 	float profond = smoothstep(0.0, largeur_rivage * 1.6, epaisseur);
-	vec3 teinte_fond = mix(vec3(0.75, 0.95, 0.92), couleur_claire.rgb * 1.2, profond);
+	vec3 teinte_fond_ici = mix(teinte_fond.rgb, couleur_claire.rgb * 1.2, profond);
 	float transp = rivage * rivage * transparence_rivage * (1.0 - clamp(e_bord + e_crete, 0.0, 1.0));   // transparent seulement là où c'est vraiment peu profond
 	ALBEDO = c * (1.0 - transp);
-	EMISSION = dessous * teinte_fond * eclat_fond * transp * (1.0 - profond * 0.6)
+	EMISSION = dessous * teinte_fond_ici * eclat_fond * transp * (1.0 - profond * 0.6)
 		+ (couleur_claire.rgb * clair * lueur * 0.25 + couleur_ecume.rgb * e * 0.08) * (1.0 - transp);
 	ROUGHNESS = mix(mix(0.08, 0.04, smoothstep(20.0, 120.0, length(VERTEX))), 0.9, e);
 	// Très loin, presque plus de reflet : la mer se fond dans le ciel à l'horizon (sinon une bande claire nette).

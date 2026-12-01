@@ -252,7 +252,9 @@ static func ruines(jeu: Node3D, o: Vector3, r: RandomNumberGenerator) -> Node3D:
 			if souleve:
 				base = base * Basis(Vector3.RIGHT, r.randf_range(0.12, 0.25))
 			var ep := r.randf_range(0.16, 0.24)
-			var ton := PIERRE_CHAUDE.darkened(r.randf_range(0.05, 0.3))
+			# Roche chaude (critique : sous la lune, les dalles viraient au gris) ; saturation < 0,4 : reste « pierre ».
+			var tirage := r.randf()   # un seul tirage : le générateur est partagé avec le jeu (ne pas déplacer la suite du décor)
+			var ton := PIERRE_CHAUDE.lerp(Color(0.8, 0.67, 0.5), 0.5 + 0.4 * tirage).darkened(fposmod(tirage * 7.31, 1.0) * 0.12)
 			var ou := Vector3(c.x, sol_de.call(c) - ep * 0.35 + (0.08 if souleve else 0.0), c.z)
 			if r.randf() < 0.18:
 				# Cassée en deux : deux morceaux avec une fente.

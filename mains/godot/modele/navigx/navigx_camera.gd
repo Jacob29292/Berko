@@ -204,6 +204,38 @@ func _process(delta: float) -> void:
 				lacet += minf((0.15 - sp.x / taille.x) * 6.0, 3.0) * delta
 			if sp.y < taille.y * 0.08:
 				tangage += minf((0.08 - sp.y / taille.y) * 6.0, 2.0) * delta
+			# Tout à fait hors du cadre (virage serré contre un mur, porte) : on corrige tout de suite cette image-ci
+			# (la caméra regarde la tête), sinon le joueur disparaît le temps d'une image.
+			if sp.x < taille.x * 0.04 or sp.x > taille.x * 0.96 or sp.y < taille.y * 0.03:
+				var tv := camera.global_transform.looking_at(vise, Vector3.UP)
+				camera.global_basis = camera.global_basis.slerp(tv.basis.orthonormalized(), 0.6)
+		else:
+			camera.global_basis = camera.global_transform.looking_at(vise, Vector3.UP).basis.orthonormalized()
+	# Dernier filet (règle IMMERSION) : si, cette image-ci, la caméra se retrouve quand même dans un mur (le bras
+	# à ressort a une image de retard dans les virages serrés), on la ramène tout de suite devant le mur.
+	if camera != null and camera.is_inside_tree():
+		var esp := get_world_3d().direct_space_state
+		var boule := PhysicsShapeQueryParameters3D.new()
+		var sb := SphereShape3D.new(); sb.radius = 0.08
+		boule.shape = sb
+		boule.transform = Transform3D(Basis(), camera.global_position)
+		boule.collision_mask = _bras.collision_mask
+		if cible is CollisionObject3D:
+			boule.exclude = [(cible as CollisionObject3D).get_rid()]
+		if not esp.intersect_shape(boule, 1).is_empty():
+			var tete2 := cible.global_position + Vector3.UP * minf(hauteur, 1.5)
+			var qr := PhysicsRayQueryParameters3D.create(tete2, camera.global_position, _bras.collision_mask)
+			qr.exclude = boule.exclude
+			var hr := esp.intersect_ray(qr)
+			if not hr.is_empty():
+				camera.global_position = hr.position + (tete2 - hr.position).normalized() * 0.3
+			# Toujours dedans (le rayon partait déjà d'un mur, ou un plancher épais) : on avance vers la tête jusqu'à
+			# trouver de l'air.
+			for essai in 8:
+				boule.transform = Transform3D(Basis(), camera.global_position)
+				if esp.intersect_shape(boule, 1).is_empty():
+					break
+				camera.global_position = camera.global_position.lerp(tete2, 0.3)
 	if estomper_obstacles:
 		_estomper_obstacles(delta)
 	_estomper_joueur()

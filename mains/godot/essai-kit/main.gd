@@ -101,28 +101,8 @@ func _dans_cabane(p: Vector3, marge := 0.0) -> bool:
 
 
 func _terrain() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var N := 90; var L := 90.0
-	var pt := func(i: int, k: int) -> Vector3:
-		var x := -L / 2.0 + L * i / N; var z := -L / 2.0 + L * k / N
-		return Vector3(x, hauteur(x, z), z)
-	for i in N:
-		for k in N:
-			var a: Vector3 = pt.call(i, k); var b: Vector3 = pt.call(i + 1, k); var c: Vector3 = pt.call(i + 1, k + 1); var d: Vector3 = pt.call(i, k + 1)
-			for v in [a, b, c, a, c, d]:
-				var h: float = (v as Vector3).y
-				st.set_color(Color(0.86, 0.77, 0.58) if h < 1.0 else Color(0.36, 0.52, 0.27))
-				st.add_vertex(v)
-	st.generate_normals()
-	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95
-	mi.material_override = m
-	add_child(mi)
-	var corps := StaticBody3D.new()
-	var f := CollisionShape3D.new(); f.shape = mi.mesh.create_trimesh_shape()
-	corps.add_child(f); add_child(corps)
+	# Le sol de l'île : kit NavigxIle (plage douce, sable mouillé, fond sous l'eau, herbe), shader peint.
+	NavigxIle.terrain(self, hauteur, 90.0)
 
 
 func _joueur() -> void:

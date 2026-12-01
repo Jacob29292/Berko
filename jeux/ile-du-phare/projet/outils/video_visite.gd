@@ -20,6 +20,7 @@ var fautes_chapeau := 0
 var chapeau_testees := 0
 var images_testees := 0
 var details := []
+var _branche := false
 
 
 func _initialize() -> void:
@@ -148,8 +149,11 @@ func _process(_d: float) -> bool:
 		else:
 			bloque = 0
 		avant = j.global_position
-	if verifier and n > 45:
-		_verifier()
+	# La vérification se fait juste avant le dessin de l'image (après que la caméra a fini de bouger) : c'est ce que
+	# le joueur voit vraiment (avant : on mesurait la caméra de l'image d'avant, d'où de faux « sauts »).
+	if verifier and n > 45 and not _branche:
+		_branche = true
+		RenderingServer.frame_pre_draw.connect(func(): if j != null and i_point < points.size(): _verifier())
 	if images != "" and n % 3 == 0:
 		root.get_viewport().get_texture().get_image().save_png(images.path_join("img-%04d.png" % (n / 3)))
 	return n > 3000
@@ -166,6 +170,9 @@ func _verifier() -> void:
 	sp.transform = Transform3D(Basis(), p)
 	sp.exclude = [j.get_rid()]
 	var dedans := espace.intersect_shape(sp, 1)
+	if not dedans.is_empty() and OS.get_cmdline_user_args().has("--debug-cam"):
+		var co = dedans[0].collider
+		print("DEBUG cam ", p, " collider ", co, " couche ", co.collision_layer if "collision_layer" in co else -1, " forme ", dedans[0].shape, " parent ", co.get_parent().name)
 	var q := PhysicsRayQueryParameters3D.create(p, j.global_position + Vector3.UP * 1.5)
 	q.exclude = [j.get_rid()]
 	var cache := espace.intersect_ray(q)

@@ -57,6 +57,18 @@ func _process(_d: float) -> bool:
 			if not sortie and taille > 3:
 				pieges.append("bassin de %d cases (%.0f m²) vers (%.1f, %.1f)" % [taille, taille * pas * pas, exemple.x, exemple.y])
 			nb += 1
+	# Le bord de l'eau : une plage douce par défaut (pente < 30° là où le sol passe sous l'eau). Les falaises voulues
+	# comptent ici aussi : regarde le pourcentage (une île « plage » doit être presque à 0 %).
+	var bord := 0; var raide := 0
+	for j in range(1, N - 1):
+		for i in range(1, N - 1):
+			var k := j * N + i
+			for v in [k + 1, k + N]:
+				if (h[k] >= 0.0) != (h[v] >= 0.0):
+					bord += 1
+					if absf(h[k] - h[v]) / pas > 0.58:
+						raide += 1
+	print("RIVES bord de l'eau : %d cases, dont %d raides (> 30°) : %.0f %%" % [bord, raide, 100.0 * raide / maxf(bord, 1)])
 	print("RIVES bassins d'eau où l'on a pied : %d, pièges sans sortie : %d" % [nb, pieges.size()])
 	for p in pieges: print("  PIÈGE ", p)
 	return true

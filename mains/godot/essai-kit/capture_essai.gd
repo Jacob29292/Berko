@@ -24,10 +24,18 @@ func _process(_d):
 		jeu.joueur.camera.camera.current = true
 		jeu.joueur.global_position = Vector3(6.0, jeu.hauteur(6.0, 11.5) + 0.3, 11.5)
 		jeu.joueur.camera.lacet = PI * 0.95
-	if n == 110: _s("2-joueur-caisse")
-	if n == 112: jeu.joueur.carte.basculer()
-	if n == 150: _s("3-carte")
-	if n == 152:
+	if n == 90: _s("2b-rivage-avant")
+	if n == 91:
+		jeu.joueur.global_position = Vector3(14.0, jeu.hauteur(14.0, 16.0) + 0.3, 16.0)
+		jeu.joueur.camera.lacet = -2.4
+	if n == 108: _s("2c-rivage")
+	if n == 109:
+		jeu.joueur.global_position = Vector3(6.0, jeu.hauteur(6.0, 11.5) + 0.3, 11.5)
+		jeu.joueur.camera.lacet = PI * 0.95
+	if n == 130: _s("2-joueur-caisse")
+	if n == 132: jeu.joueur.carte.basculer()
+	if n == 170: _s("3-carte")
+	if n == 172:
 		jeu.joueur.carte.basculer()
 		cam.current = true
 		root.get_node("NavigxStyle").aube(4.0)

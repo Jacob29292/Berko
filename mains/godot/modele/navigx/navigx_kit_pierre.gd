@@ -280,11 +280,16 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 				# Pierres plus petites et moins régulières (de près, l'encadrement faisait des gros blocs « Lego »).
 				var hb := minf(r.randf_range(0.32, 0.5), y0 + porte_h + 0.1 - y_b)
 				var lb := r.randf_range(0.32, 0.4) if k % 2 == 0 else r.randf_range(0.22, 0.3)
-				var tb := Vector3(lb, hb - 0.03, ep + 0.1 + r.randf_range(0.0, 0.08))
+				# Usées et inégales (critique : « trop régulier ») : saillie et retrait de quelques cm, légère torsion,
+				# arêtes très cassées, teintes plus variées (certaines plus grises, d'autres plus chaudes).
+				var tb := Vector3(lb, hb - r.randf_range(0.03, 0.07), ep + 0.06 + r.randf_range(0.0, 0.16))
 				var mi_b := MeshInstance3D.new()
-				mi_b.mesh = _maillage_bloc(tb, r.randf_range(1.2, 1.6))
-				mi_b.position = Vector3(s * (porte_l / 2.0 + lb / 2.0 - 0.03), y_b + hb / 2.0, rayon - ep / 2.0)
-				mi_b.material_override = _mat_bloc(pierre_porte.darkened(r.randf_range(0.0, 0.14)), true, y0 == 0.0 and k == 0)
+				mi_b.mesh = _maillage_bloc(tb, r.randf_range(1.8, 2.8))
+				mi_b.position = Vector3(s * (porte_l / 2.0 + lb / 2.0 - 0.03) + s * r.randf_range(-0.04, 0.05), y_b + hb / 2.0, rayon - ep / 2.0 + r.randf_range(-0.03, 0.05))
+				mi_b.rotation = Vector3(r.randf_range(-0.04, 0.04), r.randf_range(-0.06, 0.06), r.randf_range(-0.05, 0.05))
+				var ton_p := pierre_porte.darkened(r.randf_range(-0.04, 0.2))
+				ton_p = ton_p.lerp(Color(0.52, 0.53, 0.52), r.randf_range(0.0, 0.35)) if r.randf() < 0.4 else ton_p
+				mi_b.material_override = _mat_bloc(ton_p, true, y0 == 0.0 and k == 0)
 				n.add_child(mi_b)
 				y_b += hb
 				k += 1
@@ -293,8 +298,9 @@ static func phare(hauteur := 16.0, rayon := 5.2, graine := 7) -> Node3D:
 			var lx: float = [-1.05, -0.55, 0.0, 0.55, 1.05][k]
 			var lt := Vector3(0.48 if k != 2 else 0.42, 0.38 if k != 2 else 0.48, ep + 0.14)
 			var mi_l := MeshInstance3D.new()
-			mi_l.mesh = _maillage_bloc(lt, 1.4)
-			mi_l.position = Vector3(lx, y0 + porte_h + 0.17 + (0.05 if k == 2 else 0.0), rayon - ep / 2.0)
+			mi_l.mesh = _maillage_bloc(lt + Vector3(r.randf_range(-0.04, 0.04), r.randf_range(-0.05, 0.03), r.randf_range(-0.06, 0.06)), r.randf_range(1.8, 2.6))
+			mi_l.position = Vector3(lx + r.randf_range(-0.02, 0.02), y0 + porte_h + 0.17 + (0.05 if k == 2 else 0.0) + r.randf_range(-0.02, 0.02), rayon - ep / 2.0 + r.randf_range(-0.03, 0.04))
+			mi_l.rotation.z = r.randf_range(-0.05, 0.05)
 			mi_l.material_override = _mat_bloc(pierre_porte.darkened(r.randf_range(0.0, 0.12)), true)
 			n.add_child(mi_l)
 	# Le battant de la porte d'entrée, en planches avec deux pentures de fer, ouvert contre le mur intérieur.

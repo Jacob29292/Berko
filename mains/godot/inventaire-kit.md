@@ -44,6 +44,16 @@ rochers, palmiers, carte, aube, interface dans le monde). Tests : caméra 0 faut
 ≤ 8 %), placement 0, sortie de l'eau 0 piège, 609 i/s en Bas et 356 en Haut (RTX 4090 Laptop). L'île du phare branchée
 sur ces API : gros plans identiques (écart 0 ; gardien 2-3/255, son hasard), tous ses tests verts.
 
+## Le bon look par défaut (3e lot, 1er décembre 2026)
+| Ajout du kit | Ce que ça garantit |
+|---|---|
+| NavigxIle.terrain(parent, hauteur, taille) + NavigxIle.plage(hauteur) | le bord de l'île entre dans l'eau en pente douce (sable mouillé, fond clair puis sombre, écume de NavigxOcean), jamais une marche nette |
+| navigx_test_rives.gd : « bord de l'eau » | compte les cases du rivage plus raides que 30° (essai : 0 % ; île du phare : 27 %, ses falaises voulues) |
+| navigx_test_camera.gd : « textes plats » | tout Label3D visible qui n'est pas une indication NavigxMonde (ni la carte papier) est une faute ; consigne ajoutée dans consignes.ts |
+| navigx_camera.gd | plus de saut d'une image : tête recadrée tout de suite si elle sort du cadre, et dernier filet anti-mur (la caméra ne finit jamais dans un objet) |
+| navigx_ocean (nuit) | eau peu profonde teintée dans la palette nuit (plus de bleu clair dans les anses) |
+| KitPierre / KitDecor | cadre de porte du phare en pierres inégales et usées ; dalles des ruines en roche chaude |
+
 ## Reste propre à l'île (ou à faire plus tard)
 - Les outils de l'île qui connaissent ses lieux (testeur, film d'une partie, tournage, partie automatique) : à refaire
   sur navigx_test_camera (points de visite) le jour où un 2e jeu en a besoin.
