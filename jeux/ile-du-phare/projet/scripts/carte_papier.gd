@@ -267,20 +267,24 @@ func _tache(img: Image, x: int, y: int, r: float, c: Color, force: float) -> voi
 ## feuille, le pouce posé dessus, la manche du ciré qui descend hors de l'écran. Couleurs « éclairées par la
 ## lanterne » posées dans les sommets (matériau sans lumière, comme la feuille).
 func _mains() -> void:
-	var peau := Color(0.86, 0.6, 0.46)
+	# Les gants de cuir brun du gardien (comme sur le modèle) : épais, doigts gros et arrondis (2e passe : les mains
+	# roses et fines faisaient des pinces en plastique).
+	var cuir := Color(0.4, 0.26, 0.15)
 	var manche := Color(0.66, 0.52, 0.24)
 	for s in [-1.0, 1.0]:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var uv := Vector2(s * 0.47, 0.36 - (0.03 if s > 0 else 0.0))
 		var o := Vector3(uv.x * COTE_M, -uv.y * COTE_M, _courbe(uv))
-		# La paume et les doigts, derrière la feuille (on en voit le bout qui dépasse sur le côté).
-		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * 0.5), o + Vector3(s * 0.018, -0.005, -0.022)), Vector3(0.036, 0.05, 0.018), peau.darkened(0.25), peau.darkened(0.45), 8, 12)
-		for k in 3:
-			KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * (0.2 + k * 0.15)), o + Vector3(s * (0.03 + k * 0.004), 0.03 - k * 0.022, -0.012)), Vector3(0.022, 0.011, 0.012), peau.darkened(0.15), peau.darkened(0.4), 6, 10)
-		# Le pouce, posé sur la carte, pointé vers le haut et vers l'intérieur.
-		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * -0.55), o + Vector3(-s * 0.012, 0.018, 0.009)), Vector3(0.012, 0.027, 0.01), peau.darkened(0.08), peau.darkened(0.35), 8, 12)
-		# (pas d'ongle dessiné : vu de près, il faisait un croissant pâle bizarre)
+		# La paume et les doigts, derrière la feuille : gros doigts ronds qui dépassent sur le côté.
+		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * 0.5), o + Vector3(s * 0.024, -0.008, -0.03)), Vector3(0.05, 0.062, 0.028), cuir.darkened(0.2), cuir.darkened(0.5), 10, 14)
+		for k in 4:
+			KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * (0.15 + k * 0.13)), o + Vector3(s * (0.05 + k * 0.003), 0.04 - k * 0.022, -0.016)), Vector3(0.028, 0.017, 0.019), cuir.darkened(0.08), cuir.darkened(0.42), 8, 12)
+		# Le pouce ganté, épais, posé sur la carte ; une couture plus claire sur le dessus.
+		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * -0.5), o + Vector3(-s * 0.008, 0.02, 0.012)), Vector3(0.019, 0.036, 0.015), cuir.lightened(0.06), cuir.darkened(0.35), 10, 14)
+		KitObjets.ellipsoide(st, Transform3D(Basis(Vector3(0, 0, 1), s * -0.5), o + Vector3(-s * 0.012, 0.024, 0.026)), Vector3(0.003, 0.028, 0.002), cuir.lightened(0.14), Color(-1, 0, 0), 4, 8)
+		# Le revers du gant (manchette évasée) avant la manche.
+		KitObjets.cylindre(st, Transform3D(Basis(Vector3(0, 0, 1), s * 0.55) * Basis(Vector3(1, 0, 0), -0.3), o + Vector3(s * 0.026, -0.05, -0.028)), 0.05, 0.046, 0.035, cuir.darkened(0.1), 14, 0.3)
 		# La manche du ciré (poignet épais), qui part vers le bas et l'extérieur.
 		KitObjets.cylindre(st, Transform3D(Basis(Vector3(0, 0, 1), s * 0.55) * Basis(Vector3(1, 0, 0), -0.3), o + Vector3(s * 0.03, -0.075, -0.03)), 0.05, 0.042, 0.09, manche, 14, 0.35)
 		st.index()
@@ -290,6 +294,7 @@ func _mains() -> void:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.name = "Main" + ("D" if s > 0 else "G")

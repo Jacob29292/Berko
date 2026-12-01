@@ -19,6 +19,7 @@ var _coup_donne := false
 var _eclats_ceinture: Array = []   # [cristal, lumière] par attache de la ceinture
 var _indic: Label3D                # l'indication peinte près de l'objet (« E · ouvrir »)
 var _indic_voulu := ""
+var indications := true          # false : pas d'indication peinte (tournage de la bande-annonce)
 var _indic_force := 0.0           # s : un message imposé (« il manque des éclats »)
 var carte: CartePapier
 var _mat_cristal: StandardMaterial3D
@@ -345,7 +346,7 @@ func _aide(delta: float) -> void:
 		texte = _indic_voulu
 		if ou == Vector3.INF:
 			ou = _haut_porte()
-	if not NavigxUI.en_jeu or (carte != null and carte.ouverte):
+	if not indications or not NavigxUI.en_jeu or (carte != null and carte.ouverte):
 		texte = ""
 	if texte != "":
 		_indic.text = texte

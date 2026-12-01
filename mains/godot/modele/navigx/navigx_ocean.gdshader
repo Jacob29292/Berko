@@ -15,7 +15,8 @@ uniform float ecume = 1.0;
 uniform float largeur_rivage = 2.5;
 uniform float lueur = 0.6;
 uniform float transparence_rivage = 0.45;   // 0 = opaque, 1 = on voit bien le fond près du bord
-uniform float eclat_fond = 1.6;             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
+uniform float eclat_fond = 1.6;
+uniform float rugosite_min = 0.0;           // > 0 : reflets plus larges et regroupés (soleil bas : une traînée, pas des paillettes)             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
 uniform sampler2D profondeur : hint_depth_texture, filter_linear;
 uniform sampler2D ecran : hint_screen_texture, filter_linear;
 
@@ -136,6 +137,7 @@ void fragment() {
 	// « piscine éclairée » (critique du tour) : reflets plus doux et plus faibles là où l'eau est mince.
 	float mince = rivage * (1.0 - profond);
 	ROUGHNESS = mix(ROUGHNESS, 0.45, mince);
+	ROUGHNESS = max(ROUGHNESS, rugosite_min);
 	SPECULAR *= 1.0 - 0.7 * mince;
 	METALLIC = 0.0;
 }

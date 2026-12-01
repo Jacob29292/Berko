@@ -72,6 +72,8 @@ func _preparer() -> void:
 		if "camera" in c and "corps" in c and c.corps != null:
 			j = c
 	j.camera.sensibilite = 0.0
+	j.indications = false    # pas de « E  ouvrir » peint dans les plans
+	jeu.fin_auto = false     # l'aube est filmée par le plan 8, sans l'écran de fin du jeu
 	# Les crabes ne bougent pas pendant le tournage : sinon ils pincent le gardien hors champ (voile rouge du coup
 	# reçu, lanterne qui baisse) et l'image vire au violet par à-coups.
 	for cr in jeu.get_tree().get_nodes_in_group("crabes"):
@@ -215,7 +217,7 @@ func _preparer() -> void:
 	var lampe: Vector3 = jeu.faisceau.global_position
 	var dehors := (porte - ph); dehors.y = 0; dehors = dehors.normalized()
 	var lat := dehors.cross(Vector3.UP)
-	plans.append(["rallume", 8.7, func() -> void:
+	plans.append(["rallume", 6.2, func() -> void:
 		jeu.eclats = 3
 		jeu.allumer_phare(), func(u: float) -> void:
 		var e := _lisse(u)
@@ -226,6 +228,13 @@ func _preparer() -> void:
 		var pied := _sol(ph + dehors * 15.0 + lat * 4.0)
 		cam.global_position = pied + Vector3(0, 1.6, 0) + lat * (-3.0 * e) + dehors * (2.0 * e)
 		cam.look_at(lampe + Vector3(0, -1.0, 0), Vector3.UP)])
+
+	# 8. L'aube (version 4) : le grand plan large de la fin du jeu ; la nuit passe à l'aube, le titre vient au montage.
+	plans.append(["aube", 8.5, func() -> void:
+		jeu.aube(6.0), func(u: float) -> void:
+		var e := _lisse(u)
+		cam.global_position = Vector3(-52, 18, 44).lerp(Vector3(-43, 12, 34), e)
+		cam.look_at(jeu.COLLINE + Vector3(0, 13.0 - 1.5 * e, 0), Vector3.UP)])
 
 
 func _touche(k: Key, bas: bool) -> void:

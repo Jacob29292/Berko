@@ -1153,6 +1153,8 @@ func allumer_phare() -> void:
 		c.fuir()
 	NavigxUI.annonce("Le phare brille de nouveau !", "#ffd27a")
 	await get_tree().create_timer(3.0).timeout
+	if not fin_auto:
+		return      # la bande-annonce filme elle-même l'aube (outils/tournage.gd)
 	# La fin : un grand plan large de l'île (le même axe que l'ouverture), et la nuit passe à l'aube en quelques
 	# secondes. Le titre de fin apparaît sur cette vue, derrière un voile léger.
 	_plan_de_fin()
@@ -1175,6 +1177,7 @@ func _process(delta: float) -> void:
 # ---------- L'aube (fin de partie) ----------
 
 var _cam_fin: Camera3D
+var fin_auto := true     # false : pas de plan de fin ni d'écran de fin automatiques (tournage)
 var _t_fin := 0.0
 
 
@@ -1222,6 +1225,8 @@ func aube(duree := 7.0) -> void:
 		depart["brume"] = env.fog_light_color
 		depart["vol"] = env.volumetric_fog_albedo
 		depart["glow"] = env.glow_hdr_threshold
+		depart["vol_d"] = env.volumetric_fog_density
+		depart["brume_deb"] = env.fog_depth_begin
 	var grad: Gradient = null
 	if env != null and env.adjustment_color_correction is GradientTexture1D:
 		grad = (env.adjustment_color_correction as GradientTexture1D).gradient
@@ -1229,25 +1234,31 @@ func aube(duree := 7.0) -> void:
 	var mer_nuit: Dictionary = NavigxOcean.AMBIANCES["nuit"]
 	var mer_aube := {"profonde": Color(0.06, 0.13, 0.26), "claire": Color(0.2, 0.5, 0.52), "ciel": Color(1.0, 0.66, 0.5), "ecume": Color(1, 0.93, 0.86), "lueur": 0.55}
 	# Le soleil se lève derrière l'île, un peu à droite du plan de fin, très bas : ombres longues vers la caméra.
-	var rot_aube := Vector3(deg_to_rad(-5.0), deg_to_rad(112.0), 0.0)
+	var rot_aube := Vector3(deg_to_rad(-6.0), deg_to_rad(96.0), 0.0)
 	var etape := func(k: float) -> void:
-		var e := k * k * (3.0 - 2.0 * k)
+		# Le ciel et la lumière changent surtout dans la 2e moitié (avant : un passage pâle et délavé au milieu, quand
+		# le halo de la lune grandissait sur un ciel encore bleu). Les étoiles s'effacent en même temps que le rose monte.
+		var e := smoothstep(0.15, 1.0, k)
+		e = e * e * (3.0 - 2.0 * e)
 		if soleil != null:
 			soleil.rotation = Vector3(lerp_angle(depart["rot"].x, rot_aube.x, e), lerp_angle(depart["rot"].y, rot_aube.y, e), 0.0)
 			soleil.light_color = (depart["coul"] as Color).lerp(Color(1.0, 0.7, 0.48), e)
-			soleil.light_energy = lerpf(depart["en"], 1.25, e)
+			soleil.light_energy = lerpf(depart["en"], 1.7, e)   # lumière chaude rasante : les faces au soleil s'allument
 		if ciel != null:
 			ciel.set_shader_parameter("haut", (depart["haut"] as Color).lerp(Color(0.24, 0.32, 0.6), e))
 			ciel.set_shader_parameter("horizon", (depart["horizon"] as Color).lerp(Color(1.0, 0.55, 0.3), e))
 			ciel.set_shader_parameter("soleil", (depart["soleil"] as Color).lerp(Color(1.0, 0.78, 0.55), e))
 			ciel.set_shader_parameter("sol", (depart["sol"] as Color).lerp(Color(0.3, 0.24, 0.28), e))
-			ciel.set_shader_parameter("nuit", lerpf(depart["nuit"], 0.0, smoothstep(0.0, 0.7, k)))
+			ciel.set_shader_parameter("nuit", lerpf(depart["nuit"], 0.0, smoothstep(0.35, 0.85, k)))
 		if env != null:
 			env.ambient_light_color = (depart["amb"] as Color).lerp(Color(0.62, 0.58, 0.58), e)
-			env.ambient_light_energy = lerpf(depart["amb_e"], 0.65, e)
+			env.ambient_light_energy = lerpf(depart["amb_e"], 0.45, e)   # moins d'ambiante : l'île garde son contraste
 			env.fog_light_color = (depart["brume"] as Color).lerp(Color(0.85, 0.6, 0.48), e)
 			env.volumetric_fog_albedo = (depart["vol"] as Color).lerp(Color(1.0, 0.8, 0.66), e)
 			env.glow_hdr_threshold = lerpf(depart["glow"], 1.0, e)
+			# Le voile rose reste au loin (ciel, horizon) : presque pas de brume sur l'île et le premier plan.
+			env.fog_depth_begin = lerpf(depart["brume_deb"], 170.0, e)
+			env.volumetric_fog_density = lerpf(depart["vol_d"], depart["vol_d"] * 0.3, e)
 			if grad != null and not (depart["grad"] as Array).is_empty():
 				var g0: Array = depart["grad"]
 				var cible := [Color(0.04, 0.02, 0.06), Color(0.53, 0.48, 0.5), Color(1, 0.96, 0.92)]
@@ -1260,6 +1271,7 @@ func aube(duree := 7.0) -> void:
 			m.set_shader_parameter("couleur_ciel", (mer_nuit.ciel as Color).lerp(mer_aube.ciel, e))
 			m.set_shader_parameter("couleur_ecume", (mer_nuit.ecume as Color).lerp(mer_aube.ecume, e))
 			m.set_shader_parameter("lueur", lerpf(mer_nuit.lueur, mer_aube.lueur, e))
+			m.set_shader_parameter("rugosite_min", lerpf(0.0, 0.2, e))   # une traînée de reflets sous le soleil, pas des paillettes
 	create_tween().tween_method(etape, 0.0, 1.0, duree)
 
 
