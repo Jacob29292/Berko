@@ -13,11 +13,11 @@ VERT = (.012, .135, .135); ROUGE = (.27, .032, .022); OR = (.46, .185, .022); FE
 
 
 class Lot:
-    def __init__(s, nom): s.pli = []; s.nom = nom; s.v = []; s.f = []; s.c = []; s.uv = []; s.h = []; s.m = []
-    def piece(s, V, F, C, UV, mat, h=None):
+    def __init__(s, nom): s.pli = []; s.nom = nom; s.v = []; s.f = []; s.c = []; s.uv = []; s.h = []; s.m = []; s.fu = []
+    def piece(s, V, F, C, UV, mat, h=None, FU=None):
         b = len(s.v); h = R.random() if h is None else h
         s.v += [tuple(p) for p in V]; s.c += [tuple(c) for c in C]; s.uv += [tuple(u) for u in UV]; s.h += [h] * len(V)
-        s.f += [tuple(i + b for i in f) for f in F]; s.m += [mat] * len(F)
+        s.f += [tuple(i + b for i in f) for f in F]; s.m += [mat] * len(F); s.fu += FU if FU else [None] * len(F)
 
 
 LOTS = {}
@@ -53,6 +53,17 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
     w = np.broadcast_to(np.asarray(w, float), (n,)) / 2; e = np.broadcast_to(np.asarray(e, float), (n,)) / 2
     long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
     tint = np.array(col) * (1 + (hz - .5) * 2 * jeu) * np.array([1 + R.uniform(-.03, .03), 1, 1 + R.uniform(-.04, .04)])
+    if long[-1] > .7 and max(w) > .02: # main d'homme : largeur, vrille et ligne jamais parfaites
+        q_ = np.linspace(0, 1, n) * long[-1]; ph = hz * 40; w = w * (1 + .035 * np.sin(q_ * 1.9 + ph) + .022 * np.sin(q_ * 4.7 + ph * 2)); an_ = (.016 * np.sin(q_ * 1.1 + ph * 3) + R.uniform(-.010, .010))[:, None] * (1 if max(w) < .35 else .4); S, N = S * np.cos(an_) + N * np.sin(an_), N * np.cos(an_) - S * np.sin(an_)
+        if n > 2: P = P + S * (.006 * np.sin(q_ * 2.3 + ph))[:, None] + N * (.005 * np.sin(q_ * 1.7 + ph * 1.7))[:, None]
+    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8
+    def fuv(j, i_, l, a, b, pts):
+        """Coordonnees d'atlas : face 0 dessus, 1 droite, 2 dessous, 3 gauche."""
+        f = 0 if j in (15, 0, 14, 13) else 1 if j in (1, 2, 3, 4) else 2 if j in (5, 6, 7, 8) else 3; r_ = []
+        for jj, ll, (aa, bb) in pts:
+            x, y = KX[jj]; v_ = (x * .5 + .5) if f in (0, 2) else (y * .5 + .5); r_.append((ll + u0_ + f * .7, (bandes[f] + .012 + .976 * v_) * .35))
+        return r_
+    KX = None
     def anneau(i, k, recul):
         a, b = max(.004, w[i] - k), max(.004, e[i] - k); cc = min(c, a * .45, b * .45); d1 = min(2.2 * c, a * .4); d2 = min(2.2 * c, b * .4)
         q = [(a - cc - d1, b, 0), (a - cc, b, 1), (a, b - cc, 1), (a, b - cc - d2, 0), (a, -b + cc + d2, 0), (a, -b + cc, 1), (a - cc, -b, 1), (a - cc - d1, -b, 0),
@@ -60,14 +71,18 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
         o = P[i] + T[i] * recul
         return [(o + S[i] * x + N[i] * y, u, x + y) for x, y, u in q]
     rings = [(anneau(0, c, 0), 0, 1.)] + [(anneau(0, 0, c), c, .7)] + [(anneau(i, 0, 0), long[i], 0.) for i in range(1, n - 1)] + [(anneau(n - 1, 0, -c), long[-1] - c, .7), (anneau(n - 1, c, 0), long[-1], 1.)]
-    V = []; C = []; UV = []; F = []
+    wm, em = float(np.mean(w)), float(np.mean(e)); cc = min(c, wm * .45, em * .45); d1 = min(2.2 * c, wm * .4); d2 = min(2.2 * c, em * .4); x1_, x2_ = 1 - (cc + d1) / wm, 1 - cc / wm; y1_, y2_ = 1 - (cc + d2) / em, 1 - cc / em
+    KX = [(x1_, 1), (x2_, 1), (1, y2_), (1, y1_), (1, -y1_), (1, -y2_), (x2_, -1), (x1_, -1), (-x1_, -1), (-x2_, -1), (-1, -y2_), (-1, -y1_), (-1, y1_), (-1, y2_), (-x2_, 1), (-x1_, 1)]
+    V = []; C = []; UV = []; F = []; FU = []
     for r, l, us in rings:
         for p, u, t in r: V.append(p); C.append((*tint, max(u, us) * .95)); UV.append((l + hz * 37, t + hz * 11))
     m = len(rings)
     for k in range(m - 1):
-        for j in range(16): a = k * 16 + j; b = k * 16 + (j + 1) % 16; F.append((a, b, b + 16, a + 16))
+        for j in range(16):
+            a = k * 16 + j; j2 = (j + 1) % 16; b = k * 16 + j2; F.append((a, b, b + 16, a + 16)); l0, l1 = rings[k][1], rings[k + 1][1]; z_ = (0, 0); FU.append(fuv(j, 0, 0, 0, 0, [(j, l0, z_), (j2, l0, z_), (j2, l1, z_), (j, l1, z_)]))
     F.append(tuple(range(15, -1, -1))); F.append(tuple((m - 1) * 16 + j for j in range(16)))
-    L.piece(V, F, C, UV, mat, hz)
+    for q_ in (range(15, -1, -1), range(16)): FU.append([(u0_ + .3 + KX[j][1] * em, (bandes[0] + .5 + .42 * KX[j][0]) * .35) for j in q_])
+    L.piece(V, F, C, UV, mat, hz, FU)
 
 
 def bloc(L, c, d, col, mat="bois", cc=.03, rz=0, **k):
@@ -86,7 +101,7 @@ def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
         if r < (av + ap) / 2: us = 0.
         cl = cols[k] if cols else col
         for j in range(n):
-            a = 2 * math.pi * j / n; V.append(base + A * z + (X * math.cos(a) + Y * math.sin(a)) * r); C.append((*(np.array(cl) * (1 + (hz - .5) * .1)), us * .8)); UV.append((z + hz * 9, a * max(r, .1) + hz * 5))
+            a = 2 * math.pi * j / n; V.append(base + A * z + (X * math.cos(a) + Y * math.sin(a)) * r); C.append((*(np.array(cl) * (1 + (hz - .5) * .1)), us * .8)); UV.append((z + hz * 9, (int(hz * 8) + .06 + .88 * (1 - abs(((j / n + .25) % 1) * 2 - 1))) * .35))
     for k in range(len(profil) - 1):
         for j in range(n): a = k * n + j; b = k * n + (j + 1) % n; F.append((a, b, b + n, a + n))
     F.append(tuple(range(n - 1, -1, -1))); F.append(tuple((len(profil) - 1) * n + j for j in range(n)))
@@ -248,7 +263,7 @@ def pont(z, y0, y1, col=CLAIR, pas=.36, marge=.10, trous=(), ep=.14):
             c = m
             while c < n - .05:
                 f = min(n, c + R.uniform(2.2, 4.6)); f = n if n - f < 1 else f
-                planche(D, [[x, c, z - ep / 2 + R.uniform(-.008, .008)], [x, f - .012, z - ep / 2 + R.uniform(-.008, .008)]], [1, 0, 0], pas - .014, ep, col, c=.014, pas=1.0, jeu=.17); c = f
+                planche(D, [[x, c, z - ep / 2 + R.uniform(-.008, .008)], [x, f - .012, z - ep / 2 + R.uniform(-.008, .008)]], [1, 0, 0], pas - .014, ep, col, c=.014, pas=1.0, jeu=.17); [tour(D, (x + dx_, yy_, z - .006), [(.024, 0), (.020, .012), (.008, .016)], FER, 'fer', 6) for dx_ in (-pas * .27, pas * .27) for yy_ in (c + .12, f - .13) if f - c > .5]; c = f
 ZP, ZF, ZD = 2.6, 4.45, 5.95
 ECOUT = (-1.5, 1.5, -2.4, .9 - 2.2 + .2)
 pont(ZP, -17, 14.4, trous=[(-1.3, 1.3, 2.4, 5.2)])
@@ -434,6 +449,33 @@ def canon(s, y):
     for dy in (-.35, .35): planche(A, [[s * (W + .10), y + dy, ZP + 1.27], [s * (W + .80), y + dy, ZP + 1.63]], [0, 1, 0], .09, .05, FER, mat="fer", c=.01)
 for y in SABORDS:
     for s in (-1, 1): canon(s, y)
+def pendante(L, c, axe, h=.55, n=5, r=.032):
+    """Glene de cordage pendue a un cabillot."""
+    t = np.linspace(0, 1, 16 * n); q = t * 2 * math.pi * n; ax = np.array(axe, float); P = np.array(c, float) + np.outer(np.sin(q) * (.15 + .03 * np.sin(q * .37)), ax); P[:, 2] -= h * .5 * (1 - np.cos(q)) * (1 + .05 * np.sin(q * .21)); P += np.outer((t - .5) * .16, np.cross(ax, [0, 0, 1])); corde(L, P, r, n=5, pas=.5)
+def cabillot(L, c): tour(L, np.array(c) + [0, 0, -.24], [(.018, 0), (.030, .05), (.026, .22), (.045, .25), (.030, .30), (.042, .42), (.030, .48), (.01, .5)], CLAIR, n=8)
+def ratelier(x0, x1, y, z, h=.95):
+    for x in (x0, x1): planche(D, [[x, y, z], [x, y, z + h + .12]], [1, 0, 0], .20, .20, SOMBRE, c=.04); tour(D, (x, y, z + h + .10), [(.12, 0), (.15, .05), (.10, .14), (.02, .18)], SOMBRE, n=10)
+    planche(D, [[x0 - .18, y, z + h], [x1 + .18, y, z + h]], [0, 1, 0], .22, .14, SOMBRE, c=.04, pas=.4)
+    for k, x in enumerate(np.linspace(x0 + .22, x1 - .22, 5)): cabillot(D, (x, y, z + h + .05)); pendante(D, (x, y + .13, z + h - .02), (1, 0, 0), h=.42 + .10 * (k % 3), n=4)
+ratelier(-1.35, 1.35, 2.0, ZP); ratelier(-1.1, 1.1, 11.35, ZF); ratelier(-1.05, 1.05, -12.95, ZD, .85)
+for s in (-1, 1):
+    for y in (-.1, -.75, -1.4, -2.0, 7.0, 7.7, 8.2):
+        w_, u_, t_ = demi(y, 3.6); zr = float(zs(u_)); cabillot(D, (s * (w_ - .36), y, zr - .10)); pendante(D, (s * (w_ - .44), y, zr - .16), (0, 1, 0), h=.60, n=5)
+    P, N = ligne(1., uq_fin(1.) + .02, .95, 13, -.04, s, .10) # ferrures de la lisse
+    for q_, n_ in zip(P, N):
+        d_ = nz(n_ * [1, 1, 0]); planche(D, [q_ - d_ * .28 + [0, 0, .105], q_ + d_ * .28 + [0, 0, .105]], np.cross(d_, [0, 0, 1]), .13, .025, FER, mat="fer", c=.008, reech=False)
+        for e_ in (-.28, .28): planche(D, [q_ + d_ * e_ + [0, 0, .11], q_ + d_ * e_ + [0, 0, -.12]], np.cross(d_, [0, 0, 1]), .13, .025, FER, mat="fer", c=.008, reech=False)
+        for e_ in (-.17, .17): tour(D, q_ + d_ * e_ + [0, 0, .115], [(.028, 0), (.022, .014), (.006, .02)], FER, "fer", 6)
+for y in SABORDS: # bragues, palans et ferrures des affuts
+    for s in (-1, 1):
+        w = demi(y, ZP + .9)[0]; x0 = s * (w - 1.55); xm = s * (w - .30)
+        for dy in (-.82, .82): tour(A, (xm - s * .06, y + dy, ZP + .80), [(.03, 0), (.05, .02), (.05, .05), (.03, .07)], FER, "fer", 8, (s, 0, 0)); an = np.linspace(0, 2 * math.pi, 13); corde(A, np.stack([xm - s * .06 + 0 * an, y + dy + .085 * np.sin(an), ZP + .74 + .085 * np.cos(an)], 1), .020, FER, 5, 1, mat="fer")
+        t = np.linspace(-1, 1, 25); corde(A, np.stack([xm - s * .08 + (x0 - s * .80 - xm) * (1 - np.abs(t) ** 2.2), y + t * .82 + .12 * np.sin(t * 3), ZP + .70 - .36 * np.sin(math.pi * (np.abs(t) * .9)) * (np.abs(t) > .25) * .9 + .02], 1), .038, n=6, pas=1.2)
+        for dy in (-.33, .33):
+            for fx in (-.45, .25): bloc(A, (x0 + s * fx, y + dy, ZP + .47 + fx * .08), (.10, .19, .44), FER, mat="fer", cc=.012)
+            corde(A, [[xm - s * .1, y + dy * 1.9, ZP + .55], [x0 + s * .15, y + dy * 1.25, ZP + .52]], .022, mou=.07); poulie(A, (xm - s * .35, y + dy * 1.8, ZP + .52), .13)
+for x in (-1.48, 1.48): # equerres du panneau de cale
+    for y in (2.3, 5.3): bloc(D, (x, y, ZP + .31), (.36, .36, .03), FER, mat="fer", cc=.01); [tour(D, (x + a_, y + b_, ZP + .322), [(.03, 0), (.02, .015)], FER, "fer", 6) for a_ in (-.1, .1) for b_ in (-.1, .1)]
 # tonneaux, caisses, boulets, glenes
 def tonneau(x, y, z, h=.95, r=.36):
     tour(A, (x, y, z), [(r * .80, 0), (r * .84, .03), (r * .96, h * .28), (r, h * .5), (r * .96, h * .72), (r * .84, h - .03), (r * .80, h), (r * .74, h), (r * .74, h - .04)], BOIS, n=16)
@@ -613,8 +655,13 @@ for n_, l_ in LOTS.items():
                 if h is not None: s_ += (1 - h / 1.6) ** .7
             ao[i] = 1 - s_ / 20
     ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); u0 = me.uv_layers.new(name="uv0"); u1 = me.uv_layers.new(name="uv1")
+    fcoin = [None] * len(me.loops)
+    for p_, fu_ in zip(me.polygons, l_.fu):
+        if fu_: 
+            orig = {vi: uv_ for vi, uv_ in zip(l_.f[p_.index], fu_)}
+            for li in p_.loop_indices: fcoin[li] = orig[me.loops[li].vertex_index]
     for lp in me.loops:
-        i = lp.vertex_index; ca.data[lp.index].color = l_.c[i]; u0.data[lp.index].uv = l_.uv[i]; u1.data[lp.index].uv = l_.pli[i] if n_.startswith("voiles") else (ao[i], l_.h[i])
+        i = lp.vertex_index; ca.data[lp.index].color = l_.c[i]; u0.data[lp.index].uv = l_.uv[i] if fcoin[lp.index] is None else fcoin[lp.index]; u1.data[lp.index].uv = l_.pli[i] if n_.startswith("voiles") else (ao[i], l_.h[i])
     if n_.startswith(("vergue", "voiles_", "canon", "cabestan", "ancre")) and hasattr(l_, "pivot"): me.transform(__import__("mathutils").Matrix.Translation([-q for q in l_.pivot]))
     o_ = bpy.data.objects.new(n_, me); o_.location = getattr(l_, "pivot", (0, 0, 0)); bpy.context.collection.objects.link(o_); k = sum(len(f) - 2 for f in l_.f); tri += k; print("LOT", n_, len(l_.v), k)
 r_ = bpy.data.objects["roue"]
