@@ -98,8 +98,9 @@ def eau():
     return ob
 
 
-def mannequin(position, rotation_z, mats, nom):
-    """Importe le mannequin et pose ses pieds à la position donnée. Retourne sa hauteur (m)."""
+def mannequin(position, rotation_z, mats, nom, action="Idle_Loop", assise=None):
+    """Importe le mannequin et pose ses pieds à la position donnée (action : la pose, ex. « Sitting_Idle_Loop »).
+    Retourne sa hauteur (m)."""
     avant = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.abspath(MANNEQUIN))
     nouveaux = [o for o in bpy.data.objects if o not in avant]
@@ -107,7 +108,7 @@ def mannequin(position, rotation_z, mats, nom):
     # Une pose de repos (debout, bras le long du corps) si l'animation existe.
     for o in nouveaux:
         if o.type == "ARMATURE" and o.animation_data is not None:
-            for nom_action in ("Idle_Loop", "Idle", "Idle_No_Loop"):
+            for nom_action in (action, "Idle_Loop"):
                 act = bpy.data.actions.get(nom_action)
                 if act is not None:
                     try:
@@ -136,9 +137,24 @@ def mannequin(position, rotation_z, mats, nom):
     zmin, zmax = zs[int(len(zs) * 0.002)], zs[int(len(zs) * 0.998)]   # quelques sommets égarés sous les pieds
     hauteur = zmax - zmin
     for r in racines:
+        if r.rotation_mode == "QUATERNION":   # l'import glTF tourne en quaternion : rotation_euler serait ignorée
+            e = r.rotation_quaternion.to_euler()
+            r.rotation_mode = "XYZ"
+            r.rotation_euler = e
         r.rotation_euler.z += rotation_z
         r.location += Vector(position) - Vector((0, 0, zmin))
         r.name = nom + "_" + r.name
+    if assise is not None:
+        # Assis : le bassin (os « pelvis » / « hips ») au-dessus du banc, 0,1 m au-dessus de l'assise.
+        bpy.context.view_layer.update()
+        arm = next((o for o in nouveaux if o.type == "ARMATURE"), None)
+        os_bassin = next((b for b in arm.pose.bones if any(k in b.name.lower() for k in ("pelvis", "hips"))), None) if arm else None
+        if os_bassin is not None:
+            tete = arm.matrix_world @ os_bassin.head
+            cible = Vector((assise[0], assise[1], assise[2] + 0.1))
+            for r in racines:
+                r.location += cible - tete
+            print("ASSIS", nom, "os", os_bassin.name)
     print("MANNEQUIN", nom, "hauteur %.2f m" % hauteur)
     return hauteur
 
@@ -168,14 +184,14 @@ def rendre_tout(dossier, prefixe):
     s_pont = coque.s_de(coque.MAT_Y - 1.6)
     x_pont = -(coque.largeur_pont(s_pont) - 0.45)
     yeux_pont = (x_pont, coque.MAT_Y - 1.6, coque.pont_z(s_pont) + 0.035 + YEUX)
-    yeux_barre = (0.45, y0c + 0.55, coque.SOLE_Z + YEUX)
+    yeux_barre = (dxc - 0.25, BARRE_Y(), coque.SOLE_Z + YEUX_ASSIS)
     vues = [
         ("1_profil", camera("profil", (30, 0.9, 5.4), (0, 0.9, 5.4), ortho=22.5)),
         ("2_trois_quarts_avant", camera("av", (13.5, 17.5, 7.0), (0, 0.6, 4.2), 35)),
         ("3_trois_quarts_arriere", camera("ar", (-12.0, -17.5, 7.5), (0, -0.4, 4.0), 35)),
         ("4_dessus", camera("dessus", (0, 1.0, 40), (0, 1.0, 0), ortho=15.5)),
         ("5_premiere_personne_sur_le_pont", camera("pont", yeux_pont, (0.3, coque.Y_AVANT + 1.5, yeux_pont[2] - 0.55), 20)),
-        ("6_premiere_personne_a_la_barre", camera("barre", yeux_barre, (-0.1, y0c + 2.6, coque.SOLE_Z + 0.55), 18)),
+        ("6_premiere_personne_a_la_barre", camera("barre", yeux_barre, (-0.25, coque.MAT_Y, coque.SOLE_Z + 0.75), 20)),
     ]
     vues[3][1].rotation_euler = (0.0, 0.0, math.radians(90))   # vue de dessus : le bateau couché, l'étrave à droite
     barre = [d for o in sc.objects if o.name.startswith("mannequin_barre") for d in [o] + list(o.children_recursive)]
@@ -217,6 +233,45 @@ def rendre_tout(dossier, prefixe):
 YEUX = 1.65
 
 
+def _maillage_monde(o, dg):
+    ev = o.evaluated_get(dg)
+    me = ev.to_mesh()
+    v = [ev.matrix_world @ x.co for x in me.vertices]
+    f = [tuple(pl.vertices) for pl in me.polygons]
+    ev.to_mesh_clear()
+    return v, f
+
+
+def traversees(prefixe_mannequin):
+    """Nombre de paires de triangles qui se croisent entre un mannequin et le bateau (0 = rien ne traverse)."""
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get()
+    bateau = [o for o in bpy.context.scene.objects if o.type == "MESH" and o.name.startswith(("voilier", "blocage"))]
+    m = [d for o in bpy.context.scene.objects if o.name.startswith(prefixe_mannequin)
+         for d in [o] + list(o.children_recursive)
+         if d.type == "MESH" and not d.hide_render and "Icosphere" not in d.name]   # l'icosphère est une forme d'os cachée
+    n = 0
+    for mo in m:
+        tm = BVHTree.FromPolygons(*_maillage_monde(mo, dg))
+        for b in bateau:
+            n += len(tm.overlap(BVHTree.FromPolygons(*_maillage_monde(b, dg))))
+    return n
+
+
+def poser_sans_traverser(nom, pas=0.01, maxi=0.25):
+    """Monte le mannequin cm par cm jusqu'à ce qu'il ne traverse plus rien (assis : les fesses sur le banc)."""
+    racines = [o for o in bpy.context.scene.objects if o.name.startswith(nom) and o.parent is None]
+    monte = 0.0
+    while traversees(nom) > 0 and monte < maxi:
+        for r in racines:
+            r.location.z += pas
+        monte += pas
+        bpy.context.view_layer.update()
+    n = traversees(nom)
+    print("TRAVERSEES", nom, n, "(monté de %.2f m)" % monte)
+    return n
+
+
 def mise_en_scene(mats):
     """Eau + 5 mannequins de 1,77 m : deux côte à côte sur le passavant tribord, au mât (ils doivent pouvoir s'y
     croiser), un à la barre, deux autres assis-debout dans le cockpit (trois personnes y tiennent)."""
@@ -224,11 +279,35 @@ def mise_en_scene(mats):
     s_mat = coque.s_de(coque.MAT_Y - 0.15)
     z_pont = coque.pont_z(s_mat) + 0.035
     w = coque.largeur_pont(s_mat)
-    h1 = mannequin((0.11 + 0.32, coque.MAT_Y - 0.15, z_pont), math.radians(180), mats, "mannequin_pont_a")
-    mannequin((max(0.11 + 0.32 + 0.1, w - 0.084 - 0.3), coque.MAT_Y + 0.15, z_pont), 0.0, mats, "mannequin_pont_b")
+    h1 = mannequin((0.16 + 0.35, coque.MAT_Y - 0.15, z_pont), math.radians(180), mats, "mannequin_pont_a")  # (rotation 0 = regard vers l'arrière, -Y)
+    mannequin((max(0.16 + 0.35 + 0.1, w - 0.084 - 0.3), coque.MAT_Y + 0.15, z_pont), 0.0, mats, "mannequin_pont_b")
     y0c, y1c, dxc = coque.COCKPIT
-    h2 = mannequin((0.45, y0c + 0.55, coque.SOLE_Z), math.radians(180), mats, "mannequin_barre")
-    for k, sx in enumerate((-1, 1)):
-        mannequin((sx * max(0.25, dxc - 0.3), y1c - 0.45, coque.SOLE_Z), math.radians(180 if sx > 0 else 0) + sx * 1.2,
-                  mats, "mannequin_cockpit_%d" % k)
+    # Trois personnes dans le cockpit, assises sur les bancs (tournées vers l'axe, les pieds sur le plancher) ;
+    # celle de la barre, sur le banc tribord à l'arrière, la barre à portée de main.
+    banc_x = dxc - 0.25
+    siege = coque.SOLE_Z + 0.43
+    h2 = mannequin((banc_x, BARRE_Y(), coque.SOLE_Z), math.radians(270), mats, "mannequin_barre", "Sitting_Idle_Loop",
+                   assise=(banc_x, BARRE_Y(), siege))
+    mannequin((-banc_x, y1c - 0.5, coque.SOLE_Z), math.radians(90), mats, "mannequin_cockpit_0", "Sitting_Idle_Loop",
+              assise=(-banc_x, y1c - 0.5, siege))
+    mannequin((-banc_x, y0c + 0.95, coque.SOLE_Z), math.radians(90), mats, "mannequin_cockpit_1", "Sitting_Idle_Loop",
+              assise=(-banc_x, y0c + 0.95, siege))
+    bpy.context.view_layer.update()
+    for nom in ("mannequin_pont_a", "mannequin_pont_b"):   # debout : les semelles posées 1 cm au-dessus du pont
+        for o in bpy.context.scene.objects:
+            if o.name.startswith(nom) and o.parent is None:
+                o.location.z += 0.01
+    bpy.context.view_layer.update()
+    total = sum(poser_sans_traverser(n) for n in ("mannequin_barre", "mannequin_cockpit_0", "mannequin_cockpit_1"))
+    for n in ("mannequin_pont_a", "mannequin_pont_b"):   # debout : le pont est bombé, on remonte de quelques cm au plus
+        total += poser_sans_traverser(n, maxi=0.08)
+    print("TRAVERSEES total", total)
     return h1, h2
+
+
+def BARRE_Y():
+    """Assis à l'arrière du banc tribord, à hauteur de la poignée de la barre."""
+    return coque.COCKPIT[0] + 0.85
+
+
+YEUX_ASSIS = 1.3   # au-dessus du plancher, pour une personne assise sur le banc

@@ -10,6 +10,8 @@ const ENFONCEMENT := 0.65  # partie sous l'eau (m)
 
 var mer: NavigxOcean
 var bouee: Node3D
+var voilier: Node3D
+const VOILIER := "res://modeles/voilier_formes.glb"
 var _points: Array[Vector3] = []   # points de flottaison, dans le repère de la bouée
 var _t := 0.0
 var _mesures := 0
@@ -89,23 +91,44 @@ func _ready() -> void:
 	_points = [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]
 	bouee.position = Vector3(0, hauteur_eau(0, 0), 0)
 	# Repères d'échelle : deux perches de 4 m à 6 m de la bouée (comme les amers de la passe).
-	# La passe de l'Écueil : 16 m de large (règle d'espace) ; et le gabarit du voilier (9,4 × 3,4 m) posé à côté.
+	# La passe de l'Écueil : 16 m de large (règle d'espace).
 	for x in [-8.0, 8.0]:
 		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.08; c.bottom_radius = 0.1; c.height = 7.0
 		p.mesh = c; p.position = Vector3(x, 2.5, -6.0)
 		var pm := StandardMaterial3D.new(); pm.albedo_color = Color("8A6A4A"); p.material_override = pm
 		add_child(p)
-	var gab := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(3.4, 0.06, 9.4); gab.mesh = gm
-	var gmat := StandardMaterial3D.new(); gmat.albedo_color = Color(0.92, 0.9, 0.84)   # opaque : la mer est transparente
-	gab.material_override = gmat
-	# Le gabarit est posé 0,7 m au-dessus de l'eau : toujours visible malgré la houle.
-	gab.position = Vector3(-7.0, 0.7, 2.0); gab.name = "GabaritVoilier"; add_child(gab)
-	var cam := Camera3D.new(); cam.position = Vector3(7.0, 4.0, 13.0); cam.fov = 60.0
-	add_child(cam); cam.look_at(Vector3(0, 0.2, 0))
+	# Le voilier (formes finales, sans texture, exporté de Blender) à sa vraie ligne de flottaison : son origine est à
+	# la flottaison, la quille 1,25 m dans l'eau, le franc-bord 1,3 m dehors. Il flotte comme la bouée, plus lourd.
+	if ResourceLoader.exists(VOILIER):
+		voilier = Node3D.new(); voilier.name = "Voilier"; add_child(voilier)
+		voilier.add_child((load(VOILIER) as PackedScene).instantiate())
+		voilier.position = Vector3(-9.0, hauteur_eau(-9.0, 4.0), 4.0)
+		voilier.rotation.y = deg_to_rad(-25.0)
+	var cam := Camera3D.new(); cam.position = Vector3(9.0, 4.5, 17.0); cam.fov = 60.0
+	add_child(cam); cam.look_at(Vector3(-3.0, 1.0, 0))
+
+
+## Fait flotter un objet sur 4 points (avant-gauche, avant-droit, arrière-droit, arrière-gauche ; demi-longueur
+## lz, demi-largeur lx) : hauteur moyenne et plan des 4 points, avec un retard (k_haut, k_incl par seconde).
+func flotter(n: Node3D, lx: float, lz: float, delta: float, k_haut: float, k_incl: float) -> void:
+	var pts := [Vector3(-lx, 0, -lz), Vector3(lx, 0, -lz), Vector3(lx, 0, lz), Vector3(-lx, 0, lz)]
+	var hs: Array[float] = []
+	var b := Basis(Vector3.UP, n.rotation.y)
+	for q in pts:
+		var mo: Vector3 = b * q + Vector3(n.global_position.x, 0, n.global_position.z)
+		hs.append(hauteur_eau(mo.x, mo.z))
+	var moyenne := (hs[0] + hs[1] + hs[2] + hs[3]) / 4.0
+	var tangage := atan2(((hs[0] + hs[1]) - (hs[2] + hs[3])) * 0.5, 2.0 * lz)
+	var roulis := atan2(((hs[1] + hs[2]) - (hs[0] + hs[3])) * 0.5, 2.0 * lx)
+	n.position.y = lerpf(n.position.y, moyenne, 1.0 - exp(-delta * k_haut))
+	n.rotation.x = lerp_angle(n.rotation.x, tangage, 1.0 - exp(-delta * k_incl))
+	n.rotation.z = lerp_angle(n.rotation.z, -roulis, 1.0 - exp(-delta * k_incl))
 
 
 func _process(delta: float) -> void:
 	_temps += delta
+	if voilier != null:
+		flotter(voilier, 1.2, 3.6, delta, 4.0, 2.0)
 	# Hauteur de l'eau sous chaque point de flottaison : la bouée prend la hauteur moyenne et le plan des 4 points.
 	var hs: Array[float] = []
 	for p in _points:
