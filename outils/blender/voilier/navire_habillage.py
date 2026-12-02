@@ -157,6 +157,8 @@ def f(s):
         for y in Ys(Y0, fin, 18):
             zb = (2.36 + (lisse(y) - 2.36) * u0 + 0.012) if i else 1.95; zt = 2.36 + (lisse(y) - 2.36) * u1 - 0.012
             xb, xt, xm = peau(y, zb) + sail, peau(y, zt) + sail, peau(y, (zb + zt) / 2) + sail + 0.02
+            if i == 0:      # le bas rejoint la coque
+                xb = coque(max(-12.4, min(-5.4, y)), 1.95) + 0.03; xm = (xb + xt) / 2 - 0.02
             ep = 0.11
             sec.append([V(s * (xb - ep), y, zb), V(s * (xb - 0.03), y, zb), V(s * xb, y, zb + 0.04), V(s * xm, y, (zb + zt) / 2), V(s * xt, y, zt - 0.04), V(s * (xt - 0.03), y, zt), V(s * (xt - ep), y, zt)])
         loft(sec if s < 0 else [list(reversed(q)) for q in sec], "coque_verte" if i < 4 or i > 8 else "coque_blanche")
@@ -436,5 +438,97 @@ for ob in OBS:
     md = ob.modifiers.new("w", "WEIGHTED_NORMAL"); md.weight = 60; md.keep_sharp = True
     ob.data.color_attributes.active_color_index = 0; ob.data.color_attributes.render_color_index = 0
     ob.data.calc_loop_triangles(); tt += len(ob.data.loop_triangles)
+# ------------------------------------------------------------------ cuisson : creux violets, arêtes crème usées, dégradé, et normales aux arêtes arrondies
+if "--cuire" in sys.argv:
+    import os
+    DOSS = os.path.join(os.path.dirname(OUT), "navire_textures")
+    hab = OBS[0]
+    # la coque et les ponts font de l'ombre dans les creux
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.ops.import_scene.gltf(filepath=SRC)
+    for o in list(bpy.data.objects):
+        if o not in OBS and o.type == "MESH" and o.name.split(".")[0] not in ("voilier_navire_coque", "voilier_navire_ponts", "voilier_navire_cabine"):
+            bpy.data.objects.remove(o)
+    for ob in OBS[1:]:
+        ob.hide_render = True
+    bpy.ops.object.select_all(action="DESELECT"); hab.select_set(True); bpy.context.view_layer.objects.active = hab
+    bpy.ops.object.modifier_apply(modifier="w")
+    u2 = hab.data.uv_layers.new(name="lumiere"); hab.data.uv_layers.active = u2
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0006, area_weight=0.3)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    sc = bpy.context.scene; sc.render.engine = "CYCLES"; sc.cycles.samples = 24
+    try:
+        pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "OPTIX"; pr.get_devices()
+        for d_ in pr.devices:
+            d_.use = True
+        sc.cycles.device = "GPU"
+    except Exception as e_:
+        print("CPU", e_)
+    T = 4096
+    anc = list(hab.data.materials)
+    def cuire(nom, normale):
+        img = bpy.data.images.new(nom, T, T); img.colorspace_settings.name = "Non-Color"
+        for k, mt in enumerate(anc):
+            nm = mt.name.replace("peint_tuile_", "")
+            b = bpy.data.materials.new("cuit"); b.use_nodes = True; nt = b.node_tree; nt.nodes.clear(); N, L = nt.nodes.new, nt.links.new
+            out = N("ShaderNodeOutputMaterial"); bev = N("ShaderNodeBevel"); bev.samples = 8; bev.inputs["Radius"].default_value = 0.035
+            if normale:
+                bs = N("ShaderNodeBsdfDiffuse"); L(bev.outputs[0], bs.inputs["Normal"]); L(bs.outputs[0], out.inputs[0])
+            else:
+                def mr(src, x0, x1, y0, y1):
+                    r_ = N("ShaderNodeMapRange"); r_.interpolation_type = "SMOOTHSTEP"
+                    for kk, vv in zip(("From Min", "From Max", "To Min", "To Max"), (x0, x1, y0, y1)):
+                        r_.inputs[kk].default_value = vv
+                    L(src, r_.inputs["Value"]); return r_.outputs[0]
+                def mix(fa, c1, c2, mode="MIX"):
+                    x = N("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = mode
+                    for i_, v_ in ((0, fa), (6, c1), (7, c2)):
+                        if hasattr(v_, "node"):
+                            L(v_, x.inputs[i_])
+                        else:
+                            x.inputs[i_].default_value = v_ if i_ == 0 else (*v_, 1)
+                    return x.outputs[2]
+                def mul(p, q):
+                    x = N("ShaderNodeMath"); x.operation = "MULTIPLY"; L(p, x.inputs[0]); L(q, x.inputs[1]); return x.outputs[0]
+                geo = N("ShaderNodeNewGeometry"); ao = N("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.22; ao.samples = 16
+                ao2 = N("ShaderNodeAmbientOcclusion"); ao2.inputs["Distance"].default_value = 1.2; ao2.samples = 16
+                bev.inputs["Radius"].default_value = 0.06
+                dp = N("ShaderNodeVectorMath"); dp.operation = "DOT_PRODUCT"; L(bev.outputs[0], dp.inputs[0]); L(geo.outputs["True Normal"], dp.inputs[1])
+                def bruit(e, sx=1, sy=1, sz=1, d=2):
+                    mp = N("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (sx, sy, sz); L(geo.outputs["Position"], mp.inputs["Vector"])
+                    x = N("ShaderNodeTexNoise"); x.inputs["Scale"].default_value = e; x.inputs["Detail"].default_value = d; L(mp.outputs[0], x.inputs["Vector"]); return x.outputs[0]
+                sep = N("ShaderNodeSeparateXYZ"); L(geo.outputs["Position"], sep.inputs[0])
+                col = mix(mr(sep.outputs["Z"], 1.2, 6.8, 0, 1), (0.72, 0.68, 0.8), (1.1, 1.05, 0.97))
+                for e, f0, c_ in ((1.1, 0.5, (0.86, 0.88, 1.0)), (2.4, 0.55, (1.14, 1.06, 0.92)), (5.0, 0.58, (0.84, 0.78, 0.8))):      # coups de pinceau à bord net
+                    col = mix(1.0, col, mix(mr(bruit(e, 1, 0.45, 1), f0, f0 + 0.05, 0, 0.75), (1, 1, 1), c_), "MULTIPLY")
+                col = mix(mul(mr(bruit(3.0, 1, 1, 0.1), 0.55, 0.68, 0, 0.6), mr(ao2.outputs["AO"], 0.95, 0.6, 0, 1)), col, (0.45, 0.36, 0.34))      # coulures sous les bandes
+                col = mix(1.0, col, mix(mr(ao.outputs["AO"], 0.25, 0.9, 0, 1), (0.34, 0.25, 0.38), (1, 1, 1)), "MULTIPLY")
+                col = mix(1.0, col, mix(mr(ao2.outputs["AO"], 0.15, 0.9, 0, 1), (0.58, 0.52, 0.68), (1, 1, 1)), "MULTIPLY")
+                ar = mul(mul(mr(dp.outputs["Value"], 0.985, 0.85, 0, 1), mr(bruit(6.0), 0.38, 0.52, 0.1, 1)), mr(ao.outputs["AO"], 0.55, 0.9, 0, 1))
+                col = mix(ar, col, (1.75, 1.6, 1.3) if nm != "goeland" else (1.25, 1.2, 1.15))
+                col = mix(1.0, col, (0.5, 0.5, 0.5), "MULTIPLY")
+                em = N("ShaderNodeEmission"); L(col, em.inputs[0]); L(em.outputs[0], out.inputs[0])
+            t_ = N("ShaderNodeTexImage"); t_.image = img; uv_ = N("ShaderNodeUVMap"); uv_.uv_map = "lumiere"; L(uv_.outputs[0], t_.inputs[0]); nt.nodes.active = t_
+            hab.data.materials[k] = b
+        sc.render.bake.margin = 6; sc.render.bake.use_selected_to_active = False
+        bpy.ops.object.bake(type="NORMAL" if normale else "EMIT")
+        img.scale(2048, 2048); img.filepath_raw = os.path.join(DOSS, nom + ".png"); img.file_format = "PNG"; img.save()
+        print("CUIT", nom)
+    cuire("navire_habillage_lumiere", False)
+    for k, mt in enumerate(anc):
+        hab.data.materials[k] = mt
+        mt.name = mt.name + "__habillage"
+    for ob in OBS[1:]:      # les voiles serrées n'ont pas d'image cuite
+        for k, mt in enumerate(ob.data.materials):
+            n_ = bpy.data.materials.new(mt.name.replace("__habillage", "")); ob.data.materials[k] = n_
+        ob.hide_render = False
+    for o in list(bpy.data.objects):
+        if o not in OBS:
+            bpy.data.objects.remove(o)
+    hab.data.uv_layers.active = hab.data.uv_layers["UVMap"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in OBS:
+        ob.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
 print("HABILLAGE triangles", tt)

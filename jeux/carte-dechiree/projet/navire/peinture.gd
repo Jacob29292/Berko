@@ -38,8 +38,8 @@ static func _parcourir(n: Node, cache: Dictionary) -> int:
 
 static func _materiau(nom: String) -> ShaderMaterial:
 	var morceaux := nom.split("__")
-	var tuile := morceaux[0]
-	var piece := morceaux[1] if morceaux.size() > 1 else ""
+	var tuile := morceaux[0].split(".")[0]
+	var piece := morceaux[1].split(".")[0] if morceaux.size() > 1 else ""
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	m.set_shader_parameter("stylise", true)
