@@ -86,3 +86,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **Village, deuxième version (maisons.py) :** longue (13 × 6 m, chaulée, chaume), en L (pierre, ardoise, annexe en bardeaux), à étage
   (colombage, lucarne, étage visitable), trapue (6,4 m, pierre et bardage, quatre pans). Remplacent les cabanes a à d, gardées dans le kit.
   Chaque maison est une seule pièce : les chevauchements ne sont contrôlés qu'entre la maison, la porte et les meubles.
+
+- **2 déc. 2026, langage de formes** : essai sur la maison longue seule (maison_stylee.py) ; les trois autres gardent l'ancien style en attendant un avis. Porte abaissée de 3,0 à 2,55 m (plus trapue), murs évasés, cheminée de pignon, toit plus haut de 60 cm.

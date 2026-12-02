@@ -188,3 +188,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   35 718 triangles), posé dans l'île ; flammes peintes et bruyère (pas vues en image).
 - **2 déc. 2026, consigne de Jacob : « avant de bâtir plus je veux que tu perfectionne ce qui existe déjà ».** Karreg Ruz, Enez ar Vrumenn
   et le requin sont en pause. Passe de perfectionnement sur Enez Hir, port, cabane, phare, chapelle, navire, carte.
+
+- **2 déc. 2026** : P3 (31 objets, 110 posés) en pause. Passe « langage de formes » sur la maison longue : rendus/style/avant_apres.png.

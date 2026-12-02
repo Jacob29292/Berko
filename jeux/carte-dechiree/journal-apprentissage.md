@@ -85,3 +85,5 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **Faces noires après cuisson :** ce n'était ni les normales ni un chevauchement, mais des îlots d'UV sous 6 texels, que la cuisson ne
   touche pas. Retirer ce qui ne se voit jamais, grossir les petits îlots, puis ranger ; et un atlas à cases de tailles différentes au
   lieu de tout réduire à 1024.
+
+- **2 déc. 2026, pourquoi ça faisait maquette** : boîtes à arêtes vives, tout parallèle, une lumière cuite grise. Ce qui change tout, pour le même nombre de triangles : chanfrein sur chaque bloc + normales pondérées par l'aire, peinture cuite en couleur (dégradé, creux violets, arêtes crème), et un décor pour juger.

@@ -18,7 +18,7 @@ void fragment() {
 	ALPHA = t.a; ALPHA_SCISSOR_THRESHOLD = 0.35;
 	vec3 c = t.rgb * COLOR.rgb * 1.087;
 	if (avec_lumiere) {
-		c *= texture(lumiere, UV2).r * 2.0;
+		c *= texture(lumiere, UV2).rgb * 2.0   /* gris (navire, kit) ou couleur cuite (maisons stylées) */;
 	}
 	ALBEDO = c;
 	ROUGHNESS = rugosite;

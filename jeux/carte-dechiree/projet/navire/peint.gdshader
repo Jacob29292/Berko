@@ -14,7 +14,7 @@ uniform float translucide = 0.0;   // voiles : la lumière passe à travers la t
 void fragment() {
 	vec3 c = texture(tuile, UV).rgb * COLOR.rgb * 1.087;
 	if (avec_lumiere) {
-		c *= texture(lumiere, UV2).r * 2.0;
+		c *= texture(lumiere, UV2).rgb * 2.0   /* gris (navire, kit) ou couleur cuite (maisons stylées) */;
 	}
 	ALBEDO = c;
 	ROUGHNESS = rugosite;

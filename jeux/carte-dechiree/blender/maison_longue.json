@@ -2,15 +2,15 @@
   "chevauchements": {},
   "porte_libre_deg": 90,
   "passage": [],
-  "fuites": 1,
+  "fuites": 0,
   "maison_longue": {
-    "triangles_avant": 10725,
-    "triangles": 10692,
-    "lod1": 5346,
-    "lod1_ecart_p95": 0.004,
-    "lod1_ecart_max": 0.018,
-    "materiaux": 17,
-    "atlas_px": 2048,
-    "collision_triangles": 746
+    "triangles_avant": 24629,
+    "triangles": 24575,
+    "lod1": 12287,
+    "lod1_ecart_p95": 0.006,
+    "lod1_ecart_max": 0.834,
+    "materiaux": 16,
+    "atlas_px": 5120,
+    "collision_triangles": 758
   }
 }

@@ -146,3 +146,15 @@ Image.fromarray(np.clip(im_, 0, 255).astype("u1")).save(os.path.join(sortie, "tu
 co_ = b_ + (c_ - b_) * noeud[..., None]
 im_ = np.concatenate([co_, (np.maximum(fil, noeud) * 255)[..., None]], axis=2)
 Image.fromarray(np.clip(im_, 0, 255).astype("u1"), "RGBA").save(os.path.join(sortie, "tuile_filet.png"))
+
+
+# Tuiles « style » (passe langage de formes) : grands coups de pinceau fondus, deux valeurs, aucun grain fin.
+peindre("style_chaux", "#E8DCC3", "#F0E6CF", "#DCCBAC", 1.2, 0.5, 9, (30, 55), 71, taches=0.6)
+peindre("style_pierre", "#9C9086", "#B7AA9A", "#7F7478", 0.5, 1.2, 14, (18, 36), 72, taches=0.55)
+peindre("style_pierre_claire", "#C9B99D", "#E2D4B8", "#A8987F", 0.5, 1.2, 12, (18, 36), 73, taches=0.5)
+peindre("style_chaume", "#A48A58", "#C9B27E", "#7B6440", 1.5708, 0.1, 46, (25, 55), 74, taches=0.35)
+peindre("style_chaume_sec", "#BFA468", "#DCC48C", "#98804E", 1.5708, 0.16, 40, (22, 45), 75, taches=0.35)
+peindre("style_bois", "#835B3E", "#A87C55", "#5E3F31", 0.0, 0.06, 18, (30, 60), 76, veines=5, taches=0.35)
+peindre("style_boiserie", "#36788C", "#5B9DA6", "#265A73", 0.0, 0.08, 16, (28, 55), 77, veines=4, taches=0.4)
+peindre("style_meuble", "#8E5630", "#B27745", "#683B22", 0.0, 0.06, 16, (30, 60), 78, veines=5, taches=0.35)
+peindre("style_sol", "#70503A", "#8C684B", "#543A2D", 0.0, 0.06, 16, (30, 60), 79, veines=5, taches=0.35)
