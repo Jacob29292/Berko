@@ -65,6 +65,12 @@ def preparer(ob, rnd):
                 continue
             for li, v in zip(p.loop_indices, vs):
                 car.data[li].uv = min(quad, key=lambda q: (q[0] - v).length)[1]
+        bm = bmesh.new(); bm.from_mesh(me)      # peau lisse : pas d'arête vive entre les faces d'une corde
+        est = lambda f: me.materials[f.material_index].name.startswith("argile_corde") and "cordage" not in me.materials[f.material_index].name
+        for e in bm.edges:
+            if len(e.link_faces) == 2 and all(est(f) and len(f.verts) == 4 for f in e.link_faces):
+                e.smooth = True
+        bm.to_mesh(me); bm.free()
         print("CORDES", ob.name, len(table), "quadrilatères, sans UV propre :", perdues)
     att = me.color_attributes.new("teinte", "BYTE_COLOR", "CORNER")
     bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
@@ -187,13 +193,32 @@ def cuire(ob, taille, dossier):
             ecart, modele = abs(val - 0.44), (u, v)
         if val < 0.08 and p.area > 0.002:
             liste.append(p)
-    if modele is not None:                    # îlot trop petit pour la cuisson : la face prend une valeur neutre (creux doux)
+    noires = len(liste)
+    if liste:                                 # diagnostic : pourquoi ?
+        from mathutils import Vector
+        from mathutils.bvhtree import BVHTree
+        tb = BVHTree.FromPolygons([v.co for v in ob.data.vertices], [tuple(p.vertices) for p in ob.data.polygons])
+        cause = {"îlot < 4 texels": 0, "enfouie (5 mm)": 0, "normale vers l'intérieur": 0, "chevauche un autre îlot": 0, "autre": 0}
+        detail = []
         for p in liste:
-            for li in p.loop_indices:
-                uvl[li].uv = modele
-        REPRISES[ob.name] = len(liste)
-    else:
-        noires = len(liste)
+            us = [uvl[li].uv for li in p.loop_indices]
+            a = 0.0
+            for k in range(1, len(us) - 1):
+                a += abs((us[k][0] - us[0][0]) * (us[k + 1][1] - us[0][1]) - (us[k + 1][0] - us[0][0]) * (us[k][1] - us[0][1])) / 2
+            tx = a * taille * taille
+            c = p.center + p.normal * 0.0008
+            h = tb.ray_cast(c, p.normal, 0.005)
+            n_, q, r_ = 0, c.copy(), p.normal + Vector((0.013, 0.027, 0.009))
+            for _ in range(40):
+                z = tb.ray_cast(q, r_)
+                if z[0] is None:
+                    break
+                n_ += 1; q = z[0] + r_ * 1e-4
+            k = "îlot < 4 texels" if tx < 4 else "enfouie (5 mm)" if h[0] is not None else "normale vers l'intérieur" if n_ % 2 else "autre"
+            cause[k] += 1
+            if len(detail) < 4:
+                detail.append((ob.data.materials[p.material_index].name.split("__")[0], k, "%.1f texels" % tx, "aire %.4f" % p.area, [round(v, 2) for v in p.center]))
+        print("NOIRES CAUSES", ob.name, {k: v for k, v in cause.items() if v}, detail)
     if noires:
         print("FACES NOIRES", ob.name, noires, "sur", len(ob.data.polygons))
     NOIRES[ob.name] = [noires, len(ob.data.polygons)]
@@ -202,6 +227,7 @@ def cuire(ob, taille, dossier):
 
 MATS = {}
 NOIRES = {}
+TAILLES = {}
 CORDES = {}
 REPRISES = {}      # faces noires remises à une valeur neutre
 
@@ -234,6 +260,72 @@ def materiau(tuile, piece, lum, tuiles):
     return m
 
 
+def alleger(ob):
+    """Retire les faces que rien ne peut montrer (enfouies dans la pièce elle-même) : elles prenaient la place des autres dans
+    l'image de lumière (la crypte : 18 733 faces, dont le dos du mortier), et finissaient noires."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    me = ob.data
+    tb = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.15, 0.6, 1.1, 1.4) for a in [k * math.tau / 10 for k in range(10)]] + [Vector((0, 0, 1))]
+    morts = set()
+    for p in me.polygons:
+        n = p.normal
+        if n.length < 0.5:
+            morts.add(p.index); continue
+        tq = n.to_track_quat("Z", "Y").to_matrix()
+        vs = [me.vertices[i].co for i in p.vertices]
+        c = p.center
+        pts = [c] + [c.lerp(v, t) for v in vs for t in (0.45, 0.85, 0.97)]
+        nom = me.materials[p.material_index].name
+        if "joint" in nom or p.area > 0.4:        # grandes faces : on sonde partout (fentes fines)
+            for a in vs:
+                for b in vs:
+                    for t in (0.2, 0.4, 0.6, 0.8):
+                        pts.append(a.lerp(b, t).lerp(c, 0.08)); pts.append(a.lerp(b, t).lerp(c, 0.5))
+        if not any(tb.ray_cast(q + n * 0.0015, tq @ d, 0.12)[0] is None for q in pts for d in dirs):
+            morts.add(p.index)
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    n0 = len(bm.faces)
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in morts], context="FACES")
+    bm.to_mesh(me); bm.free()
+    return n0, n0 - len(morts)
+
+
+def grossir_ilots(ob, taille, mini=6.0):
+    """Chaque îlot d'UV fait au moins « mini » texels de côté : en dessous, la cuisson ne le touchait pas (face noire)."""
+    me = ob.data
+    uvl = me.uv_layers["lumiere"].data
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    lay = bm.loops.layers.uv["lumiere"]
+    vu, n_ = set(), 0
+    for f in bm.faces:
+        if f.index in vu:
+            continue
+        pile, ilot = [f], []
+        vu.add(f.index)
+        while pile:
+            g = pile.pop(); ilot.append(g)
+            for l in g.loops:
+                m_ = l.link_loop_radial_next
+                if m_ is not l and m_.face.index not in vu and (l[lay].uv - m_.link_loop_next[lay].uv).length < 1e-5 and (l.link_loop_next[lay].uv - m_[lay].uv).length < 1e-5:
+                    vu.add(m_.face.index); pile.append(m_.face)
+        us = [l[lay].uv for g in ilot for l in g.loops]
+        x0, x1 = min(u.x for u in us), max(u.x for u in us); y0, y1 = min(u.y for u in us), max(u.y for u in us)
+        kx = max(1.0, mini / taille / max(1e-7, x1 - x0)); ky = max(1.0, mini / taille / max(1e-7, y1 - y0))
+        if kx > 1.0 or ky > 1.0:
+            n_ += 1
+            for g in ilot:
+                for l in g.loops:
+                    l[lay].uv.x = x0 + (l[lay].uv.x - x0) * kx; l[lay].uv.y = y0 + (l[lay].uv.y - y0) * ky
+    bm.to_mesh(me); bm.free()
+    return n_
+
+
+def taille_lumiere(n_faces, grand):
+    return 2048 if n_faces > 5000 else 1024 if n_faces > 700 or grand > 10 else 512
+
+
 def peindre(pieces, racine_tex):
     tuiles, dossier = os.path.join(racine_tex, "tuiles"), os.path.join(racine_tex, "kit")
     os.makedirs(dossier, exist_ok=True)
@@ -245,8 +337,21 @@ def peindre(pieces, racine_tex):
     for o in sc.objects:
         o.hide_render = True
     for nom, ob in pieces.items():
+        av, ap_ = alleger(ob)
+        t_ = taille_lumiere(ap_, ob.dimensions.length)
+        TAILLES[nom] = t_
         preparer(ob, rnd)
-        ch, moy = cuire(ob, 2048 if len(ob.data.polygons) > 1500 else 1024 if ob.dimensions.length > 6 else 512, dossier)
+        gr = grossir_ilots(ob, t_)
+        me_ = ob.data
+        me_.uv_layers.active = me_.uv_layers["lumiere"]
+        for o_ in sc.objects:
+            o_.select_set(False)
+        ob.hide_viewport = False; ob.hide_set(False); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(margin=2.0 / t_, margin_method="FRACTION", rotate=False, scale=True, shape_method="AABB")
+        bpy.ops.object.mode_set(mode="OBJECT")
+        print("ALLEGER %s : %d -> %d faces, %d îlots grossis, image %d" % (nom, av, ap_, gr, t_))
+        ch, moy = cuire(ob, t_, dossier)
         if moy < 0.02:
             vides.append(nom)
         for k in range(len(ob.data.materials)):

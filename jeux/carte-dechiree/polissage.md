@@ -37,7 +37,7 @@ Vu = constaté sur une image. Non vu = écrit sans image.
 8. **Herbe clairsemée, sol en aplats** (vu) ; raccord plage / herbe (non revu).
 9. **Flammes et bruyère** (non vu).
 10. **Navire** : raccord passerelle / pavois quand il tangue (non vu) ; voiles ferlées au quai (non vu) ; audit strict des cordages pas relancé depuis le 2 déc.
-11. **Faces noires** : remises à une valeur neutre (110 visibles ou non, plus 2 653 faces cachées de la crypte).
+11. **Faces noires** : 0 (cause : îlots de lumière sous 6 texels et faces enfouies ; faces cachées retirées, îlots grossis, recuit).
 12. **Falaises** : pointes d'herbe aux angles rentrants (vu).
 13. **Caméra à la barre, personnage au poste** (non vu) ; le personnage ne pose pas les mains.
 14. **Carte** : à plat à l'écran, pas tenue en main ; pas au niveau « objet de trésor ».

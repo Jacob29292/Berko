@@ -386,7 +386,8 @@ def crypte():
     b.append((tuple(t + V(-0.72, -1.22, 0)), tuple(t + V(0.72, 1.22, 0.95))))
     b += [((sx0, sy0, ZC - 0.2), (sx1, sy1, ZC)), ((sx0 - 0.6, sy0 - 0.6, zt), (sx1 + 0.6, sy1 + 0.6, zt + 0.3)), ((sx0, sy0 - 0.6, ZC), (sx1, sy0, zt)), ((sx0, sy1, ZC), (sx1, sy1 + 0.6, zt)),
           ((sx1, sy0, ZC), (sx1 + 0.6, sy1, zt)), ((sx0 - 0.6, sy0, ZC), (sx0, y0 - 0.6, zt)), ((sx0 - 0.6, y1 + 0.6, ZC), (sx0, sy1, zt))]
-    return fini(m, b)
+    ob = fini(m, b)
+    return retirer(ob, lambda c, n, t: c.z > ZC + 2.4 and c.x > XC and (("pierre" in t and n.z > 0.2 and c.z < zt - 0.005) or ("joint" in t and n.z > -0.2)))
 
 
 def dalle():
@@ -417,15 +418,26 @@ QZ, QH = 1.8, 4.25                 # dessus du quai, palier d'embarquement (au-d
 EX = -4.6                          # axe de la passerelle
 
 
+def retirer(ob, cond):
+    """Supprime des faces jamais vues (après la fermeture des volumes : les normales restent justes)."""
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    nom = lambda f: ob.data.materials[f.material_index].name if ob.data.materials else ""
+    g = [f for f in bm.faces if cond(f.calc_center_median(), f.normal, nom(f))]
+    bmesh.ops.delete(bm, geom=g, context="FACES"); bm.to_mesh(ob.data); bm.free()
+    print("RETIRER", ob.name, len(g))
+    return ob
+
+
 def port_quai():
     """Module de quai de 10 m : parement en assises, couronnement de grosses dalles claires, dessus pavé."""
     r = random.Random(201)
     m = C.Maillage("port_quai")
-    mur_assises(m, J, 10 - J, -2.25, 2.25, -2.6, 1.42, r, h0=0.45)
+    mur_assises(m, J, 10 - J, -2.25, 2.25, -1.3, 1.42, r, h0=0.45)
+    m.boite((J, -2.15, -2.6), (10 - J, 2.15, -1.302), "pierre")
     x = J
     while x < 10 - J - 1e-6:                  # couronnement des deux bords
-        l = r.uniform(0.9, 1.4)
-        xb = 10 - J if 10 - J - (x + l) < 0.6 else x + l
+        l = r.uniform(1.3, 2.0)
+        xb = 10 - J if 10 - J - (x + l) < 0.8 else x + l
         for (ya, yb) in ((-2.35, -1.75), (1.75, 2.35)):
             usee(m, x + 0.006, xb - 0.006, ya, yb, 1.424, QZ - r.uniform(0, 0.012), r, "claire", 0.0)
         x = xb
@@ -447,8 +459,9 @@ def port_quai():
                     an = lambda t, z_: [V(a_, yj - t * 0.6, z_), V((a_ + b_) / 2, yj - t * r.uniform(0.8, 1.3), z_), V(b_, yj - t * 0.5, z_), V(b_, yj + t * 0.5, z_), V((a_ + b_) / 2, yj + t, z_), V(a_, yj + t * 0.6, z_)]
                     m.loft([an(0.06, QZ - 0.04), an(0.05, QZ - 0.004), an(0.02, QZ + 0.006)], "mousse")
             x = xb
-    m.boite((J, -1.74, 1.3), (10 - J, 1.74, QZ - 0.05), "joint")
-    return fini(m, [((J, -2.3, -2.6), (10 - J, 2.3, QZ))])
+    m.boite((J, -1.74, 1.3), (10 - J, 1.74, QZ - 0.024), "joint")
+    ob = fini(m, [((J, -2.3, -2.6), (10 - J, 2.3, QZ))])
+    return retirer(ob, lambda c, n, t: (abs(c.y) < 1.73 and c.z > 1.0 and "pierre" in t and n.z < 0.5) or (abs(c.y) < 2.2 and abs(n.y) < 0.5 and c.z < 1.4 and "pierre" in t) or ("joint" in t and c.z < 1.35 and abs(n.y) < 0.5) or ("claire" in t and n.z < -0.5))
 
 
 def port_chaussee():
@@ -474,9 +487,9 @@ def port_chaussee():
                 m.loft([an(0.07, -0.05), an(0.06, -0.006), an(0.02, 0.01)], "mousse")
         y += h; g += 1
     q = lambda yy, d: [V(-2.97, yy, -2.2), V(2.97, yy, -2.2), V(2.97, yy, za(yy) - d), V(-2.97, yy, za(yy) - d)]
-    m.loft([q(22.97, 0.05), q(2.37, 0.05)], "joint")
+    m.loft([q(22.97, 0.022), q(2.37, 0.022)], "joint")
     for sx in (-1, 1):                        # flancs : pierres entassées
-        for g in range(9):                    # assises en léger fruit, blocs inégaux, sommet usé
+        for g in range(2, 9):                    # assises en léger fruit, blocs inégaux, sommet usé
             z0_ = -2.2 + 0.44 * g
             yy = 2.5 + r.uniform(0, 0.3)
             while yy < 22.8:
@@ -484,13 +497,14 @@ def port_chaussee():
                 haut = za(yy + l / 2) - 0.16
                 if z0_ + 0.2 < haut:
                     ext = 3.5 - 0.055 * g + r.uniform(-0.05, 0.07)
-                    der = z0_ + 0.44 > haut - 0.3
+                    der = z0_ + 0.44 > haut - 0.02
                     if der:
                         usee(m, *sorted((sx * 2.8, sx * ext)), yy + 0.008, min(22.9, yy + l) - 0.008, z0_, min(z0_ + 0.43, haut), r, "pierre", 0.35)
                     else:
                         m.boite(tuple(min(a, b) for a, b in zip((sx * 2.8, yy + 0.008, z0_), (sx * ext, min(22.9, yy + l) - 0.008, z0_ + 0.428))), tuple(max(a, b) for a, b in zip((sx * 2.8, yy + 0.008, z0_), (sx * ext, min(22.9, yy + l) - 0.008, z0_ + 0.428))), "pierre")
                 yy += l
     ob = fini(m, [((-0.01, 3.0, -2.2), (0.01, 3.1, -2.1))])
+    retirer(ob, lambda c, n, t: (abs(c.x) < 2.99 and n.z < 0.5 and c.y < 22.9 and ("pierre" in t or "claire" in t) and abs(c.x) < 2.79) or ("pierre" in t and n.z < -0.5) or ("joint" in t and n.z < 0.5))
     c = C.Maillage("c")
     q = lambda yy: [V(-3, yy, -2.2), V(3, yy, -2.2), V(3, yy, za(yy)), V(-3, yy, za(yy))]
     c.loft([q(23.0), q(3.0), q(2.362)], "pierre")
@@ -499,7 +513,7 @@ def port_chaussee():
     return ob
 
 
-def corde(m, P, L, r, cotes=10):
+def corde(m, P, L, r, cotes=8):
     """Peau ronde et lisse ; les torons sont peints dans la tuile « corde_torsadee », déroulée le long de la corde (UV propres)."""
     if not hasattr(m, "cordes"):
         m.cordes = []
@@ -525,7 +539,7 @@ def main_courante(m, pts, r=0.035, pas=0.26, noeuds=True):
     n = len(pts)
     for k in range(n - 1):
         a, b, c, d = pts[max(0, k - 1)], pts[k], pts[k + 1], pts[min(n - 1, k + 2)]
-        q = max(3, int((c - b).length / 0.12))
+        q = max(3 if noeuds else 1, int((c - b).length / 0.22))
         for i_ in range(q):
             t = i_ / q
             P.append(0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
@@ -537,10 +551,10 @@ def main_courante(m, pts, r=0.035, pas=0.26, noeuds=True):
     if noeuds:
         for k in (0, len(P) - 1):
             d = (P[1] - P[0] if k == 0 else P[-1] - P[-2]).normalized()
-            for t in (0.015, 0.06, 0.105):
+            for t in (0.02, 0.08):
                 c = P[k] + d * (t if k == 0 else -t)
                 u = d.cross(V(0, 0, 1) if abs(d.z) < 0.95 else V(1, 0, 0)).normalized(); w = u.cross(d)
-                m.tube([c + (u * math.cos(math.tau * i_ / 10) + w * math.sin(math.tau * i_ / 10)) * r * 1.4 + d * 0.02 * i_ / 10 for i_ in range(11)], r * 0.52, 8, "corde")
+                m.tube([c + (u * math.cos(math.tau * i_ / 8) + w * math.sin(math.tau * i_ / 8)) * r * 1.4 + d * 0.02 * i_ / 8 for i_ in range(9)], r * 0.6, 5, "corde")
 
 
 def port_ponton():
@@ -557,9 +571,9 @@ def port_ponton():
         m.boite((x0 + 0.05, y - 0.09, zt - 0.27), (x1 - 0.05, y + 0.09, zt - 0.075), "bois")
     for (cx, cy) in [(x_, y_) for x_ in (x0 + 0.9, (x0 + x1) / 2, x1 - 0.9) for y_ in (y0 + 0.95, y1 - 0.95)]:      # barriques couchées
         pr = [(-0.5, 0.24), (-0.44, 0.27), (-0.2, 0.325), (0.0, 0.34), (0.2, 0.325), (0.44, 0.27), (0.5, 0.24)]
-        m.tube([V(cx, cy + t, zt - 0.62) for (t, _) in pr], [q for (_, q) in pr], 14, "meuble")
+        m.tube([V(cx, cy + t, zt - 0.62) for (t, _) in pr], [q for (_, q) in pr], 10, "meuble")
         for (t, q) in ((-0.36, 0.3), (-0.12, 0.342), (0.12, 0.342), (0.36, 0.3)):
-            m.tube([V(cx, cy + t - 0.03, zt - 0.62), V(cx, cy + t + 0.03, zt - 0.62)], q, 14, "metal")
+            m.tube([V(cx, cy + t - 0.03, zt - 0.62), V(cx, cy + t + 0.03, zt - 0.62)], q, 10, "metal")
     for (px, py) in ((x0 - 0.2, y0 + 0.5), (x1 + 0.22, y0 + 0.5), (x1 + 0.22, y1 - 0.5)):      # pieux, têtes usées, colliers de corde
         m.tube([V(px, py, -2.6), V(px, py, 1.5), V(px + 0.02, py, 1.62), V(px, py, 1.68)], [0.17, 0.155, 0.14, 0.06], 10, "bois")
         for z in (0.62, 0.68, 0.74):
@@ -881,19 +895,35 @@ print("B9 MESURES", rap["mesures"])
 # =========================================================================================== export (atlas, allègement, collision)
 def exporter(nom, objs, mobiles, col_objs):
     """mobiles : {objet: (nom, extras)} ; col_objs : pièces → collision du kit."""
-    NC = 1
-    noms_p = sorted({o["piece"] for o in objs})
-    while NC * NC < len(noms_p):
-        NC += 1
-    TC = 1024
-    atlas = np.ones((NC * TC, NC * TC, 4), dtype=np.float32) * 0.5
-    case = {}
-    for k, n in enumerate(noms_p):
-        case[n] = (k % NC, k // NC)
+    noms_p = sorted({o["piece"] for o in objs}, key=lambda n: (-(peindre_kit.TAILLES.get(n, 1024) if PEINT else 1024), n))
+    U = 512
+    ta = {n: (peindre_kit.TAILLES.get(n, 1024) if PEINT else 1024) // U for n in noms_p}
+    aire = sum(t * t for t in ta.values())
+    NU = 4
+    while True:                               # quadrillage de cases de 512 : la plus petite image où tout tient
+        occ, case = set(), {}
+        ok = NU * NU >= aire
+        for n in noms_p if ok else ():
+            t = ta[n]
+            pos = next(((x, y) for y in range(0, NU - t + 1, t) for x in range(0, NU - t + 1, t) if not any((x + a, y + b) in occ for a in range(t) for b in range(t))), None)
+            if pos is None:
+                ok = False
+                break
+            case[n] = pos
+            occ |= {(pos[0] + a, pos[1] + b) for a in range(t) for b in range(t)}
+        if ok:
+            break
+        NU += 2
+    NA = NU * U
+    atlas = np.ones((NA, NA, 4), dtype=np.float32) * 0.5
+    for n in noms_p:
         if PEINT:
-            im = bpy.data.images.load(os.path.join(TEX, "kit", "kit_%s_lumiere.png" % n)); im.colorspace_settings.name = "Non-Color"; im.scale(TC, TC)
+            px_ = ta[n] * U
+            im = bpy.data.images.load(os.path.join(TEX, "kit", "kit_%s_lumiere.png" % n)); im.colorspace_settings.name = "Non-Color"
+            if im.size[0] != px_:
+                im.scale(px_, px_)
             cx, cy = case[n]
-            atlas[cy * TC:(cy + 1) * TC, cx * TC:(cx + 1) * TC] = np.array(im.pixels[:], dtype=np.float32).reshape(TC, TC, 4)
+            atlas[cy * U:cy * U + px_, cx * U:cx * U + px_] = np.array(im.pixels[:], dtype=np.float32).reshape(px_, px_, 4)
     par = {}
 
     def prep(o, monde):
@@ -903,7 +933,8 @@ def exporter(nom, objs, mobiles, col_objs):
         if PEINT:
             cx, cy = case[o["piece"]]
             for l in t.uv_layers["lumiere"].data:
-                l.uv = ((cx + min(1, max(0, l.uv[0]))) / NC, (cy + min(1, max(0, l.uv[1]))) / NC)
+                t_ = ta[o["piece"]]
+                l.uv = ((cx + t_ * min(1, max(0, l.uv[0]))) / NU, (cy + t_ * min(1, max(0, l.uv[1]))) / NU)
             for k, mt in enumerate(t.materials):
                 tu = mt.name[12:].split("__")[0]
                 if tu not in par:
@@ -993,7 +1024,7 @@ def exporter(nom, objs, mobiles, col_objs):
     ob_c = bpy.data.objects.new(nom + "_collision", mc); sc.collection.objects.link(ob_c); ob_c.hide_render = True
     exp.append(ob_c)
     if PEINT:
-        ia = bpy.data.images.new("atlas_" + nom, NC * TC, NC * TC); ia.colorspace_settings.name = "Non-Color"
+        ia = bpy.data.images.new("atlas_" + nom, NA, NA); ia.colorspace_settings.name = "Non-Color"
         ia.pixels[:] = atlas.ravel().tolist()
         ia.filepath_raw = os.path.join(TEX, "kit", "kit_%s_lumiere.png" % nom); ia.file_format = "PNG"; ia.save()
         for mt in par.values():
@@ -1011,7 +1042,11 @@ def exporter(nom, objs, mobiles, col_objs):
     bpy.ops.export_scene.gltf(filepath=os.path.join(D_GLB, nom + ".glb"), export_format="GLB", export_image_format="NONE", use_selection=True, export_extras=True,
                               export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
     rap[nom] = {"triangles_avant": n0, "triangles": len(me.polygons), "lod1": sum(len(p.vertices) - 2 for p in lod.data.polygons), "lod1_ecart_p95": round(el[int(len(el) * .95)], 3), "lod1_ecart_max": round(el[-1], 3),
-                "materiaux": len(par), "atlas_px": NC * TC, "collision_triangles": sum(len(p.vertices) - 2 for p in mc.polygons)}
+                "materiaux": len(par), "atlas_px": NA, "collision_triangles": sum(len(p.vertices) - 2 for p in mc.polygons)}
+    par_piece = {}
+    for o in objs:
+        par_piece[o["piece"]] = par_piece.get(o["piece"], 0) + sum(len(p.vertices) - 2 for p in o.data.polygons)
+    print("B9 TRI PIECES", nom, dict(sorted(par_piece.items(), key=lambda t: -t[1])[:8]))
     print("B9 EXPORT", nom, rap[nom])
     tc = [type("O", (), {"name": "col", "data": mc, "matrix_world": Matrix.Identity(4)})()]
     return tc, ob, lod

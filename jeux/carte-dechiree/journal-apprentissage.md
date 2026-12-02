@@ -82,3 +82,6 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **Terrain :** zones calculées au pixel (chemins en segments, strates, sable), jamais par sommet de grille.
 - **Cordage :** sculpter les torons dans le maillage donne une corde hérissée de près et lourde. Peau ronde, torons peints dans une tuile
   déroulée le long (UV en mètres), nœuds en volume aux attaches.
+- **Faces noires après cuisson :** ce n'était ni les normales ni un chevauchement, mais des îlots d'UV sous 6 texels, que la cuisson ne
+  touche pas. Retirer ce qui ne se voit jamais, grossir les petits îlots, puis ranger ; et un atlas à cases de tailles différentes au
+  lieu de tout réduire à 1024.
