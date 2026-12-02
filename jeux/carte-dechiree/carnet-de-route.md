@@ -50,7 +50,7 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
     brouillard ; vérifié de jour, au soir et la nuit ;
   - cabine arrière lisible : planches ou panneaux, poteaux d'angle, encadrements de fenêtres colorés, corniche ;
   - usure des arêtes plus franche, et plus de répétition visible de la tuile sur les voiles.
-- [ ] 6. Dégâts en jeu :
+- [x] 6. Dégâts en jeu :
   - trous qui font embarquer l'eau ;
   - réparation avec des planches ;
   - mât cassé puis remplacé.
@@ -125,3 +125,10 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - Cabine : couvre-joints, poteaux d'angle, corniche, encadrements rouge brique.
   - Usure des arêtes plus franche ; voiles sans répétition visible de la tuile.
   - 105 états : 0 traversée.
+- 2 déc. 2026 : A6, première version (`navire/degats.gd`).
+  - Un trou fait embarquer l'eau : le navire s'enfonce et gîte, et un bouillon d'écume marque le trou.
+  - On répare en clouant des planches (le panneau passe à « réparé »).
+  - Le mât casse (le tronçon s'écarte, glisse et bascule ; voilure et haubans cachés), puis on le remplace.
+  - Démo `--demo=degats`.
+  - Limite : les zones de dégâts sont à la flottaison, donc le trou est souvent couvert par la vague. À revoir avec
+    Jacob : les monter un peu, ou garder ce réalisme.

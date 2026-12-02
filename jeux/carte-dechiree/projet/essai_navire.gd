@@ -22,12 +22,16 @@ var _td := 0.0
 var _chemin: Array = []     # points à suivre (démonstration)
 var _vitesse_marche := 1.8
 var cam_jeu: Camera3D
+var degats: Degats
+var _demo_degats := false
+var _plan := ""               # plan de caméra imposé par l'étape (démo des dégâts)
 
 
 func _ready() -> void:
 	VOILIER = "res://modeles/navire_peint.glb"
 	animer_voiles = false
-	_demo = "--demo" in OS.get_cmdline_user_args()
+	_demo = "--demo" in OS.get_cmdline_user_args() or "--demo=degats" in OS.get_cmdline_user_args()
+	_demo_degats = "--demo=degats" in OS.get_cmdline_user_args()
 	super._ready()
 	voilier.position = Vector3(0.0, voilier.position.y, 0.0)
 	voilier.rotation.y = deg_to_rad(20.0)
@@ -35,6 +39,9 @@ func _ready() -> void:
 	jeu_navire = NavireJouable.new()
 	add_child(jeu_navire)
 	jeu_navire.installer(voilier, voilier.get_child(0))
+	degats = Degats.new()
+	add_child(degats)
+	degats.installer(voilier, voilier.get_child(0), jeu_navire)
 	# Maëlle (provisoire : le mannequin du kit, en attendant son modèle, étape C12)
 	maelle = Node3D.new(); maelle.name = "Maelle"
 	voilier.add_child(maelle)
@@ -45,7 +52,9 @@ func _ready() -> void:
 		_anim = m.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	maelle.position = Vector3(0.6, PONT_Y, -3.0)
 	cam_jeu = Camera3D.new(); cam_jeu.fov = 55.0; add_child(cam_jeu); cam_jeu.make_current()
-	if _demo:
+	if _demo_degats:
+		_preparer_demo_degats()
+	elif _demo:
 		_preparer_demo()
 
 
@@ -71,6 +80,26 @@ func _preparer_demo() -> void:
 		["marcher", "drisses"], ["agir", "drisses", 4.5],
 		["marcher", "barre"], ["border", 6.0], ["agir", "barre", 7.0], ["regarder", 6.0],
 		["marcher_canot"], ["agir", "canot", 7.0], ["regarder", 4.0],
+	]
+
+
+func _preparer_demo_degats() -> void:
+	# Le navire fait déjà route : ancre levée, voiles hissées et bordées.
+	jeu_navire.cabestan = 0.0; jeu_navire._cabestan = 0.0
+	for v in jeu_navire.hisse:
+		jeu_navire.hisse[v] = 1.0; jeu_navire._hisse[v] = 1.0
+	jeu_navire.bordage = 40.0; jeu_navire._bordage = 40.0
+	jeu_navire.vitesse = 3.0
+	maelle.position = Vector3(1.0, PONT_Y, -3.0)
+	_etapes = [
+		["regarder", 3.0],
+		["evenement", "trou"], ["plan", "trou", 4.0],
+		["marcher_vers", Vector3(0.0, PONT_Y, -2.3)], ["descendre", Vector3(0.0, -0.35, -6.2)],
+		["marcher_vers", Vector3(2.4, -0.35, -1.6)], ["reparer", 1], ["plan", "trou", 3.0],
+		["plan", "eau", 3.0],
+		["evenement", "mat"], ["regarder", 5.0],
+		["monter", Vector3(0.0, PONT_Y, -2.3)], ["marcher_vers", Vector3(0.7, PONT_Y, -0.2)], ["remplacer", "grand"],
+		["regarder", 5.0],
 	]
 
 
@@ -131,6 +160,29 @@ func _demo_pas(delta: float) -> void:
 			_poste = "barre"
 			jeu_navire.border(1.0, delta)
 			fini = _etape_t > e[1]
+		"evenement":
+			if e[1] == "trou":
+				degats.trouer(1)        # un écueil : trou à tribord, au milieu, à la flottaison
+			else:
+				degats.casser_mat("grand")   # un coup de vent : le grand mât casse
+			fini = true
+		"plan":
+			_plan = e[1]; fini = _etape_t > e[2]
+			if fini: _plan = ""
+		"marcher_vers":
+			fini = _marcher_vers(e[1], delta)
+		"descendre", "monter":
+			# l'escalier de l'entrepont (marche simplifiée le long de sa pente)
+			maelle.position = maelle.position.move_toward(e[1], _vitesse_marche * 0.7 * delta)
+			_jouer("Walk"); fini = maelle.position.distance_to(e[1]) < 0.05
+		"reparer":
+			_plan = "trou"; _jouer("Interact")
+			fini = degats.reparer(e[1], delta)
+			if fini: _plan = ""
+		"remplacer":
+			_poste = "mat"; _jouer("Push")
+			fini = degats.remplacer_mat(e[1], delta)
+			if fini: _poste = ""
 	if fini:
 		_etapes.pop_front(); _etape_t = 0.0
 		print("DÉMO t=%.1f s  étape suivante : %s  vitesse %.1f m/s  cabestan %.0f°" % [_td, str(_etapes[0]) if not _etapes.is_empty() else "fin",
@@ -183,7 +235,13 @@ func _camera(delta: float) -> void:
 	var b := voilier.global_transform.basis
 	var cible := maelle.global_position + Vector3(0, 1.1, 0)
 	var voulu: Vector3
-	if _demo and not _etapes.is_empty() and _etapes[0][0] == "regarder":
+	if _plan == "trou":   # dehors, à tribord, au ras de l'eau, face au panneau de bordé n° 1
+		cible = voilier.to_global(Vector3(3.4, 0.3, -1.5))
+		voulu = voilier.to_global(Vector3(6.2, 1.1, -0.4))
+	elif _plan == "eau":  # au-dessus du panneau de l'escalier : l'eau embarquée dans l'entrepont
+		cible = voilier.to_global(Vector3(0.0, -0.4, -4.3))
+		voulu = voilier.to_global(Vector3(0.4, 6.5, -1.8))
+	elif _demo and not _etapes.is_empty() and _etapes[0][0] == "regarder":
 		cible = voilier.global_position + Vector3(0, 6.0, 0)
 		voulu = cible + b * Vector3(20.0, 12.0, 24.0)
 	elif _poste != "":

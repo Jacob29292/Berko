@@ -156,9 +156,9 @@ func flotter(n: Node3D, lx: float, lz: float, delta: float, k_haut: float, k_inc
 	for q in pts:
 		var mo: Vector3 = b * q + Vector3(n.global_position.x, 0, n.global_position.z)
 		hs.append(hauteur_eau(mo.x, mo.z))
-	var moyenne := (hs[0] + hs[1] + hs[2] + hs[3]) / 4.0
+	var moyenne := (hs[0] + hs[1] + hs[2] + hs[3]) / 4.0 - float(n.get_meta("enfoncement", 0.0))   # eau embarquée (navire/degats.gd)
 	var tangage := atan2(((hs[0] + hs[1]) - (hs[2] + hs[3])) * 0.5, 2.0 * lz)
-	var roulis := atan2(((hs[1] + hs[2]) - (hs[0] + hs[3])) * 0.5, 2.0 * lx)
+	var roulis := atan2(((hs[1] + hs[2]) - (hs[0] + hs[3])) * 0.5, 2.0 * lx) + deg_to_rad(float(n.get_meta("gite", 0.0)))
 	n.position.y = lerpf(n.position.y, moyenne, 1.0 - exp(-delta * k_haut))
 	n.rotation.x = lerp_angle(n.rotation.x, tangage, 1.0 - exp(-delta * k_incl))
 	n.rotation.z = lerp_angle(n.rotation.z, -roulis, 1.0 - exp(-delta * k_incl))
