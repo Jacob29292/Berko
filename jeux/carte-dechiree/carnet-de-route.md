@@ -180,3 +180,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   `Jouer-Carte-dechiree.bat`, `test_chemins.gd`, `test_lancement.gd`. Au plus 0,86 M de triangles dans les vues (2,4 M avant).
 - 2 déc. 2026 : navire habitable au quai (`navire/navire_amarre.gd`) : embarquement, collisions, cabine, entrepont, dunette, pont mobile,
   cabestan, barre, voiles, larguer et accoster. `test_navire_bord.gd` : tout le parcours par le vrai personnage, sans fenêtre.
+- 2 déc. 2026 : carte papier (`outils/carte_papier.py`, `projet/carte/`) : 4 morceaux déchirés, ramassés par E, dépliés par M, sans point
+  « vous êtes ici ». `test_carte.gd` : ramassage, chute à l'eau, navire contre la côte.

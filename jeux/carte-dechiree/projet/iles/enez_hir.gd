@@ -34,6 +34,7 @@ var joueur: NavigxJoueur
 var mat_sol: ShaderMaterial
 var batiments: Array[KitBatiment] = []
 var navire: NavireAmarre
+var carte: CartePapier
 
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
 const CHAPELLE := Vector3(232.5, 0, -47.75)      # origine : angle sud-ouest de la nef ; les bords du trou tombent dans les murs
@@ -388,6 +389,11 @@ func _ready() -> void:
 	add_child(joueur)
 	joueur.global_position = Vector3(0, 2.0, 170)
 	joueur.action = _agir
+	carte = CartePapier.new(); carte.name = "Carte"; carte.joueur = joueur; add_child(carte)
+	for b in batiments:
+		for m in b.morceaux:
+			var k := int(String(m.name).replace("carte_morceau_", "").left(1))
+			m.set_meta("numero", k); CartePapier.habiller(m as MeshInstance3D, k)
 	if navire != null:
 		joueur.platform_floor_layers = 0      # c'est le navire qui emmène ceux qui sont à bord : pas deux fois
 		joueur.platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
@@ -403,6 +409,8 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	if joueur == null or not is_instance_valid(joueur): return
 	var ind := navire.indication() if navire != null else []
+	var mo := _morceau_proche()
+	if mo != null: ind = ["E  prendre le morceau de carte", mo.global_position + Vector3(0, 0.45, 0)]
 	if ind.is_empty():
 		for b in batiments:
 			var k := b.mobile_proche(joueur.global_position + Vector3(0, 0.9, 0), 2.4)
@@ -418,8 +426,24 @@ func _physics_process(_delta: float) -> void:
 			joueur.global_position = navire.to_global(Vector3(1.6, 3.3, 0.6)) if pres_navire else Vector3(0, 2.2, 174)
 
 
+func _morceau_proche() -> Node3D:
+	for b in batiments:
+		for m in b.morceaux:
+			if not m.get_meta("pris", false) and m.global_position.distance_to(joueur.global_position + Vector3(0, 0.9, 0)) < 1.7:
+				return m
+	return null
+
+
 ## Touche E : ouvre ou ferme la porte ou la dalle la plus proche (3 m).
 func _agir() -> void:
+	if carte.ouverte:
+		carte.ouvrir(false)
+		return
+	var mo := _morceau_proche()
+	if mo != null:
+		carte.prendre(int(mo.get_meta("numero")))
+		mo.visible = false; mo.set_meta("pris", true)
+		return
 	if navire != null and navire.agir():
 		return
 	for b in batiments:
