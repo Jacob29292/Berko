@@ -82,8 +82,8 @@ def dist_cote(x, y):
 
 
 # ---- plan garde : village, port, phare a l'ouest, chapelle a l'est, sommet au nord
-PLATS = [((27, -86), 34, 8.0), ((-270, 55), 15, 27.0), ((247, 52), 27, 19.0), ((-72, 70), 13, 58.0)]
-CHEMINS = [[(0, -128), (10, -112), (27, -86)], [(27, -86), (20, -40), (-15, -4)], [(-15, -4), (-70, -18), (-140, 0), (-205, 22), (-270, 55)], [(-15, -4), (-30, 24), (-64, 34), (-72, 70)], [(20, -40), (80, -22), (140, 14), (200, 24), (247, 52)]]
+PLATS = [((27, -84), 64, 5.6), ((-270, 55), 15, 27.0), ((247, 52), 27, 19.0), ((-72, 70), 15, 50.0)]
+CHEMINS = [[(0, -128), (10, -112), (27, -86)], [(27, -86), (20, -40), (-15, -4)], [(-15, -4), (-70, -18), (-140, 0), (-205, 22), (-270, 55)], [(-15, -4), (-58, 2), (-104, 24), (-128, 62), (-116, 100), (-84, 112), (-50, 100), (-42, 74), (-60, 56), (-72, 70)], [(20, -40), (80, -22), (140, 14), (200, 24), (247, 52)]]
 CH = [catmull_ouvert for catmull_ouvert in []]
 
 
@@ -97,7 +97,7 @@ def lisse(P, n=14):
 
 
 CH = [lisse(c) for c in CHEMINS]
-COLLINES = [((-72, 70), 120, 34, 1.6), ((-72, 70), 46, 14, 1.0), ((-190, 66), 78, 15, 1.3), ((-235, -20), 60, 9, 1.4), ((110, 92), 84, 24, 1.4), ((180, 110), 50, 12, 1.2), ((118, -62), 58, 13, 1.3), ((-120, -70), 66, 13, 1.3), ((10, 112), 62, 13, 1.4), ((300, 40), 44, 6, 1.3), ((-20, 40), 46, -3, 1.2)]
+COLLINES = [((-72, 70), 120, 34, 1.6), ((-72, 70), 70, 10, 1.4), ((-190, 66), 78, 15, 1.3), ((-235, -20), 60, 9, 1.4), ((110, 92), 84, 24, 1.4), ((180, 110), 50, 12, 1.2), ((118, -62), 58, 13, 1.3), ((-120, -70), 66, 13, 1.3), ((10, 112), 62, 13, 1.4), ((300, 40), 44, 6, 1.3), ((-20, 40), 46, -3, 1.2)]
 
 
 def falaise(x, y):
@@ -133,15 +133,23 @@ def relief(x, y, d):
         pr = relief_brut(P[:, 0], P[:, 1], dist_cote(P[:, 0], P[:, 1]))
         for (c, r, z) in PLATS:
             k = 1 - st(r * 0.55, r * 1.35, np.hypot(P[:, 0] - c[0], P[:, 1] - c[1])); pr = pr * (1 - k) + z * k
-        for _ in range(26):
+        for _ in range(400):
             pr[1:-1] = (pr[:-2] + pr[1:-1] * 2 + pr[2:]) / 4
+        u_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); u_ /= u_[-1]
+        if P is CH[3]:
+            pr = pr[0] + (pr[-1] - pr[0]) * u_
+        else:
+            pr = pr + 0
         dd = np.full(x.shape, 1e9); zz = np.zeros(x.shape)
         for a, b, za, zb in zip(P[:-1], P[1:], pr[:-1], pr[1:]):
             ab = b - a; t = np.clip(((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / (ab @ ab + 1e-9), 0, 1)
             e = np.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t)
             zz = np.where(e < dd, za + (zb - za) * t, zz); dd = np.minimum(dd, e)
-        k = 1 - st(2.6, 15.0, dd)
+        k = 1 - st(2.8, 13.0, dd)
         h = h * (1 - k) + (zz - 0.12) * k
+    for (c, r, z) in PLATS:
+        k = 1 - st(r * 0.6, r * 0.86, np.hypot(x - c[0], y - c[1]))
+        h = h * (1 - k) + z * k
     return h
 
 
@@ -160,7 +168,7 @@ Z = relief(X, Y, np.maximum(Dg, 0))
 Z = np.where(Dg < 0, np.maximum(Dg * 0.10, -5), Z)
 nx = len(gx); ny = len(gy)
 V = [np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1)]
-lim = np.where(ab0 > 0.75, -14.0, 0.6)
+lim = np.where(ab0 > 0.55, -40.0, 7.0)
 ok = (Dg > lim)
 F = []
 idx = np.arange(nx * ny).reshape(ny, nx)
@@ -194,35 +202,56 @@ hf, ab = falaise(C[:, 0], C[:, 1])
 B = C - N * 2.6
 ztop = relief(B[:, 0], B[:, 1], np.maximum(dist_cote(B[:, 0], B[:, 1]), 0.5))
 s = np.arange(n) * 1.1
-NR = 20
-rows = []
-for k in range(NR):
-    t = k / (NR - 1)
-    z = -3.5 + (ztop + 3.5) * t
-    # colonnes de 4 a 9 m, bancs de 2,5 a 4 m : chaque bloc avance ou recule d'un cran, avec un biseau
-    sc = s / 6.5 + 1.3 * bruit(s * 0.045, z * 0.02 + 3, 51); ic = np.floor(sc); fc = sc - ic
-    zb = z / 3.3 + 0.35 * bruit(s * 0.06, s * 0 + 1, 52) + 0.02 * s / 6.5; ib = np.floor(zb); fb = zb - ib
-    bloc = hach(ic, ib, 61); col = hach(ic, np.zeros(n), 62)
-    bis = np.minimum(st(0, 0.16, fc) * st(0, 0.16, 1 - fc), st(0, 0.22, fb) * st(0, 0.14, 1 - fb))
-    av = (bloc - 0.5) * 1.7 + (col - 0.5) * 2.6 - 0.75 * (1 - bis)
-    grand = 5.0 * (fbm(s * 0.016, s * 0 + 9, 71, 3) - 0.5)
-    grotte = -3.2 * st(0.62, 0.78, bruit(s * 0.03, s * 0 + 4, 81)) * (1 - st(0.5, 5.5, np.abs(z - 1.2)))      # encoches au pied
-    talus = 3.4 * (1 - t) ** 2.2
-    pr = av + grand + talus + grotte - 2.4 * t ** 5
-    pr = pr * (1 - st(0.3, 0.8, ab))
-    if k == NR - 1:
-        pr = np.full(n, -3.4)
+SUP = [(1.2, 0.0), (3.2, 0.05), (6.0, 0.05), (9.5, 0.04), (13.0, -0.5)]      # levre d'herbe : le ruban rentre sous le dessus
+NF = 34
+
+
+def taille(s_, z_):
+    """Blocs de falaise : cellules de 8 x 4,5 m, chacune avance, penche et s'arrondit ; fissures profondes entre elles."""
+    u, v_ = s_ / 8.5 + 0.9 * (bruit(s_ * 0.03, z_ * 0.05, 201) - .5), z_ / 4.6 + 0.8 * (bruit(s_ * 0.025, z_ * 0.02 + 7, 202) - .5) + s_ * 0.006
+    iu, iv = np.floor(u), np.floor(v_); m1 = np.full(u.shape, 9.0); m2 = m1.copy(); cu = u * 0; cv = u * 0; du = u * 0; dv = u * 0
+    for a_ in (-1, 0, 1):
+        for b_ in (-1, 0, 1):
+            x_, y_ = iu + a_, iv + b_
+            px = x_ + 0.15 + 0.7 * hach(x_, y_, 211); py = y_ + 0.15 + 0.7 * hach(x_, y_, 212)
+            d_ = np.maximum(np.abs(u - px) * 1.0 + 0.25 * np.abs(v_ - py), np.abs(v_ - py) * 1.15 + 0.2 * np.abs(u - px))      # plutot carres
+            q = d_ < m1; m2 = np.where(q, m1, np.minimum(m2, d_)); cu = np.where(q, x_, cu); cv = np.where(q, y_, cv); du = np.where(q, u - px, du); dv = np.where(q, v_ - py, dv); m1 = np.where(q, d_, m1)
+    bord = m2 - m1
+    av = (hach(cu, cv, 221) - .5) * 2.6 + (hach(cu, cv * 0, 222) - .5) * 1.4
+    tu, tv = (hach(cu, cv, 223) - .5) * 2.2, (hach(cu, cv, 224) - .62) * 1.9
+    return av + tu * du + tv * dv - 1.5 * (1 - st(0.0, 0.22, bord)) - 0.25 * m1 ** 2, bord, hach(cu, cv, 225)
+
+
+rows, tons = [], []
+for k in range(NF):
+    t = k / (NF - 1)
+    z = -4.0 + (ztop + 4.0) * t
+    q, bd, ton = taille(s, z)
+    grand = 7.0 * (fbm(s * 0.011, s * 0 + 9, 71, 3) - 0.5) + 2.4 * (fbm(s * 0.05, z * 0.04, 72, 2) - .5)
+    grotte = -4.0 * st(0.60, 0.80, bruit(s * 0.024, s * 0 + 4, 81)) * (1 - st(1.0, 7.5, np.abs(z - 1.5)))
+    surpl = 1.1 * st(0.55, 0.9, t) * (1 - st(0.93, 1.0, t))
+    talus = 4.2 * (1 - t) ** 2.4
+    fin = st(0.90, 1.0, t)
+    pr = (q + grand + talus + grotte + surpl) * (1 - 0.75 * fin) * (1 - st(0.25, 0.75, ab)) - 1.2 * fin
     p = C + N * pr[:, None]
-    rows.append(np.stack([p[:, 0], p[:, 1], z + (0.35 if k == NR - 1 else 0.0) * 0 + 0.25 * (bloc - 0.5) * (0 < k < NR - 1)], 1))
+    rows.append(np.stack([p[:, 0], p[:, 1], z - 0.35 * fin * (1 - t)], 1)); tons.append(ton)
+for (rec, dz) in SUP:
+    p = C - N * (1.2 + rec)[..., None] if False else C - N * (1.2 + rec)
+    zz = relief(p[:, 0], p[:, 1], np.maximum(dist_cote(p[:, 0], p[:, 1]), 0.5)) + dz
+    if rec < 2:
+        zz = np.minimum(zz, ztop + 0.25)
+    rows.append(np.stack([p[:, 0], p[:, 1], zz], 1)); tons.append(np.full(n, 0.5))
+NR = len(rows)
 v = np.concatenate(rows)
 f = []
 for k in range(NR - 1):
     for i in range(n):
-        if ab[i] > 0.82:
+        if ab[i] > 0.75:
             continue
         j = (i + 1) % n
         f.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
-fal = maillage("falaise", v, f, False)
+TON = np.concatenate(tons)
+fal = maillage("falaise", v, f, True)
 bpy.context.view_layer.objects.active = fal; fal.select_set(True)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
 # sens : les faces doivent regarder le large
@@ -230,6 +259,9 @@ me = fal.data
 so = sum(Vector((N[p.vertices[0] % n][0], N[p.vertices[0] % n][1], 0)).dot(p.normal) for p in me.polygons[:4000])
 if so < 0:
     me.flip_normals()
+for e_ in me.edges:
+    e_.use_edge_sharp = False
+me.set_sharp_from_angle(angle=math.radians(38)) if hasattr(me, 'set_sharp_from_angle') else None
 # ---------------------------------------------------------------- couleurs d'essai (la vraie peinture viendra ensuite)
 
 
@@ -268,6 +300,42 @@ for (c, r, z) in PLATS:
 for k, P in enumerate(CH):
     z = relief(P[:, 0], P[:, 1], np.maximum(dist_cote(P[:, 0], P[:, 1]), 0)); L = np.hypot(*np.diff(P, axis=0).T)
     print("CHEMIN", k, "longueur %.0f m, pente max %.0f %%" % (L.sum(), 100 * np.max(np.abs(np.diff(z)) / np.maximum(L, .3))))
+def masques(o, est_falaise):
+    me = o.data; co = np.array([v_.co[:] for v_ in me.vertices]); no = np.array([v_.normal[:] for v_ in me.vertices]); x, y, z = co.T
+    _, a_ = falaise(x, y)
+    sa = st(0.3, 0.7, a_) * (1 - st(2.8, 4.6, z + 1.2 * (bruit(x * .2, y * .2, 301) - .5)))
+    ch = 1 - st(1.5, 2.6, dchemin(x, y)); ro = st(0.12, 0.26, 1 - no[:, 2]) if not est_falaise else st(0.25, 0.5, 1 - no[:, 2])
+    at = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT"); at.data.foreach_set("color", np.stack([sa, ch * (1 - sa), ro, np.ones(len(x))], 1).astype("f4").ravel()); me.color_attributes.active_color = at
+
+
+masques(sol, False); masques(fal, True)
+for o in (sol, fal):
+    for m_ in list(o.data.materials):
+        pass
+TM = 2048; ECH = 800.0
+u_ = (np.arange(TM) + .5) / TM * ECH - ECH / 2
+MX, MY = np.meshgrid(u_, u_)
+MX = -MX; MY = -MY      # repere Unity : x -> -x, z -> -y
+dc = dist_cote(MX[::4, ::4], MY[::4, ::4]); dc = np.kron(dc, np.ones((4, 4)))
+dp = np.full(MX.shape, 99.0)
+pr_ = np.zeros(MX.shape, bool)
+for P in CH:
+    for a, b in zip(P[:-1], P[1:]):
+        x0, x1 = min(a[0], b[0]) - 9, max(a[0], b[0]) + 9; y0, y1 = min(a[1], b[1]) - 9, max(a[1], b[1]) + 9
+        m_ = (MX > x0) & (MX < x1) & (MY > y0) & (MY < y1)
+        ab_ = b - a; X_, Y_ = MX[m_], MY[m_]; t_ = np.clip(((X_ - a[0]) * ab_[0] + (Y_ - a[1]) * ab_[1]) / (ab_ @ ab_ + 1e-9), 0, 1)
+        dp[m_] = np.minimum(dp[m_], np.hypot(X_ - a[0] - ab_[0] * t_, Y_ - a[1] - ab_[1] * t_))
+_, am = falaise(MX, MY)
+im = np.stack([np.clip(dp / 8, 0, 1), np.clip((dc + 60) / 120, 0, 1), am, np.ones_like(dp)], -1).astype("f4")
+img = bpy.data.images.new("masque", TM, TM, float_buffer=False); img.colorspace_settings.name = "Non-Color"; img.pixels.foreach_set(im.ravel())
+import os as _os
+img.filepath_raw = _os.path.join(_os.path.dirname(SORTIE), "..", "Assets", "Textures", "masque_ile_lumiere.png"); img.file_format = "PNG"; img.save()
+bpy.ops.object.select_all(action="DESELECT")
+for o in (sol, fal):
+    o.select_set(True)
+import os
+DFBX = os.path.join(os.path.dirname(SORTIE), "..", "Assets", "Modeles", "ile.fbx")
+bpy.ops.export_scene.fbx(filepath=DFBX, use_selection=True, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True, mesh_smooth_type="OFF", colors_type="LINEAR", prioritize_active_color=True, bake_anim=False)
 bpy.ops.wm.save_as_mainfile(filepath=SORTIE)
 # ---------------------------------------------------------------- images
 sc = bpy.context.scene
