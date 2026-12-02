@@ -389,7 +389,7 @@ func _ready() -> void:
 	if ResourceLoader.exists("res://modeles/navire_peint.glb"):
 		navire = NavireAmarre.poser(self, Vector3(0, 0, 175 + 2.25 + 3.8), deg_to_rad(90), 1.8)
 		navire.recevoir_marches(port)
-	var jour := "--lumiere=jour" in OS.get_cmdline_user_args()
+	var jour := not "--lumiere=soir" in OS.get_cmdline_user_args()      # Jacob préfère les couleurs de jour (2 déc. 2026)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="): jour = true
 	if jour:
@@ -547,6 +547,8 @@ func _adoucir_brume() -> void:
 
 ## Lumière de jour neutre (le style du projet impose le soir) : pour juger le blocage.
 func _lumiere_jour() -> void:
+	RenderingServer.global_shader_parameter_set("ombre_jour", 1.0)
+	RenderingServer.global_shader_parameter_set("lueur_fenetres", 0.12)      # le jour, la lampe se devine à peine
 	for n in find_children("*", "DirectionalLight3D", true, false):
 		var l := n as DirectionalLight3D
 		if l.has_meta("navigx_pas_soleil"): continue
@@ -558,7 +560,7 @@ func _lumiere_jour() -> void:
 		m.ground_horizon_color = Color("D5E4EE"); m.ground_bottom_color = Color("2A5468")
 		ciel.sky_material = m
 		e.background_mode = Environment.BG_SKY; e.sky = ciel
-		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 1.0
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 1.7      # façades à l'ombre lisibles, comme sur les captures de jour que Jacob préfère
 		e.fog_enabled = false; e.volumetric_fog_enabled = false
 		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; e.adjustment_enabled = false
 

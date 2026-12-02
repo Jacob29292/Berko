@@ -11,7 +11,11 @@ version d'avant.
 
 Consigne de Jacob : améliorer ce qui existe, ne rien ajouter. Avant / après au même cadrage, ensemble et gros plans.
 
+Couleurs (Jacob, 2 déc. 2026, captures du village) : il préfère la palette de JOUR au coucher de soleil. Juger et montrer en lumière de jour.
+
 Reste à faire, dans l'ordre :
+Fait au 4e saut (2 déc.) : points 1 à 4, allègement partiel (41 886 dehors, cible 35 000 pas atteinte), jeu de jour par défaut (--lumiere=soir pour le soir). Contrôle en plus : verif_maison.py.
+
 1. Murs : bombement et coins usés dans la géométrie, fissures en creux, motif non répété au pignon.
 2. Cheminée : couronnement arrondi (aujourd'hui en marches), suie lisible.
 3. Fenêtres : garder le reflet, remettre la lueur chaude du soir (mélange selon l'angle).

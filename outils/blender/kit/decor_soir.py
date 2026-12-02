@@ -66,7 +66,20 @@ for mt in list(bpy.data.materials):
     if t == "ciel":
         em.inputs[0].default_value = (1, .68, .3, 1); nt.links.remove(em.inputs[0].links[0]); em.inputs[1].default_value = 1.5
     if t == "style_vitre":      # reflet : presque pas d'ombre propre
-        nt.links.remove(em.inputs[0].links[0]); L(m3.outputs[0], em.inputs[0]); em.inputs[1].default_value = 1.15
+        nt.links.remove(em.inputs[0].links[0]); em.inputs[1].default_value = 1.0
+        u_ = N("ShaderNodeUVMap"); u_.uv_map = "UVMap"; sx_ = N("ShaderNodeSeparateXYZ"); L(u_.outputs[0], sx_.inputs[0])
+        dx_, dz_ = N("ShaderNodeMath"), N("ShaderNodeMath"); dx_.operation = dz_.operation = "SUBTRACT"
+        L(sx_.outputs[0], dx_.inputs[0]); dx_.inputs[1].default_value = 1.05; L(sx_.outputs[1], dz_.inputs[0]); dz_.inputs[1].default_value = 0.75
+        di_ = N("ShaderNodeVectorMath"); di_.operation = "LENGTH"; cb_ = N("ShaderNodeCombineXYZ"); L(dx_.outputs[0], cb_.inputs[0]); L(dz_.outputs[0], cb_.inputs[1]); L(cb_.outputs[0], di_.inputs[0])
+        rr_ = N("ShaderNodeValToRGB"); L(di_.outputs["Value"], rr_.inputs[0]); e_ = rr_.color_ramp.elements
+        e_[0].position = 0.0; e_[0].color = (1.5, .86, .3, 1); e_[1].position = 1.0; e_[1].color = (.2, .04, .035, 1)
+        q_ = e_.new(.42); q_.color = (.82, .3, .06, 1)
+        fr_ = N("ShaderNodeLayerWeight"); fr_.inputs[0].default_value = .5
+        mf_ = N("ShaderNodeMapRange")
+        for k_, v_ in zip(("From Min", "From Max", "To Min", "To Max"), (.12, .7, .08, .9)):
+            mf_.inputs[k_].default_value = v_
+        L(fr_.outputs["Facing"], mf_.inputs["Value"])
+        ve_ = N("ShaderNodeMix"); ve_.data_type = "RGBA"; L(mf_.outputs[0], ve_.inputs[0]); L(rr_.outputs[0], ve_.inputs[6]); L(m3.outputs[0], ve_.inputs[7]); L(ve_.outputs[2], em.inputs[0])
     if t == "flamme":
         em.inputs[1].default_value = 2.6
     o = N("ShaderNodeOutputMaterial")

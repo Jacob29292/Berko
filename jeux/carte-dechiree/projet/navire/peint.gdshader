@@ -11,6 +11,9 @@ uniform bool avec_relief = false;
 uniform bool stylise = false;      // maisons : rampe douce, ombre colorée, liseré
 uniform bool avec_lumiere = false;
 uniform bool avec_normale = false;
+uniform bool vitre = false;        // carreaux : lueur du dedans de face, ciel de biais
+global uniform float lueur_fenetres;
+global uniform float ombre_jour;   // 1 le jour : l'ombre reçoit la lumière du ciel
 uniform float rugosite = 0.85;
 uniform float translucide = 0.0;   // voiles : la lumière passe à travers la toile
 
@@ -28,6 +31,18 @@ void fragment() {
 		NORMAL_MAP = texture(relief, UV).rgb;
 	}
 	BACKLIGHT = vec3(translucide);
+	if (vitre) {
+		float face = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		vec2 uv = vec2(UV.x, 1.0 - UV.y) * 0.5;      // 0 à 1 sur toute la fenêtre
+		vec2 recul = vec2(dot(VIEW, TANGENT), -dot(VIEW, BINORMAL)) / max(face, 0.25) * 0.28;      // la lampe est au fond de la pièce : elle glisse quand on bouge
+		float d = length((uv - recul - vec2(0.52, 0.38)) * vec2(1.0, 1.1));
+		vec3 piece = mix(vec3(1.0, 0.62, 0.22), vec3(0.2, 0.04, 0.03), smoothstep(0.0, 0.75, d));
+		piece += vec3(1.0, 0.72, 0.3) * smoothstep(0.24, 0.0, d) * 0.5;
+		float reflet = mix(0.16, 0.9, pow(1.0 - face, 1.6));
+		ALBEDO = c * mix(1.0, reflet, lueur_fenetres);
+		EMISSION = piece * (1.0 - reflet) * lueur_fenetres * 0.62;
+		SPECULAR = 0.6;
+	}
 }
 
 void light() {
@@ -37,7 +52,7 @@ void light() {
 		float bord = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 		DIFFUSE_LIGHT += LIGHT_COLOR * (w + bord * w * 0.55) / PI;
 		if (LIGHT_IS_DIRECTIONAL) {
-			DIFFUSE_LIGHT += vec3(0.20, 0.17, 0.34) * (1.0 - w) * 0.22;   // l'ombre tire au bleu-violet, jamais au noir
+			DIFFUSE_LIGHT += mix(vec3(0.20, 0.17, 0.34) * 0.22, vec3(0.78, 0.82, 0.95) * 0.30, ombre_jour) * (1.0 - w);   // l'ombre tire au bleu-violet, jamais au noir
 		}
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * clamp(n, 0.0, 1.0) * ATTENUATION / PI;

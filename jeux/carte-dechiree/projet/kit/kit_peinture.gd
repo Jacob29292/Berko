@@ -43,7 +43,7 @@ static func _materiau(nom: String, r: Dictionary) -> ShaderMaterial:
 	if ResourceLoader.exists(rel):
 		m.set_shader_parameter("relief", load(rel)); m.set_shader_parameter("avec_relief", true); m.set_shader_parameter("stylise", true)
 	if mo[0] == "style_vitre":
-		m.set_shader_parameter("rugosite", 0.12); m.set_shader_parameter("stylise", true)
+		m.set_shader_parameter("vitre", true); m.set_shader_parameter("rugosite", 0.12); m.set_shader_parameter("stylise", true)
 	if ResourceLoader.exists(l):
 		m.set_shader_parameter("lumiere", load(l)); m.set_shader_parameter("avec_lumiere", true)
 	return m

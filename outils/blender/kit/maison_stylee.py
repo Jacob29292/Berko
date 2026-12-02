@@ -66,7 +66,7 @@ def roc(t, coins, mat, arr=0.42, eclats=3):
     tri = lambda u, v, w: sum((c[i] * ((u if i & 1 else 1 - u) * (v if i & 2 else 1 - v) * (w if i & 4 else 1 - w)) for i in range(8)), Vector())
     h = Vector(((c[1] - c[0]).length / 2, (c[2] - c[0]).length / 2, (c[4] - c[0]).length / 2))
     r = arr * min(h)
-    T_ = (0.0, 0.14, 0.5, 0.86, 1.0)
+    T_ = (0.0, 0.2, 0.8, 1.0)
     g = RP.random() * 50
     pl = []
     for _ in range(eclats):
@@ -96,9 +96,9 @@ def roc(t, coins, mat, arr=0.42, eclats=3):
         return ix[(i, j, k)]
     cen = sum(c, Vector()) / 8
     for ax in range(3):
-        for s_ in (0, 4):
-            for a in range(4):
-                for b in range(4):
+        for s_ in (0, 3):
+            for a in range(3):
+                for b in range(3):
                     l = []
                     for (da, db) in ((0, 0), (1, 0), (1, 1), (0, 1)):
                         o = [0, 0, 0]; o[ax] = s_; o[(ax + 1) % 3] = a + da; o[(ax + 2) % 3] = b + db
@@ -111,10 +111,13 @@ def roc(t, coins, mat, arr=0.42, eclats=3):
 _bloc0 = bloc
 
 
+ARR = 0.42
+
+
 def bloc(t, coins, r, mat, jeu=0.0):
     c = [Vector(p) for p in coins]
     if HERO and mat in ("pierre", "claire") and min((c[1] - c[0]).length, (c[2] - c[0]).length, (c[4] - c[0]).length) > 0.11 and (c[4] - c[0]).length < 1.6:
-        return roc(t, [p + Vector((RP.uniform(-jeu, jeu), RP.uniform(-jeu, jeu), RP.uniform(-jeu, jeu))) for p in c], mat)
+        return roc(t, [p + Vector((RP.uniform(-jeu, jeu), RP.uniform(-jeu, jeu), RP.uniform(-jeu, jeu))) for p in c], mat, ARR)
     return _bloc0(t, coins, r, mat, jeu)
 
 
@@ -186,12 +189,153 @@ def mailles(A, pas=0.5):
     return [a + (b - a) * k / max(1, round((b - a) / pas)) for a, b in zip(A, A[1:]) for k in range(max(1, round((b - a) / pas)))] + [A[-1]]
 
 
-def mur_s(T, L, h, trous=(), etend=0.0, style="chaux", fr=1.0):
+# ------------------------------------------------------------------------------------------- enduit : fissures en creux, plaques tombées
+from mathutils.geometry import delaunay_2d_cdt
+RW = random.Random(31)
+
+
+def d_seg(p, a, b):
+    ab = (b[0] - a[0], b[1] - a[1]); n2 = ab[0] ** 2 + ab[1] ** 2
+    k = max(0.0, min(1.0, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / n2)) if n2 > 1e-12 else 0.0
+    return math.hypot(p[0] - a[0] - ab[0] * k, p[1] - a[1] - ab[1] * k), k
+
+
+def dans(p, poly):
+    o = False
+    for (x0, z0), (x1, z1) in zip(poly, poly[1:] + poly[:1]):
+        if (z0 > p[1]) != (z1 > p[1]) and p[0] < (x1 - x0) * (p[1] - z0) / (z1 - z0) + x0:
+            o = not o
+    return o
+
+
+def fissure(x, z, a, n, w):
+    """Trait brisé qui part de (x, z) dans la direction a et s'éteint ; largeur décroissante."""
+    P = [(x, z, w)]
+    for k in range(n):
+        a += RW.uniform(-0.75, 0.75) if k else 0
+        l = RW.uniform(0.1, 0.22)
+        x, z = x + math.cos(a) * l, z + math.sin(a) * l
+        P.append((x, z, w * (1 - (k + 1) / n) ** 0.7 * RW.uniform(0.75, 1.15)))
+    return P
+
+
+def peau2(t, L, h, trous, prof, pos, fissures, plaques, bas, pas):
+    """pos(x, z) : point de l'enduit ; fissures : [(x, z, largeur)] ; plaques : contours ; bas(x) : bord usé du pied (None = aucun)."""
+    xs = mailles([0.0, L], pas)
+    cont = [(x, 0.0) for x in xs] + [(L, z) for z in mailles([0.0, prof(L)], pas)[1:]] + [(x, prof(x)) for x in reversed(mailles([0.0, L], 0.45))][1:-1] + [(0.0, z) for z in reversed(mailles([0.0, prof(0.0)], pas)[1:])]
+    pts, ar = [], []
+
+    def ligne(l, ferme=False):
+        b = len(pts); pts.extend(l)
+        ar.extend((b + k, b + k + 1) for k in range(len(l) - 1))
+        if ferme:
+            ar.append((b + len(l) - 1, b))
+    ligne(cont, True)
+    for (a, b, c, d, *_) in trous:
+        ligne([(x, c) for x in mailles([a, b], pas)] + [(b, z) for z in mailles([c, d], pas)[1:-1]] + [(x, d) for x in reversed(mailles([a, b], pas))] + [(a, z) for z in reversed(mailles([c, d], pas)[1:-1])], True)
+    trous_ = [(a - 0.001, b + 0.001, c - 0.001, d + 0.001) for (a, b, c, d, *_) in trous]
+    hors = lambda p: p[0] < 0.02 or p[0] > L - 0.02 or p[1] < 0.02 or p[1] > prof(p[0]) - 0.04 or any(a - 0.02 < p[0] < b + 0.02 and c - 0.02 < p[1] < d + 0.02 for (a, b, c, d) in trous_)
+    fis = []
+    for F in fissures:
+        F = [q for q in F]
+        k = next((i for i, q in enumerate(F) if hors(q)), len(F))
+        F = F[:k]
+        if len(F) < 3:
+            continue
+        F[-1] = (F[-1][0], F[-1][1], 0.0)
+        nn = []
+        for i, q in enumerate(F):
+            p0, p1 = F[max(0, i - 1)], F[min(len(F) - 1, i + 1)]
+            d = Vector((p1[0] - p0[0], p1[1] - p0[1])).normalized(); nn.append((-d.y, d.x))
+        for s_ in (-1, 0, 1):
+            l = [(q[0] + s_ * n[0] * q[2], q[1] + s_ * n[1] * q[2]) for q, n in zip(F, nn)]
+            ligne(l if s_ == 0 else l[:-1] + [(F[-1][0], F[-1][1])])
+        fis.append(F)
+    pla = []
+    for P in plaques:
+        cx, cz = sum(q[0] for q in P) / len(P), sum(q[1] for q in P) / len(P)
+        Q = [(cx + (x - cx) * 0.93, cz + (z - cz) * 0.93) for (x, z) in P]
+        ligne(P, True); ligne(Q, True); pla.append((P, Q))
+    if bas:
+        for dz in (0.0, -0.045):
+            m_ = [(x, bas(x) + dz) for x in mailles([0.0, L], 0.16)]
+            l = []
+            for q in m_:
+                if any(a - 0.02 < q[0] < b + 0.02 and c - 0.02 < q[1] < d + 0.02 for (a, b, c, d) in trous_):
+                    if len(l) > 1:
+                        ligne(l)
+                    l = []
+                else:
+                    l.append(q)
+            if len(l) > 1:
+                ligne(l)
+    segs = [(pts[a], pts[b]) for (a, b) in ar]
+    z, j = pas * 0.5, 0
+    while z < max(prof(x) for x in xs):
+        x = pas * (0.5 if j % 2 else 0.25)
+        while x < L:
+            q = (x + RW.uniform(-.06, .06), z + RW.uniform(-.06, .06))
+            if not hors(q) and min(d_seg(q, a, b)[0] for (a, b) in segs) > 0.09:
+                pts.append(q)
+            x += pas
+        z += pas * 0.87; j += 1
+    vs, es, fs = delaunay_2d_cdt([Vector(q) for q in pts], ar, [], 0, 1e-5)[:3]
+
+    def creux(p):
+        c = 0.0
+        for F in fis:
+            for q0, q1 in zip(F, F[1:]):
+                d, k = d_seg(p, q0, q1)
+                w = max(0.004, q0[2] + (q1[2] - q0[2]) * k)
+                if d < w * 0.6:
+                    c = max(c, min(0.06, 2.4 * w))
+                elif d < w + 0.16 and c <= 0:
+                    c = min(c, -0.018 * (w / 0.03) * max(0.0, 1 - max(0, d - w) / 0.16))
+        for P, Q in pla:
+            if dans(p, Q) or min(d_seg(p, a, b)[0] for a, b in zip(Q, Q[1:] + Q[:1])) < 1e-3:
+                c = max(c, 0.06)
+            elif c <= 0:
+                d = min(d_seg(p, a, b)[0] for a, b in zip(P, P[1:] + P[:1]))
+                c = min(c, -0.028 * max(0.0, 1 - d / 0.3))
+        if bas and p[1] < bas(p[0]) - 0.04:
+            c = max(c, 0.07)
+        elif bas and c <= 0:
+            c = min(c, -0.03 * max(0.0, 1 - abs(p[1] - bas(p[0])) / 0.3))
+        return c
+    mc, mj, b0 = t._m("chaux"), t._m("joint"), len(t.v)
+    for v in vs:
+        p = pos(v.x, v.y); bord = v.x < 1e-3 or v.x > L - 1e-3
+        t.v.append((p.x, p.y + (0.0 if bord else creux((v.x, v.y))), p.z))
+    n = len(vs)
+    for v in vs:
+        p = pos(v.x, v.y); t.v.append((p.x, p.y + 0.13, p.z))
+    vu = {}
+    for f in fs:
+        c = sum((vs[i] for i in f), Vector((0, 0))) / 3
+        sens = (vs[f[1]] - vs[f[0]]).cross(vs[f[2]] - vs[f[0]])
+        if c.y > prof(c.x) or any(a < c.x < b and cc < c.y < d for (a, b, cc, d) in trous_) or abs(sens) < 1e-9:
+            continue
+        l = list(f)
+        if sens < 0:
+            l.reverse()
+        j_ = any(dans(c, Q) for _, Q in pla) or (bas and c.y < bas(c.x) - 0.045)
+        l = [b0 + i for i in l]
+        t.f.append(tuple(l)); t.lisse.append(True); t.mat.append(mj if j_ else mc)
+        t.f.append(tuple(i + n for i in reversed(l))); t.lisse.append(True); t.mat.append(mc)
+        for e in zip(l, l[1:] + l[:1]):
+            vu[e] = 1
+    for (a, b) in vu:
+        if (b, a) not in vu:
+            t.f.append((b, a, a + n, b + n)); t.lisse.append(True); t.mat.append(mc)
+
+
+def mur_s(T, L, h, trous=(), etend=0.0, style="chaux", fr=1.0, prof=None):
+    EN = HERO and style == "chaux"
     fruit = lambda z, h_: fr * FRUIT * max(0.0, 1 - z / h_) ** 1.7
     t = C.Maillage("t")
     for (a, b, u, v) in pans(L, 0, h, trous):
         a_, b_ = (a, b) if etend else (max(a, 0.11), min(b, L - 0.11))
-        t.boite((a_, 0.12, u), (b_, EPM - 0.05, v), "joint")
+        t.boite((a_, 0.22 if EN else 0.12, u), (b_, EPM - 0.05, v), "joint")
         boite_col(T, (a, -0.1, u), (b, EPM, v))
     X0_, Z0_ = mailles(sorted({0.0, L} | {tt[k] for tt in trous for k in (0, 1)})), mailles(sorted({0.0, h} | {tt[k] for tt in trous for k in (2, 3)}))
     peau(t, X0_, Z0_, trous, lambda x, z: V(x, EPM - 0.018 + 0.016 * sn(x * 0.8, z * 0.8, 4.0, L), z), "chaux", True)      # dedans : enduit posé à la main
@@ -205,14 +349,22 @@ def mur_s(T, L, h, trous=(), etend=0.0, style="chaux", fr=1.0):
         for tt in portes:
             q = min(q, max(0.0, min(1.0, (max(tt[0] - x, x - tt[1]) - 0.45) / 0.9)))
         return q * q * (3 - 2 * q)
-    fy = lambda x, z: -0.02 - fruit(z, h) * pied(x) - (0.055 * sn(x * 0.55, z * 0.55, 2.0, len(trous) + L) + 0.02 * sn(x * 1.6, z * 1.6, 5.0)) * (0.25 + 0.75 * pied(x)) - ((0.05 * sn(x * 0.9, z * 0.9, 8.0, L) + 0.032 * sn(x * 2.6, z * 2.6, 11.0, L)) * (0.3 + 0.7 * pied(x)) if HERO else 0.0)
+    def rebord(x, z):      # l'enduit s'arrondit vers les baies
+        q = 0.0
+        for tt in trous:
+            d = math.hypot(max(tt[0] - x, 0, x - tt[1]), max(tt[2] - z, 0, z - tt[3]))
+            q = max(q, 1 - min(1, d / 0.55))
+        return q * q
+    fy = lambda x, z: -0.02 - fruit(z, h) * pied(x) - (0.055 * sn(x * 0.55, z * 0.55, 2.0, len(trous) + L) + 0.02 * sn(x * 1.6, z * 1.6, 5.0)) * (0.25 + 0.75 * pied(x)) - ((0.095 * sn(x * 0.5, z * 0.6, 8.0, L) + 0.03 * sn(x * 1.5, z * 1.7, 11.0, L) - 0.05 * rebord(x, z)) * (0.3 + 0.7 * pied(x)) if EN else 0.0)
     pas_ = 0.27 if HERO and style == "chaux" else 0.5
     X = mailles(sorted({0.0, L} | {tt[k] for tt in trous for k in (0, 1)}), pas_); Z = mailles(sorted({0.0, h} | {tt[k] for tt in trous for k in (2, 3)}), pas_)
 
     def pt(x, z):
         f = fruit(z, h)
         return V(-f, -0.02 - f, z) if x < 1e-4 else V(L + f, -0.02 - f, z) if x > L - 1e-4 else V(x, fy(x, z), z)
-    peau(t, X, Z, trous, pt, "chaux" if style in ("chaux", "colombage") else "joint")
+    plaques, fissures = [], []
+    if not EN:
+        peau(t, X, Z, trous, pt, "chaux" if style in ("chaux", "colombage") else "joint")
     libre = lambda x0, x1, z0, z1, e=0.1: not any(x0 < tt[1] + e and x1 > tt[0] - e and z0 < tt[3] + e and z1 > tt[2] - e for tt in trous)
     # soubassement : deux rangs de gros galets équarris, sommet irrégulier, qui sortent de l'enduit
     z = -0.12
@@ -277,12 +429,41 @@ def mur_s(T, L, h, trous=(), etend=0.0, style="chaux", fr=1.0):
             x = xb
     for _ in range(max(1, int(L / 4.0)) if style == "chaux" else 0):
         cx, cz = R.uniform(1.0, L - 1.0), R.choice((R.uniform(1.4, 1.8), R.uniform(h - 1.1, h - 0.7)))
+        grp = []
         for (dx, dz) in ((-0.5, 0.03), (0.02, 0.0), (0.5, 0.06), (-0.25, 0.36), (0.3, 0.38), (-0.1, -0.34)):
             l, q = R.uniform(0.38, 0.52), R.uniform(0.24, 0.33)
             x, zz = cx + dx - l / 2, cz + dz - q / 2
             if R.random() < 0.8 and x > 0.6 and x + l < L - 0.6 and zz > 0.95 and zz + q < h - 0.1 and libre(x, x + l, zz, zz + q, 0.42):
                 y = fy(x + l / 2, zz + q / 2) - 0.045
-                boite_r(t, (x, y, zz), (x + l, 0.12, zz + q), 0.07, "pierre", 0.025)
+                if EN:
+                    y += 0.028
+                    grp.append((x, zz, x + l, zz + q))
+                boite_r(t, (x, y, zz), (x + l, 0.12 if not EN else 0.2, zz + q), 0.07, "pierre", 0.025)
+        if EN and grp:      # contour de la plaque tombée : tout autour des pierres, bord déchiqueté
+            cx = sum(g[0] + g[2] for g in grp) / 2 / len(grp); cz = sum(g[1] + g[3] for g in grp) / 2 / len(grp)
+            P = []
+            for k in range(26):
+                a = math.tau * k / 26; r_ = 0.16
+                for q_ in range(1, 60):
+                    px_, pz_ = cx + math.cos(a) * q_ * 0.02, cz + math.sin(a) * q_ * 0.02
+                    if any(g[0] - 0.035 < px_ < g[2] + 0.035 and g[1] - 0.035 < pz_ < g[3] + 0.035 for g in grp):
+                        r_ = q_ * 0.02
+                P.append(r_)
+            P = [max(P[k], (P[k - 1] + P[k] + P[(k + 1) % 26]) / 3) + RW.uniform(-0.01, 0.05) for k in range(26)]
+            plaques.append([(cx + math.cos(math.tau * k / 26) * r_, max(0.62, min(h - 0.08, cz + math.sin(math.tau * k / 26) * r_))) for k, r_ in enumerate(P)])
+    if EN:
+        for (a, b, c_, d, so) in trous:      # les fissures partent des coins des baies, là où un mur travaille
+            for (x_, z_, an, pr) in ((b + 0.3, d + 0.42, 0.9, 0.9), (a - 0.3, d + 0.42, 2.2, 0.5), (b + 0.34, c_ - 0.24, -0.9, 0.7), (a - 0.34, c_ - 0.24, -2.3, 0.6)):
+                if so == "fenetre" and RW.random() < pr or so == "porte" and z_ > d:
+                    fissures.append(fissure(x_, z_, an + RW.uniform(-.3, .3), RW.randint(5, 9), RW.uniform(0.018, 0.03)))
+        for k in range(3 if prof else 1):
+            fissures.append(fissure(RW.uniform(0.25, 0.75) * L, h * RW.uniform(0.8, 1.0) + (0.8 * k if prof else 0), RW.choice((-1.2, -1.9, 1.2, 1.9)), 9, 0.03))
+        for F in list(fissures):
+            if len(F) > 5:      # une branche
+                q_ = F[RW.randint(2, 3)]; a_ = math.atan2(F[4][1] - F[2][1], F[4][0] - F[2][0])
+                fissures.append(fissure(q_[0], q_[1], a_ + RW.choice((-0.9, 0.9)), RW.randint(3, 4), q_[2] * 0.7))
+        g_ = RW.uniform(0, 50)
+        peau2(t, L, h, trous, prof or (lambda x: h), pt, fissures, plaques, lambda x: 0.12 + (0.3 + 0.17 * sn(x * 0.7, g_, 0) + 0.07 * sn(x * 3.1, g_, 4)) * min([1.0] + [max(0.0, min(1.0, (max(tt[0] - x, x - tt[1]) - 1.2) / 0.5)) for tt in portes]), 0.52)
     for (xa, xb, za, zb, sorte) in trous:
         yf = min(fy((xa + xb) / 2, zz) for zz in (max(0.3, za), zb)) - 0.06
         if HERO and sorte == "fenetre":
@@ -332,9 +513,9 @@ def mur_s(T, L, h, trous=(), etend=0.0, style="chaux", fr=1.0):
                 for k in range(n_):
                     x0_, x1_ = w * k / n_ + 0.012, w * (k + 1) / n_ - 0.012
                     if HERO:      # planches inégales : largeur, épaisseur, bouts usés
-                        x0_, x1_ = w * sum(lg_[:k]) / sum(lg_) + 0.006, w * sum(lg_[:k + 1]) / sum(lg_) - 0.006
+                        x0_, x1_ = w * sum(lg_[:k]) / sum(lg_) + 0.004, w * sum(lg_[:k + 1]) / sum(lg_) - 0.004
                         e_, f1_, f2_ = R.uniform(0.0, 0.032), R.uniform(0, 0.05), R.uniform(0, 0.05)
-                        sec = [[(x0_, -0.03), (x1_, -0.03), (x1_, 0.03 + e_ * 0.6), ((x0_ + x1_) / 2, 0.042 + e_), (x0_, 0.03 + e_ * 0.6)]]
+                        sec = [[(x0_ - (0.014 if k else 0), -0.03 - 0.003 * k), (x1_ + (0.014 if k < n_ - 1 else 0), -0.03 - 0.003 * k), (x1_, 0.03 + e_ * 0.6), ((x0_ + x1_) / 2, 0.042 + e_), (x0_, 0.03 + e_ * 0.6)]]
                         zs_ = [(f1_, 0.82), (0.05 + f1_, 1.0), (2 * hh * 0.5, 1.0 + R.uniform(-0.03, 0.03)), (2 * hh - 0.05 - f2_, 1.0), (2 * hh - f2_, 0.82)]
                         xm_ = (x0_ + x1_) / 2
                         S2 = [[o + d * (xm_ + (a - xm_) * (0.93 if j in (0, 4) else 1.0)) + nn * (b * s_) + V(0, 0, z_ + dz0) for (a, b) in sec[0]] for j, (z_, s_) in enumerate(zs_) for dz0 in (0.0,)]
@@ -351,10 +532,10 @@ def mur_s(T, L, h, trous=(), etend=0.0, style="chaux", fr=1.0):
                     n0 = (secs_[0][1] - secs_[0][0]).cross(secs_[0][2] - secs_[0][0]).dot(d)
                     t.loft(secs_ if n0 > 0 else [list(reversed(q)) for q in secs_], "metal")
                     for sz in (-1, 1):
-                        t.tube([bd[-1] + d * (0.02 + 0.055 * math.sin(a)) + V(0, 0, sz * (0.055 - 0.055 * math.cos(a))) for a in (0, 0.7, 1.4, 2.1, 2.8, 3.6)], [0.02, 0.02, 0.018, 0.016, 0.013, 0.008], 5, "metal")
-                    for q in (1, 2, 3, 4):
-                        p = bd[q] + nn * 0.016
-                        t.loft([[p + (d * math.cos(a) + V(0, 0, math.sin(a))) * r_ + nn * e_ for a in [math.tau * j / 6 for j in range(6)]] for (r_, e_) in ((0.022, -0.004), (0.02, 0.01), (0.008, 0.018))], "metal")
+                        t.tube([bd[-1] + d * (0.02 + 0.055 * math.sin(a)) + V(0, 0, sz * (0.055 - 0.055 * math.cos(a))) for a in (0, 1.2, 2.4, 3.6)], [0.02, 0.02, 0.015, 0.008], 4, "metal")
+                    for q in (1, 2.4, 4):
+                        p = bd[int(q)].lerp(bd[int(q) + 1], q % 1) + nn * 0.016
+                        t.loft([[p + (d * math.cos(a) + V(0, 0, math.sin(a))) * r_ + nn * e_ for a in [math.tau * j / 5 for j in range(5)]] for (r_, e_) in ((0.023, -0.004), (0.011, 0.016))], "metal")
                 for z_ in (0.24, 2 * hh - 0.24) if not HERO else ():
                     bloc(t, [o + d * ((w - 0.03) if i & 1 else 0.03) + nn * (0.03 if i & 2 else 0.085) + V(0, 0, z_ + (0.085 if i & 4 else -0.085)) for i in range(8)], 0.022, "bois", 0.008)
     ajouter(t, T)
@@ -475,10 +656,19 @@ if QUI == "longue":
     px = 5.6
     TR = (((px, px + PORTE_L, 0, PORTE_HS, "porte"), (2.0, 3.1, 1.15, 2.4, "fenetre"), (9.4, 10.5, 1.15, 2.4, "fenetre"), (12.1, 13.0, 1.15, 2.3, "fenetre")),
           ((2.4, 3.5, 1.2, 2.4, "fenetre"),), ((3.2, 4.2, 1.2, 2.3, "fenetre"), (9.2, 10.2, 1.2, 2.3, "fenetre")), ())
+    deb, ex = 1.15, 0.95
+    demi = D / 2 + EPM + deb
+    X0, X1 = -EPM - ex, W + EPM + ex
+    sag = lambda u: 0.5 * max(0.0, math.sin(math.pi * u)) ** 1.5 - 0.32 * abs(2 * u - 1) ** 4
+
+    def dessous(x, dy):
+        u = (x - X0) / (X1 - X0); v = abs(dy) / demi
+        sour = 0.42 * math.exp(-((x - 5.9) / 1.25) ** 2) * v ** 3 if dy < 0 else 0.0
+        return HM + MO + 0.15 - (MO + deb * 0.92) * v - sag(u) * (1 - 0.35 * v) + 0.12 * v ** 8 + sour
     mur_s(Tr((-EPM, -EPM, 0)), W + 2 * EPM, HM, TR[0])
-    mur_s(Tr((W + EPM, 0, 0)) @ Rz(90), D, HM, TR[1], EPM)
+    mur_s(Tr((W + EPM, 0, 0)) @ Rz(90), D, HM, TR[1], EPM, prof=lambda x: max(HM, dessous(W + EPM, x - EPM - D / 2) + 0.08))
     mur_s(Tr((W + EPM, D + EPM, 0)) @ Rz(180), W + 2 * EPM, HM, TR[2])
-    mur_s(Tr((-EPM, D, 0)) @ Rz(-90), D, HM, TR[3], EPM)
+    mur_s(Tr((-EPM, D, 0)) @ Rz(-90), D, HM, TR[3], EPM, prof=lambda x: max(HM, dessous(-EPM, D / 2 + EPM - x) + 0.08))
     for (x, y, sx, sy) in ((-EPM, -EPM, 1, 1), (W + EPM, -EPM, -1, 1), (W + EPM, D + EPM, -1, -1), (-EPM, D + EPM, 1, -1)):
         angle(x, y, sx, sy, HM - 0.05)
     porte_pos = (px - EPM, -EPM - 0.065)
@@ -606,7 +796,7 @@ if QUI == "longue":
     m.loft(list(reversed(secs)), "chaume")
     for k in range(i0, len(m.f)):
         m.lisse[k] = True
-    nc = 99
+    nc = 75
     lim = [0.0, 0.29, 0.54, 0.78, 1.0]
     for sy in (-1, 1):
         for e in range(4):
@@ -623,7 +813,7 @@ if QUI == "longue":
                 gros = 0.075 * crete + 0.04 * cl2[g % nc]
                 base = 0.2 + 0.24 * rond
                 ligne = []
-                for (q, hh) in ((0.0, 0.04), (0.3, 0.12), (0.62, 0.25), (0.86, 0.40), (0.97, 0.38)):
+                for (q, hh) in ((0.0, 0.04), (0.6, 0.24), (0.86, 0.40), (0.97, 0.38)):
                     v = va + (vb - va) * q + (pointe * max(0, q - 0.4) / 0.6 if q > 0.4 else 0)
                     ligne.append((v, base + hh + gros * q))
                 vt = vb + pointe
@@ -660,13 +850,13 @@ if QUI == "longue":
         m.lisse[k] = True
     for q in range(3):      # faîtage tressé : trois torons de paille qui se croisent
         ph = math.tau * q / 3
-        nt_ = 132
+        nt_ = 92
         tr_ = []
         for k in range(nt_ + 1):
             x = X0 - 0.05 + (X1 - X0 + 0.1) * k / nt_
             a = math.tau * (x - X0) / 1.75 + ph
             tr_.append(V(x, D / 2 + 0.22 * math.sin(a), hz(x, 0) + 0.4 + 0.11 * math.sin(2 * a)))
-        m.tube(tr_, [0.17 + 0.012 * math.sin(k * 0.9) for k in range(nt_ + 1)], 8, "chaume_sec")
+        m.tube(tr_, [0.17 + 0.012 * math.sin(k * 0.9) for k in range(nt_ + 1)], 7, "chaume_sec")
     for sy in (-1, 1):
         for dy in (0.42, 0.98):
             m.tube([V(x, D / 2 + sy * dy, hz(x, dy) + (0.2 + 0.16 * (1 - dy / 1.22) ** 0.7) + 0.03) for x in [X0 + 0.1 + (X1 - X0 - 0.2) * k / 16 for k in range(17)]], 0.05, 6, "bois")
@@ -677,7 +867,7 @@ if QUI == "longue":
                 f = lambda c: V(c[0], D / 2 + sy * c[1], hz(c[0], c[1]) + 0.24 + 0.16 * max(0, 1 - c[1] / 1.22) ** 0.7)
                 m.tube([f(p), (f(p) + f(q)) / 2 + V(0, 0, 0.02), f(q)], 0.03, 4, "cordage")
     # triangles des pignons : murs qui montent dans le chaume
-    for xg0, xg1, xe in ((-EPM, 0.0, -EPM - 0.02), (W, W + EPM, W + EPM + 0.02)):
+    for xg0, xg1, xe in ((-EPM, 0.0, -EPM + 0.2), (W, W + EPM, W + EPM - 0.2)):
         def prof(x):
             pts = [V(x, D / 2 + dy, dessous(x, dy) + 0.1) for dy in [(D / 2 + EPM - 0.02) * q / 6 for q in range(-6, 7)]]
             return [V(x, -EPM + 0.02, HM), V(x, D + EPM - 0.02, HM)] + list(reversed(pts))
@@ -843,9 +1033,10 @@ def fut(z):
 ZC = ZCH
 pen = lambda z: V(-0.045 * max(0, z - 2), 0.03 * max(0, z - 2), 0)
 t = C.Maillage("t")
+ARR = 0.62 if HERO else 0.42
 cor = []
 for z in [q_ for q_ in [-0.1, 1.0, 2.0, 3.0, 3.6, 4.2, 6.0, ZC - 0.1] if q_ > ZBAS - 0.01]:
-    a, d = fut(z); a -= 0.13 if HERO else 0.07; d -= 0.13 if HERO else 0.07
+    a, d = fut(z); a -= 0.125 if HERO else 0.07; d -= 0.125 if HERO else 0.07
     o = pen(z); cor.append([V(-d, -a, z) + o, V(0.1, -a, z) + o, V(0.1, a, z) + o, V(-d, a, z) + o])
 t.loft(cor, "joint")
 z, k = ZBAS, 0
@@ -866,9 +1057,26 @@ while z < ZC - 0.1:
         bloc(t, pts, 0.09, "pierre" if R.random() < 0.72 else "claire", 0.025)
     z += q; k += 1
 o = pen(ZC)
-for (zz, e, hh, mt_) in ((ZC, 0.1, 0.24, "pierre"), (ZC + 0.21, 0.2, 0.22, "claire"), (ZC + 0.4, 0.3, 0.24, "pierre"), (ZC + 0.6, 0.08, 0.2, "claire")) if HERO else ((ZC, 0.2, 0.24, "claire"), (ZC + 0.22, 0.08, 0.2, "pierre")):
+for (zz, e, hh, mt_) in ((ZC, 0.2, 0.24, "claire"), (ZC + 0.22, 0.08, 0.2, "pierre")) if not HERO else ():
     a, d = fut(ZC)
     bloc(t, [V((0.12 + e) if i & 1 else (-d - e), (a + e) if i & 2 else (-a - e), zz + (hh if i & 4 else 0)) + o for i in range(8)], 0.08, mt_, 0.03)
+if HERO:      # couronnement : deux rangs de pierres rondes en encorbellement, puis une chape bombée
+    a, d = fut(ZC)
+    for (zz, e, hh, nx_, ny_, dc) in ((ZC - 0.02, 0.1, 0.3, 2, 3, 0.0), (ZC + 0.25, 0.24, 0.32, 2, 3, 0.5)):
+        xa, xb, ya, yb = -d - e, 0.12 + e, -a - e, a + e
+        for (n_, p0, p1, hor, lng) in ((ny_, ya, yb, xa, True), (ny_, ya, yb, xb, True), (nx_, xa, xb, ya, False), (nx_, xa, xb, yb, False)):
+            co = [p0 + (p1 - p0) * q / n_ + (RW.uniform(-0.05, 0.05) + 0.06 * dc if 0 < q < n_ else 0) for q in range(n_ + 1)]
+            for u0, u1 in zip(co, co[1:]):
+                pr = 0.4 + RW.uniform(-0.03, 0.04); s_ = 1 if hor in (xa, ya) else -1; sl = RW.uniform(-0.02, 0.03)
+                h0, h1 = sorted((hor - s_ * sl, hor + s_ * pr))
+                P = [V(h1 if i & 1 else h0, u1 - 0.008 if i & 2 else u0 + 0.008, zz + (hh + RW.uniform(-.02, .03) if i & 4 else 0)) if lng else V(u1 - 0.008 if i & 1 else u0 + 0.008, h1 if i & 2 else h0, zz + (hh if i & 4 else 0)) for i in range(8)]
+                roc(t, [p + o for p in P], "claire" if RW.random() < 0.4 else "pierre", 0.85, 2)
+    cx_, rx, ry = (0.12 - d) / 2, (0.12 + d) / 2 + 0.1, a + 0.1
+    sup = lambda q, z_: [V(cx_ + rx * q * math.copysign(abs(math.cos(w_)) ** 0.55, math.cos(w_)), ry * q * math.copysign(abs(math.sin(w_)) ** 0.55, math.sin(w_)), z_) + o for w_ in [math.tau * k_ / 20 for k_ in range(20)]]
+    i0 = len(t.f); t.loft([sup(0.9, ZC + 0.4), sup(1.0, ZC + 0.58), sup(0.97, ZC + 0.66), sup(0.82, ZC + 0.77), sup(0.5, ZC + 0.84), sup(0.12, ZC + 0.86)], "claire")
+    for k_ in range(i0, len(t.f)):
+        t.lisse[k_] = True
+ARR = 0.42
 c = V(-0.34, -0.25, ZC + (0.78 if HERO else 0.4)) + o
 t.tube([c, c + V(0, 0, 0.12), c + V(-0.02, 0, 0.5), c + V(-0.03, 0.01, 0.62), c + V(-0.03, 0.01, 0.74)], [0.25, 0.27, 0.19, 0.27, 0.25], 10, "brique")
 c = c + V(0.02, 0.55, 0)
@@ -966,7 +1174,7 @@ def meuble(nom, x0, y0, z0=0.066):
             e = 0.05 * (1 if x > 0.4 else -1)
             t.tube([V(x + e, y, 0.0), V(x + e, y, 0.07), V(x + e * 0.8, y, 0.12), V(x, y, 0.38), V(x, y, 0.52), V(x, y, 0.69)], [0.075, 0.085, 0.06, 0.1, 0.065, 0.085], 10, "meuble")
         boite_r(t, (0.06, 0.2, 0.55), (0.84, 0.34, 0.68), 0.03, "meuble"); boite_r(t, (0.06, 1.66, 0.55), (0.84, 1.8, 0.68), 0.03, "meuble")
-        poutre(t, [V(0.45, 0.28, 0.2), V(0.45, 1.0, 0.24), V(0.45, 1.72, 0.2)], 0.13, 0.12, 0.03, "meuble", (1, 0, 0))
+        poutre(t, [V(0.45, 0.28, 0.6), V(0.45, 1.0, 0.63), V(0.45, 1.72, 0.6)], 0.13, 0.12, 0.03, "meuble", (1, 0, 0))
         BC.append(((x0, y0, 0), (x0 + 0.9, y0 + 2, 0.8)))
     elif nom == "meuble_banc":
         boite_r(t, (-0.02, -0.03, 0.385), (0.37, 1.83, 0.47), 0.035, "meuble", 0.006)
@@ -1085,7 +1293,7 @@ if QUI == "longue":
     for (x0_, y0_, x1_, y1_) in ((-0.6, -0.6, 13.6, -0.6), (13.6, -0.6, 13.6, 6.6), (13.6, 6.6, -0.6, 6.6), (-0.6, 6.6, -0.6, -0.6)):
         n_ = round(max(abs(x1_ - x0_), abs(y1_ - y0_)) / 0.5)
         tour += [(x0_ + (x1_ - x0_) * k / n_, y0_ + (y1_ - y0_) * k / n_) for k in range(n_)]
-    rangs_ = [(-0.1, 0.1), (0.35, 0.07), (0.75, 0.035), (1.05, -0.03), (1.2, 0.03), (1.55, -0.1)]
+    rangs_ = [(-0.1, 0.1), (0.3, 0.06), (0.62, 0.0), (0.85, -0.06), (1.1, -0.16)]
     G_ = []
     for (e, z_) in rangs_:
         l_ = []
@@ -1117,7 +1325,7 @@ if QUI == "longue":
     for k in range(46):      # cailloux, surtout dans la rigole
         x, y = au_pied(0.85, 1.25) if k < 30 else au_pied(0.3, 1.6)
         r_ = R.uniform(0.04, 0.12)
-        bloc(t, [(x + (r_ if i & 1 else -r_) * R.uniform(0.8, 1.2), y + (r_ if i & 2 else -r_) * R.uniform(0.8, 1.2), (r_ * 0.8 if i & 4 else -0.08)) for i in range(8)], r_ * 0.5, "pierre", r_ * 0.15)
+        _bloc0(t, [(x + (r_ if i & 1 else -r_) * R.uniform(0.8, 1.2), y + (r_ if i & 2 else -r_) * R.uniform(0.8, 1.2), (r_ * 0.8 if i & 4 else -0.08)) for i in range(8)], r_ * 0.5, "pierre", r_ * 0.15)
     for k in range(150):      # herbes hautes et fleurs contre le mur
         x, y = au_pied(0.28, 0.75)
         hh = R.uniform(0.28, 0.62)
@@ -1136,7 +1344,7 @@ if QUI == "longue":
     liane(t, [chm(-0.9, 0.0), chm(-0.7, 1.2), chm(-0.4, 2.4), chm(-0.35, 3.6), chm(-0.1, 4.8), chm(0.1, 6.0)], 0.06, 0.015, 230, V(-1, 0, 0), 0.25)
     liane(t, [chm(0.9, 0.0), chm(0.8, 1.2), chm(0.5, 2.6), chm(0.4, 4.0)], 0.05, 0.015, 130, V(-1, 0, 0), 0.24)
     # mousse en coussins : pied des chaînes, épaule de cheminée, appuis
-    for (x, y, z, r_) in [(-0.72 - 0.2, -0.95, 0.34, 0.2), (13.95, -0.9, 0.4, 0.22), (-1.6, 1.75, 3.5, 0.22), (-1.62, 4.2, 3.6, 0.2), (13.9, 6.9, 0.5, 0.2), (3.1, -1.0, 0.62, 0.16), (9.2, -1.0, 0.64, 0.16)]:
+    for (x, y, z, r_) in [(-0.72 - 0.2, -0.95, 0.34, 0.2), (13.95, -0.9, 0.4, 0.22), (-1.5, 1.85, 3.46, 0.22), (-1.52, 4.12, 3.56, 0.2), (13.9, 6.9, 0.5, 0.2), (3.1, -1.0, 0.62, 0.16), (9.2, -1.0, 0.64, 0.16)]:
         S_ = [[V(x + r_ * q * math.cos(a) * (1 + 0.2 * math.sin(3 * a)), y + r_ * q * math.sin(a), z + r_ * 0.45 * h_) for a in [math.tau * k / 8 for k in range(8)]] for (q, h_) in ((1.0, 0), (0.95, 0.45), (0.65, 0.85), (0.1, 1.0))]
         i0 = len(t.f); t.loft([list(S) for S in S_], "mousse")
         for k in range(i0, len(t.f)):
@@ -1144,7 +1352,7 @@ if QUI == "longue":
     # gouttière de bois sous l'égout sud, crochets, descente dans un tonneau
     ye = D / 2 - demi - 0.05
     ga = lambda x: V(x, ye - 0.1, dessous(x, -demi) + 0.2 - 0.008 * (x - 6.5))
-    xs_ = [X0 + 0.15 + (X1 - X0 + 0.1) * k / 16 for k in range(17)]
+    xs_ = [X0 + 0.15 + (X1 - X0 + 0.1) * k / 22 for k in range(23)]
     arc = [(0.11, 0.05), (0.105, -0.05), (0.06, -0.1), (-0.06, -0.1), (-0.105, -0.05), (-0.11, 0.05), (-0.085, 0.05), (-0.085, -0.04), (-0.04, -0.08), (0.04, -0.08), (0.085, -0.04), (0.095, 0.05)]
     sec_ = [[ga(x) + V(0, u, w) for (u, w) in arc] for x in xs_]
     n0 = (sec_[0][1] - sec_[0][0]).cross(sec_[1][0] - sec_[0][0]).dot(V(0, 1, 0))
@@ -1159,7 +1367,7 @@ if QUI == "longue":
     t.loft([[c + V(q * math.cos(a), q * math.sin(a), z) for a in [math.tau * k / 14 for k in range(14)]] for (z, q) in pr_], "meuble")
     for (z, q) in ((0.14, 0.362), (0.34, 0.395), (0.6, 0.395), (0.82, 0.358)):
         t.loft([[c + V((q + e) * math.cos(a), (q + e) * math.sin(a), z + dz) for a in [math.tau * k / 14 for k in range(14)]] for (e, dz) in ((-0.01, -0.045), (0.022, -0.035), (0.022, 0.035), (-0.01, 0.045))], "metal")
-    t.poly([c + V(0.28 * math.cos(a), 0.28 * math.sin(a), 0.952) for a in [math.tau * k / 12 for k in range(12)]], "ciel"); BC.append(((13.85, -1.65, 0), (14.55, -0.95, 0.95)))
+    t.poly([c + V(0.28 * math.cos(a), 0.28 * math.sin(a), 0.952) for a in [math.tau * k / 12 for k in range(12)]], "verre"); BC.append(((13.85, -1.65, 0), (14.55, -0.95, 0.95)))
     # rapiéçage du chaume : une pièce de paille neuve, cousue
     def tois(x, v, h_):
         dy = -v * demi
@@ -1210,10 +1418,10 @@ if QUI == "longue":
             q = R.uniform(0.11, 0.135); x = 7.25 + (0.14 if g % 2 else 0) + 0.27 * k
             t.tube([V(x, -EPM - 0.34, q + g * 0.225), V(x + R.uniform(-.02, .02), -EPM - 1.0 - R.uniform(0, 0.1), q + g * 0.225)], q, 8, "bois" if R.random() < 0.6 else "meuble")
     BC.append(((7.1, -1.65, 0), (8.5, -EPM, 0.9)))
-    t.tube([V(4.1, -EPM - 0.95, 0.02), V(3.95, -EPM - 0.32, 2.5)], 0.032, 7, "meuble"); t.tube([V(3.95, -EPM - 0.32, 2.5), V(3.93, -EPM - 0.26, 2.68)], [0.03, 0.005], 6, "metal"); t.tube([V(3.955, -EPM - 0.33, 2.44), V(3.9, -EPM - 0.45, 2.5), V(3.86, -EPM - 0.47, 2.4)], 0.016, 5, "metal")
+    t.tube([V(4.12, -EPM - 0.95, 0.02), V(4.3, -EPM - 0.26, 2.5)], 0.032, 7, "meuble"); t.tube([V(4.3, -EPM - 0.26, 2.5), V(4.31, -EPM - 0.2, 2.68)], [0.03, 0.005], 6, "metal"); t.tube([V(4.295, -EPM - 0.27, 2.44), V(4.24, -EPM - 0.39, 2.5), V(4.2, -EPM - 0.41, 2.4)], 0.016, 5, "metal")
     t.tube([V(4.42, -EPM - 0.75, 0.3), V(4.38, -EPM - 0.3, 1.55)], 0.026, 7, "meuble"); boite_r(t, (4.28, -EPM - 0.9, 0.02), (4.58, -EPM - 0.76, 0.36), 0.03, "metal", 0.01)
-    boite_r(t, (2.85, -EPM - 0.2, 2.42), (4.2, -EPM - 0.1, 2.52), 0.025, "bois", 0.008)
-    gr = [[V(2.9 + 1.25 * i / 8, -EPM - 0.24 - fruit(2.4 - 1.5 * j / 6, HM) - 0.05 * math.sin(i * 1.5 + j) - 0.1 * (j / 6), 2.42 - 1.45 * j / 6 + 0.16 * math.sin(i * 0.8) * (j / 6)) for i in range(9)] for j in range(7)]
+    boite_r(t, (3.5, -EPM - 0.2, 2.42), (4.45, -EPM - 0.1, 2.52), 0.025, "bois", 0.008)
+    gr = [[V(3.55 + 0.63 * i / 8, -EPM - 0.24 - fruit(2.4 - 1.5 * j / 6, HM) - 0.05 * math.sin(i * 1.5 + j) - 0.1 * (j / 6), 2.42 - 1.45 * j / 6 + 0.16 * math.sin(i * 0.8) * (j / 6)) for i in range(9)] for j in range(7)]
     for l_a, l_b in zip(gr, gr[1:]):
         for i in range(8):
             t.poly([l_a[i], l_a[i + 1], l_b[i + 1], l_b[i]], "filet", True)
@@ -1237,11 +1445,28 @@ if PEINT:
            "boiserie": [(1, 1, 1), (0.86, 0.95, 0.95), (0.9, 0.92, 1.0), (0.82, 0.86, 0.9)],
            "chaux": [(1, 0.98, 0.95)], "ardoise": [(1, 1, 1), (0.86, 0.9, 1.0), (1.0, 0.94, 0.9), (0.78, 0.8, 0.86), (0.9, 0.98, 0.94)], "bardeau": [(1, 0.95, 0.88), (0.84, 0.82, 0.88), (1.0, 0.82, 0.68), (0.76, 0.72, 0.78), (0.9, 0.96, 0.8)], "meuble": [(1, 0.95, 0.9), (0.88, 0.84, 0.82), (1.0, 0.88, 0.76)], "chaume": [(1, 1, 1)], "chaume_sec": [(1, 1, 1)]}
 
+    def ilots_vitre(bm, ivit):
+        vu, r = set(), []
+        for f in bm.faces:
+            if f.material_index not in ivit or f.index in vu:
+                continue
+            pile, vs = [f], set(); vu.add(f.index)
+            while pile:
+                g = pile.pop(); vs |= set(g.verts)
+                for e in g.edges:
+                    for h in e.link_faces:
+                        if h.index not in vu:
+                            vu.add(h.index); pile.append(h)
+            r.append(list(vs))
+        return r
+
     def preparer_s(ob, rnd):
         _prep0(ob, rnd)
         me = ob.data
         car, att = me.uv_layers["carreaux"].data, me.color_attributes["teinte"].data
         bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+        ivit = {k for k, mt in enumerate(me.materials) if "vitre" in mt.name}
+        VITRES = [sum((v.co for v in q), Vector()) / len(q) for q in ilots_vitre(bm, ivit)]
         vu = set()
         for f in bm.faces:
             if f.index in vu:
@@ -1275,9 +1500,16 @@ if PEINT:
                         ax = max(range(3), key=lambda k: abs(n[k]))
                         aut = [k for k in range(3) if k != lg and k != ax] or [k for k in range(3) if k != lg]
                         car[l.index].uv = (v[lg] + dec_[0], v[aut[0]] + dec_[1])
-                    elif nm == "vitre":
+                    elif nm == "chaux" and globals().get("HERO"):
+                        ax = max(range(3), key=lambda k: abs(n[k])); h_, w_ = [(1, 2), (0, 2), (0, 1)][ax]
+                        a_, b_ = v[h_] * 0.94 + v[w_] * 0.34, v[w_] * 0.94 - v[h_] * 0.34
+                        car[l.index].uv = (a_ * 0.46 + 0.35 * noise.noise(Vector((a_ * 0.33, b_ * 0.33, 2.0 + ax))), b_ * 0.46 + 0.35 * noise.noise(Vector((a_ * 0.33, b_ * 0.33, 12.0 + ax))))
+                    elif nm == "vitre":      # les quatre carreaux d'une fenêtre : 0 à 2, pour que la lueur du dedans les traverse
                         hx = 0 if dim[0] > dim[1] else 1
-                        car[l.index].uv = ((v[hx] - min(w[hx] for w in vs)) / max(0.01, dim[hx]), (v[2] - min(w[2] for w in vs)) / max(0.01, dim[2]))
+                        c_ = sum(vs, Vector()) / len(vs)
+                        pr = [q for q in VITRES if (q - c_).length < 0.9]
+                        mn, mx = [min(q[k] for q in pr) - dim[k] / 2 for k in (hx, 2)], [max(q[k] for q in pr) + dim[k] / 2 for k in (hx, 2)]
+                        car[l.index].uv = tuple(2 * (v[k] - a_) / max(0.01, b_ - a_) for k, a_, b_ in zip((hx, 2), mn, mx))
                     elif nm in ("chaume", "chaume_sec"):      # le brin descend la pente
                         car[l.index].uv = (v.x, math.copysign(math.hypot(v.y - D / 2, (HM + MO - v.z)), v.y - D / 2)) if abs(n.x) < 0.75 else (v.y, v.z)
                     elif nm in ("pierre", "claire"):
@@ -1347,6 +1579,8 @@ if PEINT:
             else:      # meuble ou objet : petit dégradé de bas en haut
                 zs_ = [v.co.z for v in ob.data.vertices]
                 col = mi(mr(sep.outputs["Z"], min(zs_), min(zs_) + 0.75 * (max(zs_) - min(zs_)) + 0.01, 0, 1, True), (0.72, 0.68, 0.76), (1.1, 1.06, 0.99))
+            if HERO_P and nm == "joint":
+                col = mi(1.0, col, (1.45, 1.38, 1.3), "MULTIPLY")
             # 2. température et coups de pinceau : larges plages posées, à bord net
             s_ = (1, 1, 0.28) if nm in ("chaux",) else (1.6, 0.5, 0.5) if nm in ("chaume", "chaume_sec") else (1, 1, 1)
             chaud = mr(bruit(0.55, 1, 1, 1, 1, 7), 0.4, 0.6, 0, 1, True)
@@ -1360,16 +1594,18 @@ if PEINT:
             if (nm in ("chaume", "chaume_sec") or (nm == "bardeau" and QUI == "trapue" or nm == "ardoise")) and maison_:      # mousse au nord et en plaques, franges sombres sous chaque étage
                 mo = op("MULTIPLY", mr(bruit(0.42, 1, 1, 1, 2, 2), 0.5, 0.6, 0, 1, True), mr(sep.outputs["Y"], -3, 8, 0.35, 0.95))
                 col = mi(mo, col, (0.58, 0.76, 0.34))
-            if HERO_P and maison_ and nm == "chaux":      # fissures peintes : trait sombre, lèvre claire
-                fi_ = op("MULTIPLY", mr(bruit(0.55, 1, 1, 1, 3, 21), 0.488, 0.5, 0, 1), mr(bruit(0.55, 1, 1, 1, 3, 21), 0.511, 0.5, 0, 1))
-                fi_ = op("MULTIPLY", fi_, mr(bruit(0.5, 1, 1, 1, 1, 33), 0.48, 0.56, 0, 1, True))
-                le_ = op("MULTIPLY", mr(bruit(0.55, 1, 1, 1, 3, 21), 0.505, 0.512, 0, 0.6), mr(bruit(0.55, 1, 1, 1, 3, 21), 0.526, 0.514, 0, 1))
-                le_ = op("MULTIPLY", le_, mr(bruit(0.5, 1, 1, 1, 1, 33), 0.48, 0.56, 0, 1, True))
-                col = mi(le_, col, (1.16, 1.12, 1.04)); col = mi(fi_, col, (0.42, 0.33, 0.36))
+            if HERO_P and maison_ and nm == "chaux":      # coulures de pluie : sous le toit et sous les appuis, verdies au pied
+                cr_ = op("MULTIPLY", mr(bruit(1.9, 1, 1, 0.09, 2, 23), 0.52, 0.66, 0, 1, True), mr(sep.outputs["Z"], 1.2, 3.3, 0.15, 0.6, True))
+                col = mi(cr_, col, (0.72, 0.64, 0.6))
+                bl_ = mr(bruit(0.9, 1, 1, 1, 3, 51), 0.56, 0.62, 0, 0.55, True)      # badigeon refait par plaques
+                col = mi(1.0, col, mi(bl_, (1, 1, 1), (1.14, 1.12, 1.06)), "MULTIPLY")
             if HERO_P and maison_ and nm in ("pierre", "claire", "brique"):      # suie du couronnement
-                su_ = op("MULTIPLY", mr(sep.outputs["Z"], ZC - 1.5, ZC + 0.9, 0, 0.85, True), mr(bruit(1.2, 1, 1, 0.5, 2, 17), 0.35, 0.6, 0.45, 1, True))
-                su_ = op("MULTIPLY", su_, mr(sep.outputs["X"], -0.2, -0.5, 0, 1))
-                col = mi(su_, col, (0.3, 0.25, 0.28))
+                su_ = op("MULTIPLY", mr(sep.outputs["Z"], ZC - 1.3, ZC + 0.7, 0, 1, True), mr(bruit(2.6, 1, 1, 0.16, 2, 17), 0.36, 0.56, 0.35, 1, True))
+                su_ = op("MULTIPLY", su_, mr(sep.outputs["X"], 0.3, 0.0, 0, 0.8))
+                col = mi(su_, col, (0.27, 0.22, 0.26))
+                co_ = op("MULTIPLY", mr(sep.outputs["Z"], ZC + 0.25, ZC - 2.4, 1, 0, True), mr(bruit(2.4, 1, 1, 0.07, 1, 41), 0.55, 0.64, 0, 0.75, True))      # coulures sous le couronnement
+                co_ = op("MULTIPLY", op("MULTIPLY", co_, mr(sep.outputs["Z"], ZC - 2.6, ZC - 2.0, 0, 1)), mr(sep.outputs["X"], 0.3, 0.0, 0, 1))
+                col = mi(co_, col, (0.36, 0.3, 0.34))
             # 3. orientation : dessus au soleil, dessous violet
             col = mi(mr(sepn.outputs["Z"], -0.2, -0.9, 0, 0.75, True), col, (0.55, 0.45, 0.62)); col = mi(1.0, col, mi(mr(sepn.outputs["Z"], 0.1, 1, 0, 1), (1, 1, 1), (1.12, 1.07, 0.96)), "MULTIPLY")
             # 4. creux peints : petits et serrés, puis larges
@@ -1416,7 +1652,7 @@ def adoucir(ob):
     for f in bm.faces:
         f.smooth = True
     for e in bm.edges:
-        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(3.2) < math.radians(52) and e.link_faces[0].material_index == e.link_faces[1].material_index
+        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(3.2) < math.radians(80 if "chaume" in me.materials[e.link_faces[0].material_index].name else 52) and e.link_faces[0].material_index == e.link_faces[1].material_index
     bm.to_mesh(me); bm.free()
     for x in sc.objects:
         x.select_set(False)
@@ -1440,6 +1676,45 @@ def separer(ob, exp):
         dans = any(a - 0.7 + PX * c.z < c.x < b + 0.7 + PX * c.z and e - 0.7 + PY * c.z < c.y < g + 0.7 + PY * c.z for (a, b, e, g, _) in INT)
         if dans and not any(tb.ray_cast(q + n * 0.002, d, 300)[0] is None for d in dirs if d.dot(n) > 0.02 for q in pts):
             ded.add(p.index)
+    # points de vue : dedans à hauteur d'œil et sous le toit, dehors tout autour, au ras du sol et de haut
+    yeux = [Vector((x + PX * z, y + PY * z, z)) for (a, b, e, g, hh) in INT for z in [q_ for q_ in (0.35, 1.0, 1.7, 2.6, 3.4, 4.4, 5.2, 6.2) if q_ < hh] for x in [a + 0.4 + (b - a - 0.8) * k / 5 for k in range(6)] for y in [e + 0.4 + (g - e - 0.8) * k / 3 for k in range(4)]]
+    bx0, bx1, by0, by1 = (f_(v.co[k] for v in me.vertices) for k, f_ in ((0, min), (0, max), (1, min), (1, max)))
+    for r_ in (0.35, 1.6, 4.0):
+        for z in (0.25, 1.2, 2.2, 3.2, 5.0, 8.0):
+            for k in range(44):
+                w = math.tau * k / 44
+                yeux.append(Vector(((bx0 + bx1) / 2 + ((bx1 - bx0) / 2 + r_) * max(-1, min(1, 1.35 * math.cos(w))), (by0 + by1) / 2 + ((by1 - by0) / 2 + r_) * max(-1, min(1, 1.35 * math.sin(w))), z)))
+    morts_, gardes_ = set(), 0
+    for p in me.polygons:
+        n = p.normal; co = [me.vertices[i].co for i in p.vertices]; c = p.center
+        pts = [c] + [c.lerp(q, 0.9) for q in co] + [c.lerp((co[i] + co[(i + 1) % len(co)]) / 2, 0.9) for i in range(len(co))]
+        nb_ = min(22, int(math.sqrt(p.area / (0.0009 if "joint" in me.materials[p.material_index].name else 0.006))))
+        if nb_ > 2 and len(co) == 3:
+            pts += [co[0] + (co[1] - co[0]) * (a / nb_) + (co[2] - co[0]) * (b / nb_) for a in range(1, nb_) for b in range(1, nb_ - a)]
+        if any(tb.ray_cast(q + n * 0.002, d, 300)[0] is None for d in dirs if d.dot(n) > 0.02 for q in pts):
+            continue
+        vu_ = False
+        for o_ in yeux:
+            if (o_ - c).dot(n) <= 0.01:
+                continue
+            for q in pts:
+                d = o_ - q; l_ = d.length
+                if tb.ray_cast(q + n * 0.002, d / l_, l_)[0] is None:
+                    vu_ = True; break
+            if vu_:
+                break
+        if not vu_:
+            morts_.add(p.index)
+    print("INVISIBLES", len(morts_), "sur", len(me.polygons))
+    if HERO:
+        bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+        ly = bm.faces.layers.int.new("ded")
+        for f in bm.faces:
+            f[ly] = 1 if f.index in ded else 0
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in morts_], context="FACES")
+        bm.faces.index_update(); ded = {f.index for f in bm.faces if f[ly]}
+        bm.faces.layers.int.remove(ly)
+        bm.to_mesh(me); bm.free()
     o2 = bpy.data.objects.new(NOM + "_dedans", me.copy()); sc.collection.objects.link(o2)
     for o_, garde in ((ob, False), (o2, True)):
         bm = bmesh.new(); bm.from_mesh(o_.data); bm.faces.ensure_lookup_table()
@@ -1489,7 +1764,7 @@ _e = _e[:_a] + '''    plein = lod.data.copy()
         tl = BVHTree.FromPolygons([v.co for v in lod.data.vertices], [tuple(p.vertices) for p in lod.data.polygons])
         pire = max(((tl.find_nearest(v)[3], v) for v in vus), key=lambda q: q[0])
         print("LOIN", ratio, len(lod.data.polygons), round(pire[0], 3), [round(q, 2) for q in pire[1]])
-        if pire[0] < 0.1:
+        if pire[0] < (0.2 if HERO else 0.1):
             break
 ''' + _e[_b:]
 exec(compile(_e, "exporter adouci", "exec"))
