@@ -72,3 +72,6 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **Pose dans Enez Hir :** assises plates sous les bâtiments ; la bascule LOD est à 45 m du bord du bâtiment, donc à 55–68 m du centre.
 - **Marche réelle :** la dalle passe à 5,5 m (trémie plus longue) et le plancher de la lanterne s'arrête à 142° : la tête du personnage
   butait. Le contrôle Blender (corps figé de 1,80 m) ne le voyait pas, car le jeu soulève le personnage pour enjamber une marche.
+- **Fenêtre Godot (accord direct de Jacob, 2 déc., tant que Jacob n'est pas devant l'ordi) :** mes deux premiers essais « hors écran »
+  ont ouvert brièvement une fenêtre à (0, 0), donc à l'écran : Godot ramène sa fenêtre sur l'écran à la création. Le garde-fou l'a
+  fermée aussitôt. Depuis : bureau Windows séparé et invisible (`captures_jeu.ps1`), 0 fenêtre vue sur le bureau de Jacob.
