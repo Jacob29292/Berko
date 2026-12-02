@@ -31,6 +31,12 @@ static func rocher(sorte: String, graine: int) -> Node3D:
 	mi.set_meta("navigx_garder", true)
 	n.add_child(mi)
 	n.set_meta("kit_roche", true)
+	# Sa collision à sa vraie forme (enveloppe convexe, gardée en cache avec le maillage) : un rocher se touche.
+	var cle_c := cle + "_col"
+	if not _cache.has(cle_c):
+		_cache[cle_c] = (_cache[cle] as ArrayMesh).create_convex_shape(true, true)
+	var sb := StaticBody3D.new(); var f := CollisionShape3D.new(); f.shape = _cache[cle_c]
+	sb.add_child(f); n.add_child(sb)
 	return n
 
 

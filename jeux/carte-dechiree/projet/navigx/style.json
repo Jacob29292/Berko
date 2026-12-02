@@ -1,0 +1,17 @@
+{
+  "direction": "Prairie en fin d'après-midi",
+  "description": "Jeu neuf créé par Navigx",
+  "rendu": "peint",
+  "palette": [
+    "#1E2A3A",
+    "#3D5A40",
+    "#7A8B4F",
+    "#D9B26F",
+    "#E07A4F",
+    "#8E4A5A",
+    "#4A3B5C"
+  ],
+  "eclairage": "soir",
+  "contour": false,
+  "unifier": 0.35
+}

@@ -1,0 +1,6 @@
+# Généré ou copié à la création (npm run creer-jeu) : pas dans le dépôt.
+.godot/
+export/
+web/
+animations/
+*.tmp
