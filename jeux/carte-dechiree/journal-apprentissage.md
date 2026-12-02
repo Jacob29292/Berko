@@ -24,6 +24,33 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **La leçon :** sur une matière fine (toile, feuille, papier), il faut de la translucidité. Sinon, l'éclairage dépend
   trop de l'angle.
 
+## 2 déc. 2026 — cuisson : isoler la carte fautive
+
+- **Ce qui s'est passé :** après la cuisson, la coque avait de grandes taches claires et sombres.
+- **Comment je l'ai trouvé :** j'ai rendu la pièce deux fois, avec l'occlusion seule puis avec les normales seules.
+  Les taches venaient des normales.
+- **Première piste, fausse :** les « coups » sculptés utilisaient un bruit cellulaire, qui fait des plateaux à bords
+  francs. Je l'ai remplacé par un bruit de Perlin lissé (smoothstep). C'est mieux, mais les taches n'ont pas bougé.
+- **La vraie cause :** la basse résolution n'était pas triangulée. La coque courbe a des quadrilatères non plans.
+  Blender (pour cuire) et EEVEE (pour afficher) les coupaient en triangles dans des sens différents. La carte de
+  normales corrigeait une forme qui n'était pas celle affichée, d'où les taches.
+- **La règle de studio :** trianguler la basse résolution avant de cuire, et exporter ces mêmes triangles. Après ça, les
+  taches ont disparu.
+- **Autres leçons :**
+  - la cage de cuisson doit rester plus fine que la pièce. Sur le canot, une cage de 2,5 cm pour des planches de 2 cm
+    cuisait du noir ;
+  - l'occlusion doit avoir une portée courte (35 cm). Avec la portée par défaut, la coque s'assombrissait par grandes
+    zones.
+
+## 2 déc. 2026 — voiles d'avant : penser au trajet de chaque corde
+
+- **Ce qui s'est passé :** le contrôle strict a trouvé trois fautes de suite. Les écoutes du foc traversaient le
+  beaupré, puis la trinquette. L'écoute au vent ne peut pas aller tout droit d'un bord à l'autre.
+- **La correction :** comme à bord, l'écoute au vent est larguée et lovée en glène sur le pont. Les écoutes du foc
+  passent par des poulies plus en arrière, dehors de la trinquette.
+- **La leçon :** pour chaque corde, se demander par où elle passe vraiment dans chaque position, pas seulement entre
+  ses deux bouts.
+
 ## 2 déc. 2026 — cordes de Rare dans Godot
 
 - **Ce qui marche :**

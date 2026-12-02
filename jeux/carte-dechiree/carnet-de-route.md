@@ -35,9 +35,9 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - voiles qui réagissent au vent par leurs formes ;
   - cordes recalculées entre leurs points d'attache ;
   - vidéo de 30 s.
-- [ ] 3. Sculpture haute définition de l'usure et du goéland, puis bake des normales et de l'occlusion sur la basse
+- [x] 3. Sculpture haute définition de l'usure et du goéland, puis bake des normales et de l'occlusion sur la basse
   résolution.
-- [ ] 4. Dépliage UV propre et textures peintes à la main :
+- [x] 4. Dépliage UV propre et textures peintes à la main :
   - aplats et coups de pinceau, sans photos ;
   - couleurs vives et joyeuses selon la bible ;
   - images avant/après.
@@ -98,3 +98,9 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - A2 fini : le navire flotte sur les 6 vagues, voiles et vergues bougent, 14 cordes recalculées, vidéo de 30 s (fenêtre
     Godot hors écran).
   - Suite : A3, sculpture et bake.
+- 2 déc. 2026 :
+  - Foc et trinquette (commit 10b69f1).
+  - A3 : sculpture HD et cuisson des normales et de l'occlusion sur 5 pièces.
+  - A4 : 10 tuiles peintes, couleurs cuites, `navire_peint.glb`, vidéo du bassin.
+  - À reprendre : la carte de normales de la coque (taches non résolues, voir le journal) et la peinture des petites
+    pièces, encore en aplats.

@@ -69,6 +69,7 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ambiance="): ambiance = a.substr(11)
 		elif a == "--navire=asset": VOILIER = "res://modeles/navire_asset.glb"; _orbite = true
+		elif a == "--navire=peint": VOILIER = "res://modeles/navire_peint.glb"; _orbite = true
 		elif a.begins_with("--duree="): _duree = float(a.substr(8))
 		elif a.begins_with("--houle="): houle = float(a.substr(8))
 	# Ciel, soleil bas et chaud (bible § 3, « jour »).
@@ -125,7 +126,7 @@ func _ready() -> void:
 			if v: voiles.append(v)
 			var p := modele.find_child("pivot_vergue_" + nom, true, false) as Node3D
 			if p: vergues.append(p); _base_vergues.append(p.transform)
-		if VOILIER.ends_with("navire_asset.glb"):
+		if VOILIER.ends_with("navire_asset.glb") or VOILIER.ends_with("navire_peint.glb"):
 			preload("res://navire/cordages.gd").installer(modele)
 		if _orbite:
 			voilier.position = Vector3(0.0, hauteur_eau(0.0, 0.0), 0.0)

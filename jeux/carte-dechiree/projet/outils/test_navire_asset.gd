@@ -8,7 +8,11 @@ var erreurs := 0
 
 
 func _initialize() -> void:
-	var scene: PackedScene = load("res://modeles/navire_asset.glb")
+	var chemin := "res://modeles/navire_asset.glb"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--glb="): chemin = a.substr(6)
+	print("MODÈLE : %s" % chemin)
+	var scene: PackedScene = load(chemin)
 	if scene == null:
 		print("ECHEC : modeles/navire_asset.glb introuvable (lancer --import d'abord)")
 		quit(1)

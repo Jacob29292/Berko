@@ -1,0 +1,91 @@
+# Tuiles « peintes à la main » pour le navire (bible artistique § 5) : aplats, 2 ou 3 valeurs, coups de pinceau de 2 à
+# 6 cm orientés selon la matière, peu de bruit fin. Aucune photo : tout est tracé ici, touche par touche (Pillow).
+# Une tuile couvre 1 m × 1 m et se répète sans couture.
+#   python outils/blender/peindre_tuiles.py <dossier_sortie>
+import math
+import os
+import random
+import sys
+
+from PIL import Image, ImageDraw, ImageFilter
+
+sortie = sys.argv[1]
+os.makedirs(sortie, exist_ok=True)
+T = 512   # px par mètre (bible : 512 px/m pour ce qu'on voit de près)
+
+
+def hexa(h):
+    h = h.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def nuance(c, f):
+    return tuple(max(0, min(255, int(v * f))) for v in c)
+
+
+def touche(d, x, y, long_, larg, angle, couleur):
+    """Un coup de pinceau : une ellipse allongée, dessinée aussi de l'autre côté des bords (tuile sans couture)."""
+    dx, dy = math.cos(angle) * long_ / 2, math.sin(angle) * long_ / 2
+    nx, ny = -math.sin(angle) * larg / 2, math.cos(angle) * larg / 2
+    for ox in (-T, 0, T):
+        for oy in (-T, 0, T):
+            pts = [(x + ox + dx + nx * k, y + oy + dy + ny * k) for k in (-1, 1)]
+            pts = [(x + ox - dx, y + oy - dy), pts[0], (x + ox + dx, y + oy + dy), pts[1]]
+            d.polygon([pts[0], (x + ox + nx, y + oy + ny), pts[2], (x + ox - nx, y + oy - ny)], fill=couleur)
+
+
+def peindre(nom, base, clair, sombre, angle, dispersion, n_touches, long_cm, seed, veines=0):
+    random.seed(seed)
+    cb, cc, cs = hexa(base), hexa(clair), hexa(sombre)
+    im = Image.new("RGB", (T, T), cb)
+    # 1. Valeurs larges : quelques grandes taches claires et sombres, très fondues (à 5 m la tuile paraît presque unie).
+    fond = Image.new("RGB", (T, T), cb)
+    d = ImageDraw.Draw(fond)
+    for _ in range(14):
+        c = random.choice((cc, cs))
+        r = random.uniform(0.12, 0.3) * T
+        x, y = random.uniform(0, T), random.uniform(0, T)
+        for ox in (-T, 0, T):
+            for oy in (-T, 0, T):
+                d.ellipse((x + ox - r * 1.8, y + oy - r * 0.7, x + ox + r * 1.8, y + oy + r * 0.7), fill=c)
+    fond = fond.filter(ImageFilter.GaussianBlur(T * 0.08))
+    im = Image.blend(im, fond, 0.45)
+    # 2. Coups de pinceau : peu nombreux, longs, orientés, fondus à moitié dans le fond (visibles de près seulement).
+    touches = im.copy()
+    d = ImageDraw.Draw(touches)
+    for passe, (n, echelle) in enumerate(((n_touches, 1.0), (n_touches // 3, 0.6))):
+        for _ in range(n):
+            c = random.choice((cc, cs, cc)) if passe == 0 else cc
+            c = nuance(c, random.uniform(0.97, 1.03))
+            lg = random.uniform(long_cm[0], long_cm[1]) / 100 * T * echelle
+            touche(d, random.uniform(0, T), random.uniform(0, T), lg, lg * random.uniform(0.12, 0.22),
+                   angle + random.uniform(-dispersion, dispersion), c)
+    touches = touches.filter(ImageFilter.GaussianBlur(1.6))
+    im = Image.blend(im, touches, 0.5)
+    # 3. Veines du bois : quelques longues lignes ondulées, sombres et douces, dans le sens du fil.
+    if veines:
+        v = im.copy()
+        d = ImageDraw.Draw(v)
+        for _ in range(veines):
+            y0 = random.uniform(0, T)
+            amp, per = random.uniform(2, 6), random.uniform(120, 260)
+            pts = [(x, y0 + amp * math.sin(x / per * math.tau)) for x in range(-10, T + 11, 8)]
+            for oy in (-T, 0, T):
+                d.line([(x, y + oy) for x, y in pts], fill=nuance(cs, 0.9), width=3)
+        im = Image.blend(im, v.filter(ImageFilter.GaussianBlur(1.2)), 0.55)
+    chemin = os.path.join(sortie, "tuile_%s.png" % nom)
+    im.save(chemin)
+    print("TUILE", chemin)
+
+
+# Palette tirée de la bible (§ 3) : chêne usé, bois flotté, peinture de coque verte et blanc cassé, ocre, rouge brique.
+peindre("bois", "#8A6A4A", "#A88560", "#6A4E36", 0.0, 0.05, 260, (6, 14), 1, veines=7)
+peindre("bois_use", "#A49E94", "#BDB6AA", "#837C72", 0.0, 0.06, 220, (6, 12), 2, veines=5)
+peindre("bois_neuf", "#C89B68", "#DDB683", "#A57C4F", 0.0, 0.05, 240, (6, 14), 3, veines=6)
+peindre("coque_verte", "#2F5D4A", "#3E7560", "#22463A", 0.0, 0.08, 220, (5, 12), 4, veines=2)
+peindre("coque_blanche", "#E8E2D2", "#F4F0E4", "#CFC6B2", 0.0, 0.08, 200, (5, 12), 5, veines=2)
+peindre("fond_rouge", "#B8503A", "#D0654A", "#8E3A2C", 0.0, 0.12, 200, (4, 10), 6)
+peindre("toile", "#EDE4CF", "#F7F1E2", "#D6CAB0", math.pi / 2, 0.1, 180, (6, 14), 7)
+peindre("metal", "#3A3D40", "#565A5E", "#26282A", 0.6, 0.5, 160, (3, 7), 8)
+peindre("ocre", "#E2A23B", "#F0BC5E", "#C0822A", 0.0, 0.3, 180, (4, 9), 9)
+peindre("goeland", "#F1EEE6", "#FFFFFF", "#C9C3B8", 0.4, 0.4, 180, (3, 7), 10)
