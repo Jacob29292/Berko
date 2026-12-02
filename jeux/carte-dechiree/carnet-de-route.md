@@ -171,3 +171,6 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   un trou de terrain pour la crypte), code de bascule LOD, essai avec le vrai personnage, textures des morceaux de carte.
 - 2 déc. 2026 : B9, deuxième partie (critique du directeur artistique) : phare à fruit, socle, consoles, courbe de 50 cm et lentille
   à échelons ; bancs ajourés ; ruines à brèches en V, pierres usées, mousse et pierres tombées ; crypte à voûtes d'arêtes.
+- 2 déc. 2026 : B9/B10, bâtiments posés dans Enez Hir (`projet/kit/kit_batiment.gd`) : 4 cabanes, phare, chapelle ; assises plates, sol
+  ouvert sous la nef, bascule LOD, porte et dalle à la touche E. `test_marche.gd` fait marcher le vrai personnage, sans fenêtre.
+  Reste : ramasser les morceaux, images dans Godot (fenêtre interdite), falaises en dents de scie, le reste de B10.

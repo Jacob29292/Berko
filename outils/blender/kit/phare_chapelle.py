@@ -47,13 +47,15 @@ def phare_dessus():
     """Plancher de la lanterne : demi-disque (0 à 180°) entre le noyau et la galerie ; l'autre moitié reste ouverte pour
     l'escalier (2,05 m de passage au plus bas). Garde-corps au bord du vide, pupitre à 90°."""
     m = C.Maillage("phare_plancher")
-    for k in range(13):
-        a0, a1 = math.pi * k / 13 + 0.002, math.pi * (k + 1) / 13 - 0.002
+    AF = math.radians(142)      # fin du plancher : la tête passe en sortant de l'escalier
+    for k in range(10):
+        a0, a1 = AF * k / 10 + 0.002, AF * (k + 1) / 10 - 0.002
         q = lambda z: [V(rr_ * math.cos(a), rr_ * math.sin(a), z) for (rr_, a) in ((0.77, a0), (2.58, a0), (2.58, a1), (0.77, a1))]
         m.loft([q(-0.16), q(-0.004 - 0.004 * (k % 3))], "sol")
-    for x in (-2.45, -1.9, -1.3, -0.85):
-        m.tube([V(x, -0.03, -0.004), V(x, -0.03, 1.05)], 0.03, 6, "metal")
-    m.tube([V(-2.5, -0.03, 1.08), V(-0.8, -0.03, 1.08)], 0.04, 6, "metal")
+    bord = lambda d, z: V(d * math.cos(AF) + 0.05 * math.sin(AF), d * math.sin(AF) - 0.05 * math.cos(AF), z)
+    for d in (2.45, 1.9, 1.3, 0.85):
+        m.tube([bord(d, -0.004), bord(d, 1.05)], 0.03, 6, "metal")
+    m.tube([bord(2.5, 1.08), bord(0.8, 1.08)], 0.04, 6, "metal")
     fini_copie(m)
     m = C.Maillage("phare_pupitre")
     m.boite((-0.06, -0.06, 0), (0.06, 0.06, 0.95), "meuble"); m.boite((-0.22, -0.18, 0), (0.22, 0.18, 0.05), "meuble")
@@ -228,7 +230,7 @@ def clocher():
     return fini(m, [((0, 0, 0), (1.6, 1, 18)), ((3.4, 0, 0), (5, 1, 18)), ((1.6, 0, 3.0), (3.4, 1, 18)), ((0, 4, 0), (5, 5, 12)), ((0, 1, 0), (1, 4, 12)), ((4, 1, 0), (5, 4, 17)), ((1, 1, -0.1), (4, 4, 0.04))])
 
 
-OUV = (14.0, 18.9, 5.0, 7.0)                 # trémie de la crypte dans le sol de la nef
+OUV = (14.0, 19.3, 5.0, 7.0)                 # trémie de la crypte dans le sol de la nef
 NM, HM, GI = 25, 4.4 / 25, 0.35               # 25 marches de 17,6 cm
 XC = OUV[0] + NM * GI + 0.1                   # début de la salle
 ZC = -4.4
@@ -259,6 +261,8 @@ def sol_nef():
             x += l
         y += h
     e = J
+    for (a, b_) in (((-1.0, 4.82, -0.3), (-0.004, 7.18, -0.012)), ((0.82, 12.004, -0.3), (3.18, 13.1, -0.012))):      # seuils
+        m.boite(a, b_, "dallage"); boites.append((a, b_))
     for b in (((0, 0, -0.3), (OUV[0], 12, 0)), ((OUV[1], 0, -0.3), (24, 12, 0)), ((OUV[0], 0, -0.3), (OUV[1], OUV[2], 0)), ((OUV[0], OUV[3], -0.3), (OUV[1], 12, 0))):
         boites.append(b)
     return fini(m, boites)
@@ -371,13 +375,13 @@ def crypte():
 
 
 def dalle():
-    """La dalle de l'autel : 5,1 × 2,2 m, 22 cm, posée sur le sol ; l'autel est dessus, à l'est. Glisse vers le nord (+y)."""
+    """La dalle de l'autel : 5,5 × 2,2 m, 22 cm, posée sur le sol ; l'autel est dessus, à l'est. Glisse vers le nord (+y)."""
     m = C.Maillage("chapelle_dalle_autel")
-    m.boite((-0.1, -0.1, 0.004), (2.48, 2.1, 0.22), "pierre"); m.boite((2.5, -0.1, 0.004), (5.0, 2.1, 0.22), "pierre")
+    m.boite((-0.1, -0.1, 0.004), (2.48, 2.1, 0.22), "pierre"); m.boite((2.5, -0.1, 0.004), (5.4, 2.1, 0.22), "pierre")
     m.boite((3.4, 0.25, 0.22), (4.4, 1.75, 1.05), "claire"); m.boite((3.25, 0.05, 1.05), (4.55, 1.95, 1.25), "claire")
     for y in (0.3, 1.0, 1.7):                      # poignées de bronze : on voit qu'elle se pousse
         m.tube([V(-0.1, y - 0.12, 0.12), V(-0.2, y - 0.12, 0.12), V(-0.2, y + 0.12, 0.12), V(-0.1, y + 0.12, 0.12)], 0.025, 6, "metal")
-    return fini(m, [((-0.1, -0.1, 0.004), (5.0, 2.1, 0.22)), ((3.25, 0.05, 0.22), (4.55, 1.95, 1.25))])
+    return fini(m, [((-0.1, -0.1, 0.004), (5.4, 2.1, 0.22)), ((3.25, 0.05, 0.22), (4.55, 1.95, 1.25))])
 
 
 def banc_nef():
@@ -552,7 +556,7 @@ def rayon(o, d):
 rap["mesures"] = {"crypte_plafond": (rayon((XC + 4.3, 6.3, ZC + 1), (0, 0, 1)) or 0) + (rayon((XC + 4.3, 6.3, ZC + 1), (0, 0, -1)) or 0),
                   "escalier_largeur": (rayon((20.5, 6, -2.2), (0, 1, 0)) or 0) + (rayon((20.5, 6, -2.2), (0, -1, 0)) or 0),
                   "escalier_tete_a_la_tremie": (rayon((OUV[1] + 0.05, 6, -2.0), (0, 0, 1)) or 0) + (rayon((OUV[1] + 0.05, 6, -2.0), (0, 0, -1)) or 0),
-                  "phare_tete_sous_plancher": rayon(pt(1.7, math.pi - 0.15, 4 * H + 2.3), (0, 0, 1))}
+                  "phare_tete_sous_plancher": rayon(pt(1.7, math.radians(142) - 0.15, 4 * H + 2.0), (0, 0, 1))}
 print("B9 MESURES", rap["mesures"])
 
 

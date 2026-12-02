@@ -69,3 +69,6 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   certains angles peuvent montrer un vide.
 - **B9, 2e partie :** phare de 4,2 m de rayon au sol à 3,3 m sous la galerie (socle 4,55 m), intérieur inchangé. Chapelle à 64 175
   triangles (41 598 avant) et LOD1 à 33 245 : prix des pierres usées et des voûtes. Plafond de la crypte : 3,28 m au lieu de 3,50 m.
+- **Pose dans Enez Hir :** assises plates sous les bâtiments ; la bascule LOD est à 45 m du bord du bâtiment, donc à 55–68 m du centre.
+- **Marche réelle :** la dalle passe à 5,5 m (trémie plus longue) et le plancher de la lanterne s'arrête à 142° : la tête du personnage
+  butait. Le contrôle Blender (corps figé de 1,80 m) ne le voyait pas, car le jeu soulève le personnage pour enjamber une marche.

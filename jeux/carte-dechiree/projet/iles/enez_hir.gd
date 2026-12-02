@@ -31,6 +31,19 @@ const C_BATI := Color(0.78, 0.76, 0.72)
 const C_FOND := Color(0.36, 0.42, 0.42)
 
 var joueur: NavigxJoueur
+var batiments: Array[KitBatiment] = []
+
+# Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
+const CHAPELLE := Vector3(232.5, 0, -47.75)      # origine : angle sud-ouest de la nef ; les bords du trou tombent dans les murs
+const PHARE := Vector2(-270, -55)
+const CABANES := [[Vector2(10, 62), 0.0], [Vector2(42, 64), 0.0], [Vector2(8, 108), PI], [Vector2(46, 104), PI]]
+const ASSISES := [
+	[Vector2(247, -55.5), Vector2(18.5, 13), 7.0], [Vector2(-270, -55), Vector2(6.5, 6.5), 5.0],
+	[Vector2(10, 62), Vector2(6.5, 8.5), 3.5], [Vector2(42, 64), Vector2(6.5, 8.5), 3.5],
+	[Vector2(8, 108), Vector2(6.5, 8.5), 3.5], [Vector2(46, 104), Vector2(6.5, 8.5), 3.5],
+]
+# Le sol s'ouvre sous la nef (son plancher le remplace) : l'escalier de la crypte y descend.
+const TROU := Rect2(232.0, -60.0, 25.0, 12.5)
 
 
 func _dedans(p: Vector2) -> bool:
@@ -65,6 +78,23 @@ func haut_falaise(x: float, z: float) -> float:
 
 
 func hauteur(x: float, z: float) -> float:
+	var h := _relief(x, z)
+	for a in ASSISES:
+		var d := (Vector2(x, z) - (a[0] as Vector2)).abs() - (a[1] as Vector2)
+		var loin := Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length()
+		if loin < a[2]:
+			h = lerpf(niveau_assise(a[0]), h, smoothstep(0.0, a[2], loin))
+	return h
+
+
+var _niveaux := {}
+func niveau_assise(c: Vector2) -> float:
+	if not _niveaux.has(c):
+		_niveaux[c] = maxf(_relief(c.x, c.y), 1.0)
+	return _niveaux[c]
+
+
+func _relief(x: float, z: float) -> float:
 	var d := distance_cote(x, z)
 	if d < 0.0:
 		return lerpf(-1.2, -7.0, smoothstep(0.0, 25.0, -d))   # estran, puis fond de mer
@@ -143,6 +173,8 @@ func _terrain(taille: float, pas: float) -> void:
 	for k in N - 1:
 		for i in N - 1:
 			var a := k * N + i
+			if TROU.has_point(Vector2(o + (i + 0.5) * pas, o + (k + 0.5) * pas)):
+				continue
 			idx.append_array([a, a + 1, a + N + 1, a, a + N + 1, a + N])
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nrm; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = idx
@@ -248,30 +280,19 @@ func _batiments() -> void:
 	# Le port : quai de 70 × 4,5 m, ponton flottant de 4 × 6 m pour le canot.
 	_boite("Quai", Vector3(0, 1.8 - 1.5, 175), Vector3(70, 3.0, 4.5), Color(0.55, 0.55, 0.53))
 	_boite("Ponton", Vector3(38, 0.35, 180), Vector3(6, 0.4, 4), Color(0.6, 0.5, 0.4))
-	# Le village des goémoniers : 4 cabanes (intérieurs 8 × 10 m, plafond 4 m → murs de 0,8 m, 4,8 m de haut avec toit),
-	# autour d'une place de 25 m.
-	for c in [Vector2(10, 62), Vector2(42, 64), Vector2(8, 108), Vector2(46, 104)]:
-		var y := _sol(c.x, c.y)
-		var cab := Node3D.new(); cab.name = "Cabane"; add_child(cab)
-		for mur in [[Vector3(0, 2.4, -5.4), Vector3(9.6, 4.8, 0.8)], [Vector3(-4.4, 2.4, 0), Vector3(0.8, 4.8, 10.0)],
-				[Vector3(4.4, 2.4, 0), Vector3(0.8, 4.8, 10.0)], [Vector3(-3.0, 2.4, 5.4), Vector3(3.6, 4.8, 0.8)],
-				[Vector3(3.0, 2.4, 5.4), Vector3(3.6, 4.8, 0.8)], [Vector3(0, 4.0, 5.4), Vector3(2.4, 1.6, 0.8)]]:
-			_boite("Mur", Vector3(c.x, y, c.y) + mur[0], mur[1])   # porte de 2,4 × 3,2 m côté sud
-		_boite("Toit", Vector3(c.x, y + 5.4, c.y), Vector3(11.0, 1.2, 12.4), Color(0.45, 0.42, 0.4))
+	# Le village des goémoniers : 4 cabanes du kit (8 × 10 m dedans), portes vers la place de 25 m.
+	for c in CABANES:
+		var p: Vector2 = c[0]
+		var o := Vector3(-4, 0, 5).rotated(Vector3.UP, c[1])
+		batiments.append(KitBatiment.poser(self, "cabane_croche_a", Vector3(p.x, niveau_assise(p) - 0.03, p.y) + o, c[1]))
 	_boite("Place", Vector3(27, _sol(27, 85) - 0.25, 85), Vector3(25, 0.5, 25), Color(0.7, 0.68, 0.62))
-	# Le phare éteint : tour de Ø 7 m, 22,5 m, lanterne au sommet, porte de 2 × 3 m (repère).
-	var yp := _sol(-270, -55)
-	_cylindre("Phare", Vector3(-270, yp + 11.25, -55), 3.5, 22.5, Color(0.85, 0.84, 0.8))
-	_cylindre("Lanterne", Vector3(-270, yp + 24.0, -55), 2.2, 3.0, Color(0.3, 0.32, 0.35))
-	_boite("PorteDuPhare", Vector3(-270, yp + 1.5, -55 + 3.6), Vector3(2.0, 3.0, 0.3), Color(0.25, 0.2, 0.15))
-	# La chapelle en ruine : nef de 12 × 24 m sans toit (murs de 1 m, 7 m de haut), clocher cassé de 18 m à l'ouest,
-	# entrée de la crypte (escalier de 2 m) devant l'autel.
-	var yc := _sol(245, -55)
-	for mur in [[Vector3(0, 3.5, -6), Vector3(24, 7, 1)], [Vector3(0, 3.5, 6), Vector3(24, 7, 1)],
-			[Vector3(12, 3.5, 0), Vector3(1, 7, 12)], [Vector3(-12, 3.5, -3.75), Vector3(1, 7, 4.5)], [Vector3(-12, 3.5, 3.75), Vector3(1, 7, 4.5)]]:
-		_boite("MurChapelle", Vector3(245, yc, -55) + mur[0], mur[1], Color(0.7, 0.68, 0.64))
-	_boite("Clocher", Vector3(245 - 15, yc + 9, -55), Vector3(5, 18, 5), Color(0.7, 0.68, 0.64))
-	_boite("EntreeCrypte", Vector3(245 + 7, yc + 0.6, -55), Vector3(3.0, 1.2, 2.6), Color(0.3, 0.28, 0.26))
+	# Le phare éteint et la chapelle en ruine, du kit (le sol dépasse de 3 cm le bas des murs : aucun jour).
+	batiments.append(KitBatiment.poser(self, "phare_complet", Vector3(PHARE.x, niveau_assise(PHARE) - 0.03, PHARE.y)))
+	var ch := Vector3(CHAPELLE.x, niveau_assise(ASSISES[0][0]) - 0.03, CHAPELLE.z)
+	batiments.append(KitBatiment.poser(self, "chapelle_complete", ch))
+	for l in [Vector3(24.0, -2.0, -3.0), Vector3(24.0, -2.0, -9.0), Vector3(29.2, -2.0, -6.0)]:      # la crypte est éclairée
+		var lu := OmniLight3D.new(); lu.light_color = Color(1.0, 0.72, 0.42); lu.omni_range = 7.0; lu.light_energy = 1.2
+		add_child(lu); lu.position = ch + l
 	# L'anse du Nord : cale de 8 m de large.
 	_boite("CaleNord", Vector3(44, -0.2, -168), Vector3(8, 1.2, 18), Color(0.55, 0.55, 0.53))
 	# Le récif de l'Est : rochers à fleur d'eau.
@@ -311,11 +332,21 @@ func _ready() -> void:
 	joueur.jeu = self
 	add_child(joueur)
 	joueur.global_position = Vector3(0, 2.0, 170)
+	joueur.action = _agir
 	var cap := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="): cap = a.substr(11)
 	if cap != "":
 		_captures.call_deferred(cap)
+
+
+## Touche E : ouvre ou ferme la porte ou la dalle la plus proche (3 m).
+func _agir() -> void:
+	for b in batiments:
+		var k := b.mobile_proche(joueur.global_position + Vector3(0, 0.9, 0), 3.0)
+		if k >= 0:
+			b.actionner(k)
+			return
 
 
 ## Lumière de jour neutre (le style du projet impose le soir) : pour juger le blocage.
