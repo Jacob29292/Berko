@@ -19,6 +19,7 @@ var vergues: Array[Node3D] = []
 var _base_vergues: Array[Transform3D] = []
 var cam: Camera3D
 var _orbite := false
+var animer_voiles := true   # faux quand un autre script mène le navire (navire/navire_jouable.gd)
 var _duree := 0.0
 var _points: Array[Vector3] = []   # points de flottaison, dans le repère de la bouée
 var _t := 0.0
@@ -111,7 +112,7 @@ func _ready() -> void:
 	bouee.position = Vector3(0, hauteur_eau(0, 0), 0)
 	# Repères d'échelle : deux perches de 4 m à 6 m de la bouée (comme les amers de la passe).
 	# La passe de l'Écueil : 16 m de large (règle d'espace).
-	for x in ([] if _orbite else [-8.0, 8.0]):
+	for x in ([] if (_orbite or not VOILIER.ends_with("blocage.glb")) else [-8.0, 8.0]):
 		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.08; c.bottom_radius = 0.1; c.height = 7.0
 		p.mesh = c; p.position = Vector3(x, 2.5, -6.0)
 		var pm := StandardMaterial3D.new(); pm.albedo_color = Color("8A6A4A"); p.material_override = pm
@@ -190,13 +191,13 @@ func _process(delta: float) -> void:
 	if voilier != null:
 		flotter(voilier, 3.0, 11.0, delta, 2.5, 1.2)
 	# Vent qui forcit et mollit : les voiles se gonflent, faseyent par risées, les vergues jouent un peu sur leurs écoutes.
-	for i in voiles.size():
+	for i in (voiles.size() if animer_voiles else 0):
 		var v := voiles[i]
 		var ph := float(i) * 1.7
 		var vent := 0.55 + 0.35 * sin(_temps * 0.45 + ph)
 		v.set_blend_shape_value(v.find_blend_shape_by_name("vent_fort"), vent)
 		v.set_blend_shape_value(v.find_blend_shape_by_name("faseye"), 0.25 * maxf(0.0, sin(_temps * 2.3 + ph)) * (1.0 - vent))
-	for i in vergues.size():
+	for i in (vergues.size() if animer_voiles else 0):
 		var a := deg_to_rad(-12.0 + 5.0 * sin(_temps * 0.45 + float(i) * 1.7))
 		vergues[i].transform = _base_vergues[i] * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO)
 	if _orbite:   # caméra qui fait le tour du navire (un demi-tour en 30 s), à hauteur de pont puis plus haut

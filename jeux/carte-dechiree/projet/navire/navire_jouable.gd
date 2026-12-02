@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 	if p.has("canot"): p["canot"].transform = base["canot"].translated_local(Vector3(0, -3.6 * _canot, 0))
 	# Voilure : gui et corne tournent autour du mât ; la corne descend et se couche quand on amène.
 	for v in VOILES:
-		var nom := "vergue_" + v
+		var nom: String = "vergue_" + v
 		if p.has(nom):
 			p[nom].transform = base[nom] * Transform3D(Basis(Vector3.UP, deg_to_rad(borne(nom, _bordage))), Vector3.ZERO)
 		var am: float = 1.0 - _hisse[v]
@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 				* Transform3D(Basis(), g) * rot * Transform3D(Basis(), -g)
 		_forme(formes[v], "affalee", am)
 	for f in FOCS:
-		var nom := "foc_" + f
+		var nom: String = "foc_" + f
 		if p.has(nom):
 			p[nom].transform = base[nom] * Transform3D(Basis(Vector3.UP, deg_to_rad(borne(nom, _bordage * 0.3))), Vector3.ZERO)
 		_forme(formes[f], "affalee", 1.0 - _hisse[f])

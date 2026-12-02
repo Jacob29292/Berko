@@ -41,10 +41,15 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - aplats et coups de pinceau, sans photos ;
   - couleurs vives et joyeuses selon la bible ;
   - images avant/après.
-- [ ] 5. Commandes jouables seule dans Godot :
+- [x] 5. Commandes jouables seule dans Godot :
   - barre, voiles orientées et hissées ;
   - ancre levée au cabestan, canot descendu ;
   - vidéo.
+- [ ] 5 bis. Passe de finition du navire (demandée par le coordinateur, juste après A5) :
+  - shader de la mer qui tienne en plein jour (bande blanc rosé qui grésille au loin) : couleur du large, reflets,
+    brouillard ; vérifié de jour, au soir et la nuit ;
+  - cabine arrière lisible : planches ou panneaux, poteaux d'angle, encadrements de fenêtres colorés, corniche ;
+  - usure des arêtes plus franche, et plus de répétition visible de la tuile sur les voiles.
 - [ ] 6. Dégâts en jeu :
   - trous qui font embarquer l'eau ;
   - réparation avec des planches ;
@@ -108,3 +113,9 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - Tuiles à 512 px/m, teinte par planche, lumière peinte sur une 2e couche d'UV.
   - Goéland taillé, shader peint dans Godot.
   - Vidéos de jour et du soir. Suite : A5.
+- 2 déc. 2026 : A5, première version.
+  - `navire/navire_jouable.gd` : chaque commande agit sur les vraies pièces, dans leurs butées ; le navire avance selon
+    le vent sur les voiles, l'ancre le retient, le safran le fait tourner.
+  - `essai_navire.tscn` : postes au clavier, et une démo automatique de 60 s.
+  - Limites : Maëlle est le mannequin du kit ; elle ne prend pas encore les vrais escaliers (montée simplifiée) ; la
+    marche n'a pas de collisions.
