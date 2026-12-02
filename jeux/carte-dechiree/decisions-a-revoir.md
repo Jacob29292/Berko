@@ -81,3 +81,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   barres du cabestan ne laissent que 70 cm devant l'escalier de dunette. Contournés en jeu, à corriger dans Blender.
 - **Sortie de l'anse :** rayon de giration d'environ 136 m, l'anse est trop étroite : manoeuvre automatique de 16 s pour larguer et
   accoster. Vent de terre fixe. À confirmer avec Jacob.
+- **Village :** quatre maisons (a rouge, b bleue à toit raide et appentis, c verte basse à porche, d ocre penchée à l'ouest). Même plan
+  intérieur de 8 × 10 m. Porte arrêtée à 85° pour b, c et d (à 90°, elle touche le mur). Leur charnière suit le faux aplomb.

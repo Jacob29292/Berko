@@ -64,7 +64,7 @@ func _lancer() -> void:
 	for b: KitBatiment in ile.batiments:
 		var T := b.global_transform
 		var pt := func(x: float, y: float, z := 0.0) -> Vector3: return T * Vector3(x, z, -y)      # repère Blender
-		if b.nom_modele == "cabane_croche_a":
+		if b.nom_modele.begins_with("cabane_croche"):
 			j.global_position = pt.call(2.0, -4.0, 0.3); j.velocity = Vector3.ZERO
 			for i in 30: await physics_frame
 			var ferme: bool = await _aller_muet([pt.call(2.0, 2.0)])

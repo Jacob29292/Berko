@@ -7,7 +7,7 @@
     "cabane_angle": 120,
     "cabane_toit_pan_a": 684,
     "cabane_toit_pan_b": 684,
-    "cabane_toit_tremie": 660,
+    "cabane_toit_tremie": 708,
     "cabane_toit_rive_g": 672,
     "cabane_toit_rive_d": 672,
     "cabane_pignon": 560,
@@ -20,8 +20,8 @@
     "ruine_mur_b": 756,
     "ruine_mur_c": 1284,
     "ruine_arche": 588,
-    "phare_tour": 6132,
-    "phare_tour_porte": 5726,
+    "phare_tour": 8004,
+    "phare_tour_porte": 7464,
     "phare_chambranle": 36,
     "phare_porte": 108,
     "phare_lanterne": 6489,
@@ -39,7 +39,11 @@
     "meuble_banc": 36,
     "meuble_coffre": 48,
     "meuble_etagere": 72,
-    "meuble_lit_clos": 84
+    "meuble_lit_clos": 84,
+    "cabane_volets": 168,
+    "cabane_bois": 2088,
+    "cabane_appentis": 1640,
+    "cabane_porche": 748
   },
   "cuissons_vides": [],
   "cabane_chevauchements": {},
@@ -232,16 +236,16 @@
   },
   "collision_ecart_m": {
     "mediane": 0.0,
-    "p95": 0.04,
+    "p95": 0.032,
     "max": 0.16
   },
-  "cabane_triangles": 34765,
+  "cabane_triangles": 38070,
   "export_fuites_deja_dans_les_pieces": 1,
   "export_fuites": 1,
   "passage_collision": [],
   "lod1": {
-    "triangles": 13820,
-    "ecart_p95_m": 0.022,
+    "triangles": 15123,
+    "ecart_p95_m": 0.023,
     "ecart_max_m": 0.082
   }
 }

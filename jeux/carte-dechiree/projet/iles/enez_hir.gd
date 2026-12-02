@@ -40,7 +40,7 @@ var carte: CartePapier
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
 const CHAPELLE := Vector3(232.5, 0, -47.75)      # origine : angle sud-ouest de la nef ; les bords du trou tombent dans les murs
 const PHARE := Vector2(-270, -55)
-const CABANES := [[Vector2(10, 62), 0.0], [Vector2(42, 64), 0.0], [Vector2(8, 108), PI], [Vector2(46, 104), PI]]
+const CABANES := [[Vector2(10, 62), 0.0, "b"], [Vector2(42, 64), 0.0, "c"], [Vector2(8, 108), PI, "a"], [Vector2(46, 104), PI, "d"]]
 const ASSISES := [
 	[Vector2(247, -55.5), Vector2(18.5, 13), 7.0], [Vector2(-270, -55), Vector2(6.5, 6.5), 5.0],
 	[Vector2(10, 62), Vector2(6.5, 8.5), 3.5], [Vector2(42, 64), Vector2(6.5, 8.5), 3.5],
@@ -342,7 +342,7 @@ func _batiments() -> void:
 	for c in CABANES:
 		var p: Vector2 = c[0]
 		var o := Vector3(-4, 0, 5).rotated(Vector3.UP, c[1])
-		batiments.append(KitBatiment.poser(self, "cabane_croche_a", Vector3(p.x, niveau_assise(p) - 0.03, p.y) + o, c[1]))
+		batiments.append(KitBatiment.poser(self, "cabane_croche_%s" % c[2], Vector3(p.x, niveau_assise(p) - 0.03, p.y) + o, c[1]))
 	# Le phare éteint et la chapelle en ruine, du kit (le sol dépasse de 3 cm le bas des murs : aucun jour).
 	batiments.append(KitBatiment.poser(self, "phare_complet", Vector3(PHARE.x, niveau_assise(PHARE) - 0.03, PHARE.y)))
 	var ch := Vector3(CHAPELLE.x, niveau_assise(ASSISES[0][0]) - 0.03, CHAPELLE.z)
@@ -457,7 +457,7 @@ func _agir() -> void:
 ## Le jour entre par les fenêtres, le feu brûle dans l'âtre (repère Blender de la cabane : x est, y vers le fond).
 func _lumieres_cabanes() -> void:
 	for b in batiments:
-		if b.nom_modele != "cabane_croche_a": continue
+		if not b.nom_modele.begins_with("cabane_croche"): continue
 		for l in [[Vector3(6.9, 5.0, 2.0), Color(0.85, 0.92, 1.0), 1.5, 6.5], [Vector3(1.1, 5.0, 2.0), Color(0.85, 0.92, 1.0), 1.5, 6.5], [Vector3(4.0, 5.0, 3.2), Color(1.0, 0.9, 0.78), 0.7, 7.0], [Vector3(2.8, 8.3, 0.95), Color(1.0, 0.58, 0.26), 1.5, 6.0]]:
 			var o := OmniLight3D.new(); var p: Vector3 = l[0]
 			o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]; o.omni_attenuation = 1.2

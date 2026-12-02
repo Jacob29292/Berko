@@ -50,7 +50,7 @@ func _construire() -> void:
 				c.queue_free()
 		var ex: Dictionary = mi.get_meta("extras", {})
 		if ex.has("charniere_axe"):
-			mobiles.append({"noeud": mi, "type": "porte", "course": deg_to_rad(float(ex["butee_deg"])), "base": mi.transform, "ouvert": false})
+			mobiles.append({"noeud": mi, "type": "porte", "course": deg_to_rad(float(ex["butee_deg"])), "charniere": Vector3(ex["charniere_axe"][0], ex["charniere_axe"][1], ex["charniere_axe"][2]).normalized(), "base": mi.transform, "ouvert": false})
 		elif ex.has("glisse_axe"):
 			var g: Array = ex["glisse_axe"]
 			mobiles.append({"noeud": mi, "type": "dalle", "axe": Vector3(g[0], g[1], g[2]), "course": float(ex["course_m"]), "base": mi.transform, "ouvert": false})
@@ -71,7 +71,7 @@ func placer(k: int, v: float) -> void:
 	var m := mobiles[k]
 	var n: Node3D = m["noeud"]; var b: Transform3D = m["base"]
 	if m["type"] == "porte":
-		n.transform = Transform3D(b.basis * Basis(Vector3.UP, -m["course"] * v), b.origin)
+		n.transform = Transform3D(b.basis * Basis(m["charniere"], -m["course"] * v), b.origin)
 	else:
 		n.transform = b.translated(m["axe"] * float(m["course"]) * v)
 

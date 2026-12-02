@@ -28,7 +28,7 @@ n'ai pas sourcée.
 Vu = constaté sur une image. Non vu = écrit sans image.
 
 1. **Port et village vides** (vu) : aucun objet, aucune vie.
-2. **Quatre cabanes identiques** (vu).
+2. **Cabanes identiques** : quatre silhouettes faites (toits, faux aplombs, appentis, porches, volets) ; murs dessous encore du même plan de 8 × 10 m.
 3. **Soir trop rose et uniforme** (vu) : pierre rose, côté ombre peu lisible.
 4. **Eau contre le quai et la coque sans écume ni clapot** (vu de loin).
 5. **Ponton : bloc gris** (vu dans la géométrie).
@@ -52,7 +52,7 @@ Sans images du jeu, on avance d'abord sur ce que Blender permet de juger.
 
 - [x] Méthodes et liste (ce fichier).
 - [x] P1 Cordages en torons, ponton, nez de marche, faces noires (jugé dans Blender).
-- [ ] P2 Trois silhouettes de cabane en plus, dégradés et salissures sur les murs (jugé dans Blender).
+- [x] P2 Trois silhouettes de cabane en plus, dégradés et salissures sur les murs (jugé dans Blender).
 - [ ] P3 Port habité : casiers, filets, barriques, barque, bois, lanternes (jugé dans Blender).
 - [ ] P4 Eau : masque de distance au quai et à la coque, clapot, éclaboussures (**captures**).
 - [ ] P5 Lumière du soir : équilibre chaud / froid, ciel, fenêtres (**captures**).
