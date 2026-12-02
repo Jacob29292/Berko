@@ -62,3 +62,4 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **Correction :** dans 4e157a2, la cheminée était tournée de 180° : foyer contre le mur nord, souche penchée vers l'ouest et non
   vers l'est comme écrit. Corrigé.
 - **Noms de collision :** Godot transforme lui-même les maillages finissant par `_col`. La cabane utilise `_collision`.
+- **LOD1 de la cabane à partir de 45 m**, et non 25 m comme dans kit-modulaire.md : à 25 m, les pierres du socle paraissent ébréchées.

@@ -19,6 +19,9 @@ func _initialize() -> void:
 		for c in ar[Mesh.ARRAY_COLOR]: mn = minf(mn, c.r); mx = maxf(mx, c.r)
 	print("COULEUR de sommets : de %.2f à %.2f ; UV2 partout : %s" % [mn, mx, uv2])
 	if mx - mn < 0.1 or not uv2: err += 1
+	var l1 := cab.find_child("cabane_croche_a_lod1", true, false) as MeshInstance3D
+	print("MATERIAUX lod0 : %d surfaces ; lod1 : %s" % [g.mesh.get_surface_count(), (str(l1.mesh.get_surface_count()) + " surfaces") if l1 else "ABSENT"])
+	if l1 == null or g.mesh.get_surface_count() > 16: err += 1
 	var corps := {}
 	for mi in cab.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name).ends_with("_collision"):

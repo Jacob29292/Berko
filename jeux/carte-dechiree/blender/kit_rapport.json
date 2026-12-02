@@ -26,10 +26,12 @@
     "phare_porte": 108,
     "phare_lanterne": 2156,
     "cabane_couvre_joint": 60,
+    "cabane_couvre_joint_ext": 48,
+    "cabane_couvre_angle": 12,
     "quai_planche_a": 132,
     "quai_planche_b": 144,
     "quai_pieu": 436,
-    "cabane_cheminee": 882,
+    "cabane_cheminee": 2898,
     "muret_pierre_seche": 324,
     "ruine_eboulis": 552,
     "ruine_colonne_cassee": 312,
@@ -230,11 +232,16 @@
   },
   "collision_ecart_m": {
     "mediane": 0.0,
-    "p95": 0.044,
+    "p95": 0.04,
     "max": 0.16
   },
-  "cabane_triangles": 35607,
+  "cabane_triangles": 38005,
   "export_fuites_deja_dans_les_pieces": 1,
   "export_fuites": 1,
-  "passage_collision": []
+  "passage_collision": [],
+  "lod1": {
+    "triangles": 15106,
+    "ecart_p95_m": 0.02,
+    "ecart_max_m": 0.082
+  }
 }

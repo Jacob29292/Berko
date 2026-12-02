@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
+TUILES = {"brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 
@@ -35,7 +35,7 @@ def preparer(ob, rnd):
                 uv = (v.y, v.x)
             else:
                 t = v.x if ax == 1 else v.y
-                uv = (v.z, t) if vert and ob.name.startswith("cabane_mur") or ob.name == "cabane_porte" else (t, v.z)
+                uv = (v.z, t) if vert and ob.name.startswith(("cabane_mur", "cabane_couvre")) or ob.name == "cabane_porte" else (t, v.z)
             car.data[li].uv = uv
     att = me.color_attributes.new("teinte", "BYTE_COLOR", "CORNER")
     bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
@@ -59,6 +59,20 @@ def preparer(ob, rnd):
     for p in me.polygons:
         for li in p.loop_indices:
             att.data[li].color = (*[max(0, min(1, c)) for c in vu[p.index]], 1.0)
+    if ob.name.startswith("cabane_couvre"):       # petites pièces : la cuisson d'arêtes les éclaircit trop
+        for p in me.polygons:
+            for li in p.loop_indices:
+                att.data[li].color = [0.84 * c for c in att.data[li].color[:3]] + [1.0]
+    if ob.name == "cabane_cheminee":              # suie en dégradé : fond de l'âtre vers le haut, et traînée sur la hotte
+        for p in me.polygons:
+            for li in p.loop_indices:
+                v = me.vertices[me.loops[li].vertex_index].co
+                f = 1.0
+                if "brique" in me.materials[p.material_index].name:
+                    f = 1.0 - 0.72 * max(0.0, min(1.0, (v.z - 0.15) / 0.95)) * math.exp(-(v.x / 0.6) ** 2)
+                elif v.y < -0.3 and 1.4 < v.z < 2.95:
+                    f = 1.0 - 0.75 * math.exp(-(v.x / 0.3) ** 2) * max(0.0, 1.0 - (v.z - 1.42) / 1.2)
+                att.data[li].color = [f * c for c in att.data[li].color[:3]] + [1.0]
     me.color_attributes.active_color = att
     me.color_attributes.render_color_index = me.color_attributes.find("teinte")
     for o in bpy.context.scene.objects:
