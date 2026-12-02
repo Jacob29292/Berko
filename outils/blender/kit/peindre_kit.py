@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "ciel": "ciel",
+TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "mousse": "mousse", "laiton": "laiton", "ciel": "ciel", "dallage": "dallage", "claire": "pierre_claire",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 

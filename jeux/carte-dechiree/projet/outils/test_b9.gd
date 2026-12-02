@@ -58,7 +58,7 @@ func _initialize() -> void:
 		await physics_frame; await physics_frame
 		if nom == "phare_complet":
 			var ap := -TAU * 2.0 / 32.0
-			var pt := func(d: float, a: float, z: float) -> Vector3: return Vector3(d * cos(a), d * sin(a), z)
+			var pt := func(d: float, a: float, z: float) -> Vector3: return Vector3(d * cos(a) + 0.5 * pow(maxf(0.0, z - H) / (4.0 * H), 2.0), d * sin(a), z)   # le fût se courbe de 50 cm
 			var entree := [pt.call(5.0, ap, 0.0), pt.call(1.7, ap, 0.0)]
 			_attendu("phare, porte fermée", _bloques(n, entree), false)
 			var bat := n.find_child("phare_battant", true, false) as Node3D

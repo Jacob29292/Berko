@@ -62,13 +62,86 @@ def phare_dessus():
     fini_copie(m)
 
 
+def usee(m, xa, xb, ya, yb, za, zb, r, mat="pierre", mousse=0.4):
+    """Pierre de sommet : arêtes du haut arrondies par l'usure, parfois un coussin de mousse ou une touffe."""
+    c = min(0.14, 0.3 * min(xb - xa, yb - ya, zb - za)) * r.uniform(0.6, 1.0)
+
+    def tour(i, z):      # boucle de 8 points, coins coupés
+        d = c * 0.8
+        x0, x1, y0, y1 = xa + i, xb - i, ya + i, yb - i
+        return [V(x0 + d, y0, z), V(x1 - d, y0, z), V(x1, y0 + d, z), V(x1, y1 - d, z), V(x1 - d, y1, z), V(x0 + d, y1, z), V(x0, y1 - d, z), V(x0, y0 + d, z)]
+    m.loft([tour(0, za), tour(0, zb - c), tour(0.3 * c, zb - 0.35 * c), tour(c, zb + r.uniform(-0.01, 0.0))], mat)
+    if r.random() < mousse:
+        cx, cy = (xa + xb) / 2 + r.uniform(-0.1, 0.1) * (xb - xa), (ya + yb) / 2
+        rx, ry = 0.33 * (xb - xa), 0.33 * (yb - ya)
+        an = lambda k_, z: [V(cx + rx * k_ * (0.9 + 0.2 * math.sin(3 * j + cx * 5)) * math.cos(math.tau * j / 9), cy + ry * k_ * math.sin(math.tau * j / 9), z) for j in range(9)]
+        m.loft([an(1.0, zb - 0.03), an(0.95, zb + 0.015), an(0.55, zb + 0.045)], "mousse")
+        if r.random() < 0.5:
+            for _ in range(6):
+                a = r.uniform(0, math.tau); p = V(cx, cy, zb)
+                m.tube([p, p + V(0.06 * math.cos(a), 0.06 * math.sin(a), 0.14), p + V(0.16 * math.cos(a), 0.16 * math.sin(a), r.uniform(0.18, 0.3))], [0.014, 0.012, 0.002], 3, "mousse")
+
+
+def profil(pts):
+    def f(x):
+        for (xa, za), (xb, zb) in zip(pts, pts[1:]):
+            if x <= xb:
+                return za + (zb - za) * max(0.0, x - xa) / (xb - xa)
+        return pts[-1][1]
+    return f
+
+
+def mur_ruine(nom, graine, pts):
+    r = random.Random(graine)
+    m = C.Maillage(nom); f = profil(pts)
+    mur_assises(m, J, 4 - J, 0, 1.0, 0, 7.14, r, ebreche=f)
+    return fini(m, [((max(J, k * 0.5), 0, 0), (min(4 - J, k * 0.5 + 0.5), 1, max(0.4, f(k * 0.5 + 0.25) - 0.1))) for k in range(8)])
+
+
+def pied():
+    """Pierres tombées au pied des murs : 13 blocs usés, tournés, chacun posé sur son point le plus bas."""
+    r = random.Random(97)
+    m = C.Maillage("ruine_pied"); b = []; places = []
+    for k in range(13):
+        s = (r.uniform(0.28, 0.5), r.uniform(0.2, 0.34), r.uniform(0.16, 0.26)) if k < 5 else (r.uniform(0.14, 0.26), r.uniform(0.12, 0.2), r.uniform(0.1, 0.16))
+        ry = math.sqrt(s[0] ** 2 + s[1] ** 2 + s[2] ** 2) * 0.98
+        for _ in range(400):
+            x, y = r.uniform(0.5, 3.5), 0.5 + 1.3 * r.random() ** 1.5
+            if all(math.hypot(x - a, y - c_) > ry + d for (a, c_, d) in places):
+                break
+        else:
+            continue
+        places.append((x, y, ry))
+        n = C.Maillage("t"); usee(n, -s[0], s[0], -s[1], s[1], -s[2], s[2], r, mousse=0.25 if k < 5 else 0.0)
+        mx = Matrix.Rotation(r.uniform(0, 6.28), 3, "Z") @ Matrix.Rotation(r.uniform(-0.5, 0.5), 3, "X") @ Matrix.Rotation(r.uniform(-0.45, 0.45), 3, "Y")
+        ps = [mx @ Vector(p) for p in n.v]; bas = min(p.z for p in ps); haut = max(p.z for p in ps) - bas
+        bs = len(m.v)
+        noms = {i: nm for nm, i in n.mats.items()} if isinstance(getattr(n, "mats", None), dict) else None
+        for p in ps:
+            m.v.append((p.x + x, p.y + y, p.z - bas + 0.003))
+        for f_, l_, q_ in zip(n.f, n.lisse, n.mat):
+            m.f.append(tuple(bs + i for i in f_)); m.lisse.append(l_); m.mat.append(m._m(nom_mat(n, q_)))
+        if k < 5:
+            e = 0.7 * min(s[0], s[1]); b.append(((x - e, y - e, 0.003), (x + e, y + e, haut * 0.9)))
+    return fini(m, b)
+
+
+def nom_mat(n, i):
+    for attr in vars(n).values():
+        if isinstance(attr, list) and attr and all(isinstance(t, str) for t in attr):
+            return attr[i]
+    raise SystemExit("matériaux du Maillage introuvables")
+
+
 def mur_assises(m, x0, x1, y0, y1, z0, z1, r, trous=(), h0=0.42, ebreche=None):
     """Mur plein en assises croisées, entre deux plans ; « trous » : (x0, x1, z0, z1) en x ; « ebreche(x) » : sommet."""
     nr = max(1, round((z1 - z0) / h0)); h = (z1 - z0) / nr
+    dessous = [(x0, x1)]
     for g in range(nr):
         za, zb = z0 + g * h, z0 + (g + 1) * h
         x = x0
         prem = True
+        rang = []
         while x < x1 - 1e-6:
             l = r.uniform(0.55, 0.95) * (0.6 if prem and g % 2 else 1.0)
             prem = False
@@ -78,18 +151,37 @@ def mur_assises(m, x0, x1, y0, y1, z0, z1, r, trous=(), h0=0.42, ebreche=None):
                 if zb > c + 1e-6 and za < d - 1e-6:
                     seg = [t for (u, v_) in seg for t in ((u, min(v_, a)), (max(u, b), v_)) if t[1] - t[0] > 0.02]
             for (u, v_) in seg:
-                som = zb if ebreche is None else min(zb, ebreche((u + v_) / 2) + r.uniform(-0.2, 0.2))
+                if ebreche is not None:      # pierres entières : celles du sommet sont usées, en deux épaisseurs, parfois absentes
+                    e_ = ebreche((u + v_) / 2) + r.uniform(-0.22, 0.22)
+                    porte_ = sum(max(0.0, min(v_, q) - max(u, p_)) for (p_, q) in dessous)
+                    if e_ < za + 0.5 * h or porte_ < 0.6 * (v_ - u):      # absente, ou rien dessous pour la porter
+                        continue
+                    rang.append((u, v_))
+                    if e_ < zb + 0.9 * h:
+                        ym = y0 + (y1 - y0) * r.uniform(0.4, 0.6)
+                        la = r.random() < 0.85
+                        for (ya_, yb_, ok_) in ((y0, ym - 0.006, la), (ym + 0.006, y1, (not la) or r.random() < 0.85)):
+                            if ok_:
+                                usee(m, u + (0.008 if u > x0 else 0), v_ - (0.008 if v_ < x1 - 1e-6 else 0), ya_, yb_, za, zb - 0.014 - r.uniform(0, 0.09), r)
+                        continue
+                som = zb
                 if som - za > 0.08:
                     m.boite((u + (0.008 if u > x0 else 0), y0 - r.uniform(0, 0.03), za), (v_ - (0.008 if v_ < x1 - 1e-6 else 0), y1 + (0.0 if u <= x0 + 1e-6 or v_ >= x1 - 1e-6 else r.uniform(0, 0.03)), som - 0.014), "pierre")
             x = xb
+        if ebreche is not None:
+            dessous = rang + [(a, b) for (a, b, c, d) in trous if abs(zb - d) < h]      # le linteau porte aussi
 
 
 def ruine_angle():
     r = random.Random(81)
     m = C.Maillage("ruine_angle")
     z = 0.0
-    while z < 6.3:
+    while z < 5.6:
         h = r.uniform(0.36, 0.5)
+        if z + h >= 5.2:
+            usee(m, -0.03, 1 - J, -0.03, 1 - J, z, z + h - 0.014, r)
+            z += h
+            continue
         m.boite((-r.uniform(0, 0.05), -r.uniform(0, 0.05), z), (1 - J, 1 - J, z + h - 0.014), "pierre")
         z += h
     return fini(m, [((0, 0, 0), (1 - J, 1 - J, z))])
@@ -99,9 +191,18 @@ def ruine_fenetre():
     """Mur de 4 m, 6 m de haut, baie de 1,2 × 2,6 m (appui à 2,0)."""
     r = random.Random(83)
     m = C.Maillage("ruine_fenetre")
-    mur_assises(m, J, 4 - J, 0, 1.0, 0, 6.0, r, [(1.4, 2.6, 2.0, 4.6)])
-    m.boite((1.2, -0.1, 4.6), (2.8, 1.02, 5.0), "pierre"); m.boite((1.3, -0.12, 1.86), (2.7, 1.03, 2.0), "pierre")
+    mur_assises(m, J, 4 - J, 0, 1.0, 0, 6.3, r, [(1.4, 2.6, 2.0, 4.6)], ebreche=profil([(0, 6.4), (1.0, 5.5), (2.2, 5.6), (3.0, 6.2), (4, 4.9)]))
+    m.boite((1.2, -0.1, 4.6), (2.8, 1.02, 5.05), "claire"); m.boite((1.3, -0.12, 1.86), (2.7, 1.03, 2.0), "pierre")
     return fini(m, [((J, 0, 0), (4 - J, 1, 2.0)), ((J, 0, 2.0), (1.4, 1, 6)), ((2.6, 0, 2.0), (4 - J, 1, 6)), ((1.4, 0, 4.6), (2.6, 1, 6))])
+
+
+def ruine_fenetre_b():
+    """Même baie, effondrée : le linteau est tombé, un piédroit reste debout."""
+    r = random.Random(84)
+    m = C.Maillage("ruine_fenetre_b")
+    mur_assises(m, J, 4 - J, 0, 1.0, 0, 6.3, r, [(1.4, 2.6, 2.0, 6.5)], ebreche=profil([(0, 4.6), (0.7, 5.4), (1.4, 5.2), (1.41, 2.2), (2.59, 2.2), (2.6, 3.4), (3.3, 2.6), (4, 3.2)]))
+    m.boite((1.3, -0.12, 1.86), (2.7, 1.03, 2.0), "claire")
+    return fini(m, [((J, 0, 0), (4 - J, 1, 2.0)), ((J, 0, 2.0), (1.4, 1, 4.8)), ((2.6, 0, 2.0), (4 - J, 1, 2.9))])
 
 
 def clocher():
@@ -154,13 +255,57 @@ def sol_nef():
                 seg = [(xa, min(xb, OUV[0])), (max(xa, OUV[1]), xb)]
             for (u, v_) in seg:
                 if v_ - u > 0.05:
-                    m.boite((u + 0.008, y + 0.008, -0.3), (v_ - 0.008, y + h - 0.008, -r.uniform(0.002, 0.02)), "pierre")
+                    m.boite((u + 0.008, y + 0.008, -0.3), (v_ - 0.008, y + h - 0.008, -r.uniform(0.002, 0.02)), "dallage")
             x += l
         y += h
     e = J
     for b in (((0, 0, -0.3), (OUV[0], 12, 0)), ((OUV[1], 0, -0.3), (24, 12, 0)), ((OUV[0], 0, -0.3), (OUV[1], OUV[2], 0)), ((OUV[0], OUV[3], -0.3), (OUV[1], 12, 0))):
         boites.append(b)
     return fini(m, boites)
+
+
+def voute(m, x0, y0, zs, rise):
+    """Voûtes d'arêtes sur 3 × 3 travées (2,2 / 3,6 / 2,2 m) : claveaux sur fond de mortier, nervures et arcs clairs."""
+    tr = ((0.0, 2.2, 6), (2.2, 5.8, 10), (5.8, 8.0, 6))
+    b = lambda u: math.sqrt(max(0.0, 1 - (2 * u - 1) ** 2))
+    for (xa, xb, nx) in tr:
+        for (ya, yb, ny) in tr:
+            n = 8
+            p = lambda i, j, dz=0.0: V(x0 + xa + (xb - xa) * i / n, y0 + ya + (yb - ya) * j / n, zs + rise * max(b(i / n), b(j / n)) + dz)
+            for i in range(n):
+                for j in range(n):
+                    q = [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)]      # normale vers le bas
+                    g = sum(q, V(0, 0, 0)) / 4
+                    r_ = [g + (v - g) * 0.965 for v in q]
+                    f = [v + V(0, 0, 0.03) for v in q]
+                    if i == j:
+                        paires = [(0, 1, 2), (0, 2, 3)]
+                    elif i + j == n - 1:
+                        paires = [(0, 1, 3), (1, 2, 3)]
+                    else:
+                        paires = [(0, 1, 2, 3)]
+                    for t in paires:
+                        m.poly([r_[k] for k in t], "pierre"); m.poly([f[k] for k in t], "joint")
+            for dg_ in (lambda k: (k, k), lambda k: (k, n - k)):                       # nervures diagonales
+                m.tube([p(*dg_(k), -0.02) for k in range(n + 1)], 0.075, 6, "claire")
+            m.tube([p(n / 2, n / 2, 0.02), p(n / 2, n / 2, -0.12)], [0.2, 0.15], 10, "claire")      # clé
+    for (cx, cy) in [(c, w) for c in (2.2, 5.8) for w in (0, 8)] + [(w, c) for c in (2.2, 5.8) for w in (0, 8)] + [(p_, q_) for p_ in (0, 8) for q_ in (0, 8)]:
+        sg = lambda t, v: (max(0.0, v - t), min(8.0, v + t))      # culots : reçoivent les nervures le long des murs
+        sec = []
+        for (t, z) in ((0.06, -0.5), (0.2, -0.2), (0.27, -0.12), (0.27, 0.06)):
+            (xa, xb), (ya, yb) = sg(t, cx), sg(t, cy)
+            sec.append([V(x0 + xa, y0 + ya, zs + z), V(x0 + xb, y0 + ya, zs + z), V(x0 + xb, y0 + yb, zs + z), V(x0 + xa, y0 + yb, zs + z)])
+        m.loft(sec, "claire")
+    for c in (2.2, 5.8):
+        for (a, b_, _) in tr:
+            n = 10
+            for s in (0, 1):
+                pts = []
+                for k in range(n + 1):
+                    u = k / n; w = a + (b_ - a) * u
+                    z = zs + rise * b(u) - 0.02
+                    pts.append(V(x0 + w, y0 + c, z) if s else V(x0 + c, y0 + w, z))
+                m.tube(pts, 0.13, 8, "claire")
 
 
 def crypte():
@@ -191,7 +336,13 @@ def crypte():
     m.boite((sx0 - 0.4, y1 + 0.1, ZC - 0.2), (sx0 - 0.2, sy1 + 0.5, zt), "joint")
     for i in range(8):
         for j in range(8):
-            m.boite((sx0 + i + 0.01, sy0 + j + 0.01, ZC - 0.2), (sx0 + i + 0.99, sy0 + j + 0.99, ZC - r.uniform(0.0, 0.012)), "pierre")
+            m.boite((sx0 + i + 0.01, sy0 + j + 0.01, ZC - 0.2), (sx0 + i + 0.99, sy0 + j + 0.99, ZC - r.uniform(0.0, 0.012)), "dallage")
+    voute(m, sx0, sy0, ZC + 2.5, 0.88)
+    nv = 24      # tympan au-dessus de l'arc d'entrée : ferme le vide entre la voûte et la dalle de la nef
+    for k in range(nv):
+        ya, yb = sy0 + 2.2 + 3.6 * k / nv, sy0 + 2.2 + 3.6 * (k + 1) / nv
+        za, zb = (ZC + 2.5 + 0.88 * math.sqrt(max(0, 1 - (2 * u - 1) ** 2)) for u in (k / nv, (k + 1) / nv))
+        m.poly([V(sx0 + 0.005, ya, za - 0.02), V(sx0 + 0.005, ya, zt), V(sx0 + 0.005, yb, zt), V(sx0 + 0.005, yb, zb - 0.02)], "pierre")
     m.boite((sx0 - 0.6, sy0 - 0.6, zt), (sx1 + 0.6, sy1 + 0.6, zt + 0.3), "joint")
     mur_assises(m, sx0 - 0.6, sx1 + 0.6, sy0 - 0.6, sy0 - 0.035, ZC - 0.2, zt, r)
     mur_assises(m, sx0 - 0.6, sx1 + 0.6, sy1 + 0.035, sy1 + 0.6, ZC - 0.2, zt, r)
@@ -206,13 +357,13 @@ def crypte():
             m.f.append(tuple(bs + k for k in reversed(f))); m.lisse.append(True); m.mat.append(mi)
     for (px, py) in ((2.2, 2.2), (5.8, 2.2), (2.2, 5.8), (5.8, 5.8)):
         c = V(sx0 + px, sy0 + py, ZC)
-        m.boite(c + V(-0.42, -0.42, 0), c + V(0.42, 0.42, 0.25), "pierre")
-        m.tube([c + V(0, 0, 0.25), c + V(0, 0, 2.9)], 0.3, 12, "pierre")
-        m.loft([[c + V(sx_ * t, sy_ * t, z) for (sx_, sy_) in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for (t, z) in ((0.3, 2.9), (0.5, 3.2), (0.5, 3.49))], "pierre")
+        m.boite(c + V(-0.42, -0.42, 0), c + V(0.42, 0.42, 0.25), "claire")
+        m.tube([c + V(0, 0, 0.25), c + V(0, 0, 2.1)], 0.3, 12, "claire")
+        m.loft([[c + V(sx_ * t, sy_ * t, z) for (sx_, sy_) in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for (t, z) in ((0.3, 2.1), (0.44, 2.4), (0.44, 2.56))], "claire")
         b.append((tuple(c + V(-0.42, -0.42, 0)), tuple(c + V(0.42, 0.42, 3.49))))
     # tombeau au fond
     t = V(sx0 + 6.2, sy0 + 4, ZC)
-    m.boite(t + V(-0.6, -1.1, 0), t + V(0.6, 1.1, 0.75), "pierre"); m.boite(t + V(-0.72, -1.22, 0.75), t + V(0.72, 1.22, 0.95), "pierre")
+    m.boite(t + V(-0.6, -1.1, 0), t + V(0.6, 1.1, 0.75), "claire"); m.boite(t + V(-0.72, -1.22, 0.75), t + V(0.72, 1.22, 0.95), "claire")
     b.append((tuple(t + V(-0.72, -1.22, 0)), tuple(t + V(0.72, 1.22, 0.95))))
     b += [((sx0, sy0, ZC - 0.2), (sx1, sy1, ZC)), ((sx0 - 0.6, sy0 - 0.6, zt), (sx1 + 0.6, sy1 + 0.6, zt + 0.3)), ((sx0, sy0 - 0.6, ZC), (sx1, sy0, zt)), ((sx0, sy1, ZC), (sx1, sy1 + 0.6, zt)),
           ((sx1, sy0, ZC), (sx1 + 0.6, sy1, zt)), ((sx0 - 0.6, sy0, ZC), (sx0, y0 - 0.6, zt)), ((sx0 - 0.6, y1 + 0.6, ZC), (sx0, sy1, zt))]
@@ -223,7 +374,7 @@ def dalle():
     """La dalle de l'autel : 5,1 × 2,2 m, 22 cm, posée sur le sol ; l'autel est dessus, à l'est. Glisse vers le nord (+y)."""
     m = C.Maillage("chapelle_dalle_autel")
     m.boite((-0.1, -0.1, 0.004), (2.48, 2.1, 0.22), "pierre"); m.boite((2.5, -0.1, 0.004), (5.0, 2.1, 0.22), "pierre")
-    m.boite((3.4, 0.25, 0.22), (4.4, 1.75, 1.05), "pierre"); m.boite((3.25, 0.05, 1.05), (4.55, 1.95, 1.25), "pierre")
+    m.boite((3.4, 0.25, 0.22), (4.4, 1.75, 1.05), "claire"); m.boite((3.25, 0.05, 1.05), (4.55, 1.95, 1.25), "claire")
     for y in (0.3, 1.0, 1.7):                      # poignées de bronze : on voit qu'elle se pousse
         m.tube([V(-0.1, y - 0.12, 0.12), V(-0.2, y - 0.12, 0.12), V(-0.2, y + 0.12, 0.12), V(-0.1, y + 0.12, 0.12)], 0.025, 6, "metal")
     return fini(m, [((-0.1, -0.1, 0.004), (5.0, 2.1, 0.22)), ((3.25, 0.05, 0.22), (4.55, 1.95, 1.25))])
@@ -231,17 +382,29 @@ def dalle():
 
 def banc_nef():
     m = C.Maillage("chapelle_banc")
-    m.boite((0, 0, 0.42), (0.4, 2.6, 0.48), "meuble"); m.boite((-0.05, 0, 0.0), (0.0, 2.6, 0.95), "meuble")
-    for y in (0.0, 2.5):
-        m.boite((0.0, y, 0.0), (0.4, y + 0.1, 0.42), "meuble")
+    # assise de deux planches, dossier incliné de deux lisses, trois montants découpés, entretoise : on voit dessous
+    m.boite((-0.02, 0, 0.42), (0.19, 2.6, 0.47), "meuble"); m.boite((0.2, 0.0, 0.42), (0.43, 2.6, 0.465), "meuble")
+    pr_ = ((-0.12, 0), (0.44, 0), (0.44, 0.07), (0.33, 0.13), (0.31, 0.35), (0.4, 0.42), (-0.03, 0.42), (-0.16, 0.98), (-0.23, 0.98), (-0.1, 0.4), (-0.05, 0.13), (-0.12, 0.07))
+    for y in (0.14, 1.27, 2.4):
+        m.loft([[V(x, y + s, z) for (x, z) in pr_] for s in (0.035, -0.035)], "meuble")
+    d = V(-0.13, 0, 0.56).normalized(); nn = V(d.z, 0, -d.x)
+    for t in (0.2, 0.46):
+        m.boite_orientee(V(-0.015, 1.3, 0.42) + d * t + nn * 0.02, nn * 0.018, V(0, 1.3, 0), d * 0.085, "meuble")
+    m.boite((0.1, 0.14, 0.16), (0.16, 2.4, 0.23), "meuble")
     return fini_copie(m)
 
 
-garde = {"phare_tour", "phare_tour_porte", "phare_chambranle", "phare_porte", "phare_lanterne", "ruine_mur_b", "ruine_mur_c", "ruine_arche", "ruine_eboulis", "ruine_colonne_cassee"}
+garde = {"phare_chambranle", "phare_porte", "phare_lanterne", "ruine_arche", "ruine_colonne_cassee"}
 for n_ in list(pieces):
     if n_ not in garde:
         bpy.data.objects.remove(pieces.pop(n_), do_unlink=True); bpy.data.objects.remove(cols.pop(n_), do_unlink=True)
 parchemin("carte_morceau_1", 1); parchemin("carte_morceau_2", 2); phare_dessus()
+for k in range(5):
+    phare_module("phare_fut_%d" % k, k == 0, k)
+mur_ruine("ruine_mur_b", 101, [(0, 5.6), (0.8, 5.2), (1.7, 2.0), (2.2, 1.3), (2.9, 3.4), (4, 4.6)])       # brèche en V
+mur_ruine("ruine_mur_c", 102, [(0, 4.4), (0.9, 6.6), (1.8, 6.2), (2.6, 4.7), (3.3, 5.2), (4, 5.9)])
+mur_ruine("ruine_mur_d", 103, [(0, 5.4), (0.7, 3.0), (1.6, 2.4), (2.6, 1.2), (3.4, 1.7), (4, 3.0)])       # pan presque tombé
+pied(); ruine_fenetre_b()
 ruine_angle(); ruine_fenetre(); clocher(); sol_nef(); crypte(); dalle(); banc_nef()
 PEINT = "--peint" in args
 TEX = os.path.join(ICI, "..", "..", "..", "jeux", "carte-dechiree", "blender", "textures")
@@ -267,7 +430,7 @@ def pose(nom, x, y, z, rz=0.0):
 # ---- phare (axe à l'origine)
 ap = -math.tau * 2 / 32
 for k in range(5):
-    pose("phare_tour" if k else "phare_tour_porte", 0, 0, k * H)
+    pose("phare_fut_%d" % k, 0, 0, k * H)
 pose("phare_lanterne", 0, 0, 5 * H); pose("phare_plancher", 0, 0, 5 * H)
 pose("phare_chambranle", 0, 0, 0, math.degrees(ap))
 bph = pose("phare_porte", 0, 0, 0)
@@ -277,10 +440,29 @@ pup = pose("phare_pupitre", 0, 2.1, 5 * H, 180)
 carte1 = pose("carte_morceau_1", 0, 2.1, 5 * H + 1.075, 180)
 carte1.matrix_world = Matrix.Translation((0, 2.1, 5 * H + 1.053)) @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Rotation(math.atan2(0.11, 0.4), 4, "X") @ Matrix.Translation((0, 0, 0))
 PHARE = list(inst); inst.clear()
+# léger croche : au-dessus du rez-de-chaussée, le fût se courbe vers l'est (50 cm à la galerie)
+COURBE = lambda z: 0.5 * (max(0.0, z - H) / (4 * H)) ** 2
+COLDEF = {}
+bpy.context.view_layer.update()
+
+
+def courber(me, M):
+    me = me.copy(); inv = M.inverted()
+    for v in me.vertices:
+        w = M @ v.co; w.x += COURBE(w.z); v.co = inv @ w
+    return me
+
+
+for o in PHARE:
+    if o is carte1:
+        o.matrix_world = Matrix.Translation((COURBE(o.matrix_world.translation.z), 0, 0)) @ o.matrix_world
+    elif o.matrix_world.translation.z > 1:
+        COLDEF[o.name] = courber(cols[o["piece"]].data, o.matrix_world); o.data = courber(o.data, o.matrix_world)
+bpy.context.view_layer.update()
 # ---- chapelle (dedans : x 0..24, y 0..12 ; façade à l'ouest)
-for (k, nom_) in enumerate(("ruine_mur_c", "ruine_fenetre", "ruine_mur_c", "ruine_fenetre", "ruine_mur_b", "ruine_fenetre")):
+for (k, nom_) in enumerate(("ruine_mur_c", "ruine_fenetre", "ruine_mur_b", "ruine_fenetre_b", "ruine_mur_d", "ruine_fenetre")):
     pose(nom_, 4 * k, -1, 0)                                                     # mur sud (parement vers -y)
-for (k, nom_) in enumerate(("ruine_arche", "ruine_fenetre", "ruine_mur_b", "ruine_fenetre", "ruine_mur_c", "ruine_mur_c")):
+for (k, nom_) in enumerate(("ruine_arche", "ruine_fenetre", "ruine_mur_d", "ruine_fenetre_b", "ruine_mur_b", "ruine_mur_c")):
     pose(nom_, 4 * k + 4, 13, 0, 180)                                            # mur nord
 for (k, nom_) in enumerate(("ruine_mur_c", "ruine_arche", "ruine_mur_c")):
     pose(nom_, -1, 4 * k + 4, 0, -90)                                            # façade ouest
@@ -292,7 +474,10 @@ pose("chapelle_sol", 0, 0, 0); pose("chapelle_crypte", 0, 0, 0)
 dl = pose("chapelle_dalle_autel", OUV[0], OUV[2], 0)
 for (x, y) in ((4.5, 1.6), (6.5, 1.6), (8.5, 1.6), (4.5, 7.8), (8.5, 7.8)):
     pose("chapelle_banc", x, y, 0)
-pose("ruine_eboulis", 11.0, 2.4, 0); pose("ruine_colonne_cassee", 12.4, 9.4, 0); pose("ruine_colonne_cassee", 20.8, 2.0, 0, 70)
+for (x, y, a) in ((9.6, 0.02, 0), (16.5, 0.02, 0), (17.5, 11.98, 180), (23.98, 2.5, 90), (12.9, 11.98, 180), (12.2, -1.1, 180), (20.5, -1.1, 180), (16.0, 13.1, 0)):
+    pose("ruine_pied", x, y, 0, a)
+pose("ruine_pied", 25.1, 5.0, 0, -90)
+pose("ruine_colonne_cassee", 12.4, 9.4, 0); pose("ruine_colonne_cassee", 20.8, 2.0, 0, 70)
 carte2 = pose("carte_morceau_2", XC + 6.2, 6.0, ZC + 0.953)
 CHAP = list(inst); inst.clear()
 bpy.context.view_layer.update()
@@ -326,7 +511,7 @@ print("B9 porte du phare en contact :", rap["phare_porte"], " dalle en contact :
 bph.matrix_world = bph_base @ Matrix.Rotation(math.radians(-90), 4, "Z")
 dl.matrix_world = Matrix.Translation((0, 2.6, 0)) @ d0
 bpy.context.view_layer.update()
-pt = lambda r_, a, z: (r_ * math.cos(a), r_ * math.sin(a), z)
+pt = lambda r_, a, z: (r_ * math.cos(a) + COURBE(z), r_ * math.sin(a), z)
 HEL = [pt(5, ap, 0), pt(1.7, ap, 0)] + [pt(1.7, math.tau * (k + 0.5) / 26, (k + 1) * H / 26) for k in range(130)]
 HAUT = [pt(1.7, math.tau, 5 * H), pt(1.7, math.tau + math.pi / 4, 5 * H), pt(2.3, math.pi / 4, 5 * H), pt(2.66, math.pi / 4, 5 * H + 0.25), pt(3.5, math.pi / 4, 5 * H + 0.25)]
 PUP = [pt(1.7, math.pi / 4, 5 * H), pt(1.55, math.pi * 0.42, 5 * H)]
@@ -338,7 +523,7 @@ PARC = {"phare_montee": (HEL, PHARE), "phare_galerie": (HAUT, PHARE), "phare_pup
 for n_, (p_, o_) in PARC.items():
     rap["passage_" + n_] = passage(p_, o_)
     print("B9 PASSAGE", n_, len(rap["passage_" + n_]), rap["passage_" + n_][:3])
-tem = {"corps dans le mur de la nef": len(passage([(2, 6, 0), (2, -0.5, 0)], CHAP)), "corps dans un pilier": len(passage([(XC + 2.2, 4.2, ZC), (XC + 2.3, 4.2, ZC)], CHAP)), "corps dans le pupitre": len(passage([(0, 1.5, 5 * H), (0, 2.1, 5 * H)], PHARE))}
+tem = {"corps dans le mur de la nef": len(passage([(2, 6, 0), (2, -0.5, 0)], CHAP)), "corps dans un pilier": len(passage([(XC + 2.2, 4.2, ZC), (XC + 2.3, 4.2, ZC)], CHAP)), "corps dans le pupitre": len(passage([(0.5, 1.5, 5 * H), (0.5, 2.1, 5 * H)], PHARE))}
 dl.matrix_world = d0; bpy.context.view_layer.update()
 tem["dalle fermée barre la descente"] = len(passage(DESC[:10], CHAP))
 print("B9 TEMOINS", tem)
@@ -452,7 +637,7 @@ def exporter(nom, objs, mobiles, col_objs):
     for x in sc.objects:
         x.select_set(False)
     lod.select_set(True); bpy.context.view_layer.objects.active = lod
-    md = lod.modifiers.new("d", "DECIMATE"); md.ratio = min(1.0, max(0.9, 0.5 * len(me.polygons) / max(1, len(lod.data.polygons)))); bpy.ops.object.modifier_apply(modifier="d")
+    md = lod.modifiers.new("d", "DECIMATE"); md.ratio = min(1.0, max(0.75, 0.5 * len(me.polygons) / max(1, len(lod.data.polygons)))); bpy.ops.object.modifier_apply(modifier="d")
     for p in lod.data.polygons:
         p.use_smooth = False
     tl = BVHTree.FromPolygons([v.co for v in lod.data.vertices], [tuple(p.vertices) for p in lod.data.polygons])
@@ -472,7 +657,7 @@ def exporter(nom, objs, mobiles, col_objs):
         exp += [mo, cb]
     bm = bmesh.new()
     for o in col_objs:
-        t = cols[o["piece"]].data.copy(); t.transform(o.matrix_world); bm.from_mesh(t)
+        t = COLDEF.get(o.name, cols[o["piece"]].data).copy(); t.transform(o.matrix_world); bm.from_mesh(t)
     mc = bpy.data.meshes.new(nom + "_collision"); bm.to_mesh(mc); bm.free(); mc.materials.clear()
     ob_c = bpy.data.objects.new(nom + "_collision", mc); sc.collection.objects.link(ob_c); ob_c.hide_render = True
     exp.append(ob_c)
@@ -533,11 +718,11 @@ def lampe(p, e, c, r_=0.1):
 for (x, y) in ((1.0, 1.0), (1.0, 7.0), (7.2, 4.0)):
     lampe((60 + XC + x, 2 + y, ZC + 2.2), 90, (1.0, 0.72, 0.42))
 lampe((60 + 17, 6, 0.8), 150, (0.7, 0.8, 1.0))
-lampe((0, 0, 5 * H + 1.9), 200, (1.0, 0.8, 0.5), 0.4)
+lampe((1.9, 1.6, 5 * H + 3.0), 160, (0.9, 0.95, 1.0), 0.4)
 for k in range(1, 5):
     lampe(pt(1.9, math.tau * 8.5 / 32, k * H + 2.6), 40, (0.8, 0.9, 1.0))
 CAM = (("phare", (34, -24, 11), (0, 0, 13), 30), ("phare_pied", (9.5, -6.5, 2.2), (1.5, -0.6, 1.9), 28), ("phare_dedans", pt(2.2, 2.4, 9 + 4.0), pt(1.9, 1.2, 9 + 3.2), 14),
-       ("phare_lanterne", (1.75, 0.5, 5 * H + 1.85), (-0.2, 2.1, 5 * H + 0.95), 16), ("chapelle", (60 - 22, -20, 13), (72, 6, 3), 30), ("chapelle_nef", (60 + 0.8, 6, 1.7), (80, 6, 1.6), 22),
+       ("phare_lanterne", (2.45, 1.0, 5 * H + 1.85), (0.1, 1.15, 5 * H + 1.45), 17), ("chapelle", (60 - 22, -20, 13), (72, 6, 3), 30), ("chapelle_nef", (60 + 0.8, 6, 1.7), (80, 6, 1.6), 22),
        ("chapelle_dalle", (60 + 9.5, 3.0, 3.4), (77, 7.0, 0.2), 26), ("crypte", (60 + XC + 0.5, 6, ZC + 1.65), (60 + XC + 6, 6, ZC + 1.1), 18), ("chapelle_dessus", (72, 6, 60), (72, 6, 0), 45))
 for (n_, p_, c_, f_) in CAM:
     sc.camera = rendu.camera("c_" + n_, p_, c_, f_)

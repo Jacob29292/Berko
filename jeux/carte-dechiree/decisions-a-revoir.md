@@ -67,3 +67,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **Vitres peintes en bleu clair opaque** (ciel reflété) : lisibles dedans, mais on ne voit pas au travers, même depuis la lanterne.
 - **LOD1 du phare et de la chapelle :** les faces jamais visibles du dehors sont retirées. Par une porte ouverte vue à plus de 45 m,
   certains angles peuvent montrer un vide.
+- **B9, 2e partie :** phare de 4,2 m de rayon au sol à 3,3 m sous la galerie (socle 4,55 m), intérieur inchangé. Chapelle à 64 175
+  triangles (41 598 avant) et LOD1 à 33 245 : prix des pierres usées et des voûtes. Plafond de la crypte : 3,28 m au lieu de 3,50 m.

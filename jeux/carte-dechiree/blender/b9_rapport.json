@@ -2,8 +2,8 @@
   "cuissons_vides": [],
   "faces_noires": {
     "chapelle_clocher": [
-      7,
-      5208
+      13,
+      6456
     ]
   },
   "phare_chevauchements": {},
@@ -25,30 +25,30 @@
   },
   "crypte_fuites": 0,
   "mesures": {
-    "crypte_plafond": 3.5,
+    "crypte_plafond": 3.28,
     "escalier_largeur": 1.98,
     "escalier_tete_a_la_tremie": 2.2,
     "phare_tete_sous_plancher": 2.04
   },
   "phare_complet": {
-    "triangles_avant": 32794,
-    "triangles": 26469,
-    "lod1": 11488,
+    "triangles_avant": 39067,
+    "triangles": 32126,
+    "lod1": 13947,
     "lod1_ecart_p95": 0.0,
     "lod1_ecart_max": 0.0,
-    "materiaux": 10,
-    "atlas_px": 3072,
-    "collision_triangles": 5924
+    "materiaux": 12,
+    "atlas_px": 4096,
+    "collision_triangles": 10495
   },
   "chapelle_complete": {
-    "triangles_avant": 43024,
-    "triangles": 41598,
-    "lod1": 26386,
-    "lod1_ecart_p95": 0.016,
-    "lod1_ecart_max": 0.237,
-    "materiaux": 5,
+    "triangles_avant": 65618,
+    "triangles": 64175,
+    "lod1": 33245,
+    "lod1_ecart_p95": 0.015,
+    "lod1_ecart_max": 0.054,
+    "materiaux": 8,
     "atlas_px": 4096,
-    "collision_triangles": 2876
+    "collision_triangles": 4080
   },
   "passage_collision_phare_montee": [],
   "passage_collision_phare_galerie": [],

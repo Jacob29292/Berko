@@ -24,6 +24,10 @@ TONS = {
     "ardoise": (0.3, 0.33, 0.37),
     "verre": (0.15, 0.18, 0.2),
     "ciel": (0.55, 0.68, 0.74),        # vitre de jour
+    "dallage": (0.3, 0.28, 0.25),      # sols de pierre foncée
+    "claire": (0.72, 0.69, 0.62),      # pierre taillée claire : colonnes, autel, tombeau
+    "mousse": (0.3, 0.36, 0.2),
+    "laiton": (0.6, 0.46, 0.2),
     "joint": (0.2, 0.19, 0.18),        # mortier en creux
     "chaux": (0.78, 0.75, 0.68),       # murs hauts chaulés
     "meuble": (0.4, 0.3, 0.2),

@@ -74,3 +74,5 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **Valeurs d'un intérieur :** mur haut clair, charpente et sol foncés, meubles moyens plus roux, vitres claires. La silhouette du
   personnage ressort aussitôt. Une vitre sombre lit « nuit ».
 - **LOD d'un bâtiment :** retirer d'abord ce qui ne se voit pas du dehors. Le phare tombe de 26 469 à 11 488 triangles, sans écart.
+- **Ruine :** un sommet calculé au hasard pierre par pierre laisse des pierres en l'air. Règle : 60 % de la pierre doit porter sur le
+  rang du dessous.

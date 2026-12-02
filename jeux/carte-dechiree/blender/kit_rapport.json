@@ -24,7 +24,7 @@
     "phare_tour_porte": 5726,
     "phare_chambranle": 36,
     "phare_porte": 108,
-    "phare_lanterne": 2200,
+    "phare_lanterne": 6489,
     "cabane_couvre_joint": 60,
     "cabane_couvre_joint_ext": 48,
     "cabane_couvre_angle": 12,
@@ -219,7 +219,7 @@
   "passage_escalier": [],
   "phare_porte": {},
   "phare_fuites": [
-    3,
+    4,
     20000
   ],
   "passage_phare": [],

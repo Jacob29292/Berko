@@ -389,12 +389,19 @@ def arche():
     return fini(m, [((J, 0, 0), (0.8, ep, HT)), ((3.2, 0, 0), (L - J, ep, HT)), ((0.8, 0, 4.0), (3.2, ep, HT))])
 
 
-def phare_module(nom, porte_=False):
+def fruit_phare(z):
+    """Rayon extérieur du fût : 4,2 m au sol, 3,3 m sous la galerie (22,5 m) ; l'intérieur reste à 2,6 m."""
+    return 3.3 + 0.9 * (1 - min(1.0, z / (5 * H))) ** 1.7
+
+
+def phare_module(nom, porte_=False, etage=None):
     """Ø 7 m, 4,5 m : mur en 32 secteurs de 0,9 m d'épaisseur, noyau, escalier tournant de 1,85 m, un tour par étage.
     Avec porte : trois secteurs ouverts (2,0 × 3,0 m) là où l'escalier passe déjà au-dessus."""
     m = C.Maillage(nom)
     R, ep, n = 3.5, 0.9, 32
     nr = 10
+    # etage=None : fût droit de l'ancien kit ; sinon : fruit, socle élargi (2 assises), consoles au dernier étage
+    Rz = (lambda z, rg=9: R) if etage is None else (lambda z, rg=9: fruit_phare(etage * H + z) + (0.35 if etage == 0 and rg < 2 else 0.0))
     # ouvertures : (secteur début, fin, rang début, fin)
     baies = [(28, 32, 0, 3.0 / H * nr)] if porte_ else [(8, 9, 4, 7), (24, 25, 2, 5)]
     for rg in range(nr):
@@ -424,12 +431,13 @@ def phare_module(nom, porte_=False):
             for (u0, u1, zb) in morceaux:
                 a0, a1 = math.tau * u0 / n, math.tau * u1 / n
                 da = 0.012 * (((k * 7 + rg * 13) % 5) - 2) / 2
-                qq = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0 + 0.003), (R + da, a0 + 0.003), (R + da, a1 - 0.003), (R - ep, a1 - 0.003))]
+                qq = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0 + 0.003), (Rz(z, rg) + da, a0 + 0.003), (Rz(z, rg) + da, a1 - 0.003), (R - ep, a1 - 0.003))]
                 m.loft([qq(zb), qq(z1_ - (0.014 if rg < nr - 1 else 0))], "pierre")
             ferme = all(not (b0 <= k < b1 and r0 <= rg < r1) for (b0, b1, r0, r1) in baies)
             if ferme:
-                a0, a1 = math.tau * k / n, math.tau * (k + 1) / n
-                qj = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep + 0.03, a0), (R - 0.05, a0), (R - 0.05, a1), (R - ep + 0.03, a1))]
+                vide = lambda j: any(b0 <= j % n < b1 and r0 <= rg < r1 for (b0, b1, r0, r1) in baies)
+                a0, a1 = math.tau * k / n + (0.012 if vide(k - 1) else 0), math.tau * (k + 1) / n - (0.012 if vide(k + 1) else 0)      # le mortier ne dépasse pas dans l'embrasure
+                qj = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep + 0.03, a0), (Rz(z) - 0.05, a0), (Rz(z) - 0.05, a1), (R - ep + 0.03, a1))]
                 m.grille([qj(z0_), qj(z1_)], "joint", boucle_j=True)
     if not porte_:
         for (b0, b1, r0, r1) in baies:
@@ -444,6 +452,17 @@ def phare_module(nom, porte_=False):
         z = (k + 1) * H / 26 - (J if k == 25 else 0)
         q = [V(rr * math.cos(a), rr * math.sin(a), 0) for (rr, a) in ((0.74, a0), (2.61, a0), (2.61, a1), (0.74, a1))]
         m.loft([[p + V(0, 0, max(0.0, z - 0.14)) for p in q], [p + V(0, 0, z) for p in q]], "pierre")
+    if etage == 4:              # corniche et 16 consoles en encorbellement sous la galerie
+        for k in range(32):
+            a0, a1 = math.tau * k / 32, math.tau * (k + 1) / 32
+            qc = lambda re, z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((3.2, a0 + 0.004), (re, a0 + 0.004), (re, a1 - 0.004), (3.2, a1 - 0.004))]
+            m.loft([qc(3.4, 3.0), qc(3.5, 3.08), qc(3.5, 3.22), qc(3.4, 3.28)], "claire")
+            m.loft([qc(3.6, H - 0.3), qc(3.72, H - 0.22), qc(3.72, H - J)], "claire")
+        for k in range(16):
+            a = math.tau * (k + 0.5) / 16
+            u_, t_ = V(math.cos(a), math.sin(a), 0), V(-math.sin(a), math.cos(a), 0)
+            pr_ = ((3.2, 3.3), (3.4, 3.3), (3.52, 3.62), (3.72, 3.95), (4.02, 4.16), (4.08, 4.28), (4.08, H - J), (3.2, H - J))
+            m.loft([[u_ * r_ + V(0, 0, z_) + t_ * s_ for (r_, z_) in pr_] for s_ in (0.17, -0.17)], "claire")
     ob = fini_copie(m)
     # dedans, les murs sont chaulés (valeurs séparées : murs clairs, marches de pierre, bois foncé)
     ob.data.materials.append(mats["chaux"]); ic = len(ob.data.materials) - 1
@@ -454,9 +473,11 @@ def phare_module(nom, porte_=False):
     c = C.Maillage("c")
     for k in range(n):
         a0, a1 = math.tau * k / n, math.tau * (k + 1) / n
-        q = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0), (R, a0), (R, a1), (R - ep, a1))]
+        q = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0), (Rz(z), a0), (Rz(z), a1), (R - ep, a1))]
         z_ = 3.0 if porte_ and k >= 28 else 0.0
         c.loft([q(z_), q(H)], "pierre")
+        if etage == 0 and not (porte_ and k >= 28):
+            c.loft([[v * (1 + 0.35 / 4.2 if (v.x ** 2 + v.y ** 2) > 9 else 1) for v in q(0)], [V(v.x * 1.085, v.y * 1.085, v.z) if (v.x ** 2 + v.y ** 2) > 9 else v for v in q(0.9)]], "pierre")
     c.tube([V(0, 0, 0), V(0, 0, H)], 0.75, 12, "pierre")
     for k in range(26):
         a0, a1 = math.tau * k / 26, math.tau * (k + 1) / 26
@@ -518,7 +539,28 @@ def lanterne():
     m.loft([prof(3.0, 3.46), prof(3.0, 3.62), prof(2.5, 4.2), prof(1.5, 4.75), prof(0.25, 5.0)], "metal")
     m.tube([V(0, 0, 5.0), V(0, 0, 5.9)], [0.12, 0.02], 8, "metal")
     m.tube([V(0, 0, 0), V(0, 0, 1.1)], 0.75, 16, "pierre")                             # socle du feu, dans l'axe du noyau
-    m.tube([V(0, 0, 1.1), V(0, 0, 1.3), V(0, 0, 2.1), V(0, 0, 2.3)], [0.4, 0.6, 0.6, 0.4], 12, "ciel")
+    # appareil d'éclairage éteint : table de laiton, lampe à huile, lentille à échelons (tambour et couronnes de prismes),
+    # ouverte de deux pans vers l'arrivée : la porte de service, par où on voit la lampe
+    m.tube([V(0, 0, 1.1), V(0, 0, 1.16)], 0.7, 24, "laiton")
+    m.tube([V(0, 0, 1.16), V(0, 0, 1.2), V(0, 0, 1.42), V(0, 0, 1.46)], [0.1, 0.17, 0.17, 0.06], 12, "laiton")      # réservoir
+    m.tube([V(0, 0, 1.46), V(0, 0, 1.56), V(0, 0, 1.6)], [0.06, 0.06, 0.08], 10, "laiton")
+    m.tube([V(0, 0, 1.6), V(0, 0, 1.68), V(0, 0, 1.78), V(0, 0, 2.0)], [0.05, 0.09, 0.07, 0.045], 10, "ciel")        # verre de lampe
+    ns, libres = 24, (2, 3, 4, 5)
+    an = lambda r_, z_, k: V(r_ * math.cos(math.tau * k / ns), r_ * math.sin(math.tau * k / ns), z_)
+    prismes = [(1.24 + 0.085 * i, 0.50 + 0.016 * i) for i in range(4)] + [(1.6, 0.62)] + [(2.02 + 0.085 * i, 0.55 - 0.05 * i) for i in range(6)]
+    for (z_, r_) in prismes:
+        hz = 0.36 if abs(z_ - 1.6) < 1e-6 else 0.07
+        for k in range(ns):
+            if k in libres:
+                continue
+            m.loft([[an(r_ - 0.05, z_, j), an(r_, z_, j), an(r_ + (0.06 if hz > 0.1 else 0.045), z_ + hz / 2, j), an(r_, z_ + hz, j), an(r_ - 0.05, z_ + hz, j)] for j in (k + 1, k)], "ciel")
+    for k in (6, 12, 18, 24, 2):
+        m.tube([an(0.6, 1.16, k), an(0.7, 1.6, k), an(0.7, 1.98, k), an(0.4, 2.4, k), an(0.16, 2.56, k)], 0.022, 6, "laiton")
+    for (z_, r_) in ((1.585, 0.64), (1.985, 0.64)):
+        for k in range(ns):
+            if k not in libres:
+                m.tube([an(r_, z_, k), an(r_, z_, k + 1)], 0.018, 6, "laiton")
+    m.tube([V(0, 0, 2.54), V(0, 0, 2.62), V(0, 0, 2.7)], [0.22, 0.2, 0.04], 16, "laiton")
     return fini_copie(m)
 
 
@@ -677,15 +719,15 @@ def eboulis():
 
 def colonne():
     m = C.Maillage("ruine_colonne_cassee")
-    m.boite((-0.55, -0.55, 0), (0.55, 0.55, 0.25), "pierre")
+    m.boite((-0.55, -0.55, 0), (0.55, 0.55, 0.25), "claire")
     r = random.Random(59)
     z, ox, oy = 0.25, 0.0, 0.0
     for k in range(4):
         h = r.uniform(0.6, 0.75)
-        m.tube([V(ox, oy, z), V(ox, oy, z + h - 0.015)], 0.4 - 0.008 * k, 16, "pierre")
+        m.tube([V(ox, oy, z), V(ox, oy, z + h - 0.015)], 0.4 - 0.008 * k, 16, "claire")
         z += h; ox += r.uniform(-0.02, 0.03); oy += r.uniform(-0.02, 0.02)
     an = [V(ox + 0.36 * math.cos(math.tau * k / 16), oy + 0.36 * math.sin(math.tau * k / 16), z) for k in range(16)]
-    m.loft([an, [p_ + V(0, 0, 0.05 + 0.4 * max(0, math.cos(math.tau * k / 16)) + r.uniform(0, 0.08)) for k, p_ in enumerate(an)]], "pierre")
+    m.loft([an, [p_ + V(0, 0, 0.05 + 0.4 * max(0, math.cos(math.tau * k / 16)) + r.uniform(0, 0.08)) for k, p_ in enumerate(an)]], "claire")
     return fini_copie(m)
 
 

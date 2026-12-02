@@ -169,3 +169,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   kit, morceaux de carte 1 et 2 posés comme objets, tests Godot headless (corps de 1,80 m au sol de la galerie et de la crypte,
   porte et dalle fermées bloquantes). Cabane : murs chaulés, bois foncé, vitres claires. Reste : pose dans Enez Hir (B10, il faut
   un trou de terrain pour la crypte), code de bascule LOD, essai avec le vrai personnage, textures des morceaux de carte.
+- 2 déc. 2026 : B9, deuxième partie (critique du directeur artistique) : phare à fruit, socle, consoles, courbe de 50 cm et lentille
+  à échelons ; bancs ajourés ; ruines à brèches en V, pierres usées, mousse et pierres tombées ; crypte à voûtes d'arêtes.
