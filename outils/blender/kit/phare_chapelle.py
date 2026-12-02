@@ -499,8 +499,79 @@ def port_chaussee():
     return ob
 
 
-def main_courante(m, pts, r=0.035):
-    m.tube(pts, r, 8, "cordage")
+def main_courante(m, pts, r=0.035, pas=0.26, noeuds=True):
+    """Cordage à trois torons : trois brins tordus autour d'une courbe lissée, et un nœud (tours serrés) à chaque attache."""
+    P = []                                    # courbe lissée (Catmull-Rom)
+    n = len(pts)
+    for k in range(n - 1):
+        a, b, c, d = pts[max(0, k - 1)], pts[k], pts[k + 1], pts[min(n - 1, k + 2)]
+        q = max(3, int((c - b).length / 0.055))
+        for i_ in range(q):
+            t = i_ / q
+            P.append(0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
+    P.append(pts[-1].copy())
+    L = [0.0]
+    for a, b in zip(P, P[1:]):
+        L.append(L[-1] + (b - a).length)
+    secs = []                                 # une seule peau à trois lobes qui tourne avec la corde : torons ronds, peu de faces
+    for k, p in enumerate(P):
+        d = (P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]).normalized()
+        u = d.cross(V(0, 0, 1) if abs(d.z) < 0.95 else V(1, 0, 0)).normalized(); w = u.cross(d)
+        a0 = math.tau * L[k] / pas
+        secs.append([p + (u * math.cos(a0 + math.tau * i_ / 9) + w * math.sin(a0 + math.tau * i_ / 9)) * r * (1.12 if i_ % 3 == 1 else 0.98 if i_ % 3 == 2 else 0.66) for i_ in range(9)])
+    m.loft(secs, "cordage")
+    if noeuds:
+        for k in (0, len(P) - 1):
+            d = (P[1] - P[0] if k == 0 else P[-1] - P[-2]).normalized()
+            for t in (0.015, 0.06, 0.105):
+                c = P[k] + d * (t if k == 0 else -t)
+                u = d.cross(V(0, 0, 1) if abs(d.z) < 0.95 else V(1, 0, 0)).normalized(); w = u.cross(d)
+                m.tube([c + (u * math.cos(math.tau * i_ / 10) + w * math.sin(math.tau * i_ / 10)) * r * 1.35 + d * 0.02 * i_ / 10 for i_ in range(11)], r * 0.5, 5, "cordage")
+
+
+def port_ponton():
+    """Ponton flottant de 6 × 4 m (dessus à 0,55 m) sur six barriques, deux pieux de guidage, rampe à tasseaux depuis le quai."""
+    r = random.Random(221)
+    m = C.Maillage("port_ponton")
+    x0, x1, y0, y1, zt = 36.0, 42.0, -7.2, -3.2, 0.55
+    x = x0
+    while x < x1 - 0.01:
+        l = r.uniform(0.22, 0.34); xb = x1 if x1 - (x + l) < 0.15 else x + l
+        m.boite((x + 0.006, y0 - r.uniform(0, 0.07), zt - 0.07), (xb - 0.006, y1 + r.uniform(0, 0.07), zt - r.uniform(0, 0.015)), "bois")
+        x = xb
+    for y in (y0 + 0.25, (y0 + y1) / 2, y1 - 0.25):
+        m.boite((x0 + 0.05, y - 0.09, zt - 0.27), (x1 - 0.05, y + 0.09, zt - 0.075), "bois")
+    for (cx, cy) in [(x_, y_) for x_ in (x0 + 0.9, (x0 + x1) / 2, x1 - 0.9) for y_ in (y0 + 0.95, y1 - 0.95)]:      # barriques couchées
+        pr = [(-0.5, 0.24), (-0.44, 0.27), (-0.2, 0.325), (0.0, 0.34), (0.2, 0.325), (0.44, 0.27), (0.5, 0.24)]
+        m.tube([V(cx, cy + t, zt - 0.62) for (t, _) in pr], [q for (_, q) in pr], 14, "meuble")
+        for (t, q) in ((-0.36, 0.3), (-0.12, 0.342), (0.12, 0.342), (0.36, 0.3)):
+            m.tube([V(cx, cy + t - 0.03, zt - 0.62), V(cx, cy + t + 0.03, zt - 0.62)], q, 14, "metal")
+    for (px, py) in ((x0 - 0.2, y0 + 0.5), (x1 + 0.22, y0 + 0.5), (x1 + 0.22, y1 - 0.5)):      # pieux, têtes usées, colliers de corde
+        m.tube([V(px, py, -2.6), V(px, py, 1.5), V(px + 0.02, py, 1.62), V(px, py, 1.68)], [0.17, 0.155, 0.14, 0.06], 10, "bois")
+        for z in (0.62, 0.68, 0.74):
+            m.tube([V(px + 0.185 * math.cos(math.tau * k / 14), py + 0.185 * math.sin(math.tau * k / 14), z + 0.004 * k) for k in range(15)], 0.028, 5, "cordage")
+    # rampe : du quai (x 34, bord sud y -2,36, 1,8 m) au ponton, le long du quai
+    a, b = V(33.0, -3.05, QZ - 0.02), V(37.4, -3.75, zt + 0.02)
+    t = V(0, 1, 0)
+    # petit palier en porte-à-faux contre le quai
+    m.boite((32.2, -3.75, QZ - 0.1), (33.2, -2.37, QZ - 0.004), "bois")
+    for yy in (-3.6, -2.55):
+        m.boite((32.3, yy - 0.06, QZ - 0.55), (33.1, yy + 0.06, QZ - 0.101), "bois")
+    a, b = V(33.205, -3.35, QZ - 0.004), V(37.4, -3.75, zt + 0.075)
+    d = b - a
+    for k in range(4):
+        o0, o1 = -0.5 + k * 0.25 + 0.005, -0.5 + (k + 1) * 0.25 - 0.005
+        m.loft([[p + V(0, o0, -0.06), p + V(0, o1, -0.06), p + V(0, o1, 0), p + V(0, o0, 0)] for p in (b, a)], "bois")
+    n = 13
+    for k in range(1, n):
+        p = a + d * (k / n)
+        m.boite((p.x - 0.025, p.y - 0.47, p.z - 0.004), (p.x + 0.025, p.y + 0.47, p.z + 0.02), "reparation")
+    ob = fini(m, [((x0, y0, zt - 0.3), (x1, y1, zt)), ((32.2, -3.85, QZ - 0.2), (33.205, -2.37, QZ)), ((x0 - 0.37, y0 + 0.33, -2.6), (x0 - 0.03, y0 + 0.67, 1.6)), ((x1 + 0.05, y0 + 0.33, -2.6), (x1 + 0.39, y0 + 0.67, 1.6)), ((x1 + 0.05, y1 - 0.67, -2.6), (x1 + 0.39, y1 - 0.33, 1.6))])
+    c = C.Maillage("c")
+    c.loft([[p + V(0, -0.5, -0.2), p + V(0, 0.5, -0.2), p + V(0, 0.5, 0), p + V(0, -0.5, 0)] for p in (b, a)], "bois")
+    bm = bmesh.new(); bm.from_mesh(cols["port_ponton"].data); o2 = c.objet(materiaux=mats); bm.from_mesh(o2.data); bm.to_mesh(cols["port_ponton"].data); bm.free()
+    bpy.data.objects.remove(o2, do_unlink=True)
+    return ob
 
 
 def port_embarquement():
@@ -592,10 +663,10 @@ def port_marches_bord():
     for (x, y) in ((1.9, ya + 0.72), (1.9, ya - 0.72), (2.72, ya + 0.72)):
         m.boite((x - 0.045, y - 0.045, pont + 0.005), (x + 0.045, y + 0.045, QH + (0.98 if x < 2 or y > ya else 0)), "bois")
     for z in (QH + 0.9, QH + 0.45):
-        m.tube([V(1.9, ya - 0.72, z), V(1.9, ya, z - 0.04), V(1.9, ya + 0.72, z)], 0.022, 8, "cordage")
-        m.tube([V(1.9, ya + 0.72, z), V(2.72, ya + 0.72, z)], 0.022, 8, "cordage")
+        main_courante(m, [V(1.9, ya - 0.72, z), V(1.9, ya, z - 0.05), V(1.9, ya + 0.72, z)], 0.026)
+        main_courante(m, [V(1.9, ya + 0.72, z), V(2.31, ya + 0.72, z - 0.03), V(2.72, ya + 0.72, z)], 0.026)
     m.boite((1.86, ya - n * 0.3 - 0.6, pont + 0.005), (1.94, ya - n * 0.3 - 0.52, pont + 1.0), "bois")
-    m.tube([V(1.9, ya - 0.72, QH + 0.9), V(1.9, ya - n * 0.3 - 0.56, pont + 0.95)], 0.022, 8, "cordage")
+    main_courante(m, [V(1.9, ya - 0.72, QH + 0.9), V(1.9, ya - 0.72 - (n * 0.3 - 0.16) / 2, (QH + pont) / 2 + 0.83), V(1.9, ya - n * 0.3 - 0.56, pont + 0.95)], 0.026)
     ob = fini(m, [((1.86, ya - 0.76, QH - 0.1), (2.95, ya + 0.76, QH)), ((1.85, ya - 0.76, QH), (1.92, ya + 0.76, QH + 0.95)), ((1.86, ya + 0.69, QH), (2.95, ya + 0.76, QH + 0.95))])
     c = C.Maillage("c")
     c.loft([[V(1.88, ya - 0.74, pont - 0.03), V(2.95, ya - 0.74, pont - 0.03), V(2.95, ya - 0.74, QH + 0.003), V(1.88, ya - 0.74, QH + 0.003)],
@@ -611,10 +682,10 @@ def port_bitte():
     m.tube([V(0, 0, 0.002), V(0, 0, 0.55), V(0, 0, 0.62), V(0, 0, 0.72), V(0, 0, 0.76)], [0.17, 0.16, 0.2, 0.2, 0.14], 12, "bois")
     m.tube([V(0, 0, 0.3), V(0, 0, 0.36)], 0.175, 12, "metal")
     pts = []
-    for k in range(70):
-        a = k * math.tau / 14; rr = 0.27 + 0.012 * (k % 14) / 14 + 0.055 * (k // 14 % 2)
-        pts.append(V(0.75 + rr * math.cos(a), rr * math.sin(a), 0.032 + 0.05 * (k / 14)))
-    m.tube(pts, 0.026, 6, "cordage")
+    for k in range(43):
+        a = k * math.tau / 14; rr = 0.27 + 0.004 * (k % 14) + 0.0 * k
+        pts.append(V(0.75 + rr * math.cos(a), rr * math.sin(a), 0.038 + 0.062 * (k / 14)))
+    main_courante(m, pts, 0.03, 0.17, False)
     return fini(m, [((-0.18, -0.18, 0), (0.18, 0.18, 0.75))])
 
 
@@ -629,7 +700,7 @@ mur_ruine("ruine_mur_b", 101, [(0, 5.6), (0.8, 5.2), (1.7, 2.0), (2.2, 1.3), (2.
 mur_ruine("ruine_mur_c", 102, [(0, 4.4), (0.9, 6.6), (1.8, 6.2), (2.6, 4.7), (3.3, 5.2), (4, 5.9)])
 mur_ruine("ruine_mur_d", 103, [(0, 5.4), (0.7, 3.0), (1.6, 2.4), (2.6, 1.2), (3.4, 1.7), (4, 3.0)])       # pan presque tombé
 pied(); ruine_fenetre_b()
-port_quai(); port_chaussee(); port_embarquement(); port_marches_bord(); port_bitte()
+port_quai(); port_chaussee(); port_embarquement(); port_marches_bord(); port_bitte(); port_ponton()
 ruine_angle(); ruine_fenetre(); clocher(); sol_nef(); crypte(); dalle(); banc_nef()
 PEINT = "--peint" in args
 TEX = os.path.join(ICI, "..", "..", "..", "jeux", "carte-dechiree", "blender", "textures")
@@ -638,7 +709,8 @@ if PEINT:
     import peindre_kit
     rap["cuissons_vides"] = peindre_kit.peindre(pieces, TEX)
     rap["faces_noires"] = {k: v for k, v in peindre_kit.NOIRES.items() if v[0]}
-    print("B9 faces noires :", rap["faces_noires"])
+    rap["faces_reprises"] = peindre_kit.REPRISES
+    print("B9 faces noires :", rap["faces_noires"], "reprises :", {k: v for k, v in peindre_kit.REPRISES.items() if v})
 tri = {n: C.triangles(o) for n, o in pieces.items()}
 
 
@@ -710,7 +782,7 @@ bpy.context.view_layer.update()
 
 for k in range(7):
     pose("port_quai", -35 + 10 * k, 0, 0)
-pose("port_chaussee", 0, 0, 0); pose("port_embarquement", 0, 0, 0)
+pose("port_chaussee", 0, 0, 0); pose("port_embarquement", 0, 0, 0); pose("port_ponton", 0, 0, 0)
 mb = pose("port_marches_bord", 0, -120, 0)
 for x in (-26, -15, 6, 17, 27):
     pose("port_bitte", x, -1.35, QZ)
@@ -971,8 +1043,9 @@ mb.matrix_world = Matrix.Identity(4); bpy.context.view_layer.update()
 tcq, po_o, po_l = exporter("port_complet", PORT, {mb: ("marches_bord", {"objet": "marches_bord"})}, [o for o in PORT if o is not mb])
 mb.matrix_world = Matrix.Translation((0, -120, 0)); bpy.context.view_layer.update()
 QUAI_P = [(-34, 1.0, QZ), (-11.5, -0.85, QZ)] + [(EX - 0.9 - 14 * 0.32 + (k + 0.5) * 0.32, -0.85, QZ + (k + 1) * (QH - QZ) / 14) for k in range(14)] + [(EX, -0.85, QH), (EX, -3.0, QH)]
+PONT_P = [(30, 1.0, QZ), (32.6, -3.0, QZ), (33.1, -3.3, QZ), (35.2, -3.55, 1.17), (37.6, -4.2, 0.55), (39, -5.2, 0.55)]
 CHAUS = [(0, 22.0, 0.45), (0, 12, 1.2), (0, 4.0, QZ), (0, 1.2, QZ), (14, 1.2, QZ)]
-for nm_, pp_ in (("port_embarquement", QUAI_P), ("port_chaussee", CHAUS)):
+for nm_, pp_ in (("port_embarquement", QUAI_P), ("port_chaussee", CHAUS), ("port_ponton", PONT_P)):
     rap["passage_" + nm_] = passage(pp_, PORT); print("B9 PASSAGE", nm_, len(rap["passage_" + nm_]), rap["passage_" + nm_][:4])
     t_ = passage(pp_, tcq); print("B9 PASSAGE collision", nm_, len(t_), t_[:3])
 for n_, (p_, o_) in PARC.items():
@@ -1010,7 +1083,7 @@ for k in range(1, 5):
     lampe(pt(1.9, math.tau * 8.5 / 32, k * H + 2.6), 40, (0.8, 0.9, 1.0))
 CAM = (("phare", (34, -24, 11), (0, 0, 13), 30), ("phare_pied", (9.5, -6.5, 2.2), (1.5, -0.6, 1.9), 28), ("phare_dedans", pt(2.2, 2.4, 9 + 4.0), pt(1.9, 1.2, 9 + 3.2), 14),
        ("phare_lanterne", (2.45, 1.0, 5 * H + 1.85), (0.1, 1.15, 5 * H + 1.45), 17), ("chapelle", (60 - 22, -20, 13), (72, 6, 3), 30), ("chapelle_nef", (60 + 0.8, 6, 1.7), (80, 6, 1.6), 22),
-       ("chapelle_dalle", (60 + 9.5, 3.0, 3.4), (77, 7.0, 0.2), 26), ("crypte", (60 + XC + 0.5, 6, ZC + 1.65), (60 + XC + 6, 6, ZC + 1.1), 18), ("port_embarquement", (160 - 13, -9.5, 4.6), (160 - 5.6, -1.2, 3.0), 30), ("port_chaussee", (160 + 9, 26, 5), (160, 6, 1.0), 26), ("port_palier", (160 - 6.8, 1.6, 5.9), (160 - 4.6, -2.2, 4.4), 24), ("port_bord", (160 - 3.2, -122, 6.2), (160 + 2.4, -116.4, 3.4), 26), ("chapelle_dessus", (72, 6, 60), (72, 6, 0), 45))
+       ("chapelle_dalle", (60 + 9.5, 3.0, 3.4), (77, 7.0, 0.2), 26), ("crypte", (60 + XC + 0.5, 6, ZC + 1.65), (60 + XC + 6, 6, ZC + 1.1), 18), ("port_embarquement", (160 - 13, -9.5, 4.6), (160 - 5.6, -1.2, 3.0), 30), ("port_chaussee", (160 + 9, 26, 5), (160, 6, 1.0), 26), ("port_palier", (160 - 6.8, 1.6, 5.9), (160 - 4.6, -2.2, 4.4), 24), ("port_ponton", (160 + 30, -12.5, 4.2), (160 + 37, -4.2, 0.6), 28), ("port_cordage", (160 - 3.0, 0.9, 5.55), (160 - 4.6, -0.4, 5.1), 40), ("port_bord", (160 - 3.2, -122, 6.2), (160 + 2.4, -116.4, 3.4), 26), ("chapelle_dessus", (72, 6, 60), (72, 6, 0), 45))
 for (n_, p_, c_, f_) in CAM:
     sc.camera = rendu.camera("c_" + n_, p_, c_, f_)
     if n_ == "chapelle_dessus":

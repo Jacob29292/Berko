@@ -54,6 +54,8 @@ def preparer(ob, rnd):
         if port and ("pierre" in mt or "claire" in mt):      # port : teinte à ±8 %, passage usé plus clair au milieu
             t_ = abs(c_.y) / 1.74 if ob.name == "port_quai" else abs(c_.x) / 2.45 if ob.name == "port_chaussee" else 1.0
             v, ch = rnd.uniform(0.8, 0.92) + 0.08 * max(0.0, 1.0 - t_ * t_), rnd.uniform(-0.012, 0.03)
+        elif port and "reparation" in mt:      # nez de marche et tasseaux : usés, pas neufs
+            v, ch = rnd.uniform(0.66, 0.76), rnd.uniform(0.0, 0.02)
         elif port and "bois" in mt:
             v, ch = rnd.uniform(0.84, 0.97), rnd.uniform(0.0, 0.03)
         elif "pierre" in mt:      # chaque pierre a sa valeur et sa température
@@ -150,12 +152,24 @@ def cuire(ob, taille, dossier):
     # Faces noires : la valeur cuite au centre de chaque face (0,5 = neutre ; sous 0,08, la face est noire à l'écran)
     uvl = ob.data.uv_layers["lumiere"].data
     noires = 0
+    modele, ecart = None, 9.0
+    liste = []
     for p in ob.data.polygons:
         u = sum(uvl[li].uv[0] for li in p.loop_indices) / len(p.loop_indices)
         v = sum(uvl[li].uv[1] for li in p.loop_indices) / len(p.loop_indices)
         x, y = min(taille - 1, max(0, int(u * taille))), min(taille - 1, max(0, int(v * taille)))
-        if px[(y * taille + x) * 4] < 0.08 and p.area > 0.002:
-            noires += 1
+        val = px[(y * taille + x) * 4]
+        if abs(val - 0.44) < ecart and p.area > 0.01:
+            ecart, modele = abs(val - 0.44), (u, v)
+        if val < 0.08 and p.area > 0.002:
+            liste.append(p)
+    if modele is not None:                    # îlot trop petit pour la cuisson : la face prend une valeur neutre (creux doux)
+        for p in liste:
+            for li in p.loop_indices:
+                uvl[li].uv = modele
+        REPRISES[ob.name] = len(liste)
+    else:
+        noires = len(liste)
     if noires:
         print("FACES NOIRES", ob.name, noires, "sur", len(ob.data.polygons))
     NOIRES[ob.name] = [noires, len(ob.data.polygons)]
@@ -164,6 +178,7 @@ def cuire(ob, taille, dossier):
 
 MATS = {}
 NOIRES = {}
+REPRISES = {}      # faces noires remises à une valeur neutre
 
 
 def materiau(tuile, piece, lum, tuiles):

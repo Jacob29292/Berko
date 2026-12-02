@@ -1,42 +1,37 @@
 {
   "cuissons_vides": [],
-  "faces_noires": {
-    "phare_fut_1": [
-      4,
-      3990
-    ],
-    "phare_fut_4": [
-      1,
-      4918
-    ],
-    "ruine_mur_b": [
-      1,
-      720
-    ],
-    "ruine_mur_c": [
-      1,
-      932
-    ],
-    "port_chaussee": [
-      21,
-      6170
-    ],
-    "ruine_fenetre": [
-      3,
-      1000
-    ],
-    "chapelle_clocher": [
-      50,
-      7644
-    ],
-    "chapelle_sol": [
-      26,
-      1566
-    ],
-    "chapelle_crypte": [
-      2653,
-      15163
-    ]
+  "faces_noires": {},
+  "faces_reprises": {
+    "ruine_arche": 0,
+    "phare_chambranle": 0,
+    "phare_porte": 0,
+    "phare_lanterne": 0,
+    "ruine_colonne_cassee": 0,
+    "phare_plancher": 0,
+    "phare_pupitre": 0,
+    "phare_fut_0": 0,
+    "phare_fut_1": 4,
+    "phare_fut_2": 0,
+    "phare_fut_3": 0,
+    "phare_fut_4": 1,
+    "ruine_mur_b": 1,
+    "ruine_mur_c": 1,
+    "ruine_mur_d": 0,
+    "ruine_pied": 0,
+    "ruine_fenetre_b": 0,
+    "port_quai": 0,
+    "port_chaussee": 21,
+    "port_embarquement": 0,
+    "port_marches_bord": 0,
+    "port_bitte": 0,
+    "port_ponton": 0,
+    "ruine_angle": 0,
+    "ruine_fenetre": 3,
+    "chapelle_clocher": 50,
+    "chapelle_sol": 26,
+    "chapelle_crypte": 2653,
+    "chapelle_dalle_autel": 0,
+    "chapelle_banc": 0
   },
   "phare_chevauchements": {},
   "chapelle_chevauchements": {},
@@ -85,17 +80,18 @@
   },
   "fuites_export_phare": 11,
   "port_complet": {
-    "triangles_avant": 46066,
-    "triangles": 37823,
-    "lod1": 21605,
-    "lod1_ecart_p95": 0.012,
+    "triangles_avant": 70610,
+    "triangles": 61592,
+    "lod1": 37829,
+    "lod1_ecart_p95": 0.007,
     "lod1_ecart_max": 0.104,
-    "materiaux": 9,
+    "materiaux": 10,
     "atlas_px": 3072,
-    "collision_triangles": 296
+    "collision_triangles": 368
   },
   "passage_port_embarquement": [],
   "passage_port_chaussee": [],
+  "passage_port_ponton": [],
   "passage_collision_phare_montee": [],
   "passage_collision_phare_galerie": [],
   "passage_collision_phare_pupitre": [],

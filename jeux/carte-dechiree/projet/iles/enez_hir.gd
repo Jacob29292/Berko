@@ -337,7 +337,7 @@ func _batiments() -> void:
 	# Le port : quai de 70 × 4,5 m, ponton flottant de 4 × 6 m pour le canot.
 	# Le port, bâti dans Blender : quai de 70 m, chaussée en pente, escalier d'embarquement et passerelle.
 	port = KitBatiment.poser(self, "port_complet", Vector3(0, 0, 175))
-	_boite("Ponton", Vector3(38, 0.35, 180), Vector3(6, 0.4, 4), Color(0.6, 0.5, 0.4))
+
 	# Le village des goémoniers : 4 cabanes du kit (8 × 10 m dedans), portes vers la place de 25 m.
 	for c in CABANES:
 		var p: Vector2 = c[0]
