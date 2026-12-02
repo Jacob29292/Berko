@@ -106,6 +106,7 @@ void fragment() {
 	// partie sous l'eau devenait de l'écume blanche. À la verticale, l'écume ne fait qu'un liseré à la ligne de flottaison.
 	vec3 fond_monde = (INV_VIEW_MATRIX * vec4(fond.xyz, 1.0)).xyz;
 	float epaisseur = clamp(pos_monde.y - fond_monde.y, 0.0, 100.0);
+	float ep_vraie = epaisseur;
 	float rivage = 1.0 - smoothstep(0.0, largeur_rivage, epaisseur);
 	// Vu de très haut, la profondeur lue à l'écran perd sa précision : rivage, transparence et liseré faisaient des
 	// stries en rayons. On les éteint avec la distance.
@@ -138,6 +139,13 @@ void fragment() {
 	// Grandes plages peintes (courants, fonds) : de loin, la mer n'est plus un aplat.
 	float plages = bruit(pos_monde.xz * 0.011 + vec2(TIME * 0.006, 0.0)) * 0.65 + bruit(pos_monde.xz * vec2(0.031, 0.019)) * 0.35;
 	c *= mix(1.0, 0.72 + 0.56 * smoothstep(0.35, 0.65, plages), smoothstep(40.0, 160.0, dist_vue) * (1.0 - smoothstep(900.0, 2200.0, dist_vue)));
+	// Haut-fond : lagon turquoise qui suit le fond, en trois paliers peints, puis le bleu du large.
+	float pal = ep_vraie + (bruit(pos_monde.xz * 0.16) - 0.5) * 2.2 + (bruit(pos_monde.xz * 0.6 + TIME * 0.05) - 0.5) * 0.5;
+	float lagon = 1.0 - smoothstep(0.5, 6.4, pal);
+	float vue_ok = 1.0 - smoothstep(700.0, 1100.0, dist_vue);
+	c = mix(c, vec3(0.03, 0.44, 0.60), (1.0 - smoothstep(5.2, 6.6, pal)) * 0.75 * vue_ok * clair_rivage);
+	c = mix(c, vec3(0.06, 0.62, 0.64), (1.0 - smoothstep(3.0, 3.9, pal)) * 0.75 * vue_ok * clair_rivage);
+	c = mix(c, vec3(0.30, 0.82, 0.74), (1.0 - smoothstep(0.9, 1.7, pal)) * 0.7 * vue_ok * clair_rivage);
 	c = mix(c, couleur_ciel.rgb, fresnel * 0.55 * (1.0 - smoothstep(300.0, 2500.0, length(VERTEX)) * 0.8));
 	// Brume du large : vers l'horizon, l'eau prend doucement la couleur du ciel (pas de bande nette).
 	c = mix(c, couleur_ciel.rgb, smoothstep(150.0, 1400.0, dist_vue) * 0.65 * (1.0 - rides_loin * 0.5));
@@ -156,6 +164,10 @@ void fragment() {
 	float va_et_vient = 0.18 + 0.16 * sin(TIME * 0.55 + pos_monde.x * 0.08 + pos_monde.z * 0.05);
 	// Au large : un liseré fin (quelques centimètres) à la ligne de flottaison, qui respire avec la houle.
 	float e_bord = (1.0 - smoothstep(0.0, 0.04 + va_et_vient * 0.12, epaisseur)) * smoothstep(0.25, 0.6, n + 0.3);
+	// Vaguelettes du bord : deux rouleaux peints qui avancent vers la terre, coupés par le bruit.
+	float roul = fract(pal * 0.55 + TIME * 0.09);
+	float e_roul = smoothstep(0.80, 0.88, roul) * (1.0 - smoothstep(0.94, 1.0, roul)) * smoothstep(0.42, 0.56, bruit(pos_monde.xz * 0.45 + 4.0)) * (1.0 - smoothstep(2.4, 3.6, pal)) * (1.0 - smoothstep(160.0, 420.0, dist_vue)) * clair_rivage;
+	e_bord = max(e_bord, e_roul * 0.8);
 	float e = clamp((e_crete + e_rivage + e_bord) * ecume, 0.0, 1.0);
 	c = mix(c, couleur_ecume.rgb, e);
 

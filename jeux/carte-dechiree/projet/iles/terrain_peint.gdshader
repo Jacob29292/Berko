@@ -58,8 +58,16 @@ void fragment() {
 			float e = distance(q, o + 0.5 + 0.7 * (vec2(h1(o), h1(o + 17.0)) - 0.5));
 			if (e < m1) { m2 = m1; m1 = e; id = o; } else if (e < m2) { m2 = e; }
 		}
-		vec3 dalle = mix(vec3(0.36, 0.33, 0.28), vec3(0.5, 0.46, 0.39), h1(id + 3.0)) * (0.9 + 0.2 * fin);
-		dalle = mix(vec3(0.17, 0.18, 0.1), dalle, smoothstep(0.04, 0.1, m2 - m1));
+		vec3 dalle = mix(vec3(0.34, 0.31, 0.33), vec3(0.58, 0.51, 0.41), h1(id + 3.0));
+		dalle = mix(dalle, vec3(0.52, 0.40, 0.34), step(0.82, h1(id + 23.0)) * 0.6);
+		float jb = m2 - m1 + 0.05 * (fin - 0.5);
+		dalle *= 0.84 + 0.22 * smoothstep(0.05, 0.42, jb);      // dessus bombé
+		vec2 pente = normalize(vec2(h1(id + 41.0), h1(id + 43.0)) - 0.5); dalle *= 1.0 + 0.16 * dot(fract(q) - 0.5, pente);      // chaque dalle penche un peu
+		dalle *= 1.0 + 0.30 * smoothstep(0.07, 0.10, jb) * (1.0 - smoothstep(0.11, 0.17, jb));      // arête usée
+		float fen = 1.0 - smoothstep(0.012, 0.03, abs(br3(p * 0.7 + id * 3.0) - 0.5)); dalle *= 1.0 - 0.4 * fen * step(0.55, h1(id + 61.0));      // dalles fendues
+		dalle *= 0.90 + 0.18 * smoothstep(0.4, 0.6, br3(p * 2.6));
+		vec3 jointc = mix(vec3(0.13, 0.11, 0.08), vec3(0.14, 0.24, 0.06), smoothstep(0.42, 0.56, br3(p * 0.6 + 9.0)));      // joints de terre ou de mousse
+		dalle = mix(jointc, dalle, smoothstep(0.03, 0.075, jb));
 		c = mix(c, dalle, pl);
 	}
 	// sable : sec et clair en haut, mouillé près de l'eau
