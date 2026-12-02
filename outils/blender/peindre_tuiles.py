@@ -164,3 +164,8 @@ peindre("style_brique", "#8E4B38", "#AC6A50", "#6C3A34", 0.4, 0.8, 12, (18, 36),
 peindre("style_ardoise", "#667383", "#8794A0", "#4C5767", 0.0, 0.1, 14, (28, 55), 83, taches=0.45)
 peindre("style_boiserie_rouge", "#9A4A36", "#BC6C50", "#743630", 0.0, 0.08, 16, (28, 55), 84, veines=4, taches=0.4)
 peindre("style_boiserie_verte", "#55794A", "#7A9A62", "#3C5C42", 0.0, 0.08, 16, (28, 55), 85, veines=4, taches=0.4)
+peindre("style_feuille", "#587A3A", "#7C9C4E", "#3D5A30", 0.4, 0.6, 12, (14, 26), 86, taches=0.5)
+peindre("style_feuille_claire", "#90A552", "#B3C270", "#6C8640", 0.4, 0.6, 12, (14, 26), 87, taches=0.5)
+peindre("style_fleur", "#D2626C", "#EA9492", "#A9485C", 0.4, 0.8, 10, (12, 24), 88, taches=0.4)
+peindre("style_fleur_jaune", "#E5B84C", "#F6D987", "#C28F36", 0.4, 0.8, 10, (12, 24), 89, taches=0.4)
+peindre("style_terre", "#7B6148", "#957A5C", "#5E4938", 0.3, 1.2, 16, (14, 32), 90, taches=0.55)

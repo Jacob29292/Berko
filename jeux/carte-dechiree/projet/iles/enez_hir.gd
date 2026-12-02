@@ -479,7 +479,35 @@ func _lumieres_cabanes() -> void:
 			o.distance_fade_enabled = true; o.distance_fade_begin = 30.0; o.distance_fade_length = 10.0
 			o.shadow_enabled = true      # sans ombre, la lumière traversait les murs et éclairait l'herbe dehors
 			b.add_child(o); o.position = Vector3(p.x, p.z, -p.y)
+		var ch: Vector3 = CHEMINEES.get(b.nom_modele, Vector3.ZERO)
+		if ch != Vector3.ZERO: b.add_child(_fumee(Vector3(ch.x, ch.z, -ch.y)))
+		if b.nom_modele == "maison_longue":      # la lanterne de la porte
+			var la := OmniLight3D.new(); la.light_color = Color(1.0, 0.7, 0.36); la.light_energy = 1.0; la.omni_range = 5.0
+			la.distance_fade_enabled = true; la.distance_fade_begin = 45.0; la.distance_fade_length = 10.0
+			b.add_child(la); la.position = Vector3(7.45, 2.05, 1.3)
 		b.add_child(_flammes(Vector3(f.x + av.x * 0.02, 0.28, -(f.y + av.y * 0.02))))
+
+
+## Sommet des cheminées (repère Blender de la maison).
+const CHEMINEES := {"maison_longue": Vector3(-1.25, 2.95, 9.9), "maison_ell": Vector3(4.15, 4.5, 10.2), "maison_etage": Vector3(6.1, 8.15, 11.2), "maison_trapue": Vector3(3.35, 7.5, 8.0)}
+
+
+## Fumée : bouffées douces, emportées vers l'est, peu nombreuses.
+func _fumee(p: Vector3) -> CPUParticles3D:
+	var f := CPUParticles3D.new(); f.name = "Fumee"
+	var q := QuadMesh.new(); q.size = Vector2(1.2, 1.2)
+	var m := ShaderMaterial.new(); var sh := Shader.new()
+	sh.code = "shader_type spatial; render_mode unshaded, blend_mix, depth_draw_never, shadows_disabled, cull_disabled;
+void vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0].xyz), INV_VIEW_MATRIX[1] * length(MODEL_MATRIX[1].xyz), INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }
+void fragment() { float d = length(UV - 0.5) * 2.0; ALBEDO = vec3(0.80, 0.70, 0.68); ALPHA = smoothstep(1.0, 0.15, d) * 0.34 * COLOR.a; }"
+	m.shader = sh; q.material = m; f.mesh = q
+	f.amount = 22; f.lifetime = 7.0; f.preprocess = 7.0; f.local_coords = false
+	f.direction = Vector3(0.35, 1, 0.1); f.spread = 9.0; f.initial_velocity_min = 0.55; f.initial_velocity_max = 0.85; f.gravity = Vector3(0.09, 0.02, 0.03)
+	var c := Curve.new(); c.max_value = 2.2; c.add_point(Vector2(0, 0.35)); c.add_point(Vector2(1, 2.2)); f.scale_amount_curve = c
+	var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0.0)); g.set_color(1, Color(1, 1, 1, 0.0)); g.add_point(0.12, Color(1, 1, 1, 1)); f.color_ramp = g
+	f.visibility_range_end = 220.0; f.set_meta("navigx_garder", true)
+	f.position = p
+	return f
 
 
 ## Feu peint : trois nappes croisées, langues qui montent (bruit qui défile), trois teintes franches, braises au pied.

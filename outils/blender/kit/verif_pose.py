@@ -68,6 +68,7 @@ for mais in PENCHE:
     materiaux()
     print("UV", [u.name for u in main.data.uv_layers], [c.name for c in main.data.color_attributes])
     ded = next((o for o in ms if o.name == mais + "_dedans"), None)
+    ms = [o for o in ms if not o.name.endswith("_decor")] + [o for o in ms if o.name.endswith("_decor")]
     if ded:      # le dehors et le dedans ne font qu'un pour le contrôle
         bpy.ops.object.select_all(action="DESELECT"); ded.select_set(True); main.select_set(True); bpy.context.view_layer.objects.active = main
         bpy.ops.object.join()

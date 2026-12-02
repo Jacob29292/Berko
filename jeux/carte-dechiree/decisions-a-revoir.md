@@ -92,3 +92,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **2 déc. 2026** : maison trapue passée au même style avant l'avis de Jacob (revenir : modèles d'avant dans blender/kit/*_avant.glb, ou git). Toit en chapeau plus haut de 1,2 m, boiseries ocre, cheminée contre le mur nord. Les meubles font partie de la maison (une seule image de 2 048 px).
 
 - **2 déc. 2026** : maison en L et maison à étage passées au même style, avant un avis de Jacob (avant : blender/kit/maison_*_avant.glb). À étage, la fenêtre nord du bas est murée : elle était derrière la cheminée.
+
+- **2 déc. 2026, 2e saut (maison longue)** : relief des tuiles en cartes de normales générées (pas de sculpture à la main), plantes et récit autour de la maison, ombrage à rampe douce dans le jeu, fumée aux quatre cheminées. L'« avant » est gardé dans blender/kit/maison_longue_avant2.glb.

@@ -880,9 +880,204 @@ if QUI == "etage":
 else:
     poutres_s(AXP, 0, W if AXP == "x" else D, -0.1, (D if AXP == "x" else W) + 0.1, HM, 2.7 if QUI == "ell" else 2.2, (3,) if QUI == "ell" else ())
 
+# ------------------------------------------------------------------------------------------- ancrage et récit (2e saut)
+def lame(t, p, d, h, w, mat):
+    """Brin ou feuille : triangle plié vu des deux côtés."""
+    lat = d.cross(V(0, 0, 1)); lat = lat.normalized() if lat.length > 0.01 else V(1, 0, 0)
+    q = [p - lat * w, p + lat * w, p + d * 0.35 * h + V(0, 0, h * 0.6) - lat * w * 0.7, p + d * 0.35 * h + V(0, 0, h * 0.6) + lat * w * 0.7, p + d * h * 0.75 + V(0, 0, h)]
+    b = len(t.v); t.v += [tuple(x) for x in q]; mi = t._m(mat)
+    for f in ((0, 1, 3, 2), (2, 3, 4)):
+        t.f.append(tuple(b + i for i in f)); t.lisse.append(True); t.mat.append(mi)
+        t.f.append(tuple(b + i for i in reversed(f))); t.lisse.append(True); t.mat.append(mi)
+
+
+def feuille(t, p, n, u, l, mat):
+    """Feuille en losange bombé, vue des deux côtés ; n vers l'extérieur, u vers la pointe."""
+    lat = n.cross(u).normalized()
+    q = [p, p + u * l * 0.5 + lat * l * 0.38 + n * l * 0.02, p + u * l - n * l * 0.06, p + u * l * 0.5 - lat * l * 0.38 + n * l * 0.02, p + u * l * 0.5 + n * l * 0.12]
+    b = len(t.v); t.v += [tuple(x) for x in q]; mi = t._m(mat)
+    for f in ((0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)):
+        t.f.append(tuple(b + i for i in f)); t.lisse.append(True); t.mat.append(mi)
+    t.f.append((b + 3, b + 2, b + 1, b)); t.lisse.append(True); t.mat.append(mi)
+
+
+def fleur(t, p, n, r, mat):
+    u = n.cross(V(0.3, 0.2, 1)).normalized(); w = n.cross(u)
+    for k in range(5):
+        a = math.tau * k / 5
+        feuille(t, p + n * 0.01, (n + (u * math.cos(a) + w * math.sin(a)) * -0.4).normalized(), (u * math.cos(a) + w * math.sin(a) + n * 0.35).normalized(), r, mat)
+    boite_r(t, tuple(p - V(r, r, r) * 0.22 + n * r * 0.3), tuple(p + V(r, r, r) * 0.22 + n * r * 0.3), r * 0.1, "fleur_jaune")
+
+
+def liane(t, pts, r0, r1, nf, n, taille, fleurs=0.0):
+    """Tige qui grimpe, feuilles couchées sur le mur (n : vers l'extérieur), fleurs semées."""
+    P_ = []
+    for a, b in zip(pts, pts[1:]):
+        for k in range(3):
+            P_.append(a.lerp(b, k / 3) + V(R.uniform(-0.04, 0.04), 0, 0) * (abs(n.y) > 0.5) + V(0, R.uniform(-0.04, 0.04), 0) * (abs(n.x) > 0.5))
+    P_.append(pts[-1])
+    t.tube(P_, [r0 + (r1 - r0) * k / (len(P_) - 1) for k in range(len(P_))], 5, "bois")
+    for k in range(nf):
+        q = R.random() ** 0.8 * (len(P_) - 1); i_ = min(len(P_) - 2, int(q))
+        p = P_[i_].lerp(P_[i_ + 1], q - i_)
+        lat = n.cross(V(0, 0, 1)).normalized()
+        o = lat * R.gauss(0, 0.16) + V(0, 0, R.gauss(0, 0.14))
+        u = (lat * R.uniform(-1, 1) + V(0, 0, R.uniform(-1.0, 0.25)) + n * R.uniform(0.05, 0.45)).normalized()
+        m_ = (n + u.cross(lat) * 0.2 + V(0, 0, 0.3)).normalized(); m_ = (m_ - u * m_.dot(u)).normalized()
+        if R.random() < fleurs:
+            fleur(t, p + o + n * R.uniform(0.06, 0.12), (n + V(R.uniform(-.4, .4), R.uniform(-.4, .4), 0.3)).normalized(), R.uniform(0.07, 0.1), "fleur")
+        else:
+            feuille(t, p + o + n * R.uniform(0.02, 0.1), m_, u, taille * R.uniform(0.7, 1.25), "feuille" if R.random() < 0.65 else "feuille_claire")
+
+
+if QUI == "longue":
+    t = C.Maillage("t")
+    sol_ = lambda x, y: 0.0
+    porte_x = lambda x: 4.2 < x < 7.6
+    # terre tassée autour des murs, rigole creusée par l'eau du toit
+    tour = []
+    for (x0_, y0_, x1_, y1_) in ((-0.6, -0.6, 13.6, -0.6), (13.6, -0.6, 13.6, 6.6), (13.6, 6.6, -0.6, 6.6), (-0.6, 6.6, -0.6, -0.6)):
+        n_ = round(max(abs(x1_ - x0_), abs(y1_ - y0_)) / 0.5)
+        tour += [(x0_ + (x1_ - x0_) * k / n_, y0_ + (y1_ - y0_) * k / n_) for k in range(n_)]
+    rangs_ = [(-0.1, 0.1), (0.35, 0.07), (0.75, 0.035), (1.05, -0.03), (1.2, 0.03), (1.55, -0.1)]
+    G_ = []
+    for (e, z_) in rangs_:
+        l_ = []
+        for (x, y) in tour:
+            d = V(max(0, x - 13.0) - max(0, -x), max(0, y - 6.0) - max(0, -y), 0)
+            dx = (1 if x > 13.5 else -1 if x < -0.5 else 0); dy = (1 if y > 6.5 else -1 if y < -0.5 else 0)
+            v_ = V(dx, dy, 0); v_ = v_ / max(1, v_.length) * (1.2 if dx and dy else 1)
+            o_ = e + (0.28 * sn(x * 0.6, y * 0.6, 4) if e > 0.5 else 0) + (0.2 if e > 1.4 else 0)
+            zz = z_ * (0.15 if porte_x(x) and y < 0 and z_ > 0 else 1.0) + 0.02 * sn(x * 1.7, y * 1.7, e)
+            l_.append(V(x + v_.x * o_, y + v_.y * o_, zz))
+        G_.append(l_)
+    b_, mi_, nt_ = len(t.v), t._m("terre"), len(tour)
+    for l_ in G_ + [[V(p.x, p.y, -0.25) for p in G_[-1]], [V(p.x, p.y, -0.25) for p in G_[0]]]:
+        t.v += [tuple(p) for p in l_]
+    nr_ = len(G_) + 2
+    for i in range(nr_):
+        for j in range(nt_):
+            a, b = b_ + i * nt_ + j, b_ + i * nt_ + (j + 1) % nt_
+            c, d = b_ + ((i + 1) % nr_) * nt_ + (j + 1) % nt_, b_ + ((i + 1) % nr_) * nt_ + j
+            t.f.append((a, d, c, b)); t.lisse.append(True); t.mat.append(mi_)
+
+    def au_pied(e0, e1):
+        while True:
+            c = R.random()
+            x, y = (R.uniform(-0.8, 13.8), -0.6 - R.uniform(e0, e1)) if c < 0.45 else (R.uniform(-0.8, 13.8), 6.6 + R.uniform(e0, e1)) if c < 0.7 else (13.6 + R.uniform(e0, e1), R.uniform(-0.6, 6.6)) if c < 0.87 else (-0.6 - R.uniform(e0, e1), R.uniform(-0.6, 6.6))
+            if y < 0 and porte_x(x) or x < -0.5 and 1.4 < y < 4.6 or y < 0 and 7.1 < x < 8.6:
+                continue
+            return x, y
+    for k in range(46):      # cailloux, surtout dans la rigole
+        x, y = au_pied(0.85, 1.25) if k < 30 else au_pied(0.3, 1.6)
+        r_ = R.uniform(0.04, 0.12)
+        bloc(t, [(x + (r_ if i & 1 else -r_) * R.uniform(0.8, 1.2), y + (r_ if i & 2 else -r_) * R.uniform(0.8, 1.2), (r_ * 0.8 if i & 4 else -0.08)) for i in range(8)], r_ * 0.5, "pierre", r_ * 0.15)
+    for k in range(150):      # herbes hautes et fleurs contre le mur
+        x, y = au_pied(0.28, 0.75)
+        hh = R.uniform(0.28, 0.62)
+        for _ in range(4):
+            a = R.uniform(0, math.tau)
+            lame(t, V(x + R.gauss(0, 0.07), y + R.gauss(0, 0.07), 0.02), V(math.cos(a), math.sin(a), 0) * 0.5, hh * R.uniform(0.6, 1.1), R.uniform(0.018, 0.03), "feuille" if R.random() < 0.5 else "feuille_claire")
+        if k % 2 == 0:
+            h2 = hh * 1.15
+            t.tube([V(x, y, 0), V(x + 0.03, y, h2)], 0.009, 3, "feuille")
+            fleur(t, V(x + 0.03, y, h2), V(R.uniform(-.3, .3), R.uniform(-.6, .1), 1).normalized(), R.uniform(0.07, 0.11), R.choice(("fleur", "fleur_jaune", "chaux")))
+    # rosier à l'angle sud-est, lierre sur la cheminée, jeune lierre au nord
+    sud = lambda x, z, e=0.06: V(x, -EPM - 0.03 - fruit(z, HM) - e - (0.1 if z < 0.8 else 0), z)
+    liane(t, [sud(12.75, 0.0, 0.2), sud(12.65, 0.8, 0.12), sud(12.8, 1.7), sud(12.55, 2.4), sud(12.2, 2.85), sud(11.2, 2.9), sud(10.4, 2.75)], 0.06, 0.02, 210, V(0, -1, 0), 0.25, 0.2)
+    liane(t, [sud(12.85, 0.0, 0.22), sud(13.0, 1.1, 0.14), sud(13.05, 2.0, 0.12), sud(12.95, 2.8, 0.1)], 0.045, 0.02, 110, V(0, -1, 0), 0.24, 0.2)
+    chm = lambda y, z: V(-EPM - fut(z)[1] - 0.07, 3 + y, z) + pen(z)
+    liane(t, [chm(-0.9, 0.0), chm(-0.7, 1.2), chm(-0.4, 2.4), chm(-0.35, 3.6), chm(-0.1, 4.8), chm(0.1, 6.0)], 0.06, 0.015, 230, V(-1, 0, 0), 0.25)
+    liane(t, [chm(0.9, 0.0), chm(0.8, 1.2), chm(0.5, 2.6), chm(0.4, 4.0)], 0.05, 0.015, 130, V(-1, 0, 0), 0.24)
+    # mousse en coussins : pied des chaînes, épaule de cheminée, appuis
+    for (x, y, z, r_) in [(-0.72 - 0.2, -0.95, 0.34, 0.2), (13.95, -0.9, 0.4, 0.22), (-1.6, 1.75, 3.5, 0.22), (-1.62, 4.2, 3.6, 0.2), (13.9, 6.9, 0.5, 0.2), (3.1, -1.0, 0.62, 0.16), (9.2, -1.0, 0.64, 0.16)]:
+        S_ = [[V(x + r_ * q * math.cos(a) * (1 + 0.2 * math.sin(3 * a)), y + r_ * q * math.sin(a), z + r_ * 0.45 * h_) for a in [math.tau * k / 8 for k in range(8)]] for (q, h_) in ((1.0, 0), (0.95, 0.45), (0.65, 0.85), (0.1, 1.0))]
+        i0 = len(t.f); t.loft([list(S) for S in S_], "mousse")
+        for k in range(i0, len(t.f)):
+            t.lisse[k] = True
+    # gouttière de bois sous l'égout sud, crochets, descente dans un tonneau
+    ye = D / 2 - demi - 0.05
+    ga = lambda x: V(x, ye - 0.1, dessous(x, -demi) + 0.2 - 0.008 * (x - 6.5))
+    xs_ = [X0 + 0.15 + (X1 - X0 + 0.1) * k / 16 for k in range(17)]
+    arc = [(0.11, 0.05), (0.105, -0.05), (0.06, -0.1), (-0.06, -0.1), (-0.105, -0.05), (-0.11, 0.05), (-0.085, 0.05), (-0.085, -0.04), (-0.04, -0.08), (0.04, -0.08), (0.085, -0.04), (0.095, 0.05)]
+    sec_ = [[ga(x) + V(0, u, w) for (u, w) in arc] for x in xs_]
+    n0 = (sec_[0][1] - sec_[0][0]).cross(sec_[1][0] - sec_[0][0]).dot(V(0, 1, 0))
+    t.loft(sec_ if n0 > 0 else [list(reversed(q)) for q in sec_], "bois")
+    for x in (1.0, 3.2, 8.4, 10.8, 13.0):
+        p = ga(x)
+        t.tube([p + V(0, 0.16, 0.1), p + V(0, 0.15, -0.08), p + V(0, 0, -0.16), p + V(0, -0.15, -0.06), p + V(0, -0.15, 0.07)], 0.018, 5, "metal")
+    pe = ga(xs_[-1] - 0.08)
+    t.tube([pe + V(0, 0, -0.06), pe + V(-0.05, 0.1, -0.3), V(14.25, -1.35, 1.6), V(14.22, -1.32, 1.12)], 0.06, 7, "bois")
+    c = V(14.2, -1.3, 0)
+    pr_ = [(0.0, 0.3), (0.12, 0.35), (0.45, 0.4), (0.78, 0.36), (0.95, 0.31)]
+    t.loft([[c + V(q * math.cos(a), q * math.sin(a), z) for a in [math.tau * k / 14 for k in range(14)]] for (z, q) in pr_], "meuble")
+    for (z, q) in ((0.14, 0.362), (0.34, 0.395), (0.6, 0.395), (0.82, 0.358)):
+        t.loft([[c + V((q + e) * math.cos(a), (q + e) * math.sin(a), z + dz) for a in [math.tau * k / 14 for k in range(14)]] for (e, dz) in ((-0.01, -0.045), (0.022, -0.035), (0.022, 0.035), (-0.01, 0.045))], "metal")
+    t.poly([c + V(0.28 * math.cos(a), 0.28 * math.sin(a), 0.952) for a in [math.tau * k / 12 for k in range(12)]], "ciel"); BC.append(((13.85, -1.65, 0), (14.55, -0.95, 0.95)))
+    # rapiéçage du chaume : une pièce de paille neuve, cousue
+    def tois(x, v, h_):
+        dy = -v * demi
+        n_ = V(0, -(MO + deb * 0.92) / demi, 1).normalized()
+        return V(x, D / 2 + dy, dessous(x, dy) + 0.72 + 0.1 * (v * 4 % 1)) + n_ * h_
+    for (xa_, xb_, va_, vb_) in ((8.6, 10.5, 0.36, 0.56), (1.2, 2.3, 0.6, 0.76)):
+        N_ = 7
+        gr = [[tois(xa_ + (xb_ - xa_) * i / N_ + 0.05 * math.sin(j * 2.1), va_ + (vb_ - va_) * j / 5 + (0.015 * math.sin(i * 2.6) if j == 5 else 0), 0.07 * math.sin(math.pi * min(1, (i + 0.35) / (N_ + 0.7))) + 0.035) for j in range(6)] for i in range(N_ + 1)]
+        sec_ = [l_ + [p - V(0, 0, 0.3) for p in reversed(l_)] for l_ in gr]
+        n0 = (sec_[0][1] - sec_[0][0]).cross(sec_[0][-1] - sec_[0][0]).dot(V(1, 0, 0))
+        i0 = len(t.f); t.loft(sec_ if n0 < 0 else [list(reversed(q)) for q in sec_], "chaume_sec")
+        for k in range(i0, len(t.f)):
+            t.lisse[k] = True
+        for j in (1, 4):      # couture
+            for i in range(N_):
+                a_, b2_ = gr[i][j] + V(0, -0.02, 0.03), gr[i + 1][j] + V(0, -0.02, 0.03)
+                t.tube([a_, (a_ + b2_) / 2 + V(0, -0.03, 0.05), b2_], 0.02, 4, "cordage")
+    # bacs à fleurs sous trois fenêtres
+    for (xa_, xb_) in ((1.35, 2.55), (8.75, 9.95), (11.45, 12.45)):
+        yb_ = -EPM - 0.42
+        z_ = 0.66
+        boite_r(t, (xa_, yb_ - 0.14, z_), (xb_, yb_ - 0.08, z_ + 0.27), 0.022, "boiserie", 0.006); boite_r(t, (xa_, yb_ + 0.14, z_), (xb_, yb_ + 0.2, z_ + 0.27), 0.022, "boiserie", 0.006)
+        for x in (xa_ - 0.03, xb_ - 0.03):
+            boite_r(t, (x, yb_ - 0.15, z_ - 0.01), (x + 0.07, yb_ + 0.21, z_ + 0.29), 0.022, "bois", 0.006)
+        t.boite((xa_ + 0.03, yb_ - 0.08, z_ + 0.02), (xb_ - 0.03, yb_ + 0.14, z_ + 0.22), "terre")
+        for x in (xa_ + 0.15, xb_ - 0.15):
+            poutre(t, [V(x, yb_ + 0.3, z_ - 0.35), V(x, yb_ + 0.12, z_ - 0.18), V(x, yb_ - 0.05, z_ - 0.02)], 0.09, 0.09, 0.02, "bois", (1, 0, 0))
+        for k in range(40):
+            x = R.uniform(xa_ + 0.1, xb_ - 0.1); y = yb_ + R.uniform(-0.12, 0.12)
+            a = R.uniform(0, math.tau); u = V(math.cos(a), math.sin(a) - 0.5, R.uniform(0.1, 1.2)).normalized(); n_ = (V(0, 0, 1) - u * u.z); n_ = n_.normalized() if n_.length > 0.05 else V(0, -1, 0)
+            feuille(t, V(x, y, z_ + 0.26), n_, u, R.uniform(0.2, 0.32), "feuille" if k % 2 else "feuille_claire")
+        for k in range(11):
+            p = V(R.uniform(xa_ + 0.12, xb_ - 0.12), yb_ + R.uniform(-0.2, 0.08), z_ + R.uniform(0.36, 0.52))
+            fleur(t, p, V(R.uniform(-.3, .3), -0.8, 0.8).normalized(), R.uniform(0.08, 0.11), R.choice(("fleur", "fleur", "fleur_jaune", "chaux")))
+    # lanterne sur potence à droite de la porte
+    p = V(7.42, -EPM - 0.1, 2.25)
+    boite_r(t, (p.x - 0.07, p.y - 0.03, 1.95), (p.x + 0.07, p.y + 0.14, 2.45), 0.025, "bois")
+    t.tube([p + V(0, 0, 0.1), p + V(0, -0.3, 0.2), p + V(0, -0.52, 0.14), p + V(0, -0.55, 0.06)], 0.024, 6, "metal"); t.tube([p + V(0, 0, -0.18), p + V(0, -0.2, 0.0), p + V(0, -0.32, 0.18)], 0.018, 5, "metal")
+    o = p + V(0, -0.55, -0.36)
+    t.tube([o, o + V(0, 0, 0.035)], 0.13, 8, "laiton"); t.tube([o + V(0, 0, 0.035), o + V(0, 0, 0.28)], 0.085, 8, "flamme")
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        t.tube([o + V(0.105 * math.cos(a), 0.105 * math.sin(a), 0.03), o + V(0.105 * math.cos(a), 0.105 * math.sin(a), 0.29)], 0.015, 4, "laiton")
+    t.tube([o + V(0, 0, 0.28), o + V(0, 0, 0.31), o + V(0, 0, 0.39), o + V(0, 0, 0.43)], [0.155, 0.155, 0.075, 0.03], 8, "laiton")
+    # bûches sous la fenêtre, gaffe et pelle appuyées, filet qui sèche au mur
+    for g in range(4):
+        for k in range(5 - g % 2):
+            q = R.uniform(0.11, 0.135); x = 7.25 + (0.14 if g % 2 else 0) + 0.27 * k
+            t.tube([V(x, -EPM - 0.34, q + g * 0.225), V(x + R.uniform(-.02, .02), -EPM - 1.0 - R.uniform(0, 0.1), q + g * 0.225)], q, 8, "bois" if R.random() < 0.6 else "meuble")
+    BC.append(((7.1, -1.65, 0), (8.5, -EPM, 0.9)))
+    t.tube([V(4.1, -EPM - 0.95, 0.02), V(3.95, -EPM - 0.32, 2.5)], 0.032, 7, "meuble"); t.tube([V(3.95, -EPM - 0.32, 2.5), V(3.93, -EPM - 0.26, 2.68)], [0.03, 0.005], 6, "metal"); t.tube([V(3.955, -EPM - 0.33, 2.44), V(3.9, -EPM - 0.45, 2.5), V(3.86, -EPM - 0.47, 2.4)], 0.016, 5, "metal")
+    t.tube([V(4.42, -EPM - 0.75, 0.3), V(4.38, -EPM - 0.3, 1.55)], 0.026, 7, "meuble"); boite_r(t, (4.28, -EPM - 0.9, 0.02), (4.58, -EPM - 0.76, 0.36), 0.03, "metal", 0.01)
+    boite_r(t, (2.85, -EPM - 0.2, 2.42), (4.2, -EPM - 0.1, 2.52), 0.025, "bois", 0.008)
+    gr = [[V(2.9 + 1.25 * i / 8, -EPM - 0.24 - fruit(2.4 - 1.5 * j / 6, HM) - 0.05 * math.sin(i * 1.5 + j) - 0.1 * (j / 6), 2.42 - 1.45 * j / 6 + 0.16 * math.sin(i * 0.8) * (j / 6)) for i in range(9)] for j in range(7)]
+    for l_a, l_b in zip(gr, gr[1:]):
+        for i in range(8):
+            t.poly([l_a[i], l_a[i + 1], l_b[i + 1], l_b[i]], "filet", True)
+    for i in range(0, 9, 2):
+        t.tube([gr[0][i] + V(-0.07, -0.02, 0.03), gr[0][i] + V(-0.03, -0.02, 0.03), gr[0][i] + V(0.03, -0.02, 0.03), gr[0][i] + V(0.07, -0.02, 0.03)], [0.035, 0.055, 0.055, 0.035], 6, "brique")
+    ajouter(t, Matrix.Identity(4))
+
 # ------------------------------------------------------------------------------------------- peinture couleur cuite
 if PEINT:
-    peindre_kit.TUILES.update({"pierre": "style_pierre", "claire": "style_pierre_claire", "chaux": "style_chaux", "chaume": "style_chaume", "chaume_sec": "style_chaume_sec", "bois": "style_bois", "boiserie": "style_boiserie", "meuble": "style_meuble", "sol": "style_sol", "bardeau": "style_bardeau", "brique": "style_brique"})
+    peindre_kit.TUILES.update({"pierre": "style_pierre", "claire": "style_pierre_claire", "chaux": "style_chaux", "chaume": "style_chaume", "chaume_sec": "style_chaume_sec", "bois": "style_bois", "boiserie": "style_boiserie", "meuble": "style_meuble", "sol": "style_sol", "bardeau": "style_bardeau", "brique": "style_brique", "feuille": "style_feuille", "feuille_claire": "style_feuille_claire", "fleur": "style_fleur", "fleur_jaune": "style_fleur_jaune", "terre": "style_terre"})
     if QUI == "trapue":
         peindre_kit.TUILES["boiserie"] = "style_boiserie_ocre"
     peindre_kit.TUILES["ardoise"] = "style_ardoise"
@@ -1062,6 +1257,9 @@ def adoucir(ob):
     bpy.ops.object.modifier_apply(modifier="wn")
 
 
+DECOR = ("feuille", "fleur", "tuile_filet", "cordage")
+
+
 def separer(ob, exp):
     """Ce qu'on ne peut voir d'aucun côté du dehors (murs intérieurs, meubles, poutres) devient « _dedans », dessiné de près seulement."""
     me = ob.data
@@ -1080,6 +1278,15 @@ def separer(ob, exp):
         bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.index in ded) != garde], context="FACES")
         bm.to_mesh(o_.data); bm.free()
     exp.append(o2)
+    dec_ = {k for k, mt in enumerate(ob.data.materials) if any(q in mt.name for q in DECOR)}
+    if any(p.material_index in dec_ for p in ob.data.polygons):      # plantes et filets : dessinés de près seulement
+        o3 = bpy.data.objects.new(NOM + "_decor", ob.data.copy()); sc.collection.objects.link(o3)
+        for o_, garde in ((ob, False), (o3, True)):
+            bm = bmesh.new(); bm.from_mesh(o_.data)
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in dec_) != garde], context="FACES")
+            bm.to_mesh(o_.data); bm.free()
+        exp.append(o3); rap["triangles_decor"] = len(o3.data.polygons)
+        print("SEPARE plantes %d" % len(o3.data.polygons))
     print("SEPARE dehors %d, dedans %d triangles" % (len(ob.data.polygons), len(o2.data.polygons)))
     rap["triangles_dehors"], rap["triangles_dedans"] = len(ob.data.polygons), len(o2.data.polygons)
 
@@ -1105,6 +1312,7 @@ _e = _e[:_a] + '''            x_, y_, w_, h_ = rect[o["piece"]]
                 l.uv = (x_ + w_ * min(0.998, max(0.002, l.uv[0])), y_ + h_ * min(0.998, max(0.002, l.uv[1])))
 ''' + _e[_b:]
 _e = _e.replace("vus = [v.co.copy() for v in lod.data.vertices]", "vus = [lod.data.vertices[i_].co.copy() for i_ in {i_ for p_ in lod.data.polygons for i_ in p_.vertices}]")
+_e = _e.replace("    caches = []\n", "    caches = []\n    dec_ = {k for k, mt in enumerate(lod.data.materials) if any(q in mt.name for q in DECOR)}\n").replace("        n = f.normal; c = f.calc_center_median()\n        pts_ =", "        n = f.normal; c = f.calc_center_median()\n        if f.material_index in dec_:\n            caches.append(f); continue\n        pts_ =")
 _a = _e.index("    md = lod.modifiers.new("); _b = _e.index("    tl = BVHTree.FromPolygons([v.co for v in lod")
 _e = _e[:_a] + '''    plein = lod.data.copy()
     for ratio in (0.5, 0.58, 0.66, 0.75, 0.85, 1.0):      # la plus légère qui ne s'écarte nulle part de plus de 10 cm

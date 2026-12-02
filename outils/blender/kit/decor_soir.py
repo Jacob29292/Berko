@@ -35,11 +35,44 @@ for mt in list(bpy.data.materials):
     m1 = N("ShaderNodeVectorMath"); m1.operation = "MULTIPLY"; L(a.outputs[0], m1.inputs[0]); L(c.outputs[0], m1.inputs[1])
     m2 = N("ShaderNodeVectorMath"); m2.operation = "MULTIPLY"; L(m1.outputs[0], m2.inputs[0]); L(b.outputs[0], m2.inputs[1])
     m3 = N("ShaderNodeVectorMath"); m3.operation = "SCALE"; m3.inputs["Scale"].default_value = 2.174; L(m2.outputs[0], m3.inputs[0])
-    bs = N("ShaderNodeBsdfPrincipled"); bs.inputs["Roughness"].default_value = .9; bs.inputs["Specular IOR Level"].default_value = .15
-    L(m3.outputs[0], bs.inputs["Base Color"])
-    if t == "ciel":      # vitres : la pièce est éclairée
-        bs.inputs["Emission Color"].default_value = (1, .62, .25, 1); bs.inputs["Emission Strength"].default_value = 1.1
-    o = N("ShaderNodeOutputMaterial"); L(bs.outputs[0], o.inputs[0])
+    STY = "--style" in sys.argv
+    if not STY:
+        bs = N("ShaderNodeBsdfPrincipled"); bs.inputs["Roughness"].default_value = .9; bs.inputs["Specular IOR Level"].default_value = .15
+        L(m3.outputs[0], bs.inputs["Base Color"])
+        if t == "ciel":      # vitres : la pièce est éclairée
+            bs.inputs["Emission Color"].default_value = (1, .62, .25, 1); bs.inputs["Emission Strength"].default_value = 1.1
+        o = N("ShaderNodeOutputMaterial"); L(bs.outputs[0], o.inputs[0])
+        continue
+    import os
+    df = N("ShaderNodeBsdfDiffuse")      # blanc : ne sert qu'à lire la lumière (ombres comprises)
+    df.inputs[0].default_value = (.8, .8, .8, 1)
+    fn = TUI + "tuile_%s_n.png" % t
+    if os.path.exists(fn):
+        ni = img("UVMap", fn, True); nm = N("ShaderNodeNormalMap"); nm.uv_map = "UVMap"
+        L(ni.outputs[0], nm.inputs["Color"]); L(nm.outputs[0], df.inputs["Normal"])
+    rgb = N("ShaderNodeShaderToRGB"); L(df.outputs[0], rgb.inputs[0])
+    lw = N("ShaderNodeLayerWeight"); lw.inputs[0].default_value = .22
+    sep = N("ShaderNodeRGBToBW"); L(rgb.outputs[0], sep.inputs[0])
+    ra = N("ShaderNodeValToRGB"); L(sep.outputs[0], ra.inputs[0])      # rampe douce : ombre violette, lumière crème
+    e = ra.color_ramp.elements; e[0].position = 0.0; e[0].color = (.16, .13, .27, 1); e[1].position = 1.0; e[1].color = (1.46, 1.38, 1.24, 1)
+    for p_, c_ in ((.16, (.36, .30, .46, 1)), (.38, (.74, .64, .62, 1)), (.62, (1.1, 1.0, .88, 1))):
+        q_ = e.new(p_); q_.color = c_
+    mx = N("ShaderNodeMix"); mx.data_type = "RGBA"; mx.inputs[0].default_value = .62; L(rgb.outputs[0], mx.inputs[6]); L(ra.outputs[0], mx.inputs[7])
+    ri = N("ShaderNodeMath"); ri.operation = "MULTIPLY"; L(lw.outputs["Fresnel"], ri.inputs[0]); L(sep.outputs[0], ri.inputs[1])
+    ad = N("ShaderNodeVectorMath"); ad.operation = "ADD"; L(mx.outputs[2], ad.inputs[0])
+    rc = N("ShaderNodeVectorMath"); rc.operation = "SCALE"; rc.inputs[0].default_value = (.55, .4, .24); L(ri.outputs[0], rc.inputs["Scale"]); L(rc.outputs[0], ad.inputs[1])
+    fi = N("ShaderNodeVectorMath"); fi.operation = "MULTIPLY"; L(m3.outputs[0], fi.inputs[0]); L(ad.outputs[0], fi.inputs[1])
+    em = N("ShaderNodeEmission"); L(fi.outputs[0], em.inputs[0])
+    if t == "ciel":
+        em.inputs[0].default_value = (1, .68, .3, 1); nt.links.remove(em.inputs[0].links[0]); em.inputs[1].default_value = 1.5
+    if t == "flamme":
+        em.inputs[1].default_value = 2.6
+    o = N("ShaderNodeOutputMaterial")
+    if t == "filet":
+        tr, ms = N("ShaderNodeBsdfTransparent"), N("ShaderNodeMixShader")
+        L(a.outputs[1], ms.inputs[0]); L(tr.outputs[0], ms.inputs[1]); L(em.outputs[0], ms.inputs[2]); L(ms.outputs[0], o.inputs[0])
+    else:
+        L(em.outputs[0], o.inputs[0])
 
 
 def plat(nom, couleur):
@@ -141,10 +174,78 @@ for o in sc.objects:
         o.rotation_quaternion = Matrix.Rotation(math.radians(-55), 4, "Z").to_quaternion() @ o.rotation_quaternion
 
 
+STY = "--style" in sys.argv
+if STY:      # fumée : bouffées translucides qui montent de la cheminée
+    fm = bpy.data.materials.new("fumee"); fm.use_nodes = True; nt = fm.node_tree; nt.nodes.clear()
+    o_, em_, tr_, ms_, lw_, pw_ = (nt.nodes.new("ShaderNode" + q) for q in ("OutputMaterial", "Emission", "BsdfTransparent", "MixShader", "LayerWeight", "MapRange"))
+    em_.inputs[0].default_value = (.78, .64, .62, 1); lw_.inputs[0].default_value = .5
+    for k_, v_ in zip(("From Min", "From Max", "To Min", "To Max"), (0.05, .75, .3, 0)):
+        pw_.inputs[k_].default_value = v_
+    nt.links.new(lw_.outputs["Facing"], pw_.inputs["Value"]); nt.links.new(pw_.outputs[0], ms_.inputs[0]); nt.links.new(tr_.outputs[0], ms_.inputs[1]); nt.links.new(em_.outputs[0], ms_.inputs[2]); nt.links.new(ms_.outputs[0], o_.inputs[0])
+    fm.surface_render_method = "BLENDED"
+    for k in range(12):
+        u_ = k / 11
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, location=(-1.35 + 3.2 * u_ ** 1.4 + .15 * math.sin(k * 2), 2.8 + 1.0 * u_, 10.0 + 4.6 * u_), radius=.22 + .75 * u_)
+        b_ = bpy.context.object; b_.data.materials.append(fm); b_.visible_shadow = False
+        for p_ in b_.data.polygons:
+            p_.use_smooth = True
+
+
+def finir(f):
+    """Brume de profondeur, halo doux, étalonnage (numpy) : la profondeur vient d'un second rendu."""
+    import numpy as np
+    md = bpy.data.materials.new("prof"); md.use_nodes = True; nt = md.node_tree; nt.nodes.clear()
+    cd, dv, em_, o_ = (nt.nodes.new("ShaderNode" + q) for q in ("CameraData", "Math", "Emission", "OutputMaterial"))
+    dv.operation = "DIVIDE"; dv.inputs[1].default_value = 90.0
+    nt.links.new(cd.outputs["View Distance"], dv.inputs[0]); nt.links.new(dv.outputs[0], em_.inputs[0]); nt.links.new(em_.outputs[0], o_.inputs[0])
+    vl = sc.view_layers[0]; vl.material_override = md
+    sc.view_settings.view_transform = "Raw"; s0 = bg.inputs[1].default_value; bg.inputs[1].default_value = 0.0
+    cach = [o for o in sc.objects if o.type == "MESH" and o.data.materials and o.data.materials[0] and o.data.materials[0].name == "fumee"]
+    for o in cach:
+        o.hide_render = True
+    sc.render.filepath = f + "_z.png"; bpy.ops.render.render(write_still=True)
+    for o in cach:
+        o.hide_render = False
+    vl.material_override = None; sc.view_settings.view_transform = "Standard"; bg.inputs[1].default_value = s0
+
+    def lire(p):
+        i = bpy.data.images.load(p); i.colorspace_settings.name = "Non-Color"
+        a = np.array(i.pixels[:], "f4").reshape(i.size[1], i.size[0], 4)[..., :3]; bpy.data.images.remove(i); return a
+    c, z = lire(f), lire(f + "_z.png")[..., 0] * 90
+    h, w = z.shape
+    ciel = z < 0.01
+    br = np.where(ciel, 0, np.clip((z - 16) / 75, 0, 1) ** 1.1 * 0.62)[..., None]
+    bas = np.linspace(1, 0, h)[:, None, None]
+    c = c * (1 - br) + br * (np.array([.96, .72, .52]) * bas + np.array([.66, .56, .68]) * (1 - bas))
+    cl = np.clip(c - 0.72, 0, 1) * np.where(ciel, 0.06, 1.0)[..., None]
+
+    def flou(x, r):
+        k = np.exp(-np.arange(-2 * r, 2 * r + 1) ** 2 / (2.0 * r * r)); k /= k.sum()
+        p_ = np.pad(x, ((2 * r, 2 * r), (2 * r, 2 * r), (0, 0)), "edge")
+        p_ = np.apply_along_axis(lambda m: np.convolve(m, k, "valid"), 0, p_)
+        return np.apply_along_axis(lambda m: np.convolve(m, k, "valid"), 1, p_)
+    pe = cl[:h // 4 * 4, :w // 4 * 4].reshape(h // 4, 4, w // 4, 4, 3).mean((1, 3))
+    ha = (flou(pe, 3) * .9 + flou(pe, 11) * 1.1).repeat(4, 0).repeat(4, 1)
+    ha = flou(ha, 3) if False else ha
+    c[:ha.shape[0], :ha.shape[1]] += ha * np.array([1.0, .82, .6]) * .55
+    lum = c.mean(2, keepdims=True)
+    c = lum + (c - lum) * 1.1                                         # un peu plus saturé
+    c = c * (1 + .06 * (np.clip(lum, 0, 1) - .5) * np.array([1.0, .3, -.8])) + (1 - np.clip(lum * 2.4, 0, 1)) * np.array([.012, .006, .03])
+    c = np.clip(c, 0, 1); c = c + .16 * (c * c * (3 - 2 * c) - c)      # contraste doux
+    yy, xx = np.mgrid[-1:1:h * 1j, -1:1:w * 1j]
+    c *= (1 - .13 * np.clip((xx ** 2 + yy ** 2) - .5, 0, 1.5))[..., None]
+    i = bpy.data.images.new("fin", w, h); i.colorspace_settings.name = "Non-Color"
+    i.pixels[:] = np.dstack([np.clip(c, 0, 1), np.ones((h, w))]).astype("f4").ravel().tolist(); i.filepath_raw = f; i.file_format = "PNG"; i.save()
+    import os
+    os.remove(f + "_z.png")
+
+
 def vue(nom, p, c, f):
     cam = bpy.data.cameras.new(nom); cam.lens = f; co = bpy.data.objects.new(nom, cam); sc.collection.objects.link(co)
     co.location = p; co.rotation_euler = (Vector(c) - Vector(p)).to_track_quat("-Z", "Y").to_euler(); sc.camera = co
     sc.render.filepath = "%s/%s_%s.png" % (REN, PRE, nom); bpy.ops.render.render(write_still=True)
+    if STY:
+        finir(sc.render.filepath)
 
 
 if ELL:

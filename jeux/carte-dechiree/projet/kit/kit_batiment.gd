@@ -40,6 +40,9 @@ func _construire() -> void:
 			mi.custom_aabb = plein.mesh.get_aabb()
 			mi.visibility_range_end = r - DISTANCE_LOD + DISTANCE_DEDANS; mi.visibility_range_end_margin = 3.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif nom == nom_modele + "_decor":      # plantes, filets
+			mi.custom_aabb = plein.mesh.get_aabb()
+			mi.visibility_range_end = r - 8.0; mi.visibility_range_end_margin = 3.0
 		elif nom.ends_with("_collision"):
 			mi.visible = false
 			var forme := mi.mesh.create_trimesh_shape(); forme.backface_collision = true

@@ -3,16 +3,17 @@
   "porte_libre_deg": 90,
   "passage": [],
   "fuites": 0,
-  "triangles_dehors": 18511,
-  "triangles_dedans": 11815,
+  "triangles_decor": 21042,
+  "triangles_dehors": 25851,
+  "triangles_dedans": 12565,
   "maison_longue": {
-    "triangles_avant": 30509,
-    "triangles": 18511,
-    "lod1": 7725,
-    "lod1_ecart_p95": 0.032,
-    "lod1_ecart_max": 0.063,
-    "materiaux": 16,
+    "triangles_avant": 59721,
+    "triangles": 25851,
+    "lod1": 10115,
+    "lod1_ecart_p95": 0.027,
+    "lod1_ecart_max": 0.058,
+    "materiaux": 25,
     "atlas_px": 2048,
-    "collision_triangles": 506
+    "collision_triangles": 530
   }
 }
