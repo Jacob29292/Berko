@@ -8,8 +8,8 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 RAC, REN, PRE, GLB, LUM = sys.argv[sys.argv.index("--") + 1:][:5]
-TRAP = "trapue" in GLB
-BX, BY, PX_ = (7.0, 7.0, 2.7) if TRAP else (13.0, 6.0, 5.9)      # emprise, axe de la porte
+TRAP, ELL, ETA = "trapue" in GLB, "maison_ell" in GLB, "maison_etage" in GLB
+BX, BY, PX_ = (7.0, 7.0, 2.7) if TRAP else (8.0, 8.0, 3.7) if "ell" in GLB else (7.0, 7.0, 4.3) if "etage" in GLB else (13.0, 6.0, 5.9)      # emprise, axe de la porte
 TUI = RAC + "/blender/textures/tuiles/"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -98,7 +98,7 @@ def touffe(x, y, h, nb):
 
 for _ in range(26000):
     x, y = rnd.uniform(-20, 33), rnd.uniform(-17, 26)
-    if chem(x, y) < 1.4 or (-1.1 < x < BX + 1.1 and -1.0 < y < BY + 1.0) or (not TRAP and -2 < x < -.5 and 1.6 < y < 4.4):
+    if chem(x, y) < 1.4 or (-1.1 < x < BX + 1.1 and -1.0 < y < BY + 1.0) or (ELL and -5.9 < x < 0 and 2 < y < 9) or (not TRAP and -2 < x < -.5 and 1.6 < y < 4.4):
         continue
     dm = max(-1.1 - x, x - BX - 1.1, -1.0 - y, y - BY - 1.0)
     if noise.noise(Vector((x * .35, y * .35, 2))) < -.12 and dm > .5:
@@ -115,7 +115,7 @@ def boule(loc, sca):
         p.use_smooth = True
 
 
-X, Y = (5.4 if TRAP else 9.0), -2.4
+X, Y = (5.4 if TRAP else 6.4 if ELL else 7.0 if ETA else 9.0), -2.4
 boule((X, Y, 1.64), (.105, .115, .13)); boule((X, Y, 1.2), (.23, .15, .34))
 for s in (-1, 1):
     boule((X + s * .1, Y, .45), (.09, .1, .47)); boule((X + s * .27, Y, 1.08), (.06, .07, .36))
@@ -147,6 +147,12 @@ def vue(nom, p, c, f):
     sc.render.filepath = "%s/%s_%s.png" % (REN, PRE, nom); bpy.ops.render.render(write_still=True)
 
 
+if ELL:
+    vue("ensemble", (-9.5, -17, 3.4), (2.0, 3, 4.2), 33); vue("est", (19, -14, 2.6), (3.2, 3, 4.2), 33); vue("pres", (8.0, -7.6, 1.75), (4.4, 0, 2.4), 26); vue("nord", (-15, 16, 4.2), (1.0, 4, 3.6), 33)
+    sys.exit()
+if ETA:
+    vue("ensemble", (-7.5, -19, 3.4), (3.4, 3, 5.6), 31); vue("est", (17.5, -15, 2.6), (3.6, 3, 5.6), 31); vue("pres", (8.6, -8.4, 1.75), (4.4, 0, 3.0), 24); vue("nord", (-11, 19, 4.2), (3.2, 4, 5.2), 31)
+    sys.exit()
 if TRAP:
     vue("ensemble", (-6, -15, 3.2), (2.9, 2.5, 3.9), 33); vue("est", (15.5, -12, 2.4), (3.4, 2.5, 3.9), 33); vue("pres", (6.8, -7.0, 1.75), (3.6, 0, 2.3), 26); vue("nord", (-9, 17, 3.2), (3.0, 3.5, 3.9), 33)
     sys.exit()

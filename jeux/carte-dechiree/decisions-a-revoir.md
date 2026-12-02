@@ -90,3 +90,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **2 déc. 2026, langage de formes** : essai sur la maison longue seule (maison_stylee.py) ; les trois autres gardent l'ancien style en attendant un avis. Porte abaissée de 3,0 à 2,55 m (plus trapue), murs évasés, cheminée de pignon, toit plus haut de 60 cm.
 
 - **2 déc. 2026** : maison trapue passée au même style avant l'avis de Jacob (revenir : modèles d'avant dans blender/kit/*_avant.glb, ou git). Toit en chapeau plus haut de 1,2 m, boiseries ocre, cheminée contre le mur nord. Les meubles font partie de la maison (une seule image de 2 048 px).
+
+- **2 déc. 2026** : maison en L et maison à étage passées au même style, avant un avis de Jacob (avant : blender/kit/maison_*_avant.glb). À étage, la fenêtre nord du bas est murée : elle était derrière la cheminée.
