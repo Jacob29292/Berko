@@ -60,6 +60,12 @@ var yeux := 1.62                      # m au-dessus des pieds
 var oeil: Node3D = null               # sinon : un nœud qui suit la tête (ex. BoneAttachment3D sur l'os Head)
 var avance_oeil := 0.12               # m devant les yeux (on ne voit pas l'intérieur de la tête)
 var masquer_premiere: Array = []
+## Les bras « de vue » en 1re personne (comme les jeux de studio) : un nœud fait par NavigxCamera.bras_de_vue(), enfant
+## de la caméra ; ils se balancent en marchant, frappent (frapper_premiere()), et reculent si un mur est collé.
+var bras: Node3D = null
+var _bras_frappe := 0.0
+var _bras_pas := 0.0
+var _bras_recul := 0.0
 var _envie_cote := 0.0
 var _retour_cote := 0.0
 
@@ -337,6 +343,12 @@ func basculer_vue(premiere = null) -> void:
 	for m in masquer_premiere:
 		if is_instance_valid(m) and m is Node3D:
 			(m as Node3D).visible = not premiere_personne
+	if bras != null and is_instance_valid(bras):
+		if bras.get_parent() != camera and camera != null:
+			if bras.get_parent() != null:
+				bras.get_parent().remove_child(bras)
+			camera.add_child(bras)
+		bras.visible = premiere_personne
 	if premiere_personne:
 		tangage = clampf(tangage + 0.2, deg_to_rad(-80.0), deg_to_rad(70.0))
 		var style := get_node_or_null("/root/NavigxStyle")
@@ -363,6 +375,7 @@ func _premiere() -> void:
 		voulu = (h.position as Vector3) - (voulu - poitrine).normalized() * 0.12
 	global_position = tete
 	camera.global_transform = Transform3D(regard, voulu)
+	_bras_de_vue(esp, q.exclude)
 	# Un crabe (ou autre membre de groupes_effaces) collé au visage s'efface en trame (jamais l'écran rempli de carapace).
 	var style := get_node_or_null("/root/NavigxStyle")
 	if style != null and style.has_method("estomper"):
@@ -683,3 +696,73 @@ static func arreter_sur_objets_construits(racine: Node, exclus: Array = [], grou
 		m3.add_child(c)
 		nb += 1
 	return nb
+
+
+## Un coup (clic) : le bras droit et son arme frappent devant (0,35 s).
+func frapper_premiere() -> void:
+	_bras_frappe = 0.35
+
+
+func _bras_de_vue(esp: PhysicsDirectSpaceState3D, exclus: Array) -> void:
+	if bras == null or not is_instance_valid(bras) or not premiere_personne:
+		return
+	var dt := get_process_delta_time()
+	var v := 0.0
+	if cible is CharacterBody3D:
+		v = Vector2((cible as CharacterBody3D).velocity.x, (cible as CharacterBody3D).velocity.z).length()
+	_bras_pas += dt * (2.0 + v * 2.2)
+	var balance := Vector3(sin(_bras_pas) * 0.012, -absf(cos(_bras_pas)) * 0.016, 0.0) * minf(v / 2.0, 1.6)
+	# Un mur collé devant : les bras reculent et descendent (jamais dans le mur, rien n'est dessiné par-dessus).
+	var o := camera.global_position
+	var q := PhysicsRayQueryParameters3D.create(o, o - camera.global_basis.z * 0.85, _bras.collision_mask)
+	q.exclude = exclus
+	var h := esp.intersect_ray(q)
+	var recul := 0.0
+	if not h.is_empty():
+		recul = clampf(0.85 - o.distance_to(h["position"]), 0.0, 0.6)
+	_bras_recul = lerpf(_bras_recul, recul, 1.0 - exp(-14.0 * dt))
+	bras.position = balance + Vector3(0, -_bras_recul * 0.5, _bras_recul)
+	var droit := bras.get_node_or_null("BrasDroit") as Node3D
+	if droit != null:
+		_bras_frappe = maxf(0.0, _bras_frappe - dt)
+		var u := 1.0 - _bras_frappe / 0.35 if _bras_frappe > 0.0 else 1.0
+		var a := sin(clampf(u, 0.0, 1.0) * PI)
+		droit.rotation = Vector3(-1.1 * a, 0.5 * a, -0.4 * a) if _bras_frappe > 0.0 else Vector3.ZERO
+
+
+## Les bras de vue : deux avant-bras (manche, poignet, main) qui entrent par le bas de l'image, un objet dans chaque main
+## (ex. la lanterne à gauche, le sabre à droite : des copies des objets du personnage). Repère de la caméra.
+static func bras_de_vue(manche: Color, peau: Color, objet_gauche: Node3D = null, objet_droit: Node3D = null) -> Node3D:
+	var racine := Node3D.new(); racine.name = "BrasDeVue"
+	for cote in [-1.0, 1.0]:
+		var pivot := Node3D.new(); pivot.name = "BrasDroit" if cote > 0 else "BrasGauche"
+		var coude := Vector3(0.36 * cote, -0.5, -0.12)
+		var main := Vector3(0.24 * cote, -0.27, -0.5)
+		pivot.position = coude
+		racine.add_child(pivot)
+		var st := KitBois._lot()
+		var dir := (main - coude).normalized()
+		var b := Basis(Quaternion(Vector3.UP, dir))
+		var long := coude.distance_to(main)
+		KitObjets.cylindre(st, Transform3D(b, Vector3.ZERO), 0.075, 0.062, long * 0.82, manche, 10, 0.25)
+		KitObjets.cylindre(st, Transform3D(b, dir * long * 0.8), 0.068, 0.066, long * 0.08, manche.darkened(0.35), 10, 0.0)
+		KitObjets.ellipsoide(st, Transform3D(b * Basis.from_scale(Vector3(-1, 1, 1)), dir * long * 0.97), Vector3(0.05, 0.065, 0.04), peau, peau.darkened(0.3), 6, 10)
+		var mi := MeshInstance3D.new(); mi.name = "Bras"
+		mi.mesh = st.commit()
+		mi.material_override = KitBois.mat_peint(Color.WHITE, 0.0, 0.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("navigx_garder", true)
+		pivot.add_child(mi)
+		var objet := objet_droit if cote > 0 else objet_gauche
+		if objet != null:
+			var prise := Node3D.new(); prise.name = "Prise"
+			prise.position = main - coude
+			pivot.add_child(prise)
+			if objet.get_parent() != null:
+				objet.get_parent().remove_child(objet)
+			prise.add_child(objet)
+			objet.transform = Transform3D()
+			for g in objet.find_children("*", "GeometryInstance3D", true, false):
+				(g as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	racine.visible = false
+	return racine

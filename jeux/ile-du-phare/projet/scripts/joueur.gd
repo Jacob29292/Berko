@@ -289,6 +289,8 @@ func _input(e: InputEvent) -> void:
 
 
 func _frapper() -> void:
+	if camera != null and camera.premiere_personne:
+		camera.frapper_premiere()
 	if _recharge > 0.0:
 		return
 	_coup_donne = false
@@ -499,8 +501,25 @@ func _regler_premiere() -> void:
 	if camera == null or _oeil_fp == null:
 		return
 	camera.oeil = _oeil_fp
-	camera.avance_oeil = 0.3   # devant le grand col du manteau (sinon il remplissait le bas de l'image)
-	camera.masquer_premiere = _masquer_fp
+	camera.avance_oeil = 0.15
+	# 1re personne façon studio : le corps est caché (ses maillages, pas la lumière de la lanterne) et des bras « de vue »
+	# entrent par le bas de l'image, la lanterne à gauche et le sabre à droite.
+	var caches: Array = _masquer_fp.duplicate()
+	for mi in modele.find_children("*", "MeshInstance3D", true, false):
+		caches.append(mi)
+	camera.masquer_premiere = caches
+	if camera.bras == null:
+		var lan2 := KitObjets.lanterne_main()
+		jeu.mettre_a_la_taille(lan2, 0.3)
+		lan2.position = Vector3(0, -0.3, 0)
+		var lan_n := Node3D.new(); lan_n.add_child(lan2)
+		var sab2 := _sabre_peint()
+		jeu.mettre_a_la_taille(sab2, 0.7)
+		var sab_n := Node3D.new(); sab_n.add_child(sab2)
+		sab2.rotation = Vector3(-0.95, 0.25, 0.0)   # la lame vers l'avant et le haut
+		sab2.position = Vector3(0, -0.06, 0.03)
+		camera.bras = NavigxCamera.bras_de_vue(Color(0.72, 0.5, 0.22), Color(0.78, 0.52, 0.4), lan_n, sab_n)
+		add_child(camera.bras)
 
 
 func _habiller() -> void:

@@ -171,6 +171,28 @@ func _mesurer() -> void:
 
 func _nom(u: Node) -> String:
 	var s := str(u.name)
+	if s.begins_with("@") and not (u is MeshInstance3D) and u.scene_file_path == "" and not u.has_meta("navigx_pose"):
+		var metas := ",".join(u.get_meta_list())
+		var b := AABB(); var prem := true
+		for mi: MeshInstance3D in u.find_children("*", "MeshInstance3D", true, false):
+			var ab: AABB = mi.global_transform * mi.get_aabb()
+			b = ab if prem else b.merge(ab)
+			prem = false
+		return "%s [méta : %s] %.1fx%.1fx%.1f m, %d enfants" % [u.get_class(), metas, b.size.x, b.size.y, b.size.z, u.get_child_count()]
+	if s.begins_with("@") and not (u is MeshInstance3D):
+		s += " (" + u.get_class() + ", enfant " + (str(u.get_child(0).name) + " " + u.get_child(0).get_class() if u.get_child_count() > 0 else "-") + ")"
+	if s.begins_with("@") and u is MeshInstance3D:
+		var mi := u as MeshInstance3D
+		var info := ""
+		if mi.mesh != null:
+			var tl := mi.get_aabb().size * mi.global_transform.basis.get_scale()
+			info = "%.1fx%.1fx%.1f m" % [tl.x, tl.y, tl.z]
+		var m := mi.material_override
+		if m is ShaderMaterial and (m as ShaderMaterial).shader != null:
+			info += " " + (m as ShaderMaterial).shader.resource_path.get_file()
+		if u.has_meta("kit_vege") or u.get_parent().has_meta("kit_vege"):
+			info += " (végétation)"
+		return "maillage " + info
 	if u.has_meta("navigx_pose"):
 		return str(u.get_meta("navigx_pose")) + "/" + s
 	# Un nom lisible : le fichier du modèle, sinon le premier maillage (son nom ou sa ressource).

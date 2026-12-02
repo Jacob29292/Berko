@@ -85,9 +85,28 @@ static func collisions_manquantes(jeu: Node3D) -> int:
 	return nb
 
 
-## Les petits objets mobiles (noms qui contiennent un des mots) qui entrent de plus de 3 cm dans un autre objet solide
-## (pas le sol) sont décalés à plat, au plus près (jusqu'à 1,2 m), là où ils ne touchent plus rien. Renvoie le nombre
-## d'objets déplacés.
+static var _re_mineral := RegEx.create_from_string("(?i)rock|roche|rocher|falaise|arche|pan-de|grotte|cliff|stone|pierre|galet")
+
+
+static func _unite_de(jeu: Node, n: Node) -> Node:
+	var p := n
+	var pose: Node = null
+	while p != null and p != jeu:
+		if p.has_meta("navigx_pose"):
+			pose = p
+		if p.get_parent() == jeu:
+			return pose if pose != null else p
+		p = p.get_parent()
+	return pose
+
+
+static func _vegetal(u: Node) -> bool:
+	return u.has_meta("kit_vege") or _re_passe.search(_nom(u)) != null
+
+
+## Les objets mobiles (noms qui contiennent un des mots) qui entrent de plus de 3 cm dans un autre objet solide (pas
+## le sol) sont re-posés au plus près : d'abord un peu plus haut (sortir d'un plancher), puis à plat, jusqu'à 2,5 m.
+## Des rochers entre eux, des plantes entre elles : voulu, pas compté. Renvoie le nombre d'objets déplacés.
 static func decoincer(jeu: Node3D, mots: Array, garder: Array = []) -> int:
 	var esp := jeu.get_world_3d().direct_space_state
 	var unites := _unites(jeu)
@@ -98,15 +117,17 @@ static func decoincer(jeu: Node3D, mots: Array, garder: Array = []) -> int:
 		for m in mots:
 			if nom.contains(String(m).to_lower()):
 				mobile = true
+		if mots.has("palmier") and u.has_meta("kit_vege"):
+			mobile = true
 		if not mobile or garder.has(u) or not (u is Node3D):
 			continue
-		var formes := (u as Node).find_children("*", "CollisionShape3D", true, false)
+		var mineral := _re_mineral.search(_nom(u)) != null
+		var vegetal := _vegetal(u)
 		var propres: Array[RID] = []
 		for o: CollisionObject3D in (u as Node).find_children("*", "CollisionObject3D", true, false):
 			propres.append(o.get_rid())
-		# Sans forme : sa boîte.
 		var essais := []
-		for f: CollisionShape3D in formes:
+		for f: CollisionShape3D in (u as Node).find_children("*", "CollisionShape3D", true, false):
 			if f.shape != null and not (f.shape is ConcavePolygonShape3D):
 				essais.append([f.shape, f.global_transform])
 		if essais.is_empty():
@@ -121,33 +142,39 @@ static func decoincer(jeu: Node3D, mots: Array, garder: Array = []) -> int:
 			var pire := 0.0
 			for e in essais:
 				var q := PhysicsShapeQueryParameters3D.new()
-				q.shape = e[0]; q.transform = (e[1] as Transform3D).translated(decalage); q.collision_mask = 1; q.exclude = propres
-				for tch in esp.intersect_shape(q, 8):
+				q.shape = e[0]; q.transform = (e[1] as Transform3D).translated(decalage); q.collision_mask = 1 | 2; q.exclude = propres
+				var touches := esp.intersect_shape(q, 12)
+				for tch in touches:
 					var o: Object = tch["collider"]
-					if o is CharacterBody3D or (o is Node and ((o as Node).name == "SolIle" or (o as Node).get_parent().name == "SolIle")):
+					if not (o is Node) or o is CharacterBody3D or (o as Node).get_parent() == jeu:
+						continue   # (le sol, les limites du monde)
+					var uo := _unite_de(jeu, o as Node)
+					if uo == null or uo == u or not unites.has(uo):
+						continue
+					if (mineral and _re_mineral.search(_nom(uo)) != null) or (vegetal and _vegetal(uo)) or _re_passe.search(_nom(uo)) != null:
 						continue
 					var q2 := PhysicsShapeQueryParameters3D.new()
-					q2.shape = e[0]; q2.transform = q.transform; q2.collision_mask = 1
+					q2.shape = e[0]; q2.transform = q.transform; q2.collision_mask = 1 | 2
 					var ex := propres.duplicate()
-					for autre in esp.intersect_shape(q, 8):
+					for autre in touches:
 						if autre["collider"] != o: ex.append(autre["rid"])
 					q2.exclude = ex
 					var pts := esp.collide_shape(q2, 8)
 					for k in range(0, pts.size() - 1, 2):
 						pire = maxf(pire, (pts[k] as Vector3).distance_to(pts[k + 1]))
 			return pire
-		if float(profond.call(Vector3.ZERO)) <= 0.03:
+		if float(profond.call(Vector3.ZERO)) <= 0.025:
 			continue
-		var trouve := false
-		for r: float in [0.15, 0.3, 0.45, 0.6, 0.8, 1.0, 1.2]:
-			for k in 12:
-				var a := k * TAU / 12.0
-				var d := Vector3(cos(a), 0, sin(a)) * r
-				if float(profond.call(d)) <= 0.02:
-					(u as Node3D).global_position += d
-					bouges += 1
-					trouve = true
-					break
-			if trouve:
+		var essais_d: Array[Vector3] = []
+		for hy: float in [0.04, 0.08, 0.14, 0.22, 0.32]:
+			essais_d.append(Vector3(0, hy, 0))
+		for r: float in [0.15, 0.3, 0.45, 0.6, 0.8, 1.0, 1.3, 1.6, 2.0, 2.5]:
+			for k in 16:
+				var a := k * TAU / 16.0
+				essais_d.append(Vector3(cos(a), 0, sin(a)) * r)
+		for d in essais_d:
+			if float(profond.call(d)) <= 0.015:
+				(u as Node3D).global_position += d
+				bouges += 1
 				break
 	return bouges

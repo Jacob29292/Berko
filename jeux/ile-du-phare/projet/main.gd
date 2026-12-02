@@ -1430,7 +1430,10 @@ func _reparer_collisions() -> void:
 	var nf := NavigxReparer.collisions_manquantes(self)
 	await get_tree().physics_frame
 	# (Pas les rames : posées contre le mur de la cabane, elles y sont voulues ; décalées, elles passaient devant la fenêtre.)
-	var nd := NavigxReparer.decoincer(self, ["tonneau", "caisse", "ancre", "filet", "seau", "bouee", "lanterne", "coffre", "cordage", "panier", "pot", "livre", "marmite", "chaise", "tabouret"])
+	var nd := NavigxReparer.decoincer(self, ["tonneau", "caisse", "ancre", "seau", "bouee", "lanterne", "coffre", "cordage", "panier", "pot", "livre", "marmite", "chaise", "tabouret", "rame", "rock_medium", "palmier", "boisflotte"])
+	# Une 2e passe : un objet déplacé a pu en toucher un autre.
+	await get_tree().physics_frame
+	nd += NavigxReparer.decoincer(self, ["tonneau", "caisse", "ancre", "seau", "bouee", "lanterne", "coffre", "cordage", "rame", "rock_medium", "palmier", "boisflotte"])
 	# Les coffres posés SUR ce qu'il y a dessous (un coffre du quai était à moitié dans les planches).
 	var esp := get_world_3d().direct_space_state
 	for c in get_tree().get_nodes_in_group("coffres"):

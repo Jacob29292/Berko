@@ -208,6 +208,8 @@ func _process(_d: float) -> bool:
 		if attente == 0:
 			i_point += 1
 		return false
+	if OS.get_cmdline_user_args().has("--trace") and n % 15 == 0 and i_point >= 36:
+		print("TRACE n=%d point %d/%d %s cible %s bloque %d au_sol %s" % [n, i_point, points.size(), str(j.global_position.snapped(Vector3.ONE * 0.01)), str(cible.snapped(Vector3.ONE * 0.01)), bloque, str(j.is_on_floor())])
 	_touche(KEY_W, true)
 	_touche(KEY_SHIFT, p[1] == "course")
 	j.camera.lacet = lerp_angle(j.camera.lacet, atan2(-plat.x, -plat.z), 0.12)

@@ -184,3 +184,13 @@ Reste : les mains, la lanterne et le sabre ne se voient en 1re personne qu'en ba
 comme les jeux de studio) ; quelques objets restent coincés (coffre du quai dans une planche, ancre près du phare) ;
 les pattes des crabes touchent encore le sol de quelques cm sur les pentes raides ; le testeur se bloque au point 39
 (escalier du phare), aussi sans les changements de ce lot.
+
+## Arrêt de L'île du phare (déc. 2026, changement de cap : « La carte déchirée »)
+- État : l'export de l'île (adbf6e0) reste la version jouable. Après lui, dans le projet seulement (non exporté, non
+  testé de bout en bout) : décoinceur refait (le sol n'est plus pris pour un obstacle ; rochers, palmiers, rames
+  re-posés, 2 passes : 18 → 11 paires), bras « de vue » en 1re personne (NavigxCamera.bras_de_vue : lanterne à gauche,
+  sabre à droite, balancement, coup au clic, recul si un mur est collé ; pas encore regardés à l'image).
+- Reste noté : palmiers (méta kit_vege) dont les palmes entrent dans les falaises et entre eux, rocher ↔ pieu, ancre ↔
+  battant de porte du phare, crabes qui frôlent les rochers (évitement à faire), pattes de 3-7 cm dans le sol en pente.
+- Testeur bloqué au point 39 (escalier du phare) : le gardien reste sur une marche à y = 12,63 m, la cible suivante est
+  0,37 m plus haut (marche trop haute pour le pas du gardien, ou un obstacle au-dessus : à vérifier).
