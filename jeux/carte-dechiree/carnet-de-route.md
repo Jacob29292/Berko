@@ -151,3 +151,6 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - Captures avant / après.
 - Corrections (2 déc.) : la mer vue de haut garde un damier pâle, à reprendre ; plus de fenêtre Godot sans l'accord de
   Jacob (voir `decisions-a-revoir.md`). B8 en cours.
+- 2 déc. 2026 : B8, première partie (case non cochée). 17 pièces (`outils/blender/kit/kit_modulaire.py`), cabane d'essai,
+  porte, `_col`, test Godot headless. Reste : quai, cheminée, lanterne, muret, éboulis, colonne, mobilier, LOD, UV et
+  peinture, collision du phare, porte et fenêtres du phare, formes plus croches.

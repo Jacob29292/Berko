@@ -42,3 +42,11 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **« 0 traversée » :** seulement les états balayés, avec la liste `AUTORISES`. Les cordes de Godot ne sont pas contrôlées.
 - **Budgets relevés sans le signaler :** cordages 6 000 → 13 000, voiles 6 000 → 6 500, total 55 000 → 60 000.
 - **Durée d'Enez Hir (15 min) :** estimation, jamais jouée.
+
+## B8 (2 déc. 2026)
+
+- Porte de cabane : s'ouvre vers l'extérieur, butée à 95° (à 100°, elle touche le chambranle) ; ouverte, elle masque en
+  partie la fenêtre de gauche. Pour changer : déplacer `cabane_mur_porte` ou inverser la charnière.
+- Pan de toit plus long que prévu (6,5 m de rampant au lieu de 5,2 m) : il faut couvrir 8 m dedans, 0,7 m de mur et 0,6 m
+  de débord. Même chose pour le pignon (9,4 m au lieu de 8,0 m).
+- Fenêtres fixes pour l'instant.
