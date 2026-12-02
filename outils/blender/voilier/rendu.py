@@ -22,7 +22,9 @@ TONS = {
     "boiserie": (0.55, 0.3, 0.22),
     "pierre": (0.56, 0.5, 0.48),       # granit rose (bible : #C99A8A / #8E6C66)
     "ardoise": (0.3, 0.33, 0.37),
-    "verre": (0.15, 0.18, 0.2),     # encadrements, corniches, poteaux d'angle : peints (rouge brique en jeu)
+    "verre": (0.15, 0.18, 0.2),
+    "joint": (0.2, 0.19, 0.18),        # mortier en creux
+    "sol": (0.3, 0.27, 0.24),          # planchers     # encadrements, corniches, poteaux d'angle : peints (rouge brique en jeu)
     "mannequin": (0.42, 0.52, 0.62),
 }
 

@@ -54,3 +54,7 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   `kit_modulaire.py`). Penché de 2,0° vers l'est et 0,7° vers le nord (vent d'ouest), faîte fléchi de 24 cm, longs murs bombés
   de 5 cm. Prix : un bâtiment croche n'est plus fait de pièces partagées. Pour revenir : option `--droit`.
 - **Façade :** porte à gauche, mur plein, puis fenêtre : le battant ouvert ne cache plus la fenêtre.
+- **Pierre gris-beige** (demande du coordinateur) : la bible dit granit rose (#C99A8A / #8E6C66, § 3). À trancher par Jacob :
+  changer la bible ou la tuile `pierre` de `peindre_tuiles.py`.
+- **Battant de cabane :** recouvre son cadre de 4 cm (plus de jour autour) ; butée à 90° au lieu de 95°.
+- **Cheminée :** traverse le pan ouest par une trémie ; foyer dans la pièce, souche penchée vers l'est.

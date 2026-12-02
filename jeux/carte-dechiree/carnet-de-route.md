@@ -157,3 +157,6 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
 - 2 déc. 2026 : B8, deuxième partie (case non cochée) : 33 pièces, bâtiment croche par champ continu, phare complet, peinture.
   Reste : export de la cabane croche avec sa collision, shader du kit dans Godot, LOD, tuile « pierre » moins répétitive,
   battant du phare, contrôle de marche dans Godot.
+- 2 déc. 2026 : B8, troisième partie (case non cochée) : pierre gris-beige, boiserie usée, plancher en longues planches,
+  lambris, faîte fléchi de 38 cm, cheminée à foyer, phare avec porte et fenêtres, cabane croche exportée avec collision.
+  Reste : shader du kit dans Godot, LOD, appareil du phare à joints croisés, marche dans Godot.

@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"bois": "bois", "usure": "bois_use", "boiserie": "boiserie", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
+TUILES = {"joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 
@@ -43,7 +43,11 @@ def preparer(ob, rnd):
     for f in bm.faces:
         if f.index in vu:
             continue
-        v, ch = rnd.uniform(0.78, 0.98), rnd.uniform(-0.04, 0.04)
+        mt = me.materials[f.material_index].name if me.materials else ""
+        if "pierre" in mt:      # chaque pierre a sa valeur et sa température
+            v, ch = rnd.uniform(0.7, 1.0), rnd.uniform(-0.03, 0.06)
+        else:
+            v, ch = rnd.uniform(0.74, 0.98), rnd.uniform(-0.02, 0.04)
         pile = [f]; vu[f.index] = None
         while pile:
             g = pile.pop(); vu[g.index] = (v + ch, v, v - ch)
@@ -98,7 +102,7 @@ def cuire(ob, taille, dossier):
     nt.links.new(bev.outputs["Normal"], dp.inputs[0]); nt.links.new(geo.outputs["Normal"], dp.inputs[1])
     occ = plage(ao.outputs["AO"], 0, 1, 0.5, 1.0)
     haut = plage(sep.outputs["Z"], -1, 1, 0.9, 1.08)
-    arete = plage(dp.outputs["Value"], 0.998, 0.9, 0.0, 0.45)
+    arete = plage(dp.outputs["Value"], 0.998, 0.9, 0.0, 0.65)
     res = op("MULTIPLY", op("ADD", op("MULTIPLY", occ, haut), arete), 0.5)
     nt.links.new(res, em.inputs["Color"]); nt.links.new(em.outputs[0], out.inputs["Surface"])
     tex = N("ShaderNodeTexImage"); tex.image = img

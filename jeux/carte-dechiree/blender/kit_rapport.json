@@ -1,30 +1,34 @@
 {
   "triangles": {
-    "cabane_mur_plein": 396,
-    "cabane_mur_porte": 680,
+    "cabane_mur_plein": 504,
+    "cabane_mur_porte": 824,
     "cabane_porte": 168,
-    "cabane_mur_fenetre": 468,
+    "cabane_mur_fenetre": 588,
     "cabane_angle": 120,
     "cabane_toit_pan_a": 684,
     "cabane_toit_pan_b": 684,
+    "cabane_toit_tremie": 648,
     "cabane_toit_rive_g": 672,
     "cabane_toit_rive_d": 672,
     "cabane_pignon": 560,
     "cabane_faitage": 32,
     "cabane_plancher": 96,
+    "cabane_plancher_8x10": 1224,
     "cabane_poutre": 68,
     "cabane_escalier": 1248,
     "ruine_mur_a": 408,
     "ruine_mur_b": 756,
     "ruine_mur_c": 1284,
     "ruine_arche": 588,
-    "phare_tour": 692,
-    "phare_tour_porte": 696,
+    "phare_tour": 4396,
+    "phare_tour_porte": 4206,
+    "phare_chambranle": 36,
+    "phare_porte": 108,
     "phare_lanterne": 2156,
     "quai_planche_a": 132,
     "quai_planche_b": 144,
     "quai_pieu": 436,
-    "cabane_cheminee": 480,
+    "cabane_cheminee": 1464,
     "muret_pierre_seche": 324,
     "ruine_eboulis": 552,
     "ruine_colonne_cassee": 312,
@@ -55,19 +59,162 @@
     "75": {},
     "80": {},
     "85": {},
-    "90": {},
-    "95": {}
+    "90": {}
   },
   "mesures": {
     "porte_largeur_mini": 1.8,
-    "porte_hauteur_mini": 2.864,
-    "sous_poutre_mini": 4.000000000000001,
-    "largeur_dedans": 8.04,
+    "sous_poutre_mini": 4.001,
+    "largeur_dedans": 8.029,
     "longueur_dedans": null
   },
-  "fuites": 15,
+  "porte_hauteur": {
+    "1.2": [
+      2.086,
+      "essai_00_cabane_mur_porte",
+      [
+        1.0,
+        0.0,
+        -0.04
+      ]
+    ],
+    "1.3": [
+      2.7,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "1.6": [
+      2.7,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "2.0": [
+      2.7,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "2.4": [
+      2.7,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "2.8": [
+      2.7,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ]
+  },
+  "porte_hauteur_penchee": {
+    "1.2": [
+      2.703,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "1.3": [
+      2.703,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "1.6": [
+      2.703,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "2.0": [
+      2.703,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "2.4": [
+      2.703,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ],
+    "2.8": [
+      2.703,
+      "essai_00_cabane_mur_porte",
+      [
+        0.0,
+        0.0,
+        -1.0
+      ]
+    ]
+  },
+  "longueur": [
+    [
+      6.056,
+      "essai_07_cabane_mur_plein",
+      [
+        -0.0,
+        -1.0,
+        0.01
+      ]
+    ],
+    [
+      3.984,
+      "essai_02_cabane_mur_fenetre",
+      [
+        0.0,
+        1.0,
+        -0.01
+      ]
+    ]
+  ],
+  "fuites": 1,
+  "fuites_par_joint": {
+    "cabane_toit_pan_a / cabane_toit_pan_b": [
+      [
+        2.0,
+        [
+          3.78,
+          3.11,
+          7.42
+        ]
+      ]
+    ]
+  },
   "passage_cabane": [],
   "passage_escalier": [],
+  "phare_porte": {},
   "passage_phare": [],
   "phare_chevauchements": {},
   "temoins": {
@@ -75,5 +222,11 @@
     "corps trop haut sous la porte": 14,
     "corps dans le noyau du phare": 15,
     "mur décalé de 5 cm": 1
-  }
+  },
+  "collision_ecart_m": {
+    "mediane": 0.0,
+    "p95": 0.045,
+    "max": 0.16
+  },
+  "passage_collision": []
 }

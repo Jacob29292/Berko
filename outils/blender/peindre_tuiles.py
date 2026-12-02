@@ -34,7 +34,7 @@ def touche(d, x, y, long_, larg, angle, couleur):
             d.polygon([pts[0], (x + ox + nx, y + oy + ny), pts[2], (x + ox - nx, y + oy - ny)], fill=couleur)
 
 
-def peindre(nom, base, clair, sombre, angle, dispersion, n_touches, long_cm, seed, veines=0):
+def peindre(nom, base, clair, sombre, angle, dispersion, n_touches, long_cm, seed, veines=0, taches=0.45):
     random.seed(seed)
     cb, cc, cs = hexa(base), hexa(clair), hexa(sombre)
     im = Image.new("RGB", (T, T), cb)
@@ -49,7 +49,7 @@ def peindre(nom, base, clair, sombre, angle, dispersion, n_touches, long_cm, see
             for oy in (-T, 0, T):
                 d.ellipse((x + ox - r * 1.8, y + oy - r * 0.7, x + ox + r * 1.8, y + oy + r * 0.7), fill=c)
     fond = fond.filter(ImageFilter.GaussianBlur(T * 0.08))
-    im = Image.blend(im, fond, 0.45)
+    im = Image.blend(im, fond, taches)
     # 2. Coups de pinceau : peu nombreux, longs, orientés, fondus à moitié dans le fond (visibles de près seulement).
     touches = im.copy()
     d = ImageDraw.Draw(touches)
@@ -90,7 +90,11 @@ peindre("metal", "#3A3D40", "#565A5E", "#26282A", 0.6, 0.5, 160, (3, 7), 8)
 peindre("ocre", "#E2A23B", "#F0BC5E", "#C0822A", 0.0, 0.3, 180, (4, 9), 9)
 peindre("goeland", "#F1EEE6", "#FFFFFF", "#C9C3B8", 0.4, 0.4, 180, (3, 7), 10)
 peindre("boiserie", "#C8553D", "#DE6E52", "#9E3E2C", 0.0, 0.08, 200, (4, 10), 13, veines=2)   # encadrements peints rouge brique
-peindre("pierre", "#B98C80", "#D2A898", "#8E6C66", 0.0, 0.6, 220, (4, 9), 14)      # granit rose
+peindre("pierre", "#A89C8A", "#BDB19E", "#93887A", 0.0, 0.6, 150, (4, 9), 14, taches=0.08)   # gris-beige chaud, sans taches
+peindre("joint", "#5E564C", "#6A6156", "#4E473F", 0.0, 0.5, 80, (3, 6), 17, taches=0.08)
+peindre("bois_sol", "#5C4632", "#6E563E", "#4A3827", 0.0, 0.04, 200, (8, 18), 18, veines=8, taches=0.1)
+peindre("bois_mur", "#94795A", "#A88C6B", "#7E6549", 0.0, 0.04, 220, (8, 16), 19, veines=7, taches=0.12)
+peindre("boiserie_usee", "#96604F", "#A97463", "#7F4E40", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
 peindre("ardoise", "#55606C", "#6C7884", "#3E4752", 0.0, 0.1, 200, (4, 9), 15)
 peindre("verre", "#2B3A44", "#4A6270", "#1C262E", 0.8, 0.2, 80, (6, 12), 16)
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
