@@ -20,7 +20,8 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
   #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
   struct A{float4 p:POSITION;float3 n:NORMAL;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float4 c:COLOR;};
   struct V{float4 pos:SV_POSITION;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float3 w:TEXCOORD2;float3 n:TEXCOORD3;float4 c:COLOR;float f:TEXCOORD5;};
-  V vert(A i){V o;o.w=TransformObjectToWorld(i.p.xyz);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.a=i.a;o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}
+  float3 Vent(float3 w,float3 n,float2 u){ float t=_Time.y; if(_Genre>6.5&&_Genre<7.5){ float b=sin(3.1416*saturate(u.x))*sin(3.1416*saturate(u.y)); float o=sin(t*1.1+w.x*.12+w.z*.12)*.16+sin(t*3.1+u.x*9+u.y*5)*.045+sin(t*4.7-u.x*14+u.y*8)*.022; w+=n*o*b; } else if(_Genre>7.5&&_Genre<8.5){ float k=saturate(u.x/4); w+=n*(sin(t*5-u.x*3.2)*.28+sin(t*8.3-u.x*5)*.10)*k; w.y+=sin(t*3.7-u.x*2.4)*.12*k; } return w; }
+  V vert(A i){V o;o.n=TransformObjectToWorldNormal(i.n);o.w=Vent(TransformObjectToWorld(i.p.xyz),o.n,i.a);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.a=i.a;o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}
   float2 Fil(float2 u,float h){ float2 q=u+h*13; float on=Vag(q*float2(.9,3))*.22; float2 g=float2(q.x*.55,(q.y+on)*9); float a=Vag(g),b=Vag(g*float2(2.1,2.7)+5); return float2(a*.6+b*.4,Vag(q*float2(.35,2.2)+9)); }
   half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float3 n=normalize(i.n); if(!IS_FRONT_VFACE(ff,true,false))n=-n; float3 c=i.c.rgb; float us=saturate(i.c.a),ao=saturate(i.b.x),h=i.b.y; float G=_Genre; float3 v=normalize(GetWorldSpaceViewDir(i.w)); float spec=0,pui=20; float loin=1-smoothstep(18,70,distance(i.w,_WorldSpaceCameraPos));
    Light l=GetMainLight(TransformWorldToShadowCoord(i.w));

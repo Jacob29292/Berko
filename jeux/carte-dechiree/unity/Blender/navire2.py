@@ -175,6 +175,16 @@ for t, w, e, col in ((.445, .34, .30, SOMBRE), (.665, .40, .36, SOMBRE), (.70, .
 for s in (-1, 1):
     P, N = ligne(1., 0, uq_fin(1.) , 30, .05, s); planche(K, P, np.cross(np.gradient(P, axis=0), N), .30, .30, SOMBRE, c=.05)
     P, N = ligne(1.03, 0, uq_fin(1.03), 30, .05, s); planche(K, P, np.cross(np.gradient(P, axis=0), N), .07, .34, OR, mat="or")
+# doublure continue derriere les bordages : plus de jour entre les planches
+def doublure(ta, tb, uf, nt):
+    for s in (-1, 1):
+        V = []; F = []; nu = 60
+        for t in np.linspace(ta, tb, nt):
+            uu = np.linspace(0, uf(t), nu); q = coque(uu, t); N = normale(uu, np.full(nu, t)); N = np.where(N[:, :1] < 0, -N, N); q = q - N * .105; q[:, 0] = np.maximum(.02, q[:, 0]) * s; q[:, 1] += .12 * (1 - uu) ** 8; V += list(q)
+        for j in range(nt - 1):
+            for i in range(nu - 1): a = j * nu + i; F.append((a, a + 1, a + nu + 1, a + nu))
+        K.piece(V, F, [(*SOMBRE, 0)] * len(V), [(v[1], v[2]) for v in V], "bois")
+doublure(0, 1, lambda t: .985, 26); doublure(1, 1.97, lambda t: float(uq_fin(t)) - .004, 12)
 # etrave et quille
 P = np.array([[0, float(yb(t)) + .06, float(ZK + (zs(1.) - ZK) * t)] for t in np.linspace(0, 1, 20)])
 planche(K, P, [1, 0, 0], .55, .75, SOMBRE, c=.07, pas=.5)
@@ -297,6 +307,11 @@ for t0, t1 in zip(np.linspace(.30, 2, 27)[:-1], np.linspace(.30, 2, 27)[1:]):
 def yst(z): _, u, t = demi(-19, z); return float(ys(t))
 for s in (-1, 1):
     tc = np.linspace(.28, 2, 40); P = coque(0., tc); P[:, 0] = (P[:, 0] - .02) * s; P[:, 1] -= .02; planche(A, P, [1, 0, 0], .46, .44, SOMBRE, c=.07, pas=.4); P = P + [s * .10, -.16, 0]; planche(A, P[10:], [1, 0, 0], .12, .20, OR, mat="or", c=.03, pas=.4)
+V = []; F = []
+tl = np.linspace(.2, 1.97, 24)
+for t in tl: q = coque(0., t); V += [(-q[0] + .05, q[1] + .13, q[2]), (q[0] - .05, q[1] + .13, q[2])]
+for j in range(23): F.append((2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2))
+A.piece(V, F, [(*SOMBRE, 0)] * len(V), [(v[0], v[2]) for v in V], "bois")
 # couronnement arque
 a = coque(0., 2.); w = a[0] + .12; t = np.linspace(-1, 1, 41); zc = a[2] + .25 + 1.35 * np.cos(t * math.pi / 2) ** 1.4
 for k in range(7):
@@ -318,6 +333,9 @@ for z, e in ((zf0 - .22, .5), (zf1 + .30, .55), (6.55, .4)):
 for k in range(5):
     x = (k - 2) * 1.35; y0 = yst(zf0) - .12; y1 = yst(zf1) - .12
     A.piece([(x - .46, y0, zf0), (x + .46, y0, zf0), (x + .46, y1, zf1), (x - .46, y1, zf1)], [(0, 1, 2, 3)], [(1, .62, .22, 0)] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], "verre")
+    A.piece([(x - .46, y0 + .40, zf0), (x + .46, y0 + .40, zf0), (x + .46, y1 + .40, zf1), (x - .46, y1 + .40, zf1)], [(0, 1, 2, 3)], [(1, .62, .22, 0)] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], "verre")
+    for dx in (-.46, 0, .46): planche(A, [[x + dx, y0 + .44, zf0 - .06], [x + dx, y1 + .44, zf1 + .06]], [1, 0, 0], .14 if dx else .06, .12, SOMBRE, c=.02)
+    for f in (0, .5, 1): planche(A, [[x - .5, y0 + (y1 - y0) * f + .44, zf0 + (zf1 - zf0) * f], [x + .5, y0 + (y1 - y0) * f + .44, zf0 + (zf1 - zf0) * f]], [0, 0, 1], .12 if f != .5 else .06, .12, SOMBRE, c=.02)
     for dx in (-.46, .46): planche(A, [[x + dx, y0 - .04, zf0], [x + dx, y1 - .04, zf1]], [1, 0, 0], .16, .16, OR, mat="or", c=.03)
     for dx in (-.15, .15): planche(A, [[x + dx, y0 - .02, zf0], [x + dx, y1 - .02, zf1]], [1, 0, 0], .05, .07, SOMBRE, c=.01)
     for f in (.33, .66): planche(A, [[x - .46, y0 + (y1 - y0) * f - .02, zf0 + (zf1 - zf0) * f], [x + .46, y0 + (y1 - y0) * f - .02, zf0 + (zf1 - zf0) * f]], [0, 0, 1], .05, .07, SOMBRE, c=.01)
@@ -329,6 +347,8 @@ for s in (-1, 1):
         z0, z1 = 3.75, 4.75; q = []
         for dy, z in ((-.55, z0), (.55, z0), (.55, z1), (-.55, z1)): q.append(np.array([s * (demi(y + dy, z)[0] + .10), y + dy, z]))
         A.piece(q, [(0, 1, 2, 3)], [(1, .62, .22, 0)] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], "verre")
+        qi = [v - np.array([s * .42, 0, 0]) for v in q]; A.piece(qi, [(0, 1, 2, 3)], [(1, .62, .22, 0)] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], "verre")
+        for a0, b0 in ((0, 1), (1, 2), (2, 3), (3, 0)): planche(A, [qi[a0] - [s * .04, 0, 0], qi[b0] - [s * .04, 0, 0]], [s, 0, .0] if a0 % 2 else [s, 0, .2], .14, .14, SOMBRE, c=.03)
         for a0, b0 in ((0, 1), (1, 2), (2, 3), (3, 0)): planche(A, [q[a0] + [s * .04, 0, 0], q[b0] + [s * .04, 0, 0]], [s, 0, .0] if a0 % 2 else [s, 0, .2], .20, .18, OR, mat="or", c=.04)
         planche(A, [(q[0] + q[1]) / 2 + [s * .03, 0, 0], (q[2] + q[3]) / 2 + [s * .03, 0, 0]], [0, 1, 0], .06, .08, SOMBRE, c=.01)
         planche(A, [(q[0] + q[3]) / 2 + [s * .03, 0, 0], (q[1] + q[2]) / 2 + [s * .03, 0, 0]], [0, 0, 1], .06, .08, SOMBRE, c=.01)
@@ -414,12 +434,15 @@ MATS = {"misaine": (9.9, ZF, 25.0, .44, [(14.4, 12.4, 8.1), (21.0, 9.4, 15.0)]),
 def mat_(nom, y, z0, z1, r, vergues):
     tour(G, (0, y, z0 - 2), [(r * 1.12, 0), (r * 1.1, (z1 - z0) * .30), (r * .86, (z1 - z0) * .58 + 2)], BOIS, n=18); zt = z0 + (z1 - z0) * .58; zn = zt
     tour(G, (0, y, zn - .6), [(r * .74, 0), (r * .60, (z1 - zn) * .5), (r * .36, z1 - zn + .6)], CLAIR, n=14)
+    for k in range(11):
+        an = 2 * math.pi * (k + .5) / 11; d = np.array([math.cos(an), math.sin(an), 0]); zz = np.linspace(z0 - .3, zt - .9, 14); zb0 = z0 - 2; zm1 = (z1 - z0) * .30; rr = np.interp(zz - zb0, [0, zm1, (z1 - z0) * .58 + 2], [r * 1.12, r * 1.1, r * .86])
+        P = np.array([0, y, 0]) + d * (rr[:, None] - .01) + np.array([0, 0, 1.]) * zz[:, None]; planche(G, P, [-d[1], d[0], 0], 2 * math.pi * rr / 11 * .985, .075, BOIS, c=.018, reech=False, jeu=.16)
     if z0 == ZD: tour(G, (0, y, ZP - .2), [(r * 1.1, 0), (r * 1.1, ZD - ZP - 1.7)], BOIS, n=18)
-    for z in np.arange(z0 + .5, zt, 1.9): tour(G, (0, y, z), [(r * 1.11, 0), (r * 1.16, .03), (r * 1.16, .15), (r * 1.11, .18)], FER, "fer", 18)
+    for z in np.arange(z0 + .5, zt, 1.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.25, .03), (r * 1.25, .15), (r * 1.16, .18)], FER, "fer", 18)
     tour(G, (0, y, z0), [(r * 2.0, 0), (r * 2.0, .14), (r * 1.6, .22), (r * 1.3, .42), (r * 1.1, .44)], SOMBRE, n=20)
-    for z in (z0 + 2.2, z0 + 2.9): tour(G, (0, y, z), [(r * 1.10, 0), (r * 1.30, .05), (r * 1.30, .35), (r * 1.10, .42)], VERT if z < z0 + 2.5 else OR, "peint" if z < z0 + 2.5 else "or", 18)
+    for z in (z0 + 2.2, z0 + 2.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.32, .05), (r * 1.32, .30), (r * 1.16, .36)], VERT if z < z0 + 2.5 else OR, "peint" if z < z0 + 2.5 else "or", 18)
     for k, z in enumerate(np.arange(z0 + .7, zt - .6, .42)): # echelons cloues sur le mat, face arriere
-        bloc(G, (0, y - r * 1.08 - .06, z), (.62, .13, .11), CLAIR, cc=.03, jeu=.2)
+        bloc(G, (0, y - r * 1.16 - .08, z), (.62, .16, .11), CLAIR, cc=.03, jeu=.2)
     # hune
     tour(G, (0, y, zn - .45), [(r * 1.1, 0), (1.25, .30), (1.35, .34), (1.35, .48), (1.2, .5)], BOIS, n=20)
     for k in range(14): q = 2 * math.pi * k / 14; balustre((1.18 * math.cos(q), y + 1.18 * math.sin(q), zn + .04), .72, G, .8)
