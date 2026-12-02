@@ -5,6 +5,8 @@ class_name Peinture
 extends RefCounted
 
 const DOSSIER := "res://modeles/navire_textures/"
+const KIT := "res://modeles/kit/textures/"
+const STYLE := {"bois": "style_bois", "bois_use": "style_meuble", "bois_neuf": "style_meuble", "bois_mat": "style_bardeau"}
 const SHADER := preload("res://navire/peint.gdshader")
 const AVEC_NORMALES := ["voilier_navire_cabine", "voilier_navire_figure", "canot"]
 
@@ -42,7 +44,11 @@ static func _materiau(nom: String) -> ShaderMaterial:
 	m.shader = SHADER
 	m.set_shader_parameter("stylise", true)
 	m.set_shader_parameter("coque", tuile.begins_with("coque_"))
-	m.set_shader_parameter("tuile", load(DOSSIER + "tuile_%s.png" % ("coque_blanche" if tuile == "vitre" else tuile)))
+	var chemin := DOSSIER + "tuile_%s.png" % ("coque_blanche" if tuile == "vitre" else tuile)
+	if STYLE.has(tuile):      # mêmes bois peints que le village, avec leur relief
+		chemin = KIT + "tuile_%s.png" % STYLE[tuile]
+		m.set_shader_parameter("relief", load(KIT + "tuile_%s_n.png" % STYLE[tuile])); m.set_shader_parameter("avec_relief", true)
+	m.set_shader_parameter("tuile", load(chemin))
 	if tuile == "vitre": m.set_shader_parameter("vitre", true); m.set_shader_parameter("rugosite", 0.12)
 	if piece != "":
 		var court := piece.replace("voilier_navire_", "")

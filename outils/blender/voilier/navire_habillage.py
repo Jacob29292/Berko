@@ -20,6 +20,16 @@ for o in bpy.context.scene.objects:
     if o.type == "MESH" and o.name == "voilier_navire_coque":
         vs += [o.matrix_world @ v.co for v in o.data.vertices]; fs += [tuple(p.vertices) for p in o.data.polygons]
 BV = BVHTree.FromPolygons(vs, fs)
+AXES = {}
+for n_ in ("grand", "misaine", "tapecul"):
+    l = [o.matrix_world @ v.co for o in bpy.data.objects if o.name in ("mat_%s_bas" % n_,) for v in o.data.vertices]
+    def au(z, l=l):
+        q = sorted(l, key=lambda p: abs(p.z - z))[:16]
+        c = Vector((sum(p.x for p in q), sum(p.y for p in q), sum(p.z for p in q))) / len(q)
+        return c, max(math.hypot(p.x - c.x, p.y - c.y) for p in q)
+    zs_ = sorted({round(p.z, 1) for p in l})
+    AXES[n_] = [(p, r) for p, r in (au(z) for z in (zs_[0] + 0.1, zs_[-1] - 0.1))]
+    print("AXE", n_, AXES[n_])
 GUIS = {}
 for n_ in ("grand", "misaine", "tapecul"):
     o = bpy.data.objects["gui_" + n_]; l = [v.co.copy() for v in o.data.vertices]
@@ -145,7 +155,7 @@ def f(s):
         avant = Y1 + (0.0 if i > 1 else 1.0)
         fin = avant - 0.35 * max(0, (i - 5) / 5) ** 2 * 1.2
         for y in Ys(Y0, fin, 18):
-            zb = 2.36 + (lisse(y) - 2.36) * u0 + 0.012; zt = 2.36 + (lisse(y) - 2.36) * u1 - 0.012
+            zb = (2.36 + (lisse(y) - 2.36) * u0 + 0.012) if i else 1.95; zt = 2.36 + (lisse(y) - 2.36) * u1 - 0.012
             xb, xt, xm = peau(y, zb) + sail, peau(y, zt) + sail, peau(y, (zb + zt) / 2) + sail + 0.02
             ep = 0.11
             sec.append([V(s * (xb - ep), y, zb), V(s * (xb - 0.03), y, zb), V(s * xb, y, zb + 0.04), V(s * xm, y, (zb + zt) / 2), V(s * xt, y, zt - 0.04), V(s * (xt - 0.03), y, zt), V(s * (xt - ep), y, zt)])
@@ -179,12 +189,12 @@ deux(f)
 # ------------------------------------------------------------------ tableau : planches cintrées, fronton, trois fenêtres éclairées
 YT = -13.18
 cren = lambda x: YT - 0.22 * (1 - (x / 2.6) ** 2)      # le tableau bombe vers l'arrière
-bord = lambda z: (peau(Y0, z) if z < 6.8 else peau(Y0, 6.8) * math.sqrt(max(0.02, 1 - ((z - 6.8) / 1.35) ** 2)))
+bord = lambda z: (2.0 + (peau(Y0, 3.2) - 2.0) * max(0.0, (z - 2.0) / 1.2) if z < 3.2 else peau(Y0, z) if z < 6.8 else peau(Y0, 6.8) * math.sqrt(max(0.02, 1 - ((z - 6.8) / 1.35) ** 2)))
 z = 2.1
 k = 0
 while z < 8.0:
     h = min(R.uniform(0.3, 0.4), 8.02 - z)
-    b0, b1 = bord(max(2.36, z)) - 0.02, bord(max(2.36, z + h - 0.02)) - 0.02
+    b0, b1 = bord(z) - 0.02, bord(z + h - 0.02) - 0.02
     sec = []
     sail = R.uniform(0, 0.03)
     for q in range(13):
@@ -252,12 +262,16 @@ def f(s):
 
 deux(f)
 # ------------------------------------------------------------------ mâts : pied évasé, colliers, cercles de fer
-for (y, z0, pente, r) in ((1.45, 2.9, -0.095, 0.47), (9.0, 2.9, -0.09, 0.45), (-11.35, 6.2, -0.11, 0.39)):
-    m = lambda z: V(0, y + (z - z0) * pente, z)
-    n0 = [(z0 - 0.02, r + 0.34), (z0 + 0.12, r + 0.36), (z0 + 0.22, r + 0.2), (z0 + 0.5, r + 0.07), (z0 + 0.62, r + 0.1), (z0 + 0.74, r + 0.07), (z0 + 0.8, r)]
-    tube([m(a) for a, _ in n0], [b for _, b in n0], "bois_neuf", 14)
-    for dz in (1.7, 3.1, 4.5):
-        tube([m(z0 + dz - 0.12), m(z0 + dz - 0.1), m(z0 + dz + 0.1), m(z0 + dz + 0.12)], [r * 0.9, r + 0.035, r + 0.03, r * 0.9], "metal", 14)
+for n_, z0 in (("grand", 2.9), ("misaine", 2.9), ("tapecul", 6.25)):
+    (pa, ra), (pb, rb) = AXES[n_]
+    m = lambda z: pa.lerp(pb, (z - pa.z) / (pb.z - pa.z))
+    rr = lambda z: min(0.5, ra + (rb - ra) * (z - pa.z) / (pb.z - pa.z)) if ra < 0.75 else 0.42
+    r = max(0.3, min(0.46, rr(z0)))
+    n0 = [(z0 - 0.02, r + 0.3), (z0 + 0.12, r + 0.32), (z0 + 0.22, r + 0.17), (z0 + 0.5, r + 0.05), (z0 + 0.62, r + 0.08), (z0 + 0.74, r + 0.05), (z0 + 0.8, r - 0.05)]
+    tube([m(q) for q, _ in n0], [w for _, w in n0], "bois_neuf", 14)
+print("HABILLAGE", len(FA))
+
+
 def serre(n_):
     """Voile serrée sur le gui : gros boudin de toile à plis, pris dans des garcettes."""
     g0, g1 = GUIS[n_]
