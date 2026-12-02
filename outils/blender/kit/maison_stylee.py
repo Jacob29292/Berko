@@ -994,6 +994,9 @@ if PEINT:
                     # mousse et humidité au ras du sol
                     mo = op("MULTIPLY", mr(z, 0.0, 0.75, 1, 0, True), mr(bruit(1.6, 1, 1, 1, 2, 3), 0.42, 0.56, 0, 0.75, True))
                     col = mi(mo, col, (0.5, 0.66, 0.36))
+            else:      # meuble ou objet : petit dégradé de bas en haut
+                zs_ = [v.co.z for v in ob.data.vertices]
+                col = mi(mr(sep.outputs["Z"], min(zs_), min(zs_) + 0.75 * (max(zs_) - min(zs_)) + 0.01, 0, 1, True), (0.72, 0.68, 0.76), (1.1, 1.06, 0.99))
             # 2. température et coups de pinceau : larges plages posées, à bord net
             s_ = (1, 1, 0.28) if nm in ("chaux",) else (1.6, 0.5, 0.5) if nm in ("chaume", "chaume_sec") else (1, 1, 1)
             chaud = mr(bruit(0.55, 1, 1, 1, 1, 7), 0.4, 0.6, 0, 1, True)
@@ -1059,9 +1062,31 @@ def adoucir(ob):
     bpy.ops.object.modifier_apply(modifier="wn")
 
 
+def separer(ob, exp):
+    """Ce qu'on ne peut voir d'aucun côté du dehors (murs intérieurs, meubles, poutres) devient « _dedans », dessiné de près seulement."""
+    me = ob.data
+    tb = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
+    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (-1.0, -0.5, -0.12, 0.15, 0.5, 1.0) for a in [k * math.tau / 16 + e for k in range(16)]]
+    ded = set()
+    for p in me.polygons:
+        n, c = p.normal, p.center
+        pts = [c] + [c.lerp(me.vertices[i].co, 0.85) for i in p.vertices]
+        dans = any(a - 0.7 + PX * c.z < c.x < b + 0.7 + PX * c.z and e - 0.7 + PY * c.z < c.y < g + 0.7 + PY * c.z for (a, b, e, g, _) in INT)
+        if dans and not any(tb.ray_cast(q + n * 0.002, d, 300)[0] is None for d in dirs if d.dot(n) > 0.02 for q in pts):
+            ded.add(p.index)
+    o2 = bpy.data.objects.new(NOM + "_dedans", me.copy()); sc.collection.objects.link(o2)
+    for o_, garde in ((ob, False), (o2, True)):
+        bm = bmesh.new(); bm.from_mesh(o_.data); bm.faces.ensure_lookup_table()
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.index in ded) != garde], context="FACES")
+        bm.to_mesh(o_.data); bm.free()
+    exp.append(o2)
+    print("SEPARE dehors %d, dedans %d triangles" % (len(ob.data.polygons), len(o2.data.polygons)))
+    rap["triangles_dehors"], rap["triangles_dedans"] = len(ob.data.polygons), len(o2.data.polygons)
+
+
 _e = open(os.path.join(_ICI, "phare_chapelle.py"), encoding="utf-8").read()
 _e = _e[_e.index("def exporter("):_e.index("bph.matrix_world = bph_base; dl")]
-_e = _e.replace("    for p in lod.data.polygons:\n        p.use_smooth = False\n", "").replace("    bpy.ops.export_scene.gltf(", "    for o_ in exp:\n        if o_.type == \"MESH\" and not o_.name.endswith(\"_collision\"):\n            adoucir(o_)\n    for x in sc.objects:\n        x.select_set(False)\n    for o in exp:\n        o.hide_viewport = False; o.select_set(True)\n    bpy.ops.export_scene.gltf(")
+_e = _e.replace("    for p in lod.data.polygons:\n        p.use_smooth = False\n", "").replace("    bpy.ops.export_scene.gltf(", "    separer(ob, exp)\n    for o_ in exp:\n        if o_.type == \"MESH\" and not o_.name.endswith(\"_collision\"):\n            adoucir(o_)\n    for x in sc.objects:\n        x.select_set(False)\n    for o in exp:\n        o.hide_viewport = False; o.select_set(True)\n    bpy.ops.export_scene.gltf(")
 _a = _e.index("    noms_p = sorted("); _b = _e.index("    par = {}\n")
 _e = _e[:_a] + '''    NA = 2048
     noms_p = sorted({o["piece"] for o in objs})

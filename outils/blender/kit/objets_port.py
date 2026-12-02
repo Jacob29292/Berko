@@ -11,6 +11,7 @@ exec(compile(_s[:_s.index("vides = []\nif \"--peint\" in args")], "kit (pièces)
 inst = []
 _a = _s.index("def arbre(o):"); exec(compile(_s[_a:_s.index("rap = {", _a)], "kit (contrôles)", "exec"))
 import numpy as np  # noqa: E402
+from mathutils import noise  # noqa: E402
 
 _p = open(os.path.join(ICI, "phare_chapelle.py"), encoding="utf-8").read()
 exec(compile(_p[_p.index("def usee("):_p.index("def profil(")], "usee", "exec"))
@@ -25,21 +26,152 @@ if PEINT:
 for n_ in list(pieces):
     bpy.data.objects.remove(pieces.pop(n_), do_unlink=True); bpy.data.objects.remove(cols.pop(n_), do_unlink=True)
 R = random.Random(611)
+# ---- passe « langage de formes » : même peinture que les maisons (maison_stylee.py), pièces épaissies, arêtes chanfreinées
+_m = open(os.path.join(ICI, "maison_stylee.py"), encoding="utf-8").read()
+NOM, QUI, D, HM, MO = "objets_port", "objets", 0.0, 0.0, 0.0
+exec(compile(_m[_m.index("# ------------------------------------------------------------------------------------------- peinture couleur cuite"):_m.index("_e = open(os.path.join(_ICI")], "peinture stylée", "exec"))
+peindre_kit.TUILES["boiserie"] = "style_boiserie_rouge"
+peindre_kit.taille_lumiere = lambda n, g: 512
+_e = _p[_p.index("def exporter("):_p.index("bph.matrix_world = bph_base; dl")]
+_e = _e.replace("    for p in lod.data.polygons:\n        p.use_smooth = False\n", "").replace("    bpy.ops.export_scene.gltf(", "    for o_ in exp:\n        if o_.type == \"MESH\" and not o_.name.endswith(\"_collision\"):\n            adoucir(o_)\n    for x in sc.objects:\n        x.select_set(False)\n    for o in exp:\n        o.hide_viewport = False; o.select_set(True)\n    bpy.ops.export_scene.gltf(")
+_e = _e.replace("ia.pixels[:] = atlas.ravel().tolist()", "ia.pixels[:] = atlas.ravel().tolist(); ia.scale(2048, 2048)")
+exec(compile(_e, "exporter adouci", "exec"))
+_boite, _tube, _fini = C.Maillage.boite, C.Maillage.tube, fini
+
+
+def boite_g(self, a, b, mat="bois"):
+    """Planche mince : épaissie (au plus 3 cm) autour de son milieu ; jamais sous le sol."""
+    a, b = list(a), list(b)
+    k = min(range(3), key=lambda q: b[q] - a[q])
+    e = b[k] - a[k]
+    if 0.012 < e < 0.1 and self.nom not in ("obj_vaisselle", "obj_vide", "obj_etagere", "obj_coffre"):
+        g = min(0.015, 0.4 * e)
+        a[k] = max(a[k] - g, 0.0) if k == 2 and a[k] >= 0 else a[k] - g
+        b[k] += g
+    _boite(self, tuple(a), tuple(b), mat)
+
+
+def tube_g(self, pts, r, cotes=8, materiau="bois", **kw):
+    """Barres et pieds : moitié plus gros, sauf cordes, flammes et contenants."""
+    if not isinstance(r, (list, tuple)) and 0.008 < r < 0.05 and materiau in ("meuble", "bois", "reparation", "metal", "laiton"):
+        r *= 1.5
+    _tube(self, pts, r, cotes, materiau, **kw)
+
+
+C.Maillage.boite, C.Maillage.tube = boite_g, tube_g
+
+
+def fini(m, boites):
+    ob = _fini(m, boites)
+    if m.nom in ("obj_vaisselle", "obj_tapis"):      # coupes et tissages minces : laissés tels quels
+        return ob
+    me = ob.data
+    bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
+    non = {k for k, mt in enumerate(me.materials) if any(q in mt.name for q in ("cord", "filet", "flamme", "toile", "mousse"))}
+    vu, ilots = set(), []
+    for f in bm.faces:
+        if f in vu:
+            continue
+        pile, il = [f], []
+        vu.add(f)
+        while pile:
+            g = pile.pop(); il.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in vu:
+                        vu.add(h); pile.append(h)
+        ilots.append(il)
+    # une boîte = six faces séparées ? on soude d'abord chaque îlot
+    bm.free()
+    bm = bmesh.new(); bm.from_mesh(me)
+    for f in bm.faces:
+        f.smooth = True
+    groupes = {}
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if not any(f.material_index in non for f in v.link_faces)], dist=0.00005)
+    bm.verts.ensure_lookup_table(); bm.edges.ensure_lookup_table()
+    vu = set()
+    for v in list(bm.verts):
+        if v in vu:
+            continue
+        pile, il = [v], []
+        vu.add(v)
+        while pile:
+            w = pile.pop(); il.append(w)
+            for e in w.link_edges:
+                o = e.other_vert(w)
+                if o not in vu:
+                    vu.add(o); pile.append(o)
+        groupes[len(groupes)] = il
+    lots = []
+    for il in groupes.values():
+        fs = {f for v in il for f in v.link_faces}
+        if not fs or any(f.material_index in non for f in fs):
+            continue
+        dim = sorted(max(v.co[k] for v in il) - min(v.co[k] for v in il) for k in range(3))
+        es = [e for e in {e for v in il for e in v.link_edges} if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(62)]
+        if es and dim[0] > 0.004:
+            lots.append((es, min(0.026, 0.24 * max(dim[0], 0.012))))
+    for es, off in lots:
+        es = [e for e in es if e.is_valid]
+        if es:
+            bmesh.ops.bevel(bm, geom=es, offset=off, offset_type="OFFSET", segments=1, profile=0.5, affect="EDGES", clamp_overlap=True, material=-1)
+    # rien n'est d'équerre : léger flottement, nul au sol et contre le mur
+    mur_ = max(v.co.y for v in bm.verts) < 0.01
+    for v in bm.verts:
+        p = v.co.copy(); k = 0.014 * min(1.0, max(0.0, p.z) / 0.2)
+        g_ = len(ob.name) * 3.7
+        if any(f.material_index in non for f in v.link_faces):
+            continue
+        v.co.x += k * noise.noise(Vector((p.x * 2.2 + g_, p.y * 2.2, p.z * 2.2)))
+        if not mur_:
+            v.co.y += k * noise.noise(Vector((p.x * 2.2, p.y * 2.2 + g_, p.z * 2.2 + 5)))
+    bm.to_mesh(me); bm.free()
+    if ob.name in ("obj_couverture", "obj_filet", "obj_tapis", "obj_linge"):
+        print("ORIENTATION", ob.name, round(sum(f.normal.z * f.area for f in me.polygons if f.normal.z > 0), 2), round(sum(f.normal.z * f.area for f in me.polygons if f.normal.z < 0), 2))
+    return ob
+
+
 rond = lambda c, r, n=10, z=0.0: [V(c[0] + r * math.cos(math.tau * k / n), c[1] + r * math.sin(math.tau * k / n), z) for k in range(n)]
+
+
+def drap(m, P, mat, off, boucle=False):
+    """Nappe fermée : le dessus P, un dos décalé de « off », les bords (une nappe ouverte se fait retourner)."""
+    mi, b, ni, nj = m._m(mat), len(m.v), len(P), len(P[0])
+    for l in P:
+        for p in l:
+            m.v.append(tuple(p))
+    for l in P:
+        for p in l:
+            q = p + off
+            m.v.append((q.x, q.y, max(q.z, min(0.0, p.z) if mat in ("filet_tas",) else q.z)))
+    n, vu = ni * nj, {}
+
+    def add(l):
+        m.f.append(tuple(l)); m.lisse.append(True); m.mat.append(mi)
+    for i in range(ni - 1):
+        for j in range(nj if boucle else nj - 1):
+            j2 = (j + 1) % nj
+            l = [b + i * nj + j, b + i * nj + j2, b + (i + 1) * nj + j2, b + (i + 1) * nj + j]
+            add(l); add([v + n for v in reversed(l)])
+            for e in zip(l, l[1:] + l[:1]):
+                vu[e] = 1
+    for (x, y) in vu:
+        if (y, x) not in vu:
+            add([y, x, x + n, y + n])
 
 
 def tonneau(m, c, r, h, mat="meuble", n=12, ouvert=False, couche=None):
     """Douelles bombées, trois cercles, fond en retrait."""
     T = couche or Matrix.Translation(c)
-    pr = [(0.0, 0.82), (0.12, 0.89), (0.32, 0.97), (0.5, 1.0), (0.68, 0.97), (0.88, 0.89), (1.0, 0.82)]
+    pr = [(0.0, 0.76), (0.12, 0.86), (0.32, 0.97), (0.5, 1.0), (0.68, 0.97), (0.88, 0.86), (1.0, 0.76)]
     S = [[T @ p for p in rond((0, 0), r * q, n, h * t)] for (t, q) in pr]
     m.grille(S, mat, lisse=False, boucle_j=True)
-    for (t, q, inv) in ((0.04, 0.8, True), (0.95, 0.8, False)):
+    for (t, q, inv) in ((0.04, 0.78, True), (0.95, 0.78, False)):
         l = [T @ p for p in rond((0, 0), r * q, n, h * t)]
         m.poly(list(reversed(l)) if inv else l, "bois" if not (ouvert and not inv) else "suie")
-    m.grille([[T @ p for p in rond((0, 0), r * 0.82, n, h)], [T @ p for p in rond((0, 0), r * 0.74, n, h)], [T @ p for p in rond((0, 0), r * 0.74, n, h * 0.94)]], mat, lisse=False, boucle_j=True)
-    for (t, q) in ((0.1, 0.895), (0.3, 0.975), (0.7, 0.975), (0.9, 0.895)):
-        m.grille([[T @ p for p in rond((0, 0), r * q + 0.012, n, h * t - 0.025)], [T @ p for p in rond((0, 0), r * q + 0.012, n, h * t + 0.025)]], "metal", lisse=False, boucle_j=True)
+    m.grille([[T @ p for p in rond((0, 0), r * 0.76, n, h)], [T @ p for p in rond((0, 0), r * 0.67, n, h)], [T @ p for p in rond((0, 0), r * 0.67, n, h * 0.94)]], mat, lisse=False, boucle_j=True)
+    for (t, q) in ((0.12, 0.87), (0.32, 0.975), (0.68, 0.975), (0.88, 0.87)):
+        m.grille([[T @ p for p in rond((0, 0), r * q - 0.03, n, h * t - 0.045)], [T @ p for p in rond((0, 0), r * q + 0.02, n, h * t - 0.036)], [T @ p for p in rond((0, 0), r * q + 0.02, n, h * t + 0.036)], [T @ p for p in rond((0, 0), r * q - 0.03, n, h * t + 0.045)], [T @ p for p in rond((0, 0), r * q - 0.03, n, h * t - 0.045)]], "metal", lisse=False, boucle_j=True)
 
 
 def barrique():
@@ -108,7 +240,7 @@ def filet():
         r = 0.95 * i / n
         z = 0.36 * (1 - (i / n) ** 1.6)
         P.append([V((r * (1 + 0.16 * math.sin(3 * a + i) + 0.08 * math.sin(7 * a))) * math.cos(a) * 1.25, (r * (1 + 0.16 * math.sin(3 * a + i))) * math.sin(a), max(0.005, z + 0.06 * math.sin(5 * a + i * 1.3) * (i / n) * (1 if i < n else 0.1))) for a in [math.tau * j / mm for j in range(mm)]])
-    m.grille(list(reversed(P)), "filet_tas", boucle_j=True)
+    drap(m, list(reversed(P)), "filet_tas", V(0, 0, -0.012), True)
     for j in range(0, mm, 2):
         c = P[n - 1][j] + V(0, 0, 0.03)
         a = math.tau * j / mm
@@ -196,7 +328,7 @@ def linge():
         for j in range(q + 1):
             v = j / q
             P.append([V(x0 + (x1 - x0) * (0.5 + (i / n - 0.5) * forme(v)), 0.02 + 0.34 * v * v + 0.06 * math.sin(i * 1.1 + v * 3) * v, zc((x0 + x1) / 2) - 0.02 - h * v * (1 - 0.1 * v)) for i in range(n + 1)])
-        m.grille(P, mat); m.grille([[p + V(0, 0.01, 0) for p in l] for l in P], mat, inverse=True)
+        drap(m, P, mat, V(0, 0.012, 0))
         for x in (x0 + 0.06, x1 - 0.06):
             m.boite((x - 0.012, -0.02, zc(x) - 0.05), (x + 0.012, 0.025, zc(x) + 0.05), "reparation")
     piece(-2.1, -1.2, 0.95, "toile", lambda v: 1.0 if v < 0.3 else 0.68)
@@ -318,7 +450,7 @@ def couverture():
     n = 12
     ys = [(-0.05, -0.13), (-0.035, -0.03), (-0.01, 0.025), (0.2, 0.03), (0.45, 0.03), (0.68, 0.03), (0.86, 0.015)]
     P = [[V(0.78 + 1.27 * i / n, y, z + (0.022 * abs(math.sin(i * 0.9) * math.cos(j * 1.1)) + 0.012 * abs(math.sin(i * 2.3 + j)) if j > 1 else 0.03 * math.sin(i * 1.7) * (j == 0))) for j, (y, z) in enumerate(ys)] for i in range(n + 1)]
-    m.grille(P, "boiserie")
+    drap(m, P, "boiserie", V(0, 0, -0.012))
     for (i, j, mat) in ((2, 3, "ardoise"), (5, 4, "toile"), (8, 3, "chaume_sec"), (9, 4, "ardoise")):
         c = [P[i][j], P[i + 2][j], P[i + 2][j + 1], P[i][j + 1]]
         m.poly([p + V(0, 0, 0.008) for p in c], mat)
@@ -385,7 +517,7 @@ def coffre_ouvert():
     for x in (0.16, 0.7):
         m.boite((x, -0.012, 0.03), (x + 0.05, 0.0, 0.42), "metal")
     P = [[V(0.05 + 0.8 * i / 8, 0.05 + 0.4 * j / 5, 0.36 + 0.05 * math.sin(i * 1.3 + j) * math.cos(j)) for j in range(6)] for i in range(9)]
-    m.grille(P, "toile")
+    drap(m, P, "toile", V(0, 0, -0.08))
     m.tube([V(0.2, 0.12, 0.44), V(0.85, 0.4, 0.47)], 0.035, 7, "chaume_sec")
     main_courante(m, [V(0.3 + 0.1 * math.cos(k * 0.9), 0.3 + 0.08 * math.sin(k * 0.9), 0.44 + 0.004 * k) for k in range(14)], 0.014, 0.09, False)
     return fini(m, [((0, 0, 0), (0.9, 0.5, 0.5))])
@@ -441,7 +573,7 @@ def pateres():
             v = j / 8
             e = w * (0.35 + 0.65 * min(1, v * 2.2)) * (1 + 0.12 * v)
             P.append([V(x + e * (i / n - 0.5) * 2, -0.035 - 0.075 * math.sin(math.pi * i / n) * (0.7 + 0.3 * v) - 0.014 * math.sin(i * 2.4 + v * 2) * v, z1 - h * v + 0.02 * math.sin(i * 1.3) * v) for i in range(n + 1)])
-        m.grille(P, mat)
+        drap(m, P, mat, V(0, 0.012, 0))
         for s_ in (-1, 1):      # manches
             m.tube([V(x + s_ * w * 0.75, -0.08, z1 - 0.12), V(x + s_ * w * 0.98, -0.07, z1 - 0.4), V(x + s_ * w * 0.92, -0.06, z1 - 0.66)], [0.055, 0.052, 0.045], 6, mat)
     habit(-0.28, 0.2, 1.0, "chaume_sec"); habit(0.2, 0.17, 0.78, "ardoise")
@@ -490,7 +622,7 @@ def tapis():
     for k in range(b):
         x0, x1 = -1 + 2 * k / b, -1 + 2 * (k + 1) / b
         g = [[V(x, -0.65 + 1.3 * j / 8 + 0.012 * math.sin(k * 1.9), z(x, -0.65 + 1.3 * j / 8)) for j in range(9)] for x in (x0, x1)]
-        m.grille(g, coul[k % 7])
+        drap(m, g, coul[k % 7], V(0, 0, -0.01))
     for s_ in (-1, 1):
         for k in range(22):
             y = -0.62 + 1.24 * k / 21
@@ -526,7 +658,7 @@ def rideaux():
             v = j / 8
             l = 0.3 - 0.13 * math.sin(math.pi * min(1, v * 1.25)) ** 2
             P.append([V(s_ * (0.8 - l * i / 10), -0.07 - 0.03 * math.sin(i * 1.9) * (0.6 + 0.4 * v), 2.6 - 1.5 * v - 0.02 * math.sin(i * 1.1) * v) for i in range(11)])
-        m.grille(P if s_ > 0 else [list(reversed(q)) for q in P], "toile"); m.grille([[p + V(0, 0.006, 0) for p in q] for q in (P if s_ > 0 else [list(reversed(q)) for q in P])], "toile", inverse=True)
+        drap(m, P, "toile", V(0, 0.012, 0))
         m.tube([P[5][0] + V(-s_ * 0.0, -0.035, 0), P[5][5] + V(0, -0.05, 0), P[5][10] + V(0, -0.035, 0)], 0.018, 5, "cordage")
     return fini(m, [])
 

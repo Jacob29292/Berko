@@ -5,6 +5,7 @@ class_name KitBatiment
 extends Node3D
 
 const DISTANCE_LOD := 45.0      # mesurée du bord du bâtiment (visibility_range part du centre : on ajoute le rayon)
+const DISTANCE_DEDANS := 22.0
 
 var nom_modele := ""
 var mobiles: Array[Dictionary] = []
@@ -35,6 +36,10 @@ func _construire() -> void:
 			else:
 				mi.custom_aabb = plein.mesh.get_aabb()      # même centre que le détail : les deux basculent ensemble
 				mi.visibility_range_begin = r; mi.visibility_range_begin_margin = 3.0
+		elif nom == nom_modele + "_dedans":      # murs intérieurs, meubles, poutres : seulement de près
+			mi.custom_aabb = plein.mesh.get_aabb()
+			mi.visibility_range_end = r - DISTANCE_LOD + DISTANCE_DEDANS; mi.visibility_range_end_margin = 3.0
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif nom.ends_with("_collision"):
 			mi.visible = false
 			var forme := mi.mesh.create_trimesh_shape(); forme.backface_collision = true

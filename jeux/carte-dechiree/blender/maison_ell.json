@@ -3,9 +3,11 @@
   "porte_libre_deg": 90,
   "passage": [],
   "fuites": 0,
+  "triangles_dehors": 21823,
+  "triangles_dedans": 21331,
   "maison_ell": {
     "triangles_avant": 43399,
-    "triangles": 43154,
+    "triangles": 21823,
     "lod1": 9076,
     "lod1_ecart_p95": 0.035,
     "lod1_ecart_max": 0.078,

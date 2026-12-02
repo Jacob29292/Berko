@@ -67,6 +67,10 @@ for mais in PENCHE:
             o.hide_render = True
     materiaux()
     print("UV", [u.name for u in main.data.uv_layers], [c.name for c in main.data.color_attributes])
+    ded = next((o for o in ms if o.name == mais + "_dedans"), None)
+    if ded:      # le dehors et le dedans ne font qu'un pour le contrôle
+        bpy.ops.object.select_all(action="DESELECT"); ded.select_set(True); main.select_set(True); bpy.context.view_layer.objects.active = main
+        bpy.ops.object.join()
     bv = BVHTree.FromPolygons([main.matrix_world @ v.co for v in main.data.vertices], [tuple(p.vertices) for p in main.data.polygons])
     faits = []
     for l in POSE[mais]:
