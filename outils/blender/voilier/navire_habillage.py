@@ -415,11 +415,11 @@ for NOM_P, VE, FA in TOUT:
             for l in g.loops:
                 p = l.vert.co
                 l[uv].uv = (p[lg] + ox, p[au[0]] + oy) if noms[g.material_index] != "vitre" else (p.x * 0.8 + 1.0, (p.z - 3.8) * 0.9 + 0.2)
-            if noms[g.material_index] == "goeland" and len(il) < 70:      # plumes : du blanc au gris perle, bout plus sombre
-                k_ = max(0, min(1, (p.y - min(q.y for q in co)) / max(0.05, dim[1])))
-                c = (0.74 + 0.30 * k_) * t
-                l[col] = (min(1, c * 0.97), min(1, c * 0.985), min(1, c), 1); continue
-            if noms[g.material_index] == "vitre":
+                if noms[g.material_index] == "goeland" and len(il) < 70:      # plumes : du blanc au gris perle, bout plus sombre
+                    k_ = max(0, min(1, (p.y - min(q.y for q in co)) / max(0.05, dim[1])))
+                    c = (0.74 + 0.30 * k_) * t
+                    l[col] = (min(1, c * 0.97), min(1, c * 0.985), min(1, c), 1); continue
+                if noms[g.material_index] == "vitre":
                     l[col] = (0.34, 0.5, 0.62, 1); continue
                 c = t * (0.86 + 0.2 * max(0, min(1, (p.z - 1.5) / 5))) * (0.82 if g.normal.z < -0.4 else 1.08 if g.normal.z > 0.5 else 1.0)
                 if noms[g.material_index] == "ocre":
