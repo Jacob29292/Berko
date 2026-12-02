@@ -21,6 +21,11 @@ def image(chemin, brut=False):
     return IM[chemin]
 
 
+def _long_x(me, p):
+    xs = [me.vertices[i].co.x for i in p.vertices]; ys = [me.vertices[i].co.y for i in p.vertices]
+    return max(xs) - min(xs) > max(ys) - min(ys)
+
+
 def preparer(ob, rnd):
     me = ob.data
     car = me.uv_layers.new(name="carreaux")
@@ -32,7 +37,7 @@ def preparer(ob, rnd):
         for li in p.loop_indices:
             v = me.vertices[me.loops[li].vertex_index].co
             if ax == 2:
-                uv = (v.y, v.x)
+                uv = (v.x, v.y) if ob.name == "port_marches_bord" and "argile_bois" in nom and p.area > 0 and _long_x(me, p) else (v.y, v.x)
             else:
                 t = v.x if ax == 1 else v.y
                 uv = (v.z, t) if vert and ob.name.startswith(("cabane_mur", "cabane_couvre")) or ob.name == "cabane_porte" else (t, v.z)
@@ -44,7 +49,14 @@ def preparer(ob, rnd):
         if f.index in vu:
             continue
         mt = me.materials[f.material_index].name if me.materials else ""
-        if "pierre" in mt:      # chaque pierre a sa valeur et sa température
+        port = ob.name.startswith("port_")
+        c_ = f.calc_center_median()
+        if port and ("pierre" in mt or "claire" in mt):      # port : teinte à ±8 %, passage usé plus clair au milieu
+            t_ = abs(c_.y) / 1.74 if ob.name == "port_quai" else abs(c_.x) / 2.45 if ob.name == "port_chaussee" else 1.0
+            v, ch = rnd.uniform(0.8, 0.92) + 0.08 * max(0.0, 1.0 - t_ * t_), rnd.uniform(-0.012, 0.03)
+        elif port and "bois" in mt:
+            v, ch = rnd.uniform(0.84, 0.97), rnd.uniform(0.0, 0.03)
+        elif "pierre" in mt:      # chaque pierre a sa valeur et sa température
             v, ch = rnd.uniform(0.7, 1.0), rnd.uniform(-0.03, 0.06)
         else:
             v, ch = rnd.uniform(0.74, 0.98), rnd.uniform(-0.02, 0.04)

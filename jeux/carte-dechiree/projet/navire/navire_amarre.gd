@@ -200,6 +200,40 @@ func _cylindre(c: Vector3, r: float, h: float) -> void:
 	b.add_child(cs); add_child(b); b.position = c
 
 
+## Amarres au quai : trois cordages tendus du pavois aux bittes, redessinés quand le navire bouge ; largués en mer.
+const AMARRES := [[Vector3(2.3, 4.35, -10.4), Vector3(-15, 2.4, 176.35), 0.35], [Vector3(2.75, 4.35, 9.3), Vector3(17, 2.4, 176.35), 0.35], [Vector3(3.3, 4.15, -1.0), Vector3(6, 2.4, 176.35), 0.25]]
+var _amarres: MeshInstance3D
+var _im := ImmediateMesh.new()
+
+
+func _process(_d: float) -> void:
+	if _amarres == null:
+		_amarres = MeshInstance3D.new(); _amarres.mesh = _im; _amarres.top_level = true; _amarres.set_meta("navigx_garder", true)
+		var sh := Shader.new()
+		sh.code = "shader_type spatial; render_mode specular_disabled; void fragment() { float t = sin((UV.y * 38.0 + UV.x) * 6.2832); ALBEDO = mix(vec3(0.16, 0.11, 0.065), vec3(0.33, 0.24, 0.15), 0.5 + 0.5 * t); ROUGHNESS = 1.0; }"
+		var m := ShaderMaterial.new(); m.shader = sh; _amarres.material_override = m
+		add_child(_amarres); _amarres.global_transform = Transform3D.IDENTITY
+	_amarres.visible = etat == "quai"
+	_im.clear_surfaces()
+	if etat != "quai": return
+	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for a in AMARRES:
+		var A: Vector3 = to_global(a[0]); var B: Vector3 = a[1]
+		var N := 14; var C := 6; var l := A.distance_to(B)
+		var P := []
+		for k in N + 1:
+			var t := float(k) / N
+			P.append(A.lerp(B, t) + Vector3(0, -float(a[2]) * 4.0 * t * (1.0 - t), 0))
+		for k in N:
+			var d: Vector3 = (P[k + 1] - P[k]).normalized(); var u := d.cross(Vector3.UP).normalized(); var w := u.cross(d)
+			for c in C:
+				var c0 := TAU * c / C; var c1 := TAU * (c + 1) / C
+				var n0 := u * cos(c0) + w * sin(c0); var n1 := u * cos(c1) + w * sin(c1)
+				for q in [[k, n0, 0], [k, n1, 1], [k + 1, n1, 1], [k, n0, 0], [k + 1, n1, 1], [k + 1, n0, 0]]:
+					_im.surface_set_normal(q[1]); _im.surface_set_uv(Vector2(float(c + q[2]) / C, l * q[0] / N / 4.0)); _im.surface_add_vertex(P[q[0]] + (q[1] as Vector3) * 0.035)
+	_im.surface_end()
+
+
 ## Les marches du bord (pièce « marches_bord » du port) montent à bord : elles suivent le navire.
 func recevoir_marches(port: KitBatiment) -> void:
 	var m := port.find_child("marches_bord", true, false) as MeshInstance3D

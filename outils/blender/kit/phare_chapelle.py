@@ -429,18 +429,24 @@ def port_quai():
         for (ya, yb) in ((-2.35, -1.75), (1.75, 2.35)):
             usee(m, x + 0.006, xb - 0.006, ya, yb, 1.424, QZ - r.uniform(0, 0.012), r, "claire", 0.0)
         x = xb
-    y = -1.74
-    while y < 1.74 - 1e-6:                    # pavage
-        h = min(r.uniform(0.45, 0.65), 1.74 - y)
-        if 1.74 - (y + h) < 0.3:
-            h = 1.74 - y
+    nr = 6
+    h = 3.48 / nr
+    for g in range(nr):                       # pavage : rangs à joints décalés d'une demi-dalle
+        y = -1.74 + g * h
         x = J
+        prem = True
         while x < 10 - J - 1e-6:
-            l = r.uniform(0.5, 1.0)
-            xb = 10 - J if 10 - J - (x + l) < 0.4 else x + l
-            m.boite((x + 0.008, y + 0.008, 1.42), (xb - 0.008, y + h - 0.008, QZ - r.uniform(0.004, 0.022)), "dallage" if r.random() < 0.25 else "pierre")
+            l = r.uniform(0.78, 1.0) * (0.5 if prem and g % 2 else 1.0)
+            prem = False
+            xb = 10 - J if 10 - J - (x + l) < 0.45 else x + l
+            m.boite((x + 0.007, y + 0.007, 1.42), (xb - 0.007, y + h - 0.007, QZ - r.uniform(0.006, 0.016)), "pierre")
+            if g in (0, nr - 1) and r.random() < 0.6:      # mousse dans le joint contre le couronnement
+                yj = y if g == 0 else y + h
+                a_, b_ = x + r.uniform(0.05, 0.2), xb - r.uniform(0.05, 0.3)
+                if b_ - a_ > 0.12:
+                    an = lambda t, z_: [V(a_, yj - t * 0.6, z_), V((a_ + b_) / 2, yj - t * r.uniform(0.8, 1.3), z_), V(b_, yj - t * 0.5, z_), V(b_, yj + t * 0.5, z_), V((a_ + b_) / 2, yj + t, z_), V(a_, yj + t * 0.6, z_)]
+                    m.loft([an(0.06, QZ - 0.04), an(0.05, QZ - 0.004), an(0.02, QZ + 0.006)], "mousse")
             x = xb
-        y += h
     m.boite((J, -1.74, 1.3), (10 - J, 1.74, QZ - 0.05), "joint")
     return fini(m, [((J, -2.3, -2.6), (10 - J, 2.3, QZ))])
 
@@ -451,22 +457,22 @@ def port_chaussee():
     m = C.Maillage("port_chaussee")
     za = lambda y: QZ - 0.012 - (QZ - 0.35) * max(0.0, (y - 3.0)) / 20.0
     y = 2.362
+    g = 0
     while y < 23 - 1e-6:
-        h = min(r.uniform(0.5, 0.8), 23 - y)
+        h = min(0.62, 23 - y)
         if 23 - (y + h) < 0.35:
             h = 23 - y
-        x = -3.0
-        while x < 3.0 - 1e-6:
-            bord = x < -2.99 or x > 2.3
-            l = 0.55 if bord and x < 0 else r.uniform(0.5, 1.0)
-            xb = 3.0 if 3.0 - (x + l) < 0.35 else min(3.0, x + l)
-            if x < 2.45 < xb < 3.0:
-                xb = 2.45
-            e = r.uniform(0, 0.015)
-            q = lambda yy: [V(x + 0.008, yy, za(yy) - 0.6 - e), V(xb - 0.008, yy, za(yy) - 0.6 - e), V(xb - 0.008, yy, za(yy) - e), V(x + 0.008, yy, za(yy) - e)]
-            m.loft([q(y + h - 0.008), q(y + 0.008)], "claire" if (x < -2.9 or xb > 2.9) else ("dallage" if r.random() < 0.2 else "pierre"))
-            x = xb
-        y += h
+        coupes = [-3.0, -2.45] + [-2.45 + 0.49 * (2 * k + (g % 2)) + r.uniform(-0.05, 0.05) for k in range(1, 5)] + [2.45, 3.0]
+        for x, xb in zip(coupes, coupes[1:]):
+            e = r.uniform(0, 0.012)
+            q = lambda yy: [V(x + 0.007, yy, za(yy) - 0.6 - e), V(xb - 0.007, yy, za(yy) - 0.6 - e), V(xb - 0.007, yy, za(yy) - e), V(x + 0.007, yy, za(yy) - e)]
+            m.loft([q(y + h - 0.007), q(y + 0.007)], "claire" if (x < -2.9 or xb > 2.9) else "pierre")
+        for xj in (-2.45, 2.45):
+            if r.random() < 0.45:
+                yy = y + r.uniform(0.05, 0.25); lg = r.uniform(0.2, 0.36)
+                an = lambda t, dz: [V(xj - t, yy + lg / 2, za(yy + lg / 2) + dz), V(xj, yy, za(yy) + dz), V(xj + t, yy + lg / 2, za(yy + lg / 2) + dz), V(xj, yy + lg, za(yy + lg) + dz)]
+                m.loft([an(0.07, -0.05), an(0.06, -0.006), an(0.02, 0.01)], "mousse")
+        y += h; g += 1
     q = lambda yy, d: [V(-2.97, yy, -2.2), V(2.97, yy, -2.2), V(2.97, yy, za(yy) - d), V(-2.97, yy, za(yy) - d)]
     m.loft([q(22.97, 0.05), q(2.37, 0.05)], "joint")
     for sx in (-1, 1):                        # flancs : pierres entassées
@@ -507,7 +513,9 @@ def port_embarquement():
     x0 = EX - 0.9 - n * pas
     for k in range(n):
         xa, z = x0 + k * pas, QZ + (k + 1) * h
-        m.boite((xa, ya + 0.07, z - 0.05), (xa + pas + 0.035, yb - 0.07, z - r.uniform(0, 0.008)), "usure")
+        e = r.uniform(0, 0.006)
+        m.boite((xa + 0.055, ya + 0.07, z - 0.05), (xa + pas + 0.035, yb - 0.07, z - e), "bois")
+        m.boite((xa, ya + 0.07, z - 0.05), (xa + 0.054, yb - 0.07, z - e - 0.003), "reparation")      # nez de marche, usé clair
     for y in (ya, yb - 0.07):                 # limons découpés : planche inclinée, posée sur une semelle
         d = V(n * pas, 0, n * h).normalized(); nn = V(-d.z, 0, d.x)
         a, b = V(x0 - 0.02, y, QZ + 0.02), V(x0 + n * pas, y, QH)
@@ -523,19 +531,18 @@ def port_embarquement():
         m.boite((xs[0], y - 0.05, QH - 0.22), (xs[1], y + 0.05, QH - 0.06), "bois")
     for x in xs:
         m.boite((x - 0.05, ya, QH - 0.24), (x + 0.05, yb, QH - 0.08), "bois")
-    k = 0
-    y = yb
-    while y > ya + 0.01:                      # plancher du palier
-        l = r.uniform(0.2, 0.26); yy = max(ya, y - l)
-        m.boite((EX - 0.9, yy + 0.008, QH - 0.06), (EX + 0.9, y, QH - r.uniform(0, 0.008)), "usure")
-        y = yy
+    x = EX - 0.9
+    while x < EX + 0.9 - 0.01:                # plancher du palier, dans le sens de la marche vers le navire
+        l = r.uniform(0.2, 0.26); xb = EX + 0.9 if EX + 0.9 - (x + l) < 0.12 else x + l
+        m.boite((x, ya, QH - 0.06), (xb - 0.008, yb, QH - r.uniform(0, 0.006)), "bois")
+        x = xb
     for k in range(6):                        # passerelle : 6 bordages, tasseaux, longerons
         xa = EX - 0.75 + k * 0.25
-        m.boite((xa + 0.006, -3.3, QH - 0.055), (xa + 0.244, ya - 0.006, QH - r.uniform(0, 0.006)), "usure")
+        m.boite((xa + 0.006, -3.3, QH - 0.055), (xa + 0.244, ya - 0.006, QH - r.uniform(0, 0.006)), "bois")
     for x in (EX - 0.6, EX + 0.56):
         m.boite((x, -3.3, QH - 0.15), (x + 0.06, ya - 0.006, QH - 0.056), "bois")
     for k in range(4):
-        m.boite((EX - 0.72, -1.95 - k * 0.38, QH - 0.004), (EX + 0.72, -1.91 - k * 0.38, QH + 0.022), "meuble")
+        m.boite((EX - 0.72, -1.95 - k * 0.38, QH - 0.004), (EX + 0.72, -1.91 - k * 0.38, QH + 0.022), "reparation")
     for x in (EX - 0.79, EX + 0.79):          # chandeliers et filières de la passerelle
         for yy in (-1.85, -2.85):
             m.tube([V(x, yy, QH - 0.1), V(x, yy, QH + 1.0)], 0.03, 6, "metal")
@@ -569,13 +576,17 @@ def port_marches_bord():
     r = random.Random(211)
     pont, ya = 2.96, 4.6                      # EMB_Z = -4,6 → y = 4,6
     for k in range(6):
-        yy = ya - 0.75 + k * 0.25
-        m.boite((1.88, yy + 0.006, QH - 0.05), (2.74, yy + 0.244, QH - r.uniform(0, 0.006)), "usure")
+        pass
+    x = 1.88
+    while x < 2.73:
+        m.boite((x, ya - 0.75, QH - 0.05), (x + 0.207, ya + 0.75, QH - r.uniform(0, 0.005)), "bois"); x += 0.215
     n = 8
     h = (QH - pont) / n
     for k in range(n - 1):
         z = QH - (k + 1) * h; yb = ya - 0.76 - k * 0.3
-        m.boite((1.95, yb - 0.325, z - 0.045), (2.74, yb, z - r.uniform(0, 0.006)), "usure")
+        e = r.uniform(0, 0.005)
+        m.boite((1.95, yb - 0.27, z - 0.045), (2.74, yb, z - e), "bois")
+        m.boite((1.95, yb - 0.325, z - 0.045), (2.74, yb - 0.271, z - e - 0.003), "reparation")
     for x in (1.88, 2.74):
         m.loft([[V(x + t, ya - 0.76, QH - 0.02), V(x + t, ya - 0.76, QH - 0.25), V(x + t, ya - 0.76 - n * 0.3 + 0.25, pont + 0.005), V(x + t, ya - 0.76 - n * 0.3, pont + 0.005), V(x + t, ya - 0.76 - n * 0.3, pont + 0.12)] for t in (0.0, 0.06)], "bois")
     for (x, y) in ((1.9, ya + 0.72), (1.9, ya - 0.72), (2.72, ya + 0.72)):

@@ -18,8 +18,8 @@
       932
     ],
     "port_chaussee": [
-      5,
-      6048
+      21,
+      6170
     ],
     "ruine_fenetre": [
       3,
@@ -85,12 +85,12 @@
   },
   "fuites_export_phare": 11,
   "port_complet": {
-    "triangles_avant": 44108,
-    "triangles": 35718,
-    "lod1": 20132,
-    "lod1_ecart_p95": 0.013,
-    "lod1_ecart_max": 0.04,
-    "materiaux": 11,
+    "triangles_avant": 46066,
+    "triangles": 37823,
+    "lod1": 21605,
+    "lod1_ecart_p95": 0.012,
+    "lod1_ecart_max": 0.104,
+    "materiaux": 9,
     "atlas_px": 3072,
     "collision_triangles": 296
   },
