@@ -29,8 +29,11 @@ func _lancer() -> void:
 	var ile: Node3D = (load("res://iles/enez_hir.tscn") as PackedScene).instantiate()
 	get_root().add_child(ile)
 	current_scene = ile      # le style du jeu (soleil, ciel, matériaux) s'applique à la scène courante
-	for c in get_root().find_children("*", "NavigxCamera", true, false): c.free()
+	var cj: NavigxCamera = ile.joueur.camera      # l'ajout différé de la caméra trouvait son joueur déjà libéré
+	cj.cible = null; cj._attendre_clic = true
 	ile.joueur.free()
+	await process_frame
+	cj.free()
 	var cam := Camera3D.new(); ile.add_child(cam); cam.make_current(); cam.far = 8000.0; cam.near = 0.1; cam.fov = 62.0
 	var ch: Vector3 = ile.batiments[5].position; var cab: Vector3 = ile.batiments[0].position; var ph: Vector3 = ile.batiments[4].position
 	var seules := ""
@@ -43,7 +46,7 @@ func _lancer() -> void:
 		"7_nef": [ch + Vector3(1.2, 1.7, -6), ch + Vector3(20, 1.4, -6)], "8_crypte": [ch + Vector3(23.4, -2.7, -6), ch + Vector3(29, -3.2, -6)],
 		"9_cabane_dedans": [cab + Vector3(0.6, 2.0, -0.6), cab + Vector3(6.5, 2.0, -9)],
 		"10_phare_dedans": [ph + Vector3(1.8, 1.8, 0.4), ph + Vector3(-0.5, 2.6, 2.4)],
-		"13_chemin": [Vector3(20, ile.sol_vite(20, 36) + 1.8, 36), Vector3(-30, 14, -10)], "14_falaise": [Vector3(-330, 9, 60), Vector3(-275, 6, 0)], "15_lande": [Vector3(-110, ile.sol_vite(-110, 10) + 2.2, 10), Vector3(-200, 18, -30)],
+		"13_chemin": [Vector3(20, ile.sol_vite(20, 36) + 1.8, 36), Vector3(-30, 14, -10)], "14_falaise": [Vector3(-330, 9, 60), Vector3(-275, 6, 0)], "16_levre": [Vector3(-262, ile.sol_vite(-262, 10) + 1.9, 10), Vector3(-300, 10, -40)], "17_rochers": [Vector3(-72, ile.sol_vite(-72, -30) + 1.7, -30), Vector3(-84, 30, -66)], "15_lande": [Vector3(-110, ile.sol_vite(-110, 10) + 2.2, 10), Vector3(-200, 18, -30)],
 		"11_lod_40m": [ch + Vector3(-25, 6, 40), ch + Vector3(12, 4, -6)], "12_lod_90m": [ch + Vector3(-55, 8, 62), ch + Vector3(12, 4, -6)],
 	}
 	if "--sans-mer" in OS.get_cmdline_user_args():

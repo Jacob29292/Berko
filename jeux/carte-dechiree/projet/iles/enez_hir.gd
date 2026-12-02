@@ -31,6 +31,7 @@ const C_BATI := Color(0.78, 0.76, 0.72)
 const C_FOND := Color(0.36, 0.42, 0.42)
 
 var joueur: NavigxJoueur
+var mat_sol: ShaderMaterial
 var batiments: Array[KitBatiment] = []
 
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
@@ -76,7 +77,12 @@ func haut_falaise(x: float, z: float) -> float:
 	var ouest := smoothstep(-120.0, -260.0, x)
 	var nord := smoothstep(-60.0, -180.0, z)
 	var abri := 1.0 - smoothstep(40.0, 110.0, Vector2(x, z - 170.0).length())
-	return lerpf(lerpf(7.0, 13.0, maxf(ouest, nord * 0.7)), 0.0, abri)
+	var onde := sin(x * 0.047 + z * 0.031) * 0.8 + sin(z * 0.083 - x * 0.021) * 0.6      # le bord n'est pas une planche
+	return lerpf(lerpf(7.0, 13.0, maxf(ouest, nord * 0.7)) + onde, 0.0, abri)
+
+
+func recul_falaise(x: float, z: float) -> float:
+	return 3.5 * smoothstep(1.2, 3.0, haut_falaise(x, z))
 
 
 func hauteur(x: float, z: float) -> float:
@@ -101,7 +107,9 @@ func _relief(x: float, z: float) -> float:
 	if d < 0.0:
 		return lerpf(-1.2, -7.0, smoothstep(0.0, 25.0, -d))   # estran, puis fond de mer
 	var hf := haut_falaise(x, z)
-	var h := hf * smoothstep(0.0, 2.5, d)                    # falaise presque verticale (2,5 m de large)
+	# La falaise visible est un ruban sculpté (ile_falaise.gd) : le sol monte 3,5 m en retrait, caché derrière.
+	var a := recul_falaise(x, z)
+	var h := hf * smoothstep(a, a + 2.5, d) - 2.0 * smoothstep(0.2, 1.0, a) * (1.0 - smoothstep(a - 1.0, a, d))
 	h += (1.0 - hf / 13.0) * minf(d * 0.06, 3.0) * (1.0 if hf < 2.0 else 0.0)   # plage en pente douce dans l'anse
 	h += 3.0 * smoothstep(38.0, 49.0, d)                     # 1re terrasse
 	h += 3.5 * smoothstep(104.0, 117.0, d)                   # 2e terrasse
@@ -127,7 +135,7 @@ const CHEMINS := [
 const ARRETS := [
 	["croix", Vector2(14, 112)], ["panneau", Vector2(20, 40)], ["rocher", Vector2(-140, 0)],
 	["muret", Vector2(-200, -24)], ["rocher", Vector2(-55, -40)], ["croix", Vector2(140, -10)],
-	["muret", Vector2(196, -40)], ["panneau", Vector2(46, -100)],
+	["muret", Vector2(196, -40)], ["panneau", Vector2(49.5, -100)],
 ]
 
 
@@ -165,14 +173,16 @@ func _terrain(taille: float, pas: float) -> void:
 			px[k * N + i] = p
 			if TROU.grow(4.0).has_point(p): continue
 			var d := distance_cote(p.x, p.y)
-			if d > -1.3 and d < 3.8:
+			var rc := recul_falaise(p.x, p.y)
+			d -= rc
+			if d > -1.3 and d < 3.8 and distance_cote(p.x, p.y) < 9.0:
 				var e := 0.4
 				var g := Vector2(distance_cote(p.x + e, p.y) - distance_cote(p.x - e, p.y), distance_cote(p.x, p.y + e) - distance_cote(p.x, p.y - e))
 				if g.length() > 0.2:
 					var q := p + g.normalized() * ((0.0 if d < 1.25 else 2.5) - d)
 					q += Vector2(sin(q.y * 0.23 + q.x * 0.11), cos(q.x * 0.19)) * 0.0
 					px[k * N + i] = q
-					h[k * N + i] = hauteur(q.x, q.y) if d >= 1.25 else -1.2
+					h[k * N + i] = hauteur(q.x, q.y) if d >= 1.25 else (-1.2 if rc < 0.3 else minf(hauteur(q.x, q.y), -1.0))
 	_h = h; _N = N; _pas = pas; _o = o
 	# Sommets partagés, couleur par sommet : les zones se fondent sur un pas de grille (pas d'escaliers de cases).
 	var v := PackedVector3Array(); var nrm := PackedVector3Array(); var col := PackedColorArray(); var idx := PackedInt32Array()
@@ -203,27 +213,36 @@ func _terrain(taille: float, pas: float) -> void:
 	sm.set_shader_parameter("nb_segments", seg.size())
 	seg.resize(32)
 	sm.set_shader_parameter("segments", seg)
+	mat_sol = sm
 	mi.set_meta("navigx_garder", true)
 	mi.material_override = sm
-	add_child(mi)
+	# Dessiné par carrés de 95 m (hors champ : pas dessiné, ni dans les ombres) ; la collision reste d'un bloc.
+	var C := 38
+	for ck in range(0, N - 1, C):
+		for ci in range(0, N - 1, C):
+			var id2 := PackedInt32Array(); var corr := {}; var v2 := PackedVector3Array(); var n2 := PackedVector3Array(); var c2 := PackedColorArray()
+			var haut := -99.0
+			for k in range(ck, mini(ck + C, N - 1)):
+				for i in range(ci, mini(ci + C, N - 1)):
+					if TROU.has_point(Vector2(o + (i + 0.5) * pas, o + (k + 0.5) * pas)): continue
+					var a := k * N + i
+					for q in [a, a + 1, a + N + 1, a, a + N + 1, a + N]:
+						if not corr.has(q):
+							corr[q] = v2.size(); v2.append(v[q]); n2.append(nrm[q]); c2.append(col[q]); haut = maxf(haut, v[q].y)
+						id2.append(corr[q])
+			if id2.is_empty(): continue
+			var ar2 := []; ar2.resize(Mesh.ARRAY_MAX)
+			ar2[Mesh.ARRAY_VERTEX] = v2; ar2[Mesh.ARRAY_NORMAL] = n2; ar2[Mesh.ARRAY_COLOR] = c2; ar2[Mesh.ARRAY_INDEX] = id2
+			var m2 := ArrayMesh.new(); m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar2)
+			var mc := MeshInstance3D.new(); mc.name = "Sol_%d_%d" % [ci, ck]; mc.mesh = m2; mc.material_override = sm
+			mc.set_meta("navigx_garder", true)
+			# le sol reçoit les ombres sans en porter : son ombre sur lui-même dessinait de grands bords droits
+			mc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mc)
+	IleFalaise.poser(self)
 	var sb := StaticBody3D.new(); sb.name = "SolCollision"
 	var cs := CollisionShape3D.new(); cs.shape = am.create_trimesh_shape()
 	sb.add_child(cs); add_child(sb)
-	# Rochers au pied des falaises (côté large seulement), posés sur l'estran.
-	var n_r := 0
-	for i in COTE.size():
-		var a: Vector2 = COTE[i]; var b: Vector2 = COTE[(i + 1) % COTE.size()]
-		var mil := (a + b) / 2.0
-		if haut_falaise(mil.x, mil.y) < 6.0:
-			continue
-		var dehors := Vector2(-(b - a).y, (b - a).x).normalized()
-		if _dedans(mil + dehors * 4.0): dehors = -dehors
-		for s in 3:
-			var p := a.lerp(b, randf()) + dehors * randf_range(2.0, 9.0)
-			var ro := KitRoche.rocher("pied_%d" % n_r, 300 + n_r)
-			add_child(ro); n_r += 1
-			ro.global_position = Vector3(p.x, -1.0, p.y)
-			ro.scale = Vector3.ONE * randf_range(1.6, 3.4)
 
 
 func chemin(x: float, z: float) -> float:
@@ -314,6 +333,8 @@ func _sol(x: float, z: float) -> float:
 func _batiments() -> void:
 	# Le port : quai de 70 × 4,5 m, ponton flottant de 4 × 6 m pour le canot.
 	_boite("Quai", Vector3(0, 1.8 - 1.5, 175), Vector3(70, 3.0, 4.5), Color(0.55, 0.55, 0.53))
+	# Le quai était coupé de la plage par 8 m d'eau : une chaussée de pierre en pente les relie (1,8 m → 0,4 m).
+	_boite("Chaussee", Vector3(0, 0.6, 162.5), Vector3(6, 1.0, 21.4), Color(0.55, 0.55, 0.53)).rotation.x = -0.0667
 	_boite("Ponton", Vector3(38, 0.35, 180), Vector3(6, 0.4, 4), Color(0.6, 0.5, 0.4))
 	# Le village des goémoniers : 4 cabanes du kit (8 × 10 m dedans), portes vers la place de 25 m.
 	for c in CABANES:
@@ -347,6 +368,7 @@ func _ready() -> void:
 	mo.set_shader_parameter("rides_loin", 0.0)
 	_batiments()
 	_arrets()
+	_lumieres_cabanes()
 	IleNature.poser(self)
 	var noms := ["port → village", "village → fourche", "fourche → phare", "fourche → Menez", "fourche → chapelle", "fourche → anse du Nord"]
 	for k in CHEMINS.size():
@@ -383,6 +405,35 @@ func _agir() -> void:
 		if k >= 0:
 			b.actionner(k)
 			return
+
+
+## Le jour entre par les fenêtres, le feu brûle dans l'âtre (repère Blender de la cabane : x est, y vers le fond).
+func _lumieres_cabanes() -> void:
+	for b in batiments:
+		if b.nom_modele != "cabane_croche_a": continue
+		for l in [[Vector3(6.9, 5.0, 2.0), Color(0.85, 0.92, 1.0), 1.5, 6.5], [Vector3(1.1, 5.0, 2.0), Color(0.85, 0.92, 1.0), 1.5, 6.5], [Vector3(4.0, 5.0, 3.2), Color(1.0, 0.9, 0.78), 0.7, 7.0], [Vector3(2.8, 8.3, 0.95), Color(1.0, 0.58, 0.26), 1.5, 6.0]]:
+			var o := OmniLight3D.new(); var p: Vector3 = l[0]
+			o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]; o.omni_attenuation = 1.2
+			o.distance_fade_enabled = true; o.distance_fade_begin = 30.0; o.distance_fade_length = 10.0
+			o.shadow_enabled = true      # sans ombre, la lumière traversait les murs et éclairait l'herbe dehors
+			b.add_child(o); o.position = Vector3(p.x, p.z, -p.y)
+		b.add_child(_flammes(Vector3(2.8, 0.4, -9.35)))
+
+
+func _flammes(p: Vector3) -> Node3D:
+	var n := Node3D.new(); n.name = "Feu"
+	var sh := Shader.new()
+	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled;
+void vertex() { float f = clamp(VERTEX.y / 0.5, 0.0, 1.0); VERTEX.x += sin(TIME * 9.0 + VERTEX.y * 9.0 + float(INSTANCE_ID)) * 0.05 * f; VERTEX.z += cos(TIME * 7.0 + VERTEX.y * 7.0) * 0.03 * f; }
+void fragment() { ALBEDO = mix(vec3(1.0, 0.78, 0.3), vec3(0.95, 0.28, 0.05), 1.0 - UV.y); }"
+	var m := ShaderMaterial.new(); m.shader = sh
+	for k in 5:
+		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.09 + 0.02 * (k % 3); c.height = 0.28 + 0.09 * (k % 3); c.radial_segments = 6; c.rings = 3
+		var mi := MeshInstance3D.new(); mi.mesh = c; mi.material_override = m; mi.position = Vector3(-0.3 + 0.15 * k, c.height / 2.0, 0.04 * (k % 2))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("navigx_garder", true)
+		n.add_child(mi)
+	n.position = p
+	return n
 
 
 ## La brume du style noyait le phare et le village à 100 m : ici on la garde pour le grand large.

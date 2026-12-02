@@ -75,3 +75,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **Fenêtre Godot (accord direct de Jacob, 2 déc., tant que Jacob n'est pas devant l'ordi) :** mes deux premiers essais « hors écran »
   ont ouvert brièvement une fenêtre à (0, 0), donc à l'écran : Godot ramène sa fenêtre sur l'écran à la création. Le garde-fou l'a
   fermée aussitôt. Depuis : bureau Windows séparé et invisible (`captures_jeu.ps1`), 0 fenêtre vue sur le bureau de Jacob.
+- **Quai :** il était séparé de la plage par 8 m d'eau ; chaussée en pente ajoutée (bloc gris, à habiller).
+- **LOD automatiques de Godot coupés pour les bâtiments :** ils effondraient les pierres séparées (phare troué de très loin).

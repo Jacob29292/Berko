@@ -176,3 +176,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   Reste : ramasser les morceaux, images dans Godot (fenêtre interdite), falaises en dents de scie, le reste de B10.
 - 2 déc. 2026 : premières vraies captures (rendus/jeu), puis corrections : fentes de maçonnerie, mer vue de haut, terrain peint au
   pixel, herbe, ajoncs, rochers, murets (`ile_nature.gd`), place pavée, brume du soir. Cases B8 à B10 toujours décochées.
+- 2 déc. 2026 : deuxième passe du terrain (ruban de falaise, rochers et ajoncs doux, herbe dense, feu dans la cabane, chaussée du quai) ;
+  `Jouer-Carte-dechiree.bat`, `test_chemins.gd`, `test_lancement.gd`. Au plus 0,86 M de triangles dans les vues (2,4 M avant).

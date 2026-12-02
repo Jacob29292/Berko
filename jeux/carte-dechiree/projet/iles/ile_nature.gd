@@ -3,7 +3,7 @@
 class_name IleNature
 extends Node3D
 
-const CARRE := 48.0
+const CARRE := 32.0
 var ile: Node3D
 var rng := RandomNumberGenerator.new()
 var bruit := FastNoiseLite.new()
@@ -32,39 +32,79 @@ func _maillage(v: PackedVector3Array, c: PackedColorArray, nrm := PackedVector3A
 	return m
 
 
-## Boule à facettes déformée (rocher, boule d'ajonc, pierre).
-func _boule(v: PackedVector3Array, c: PackedColorArray, centre: Vector3, r: Vector3, rugueux: float, bas: Color, haut: Color, n_lat := 4, n_lon := 7, fleurs := 0.0, carre := 1.0) -> void:
+## Volume doux (bloc aux arêtes rondes, boule de feuillage) : superellipsoïde bosselé, normales lissées. COLOR.r = hauteur
+## relative (creux sombre au pied), le reste est peint par le shader.
+func _doux(v: PackedVector3Array, c: PackedColorArray, n: PackedVector3Array, centre: Vector3, r: Vector3, carre: float, bosses: float, n_lat: int, n_lon: int, gonfle := Vector3.INF) -> void:
+	var fn := FastNoiseLite.new(); fn.seed = rng.randi(); fn.frequency = 0.75
 	var P := []
 	for i in n_lat + 1:
 		var l := []
-		for j in n_lon:
-			var th := PI * i / n_lat; var ph := TAU * (j + 0.5 * (i % 2)) / n_lon
+		for j in n_lon + 1:
+			var th := PI * i / n_lat; var ph := TAU * (j % n_lon) / n_lon
 			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
-			d = Vector3(signf(d.x) * pow(absf(d.x), carre), signf(d.y) * pow(absf(d.y), carre), signf(d.z) * pow(absf(d.z), carre))
-			var k := 1.0 + rng.randf_range(-rugueux, rugueux)
-			l.append(centre + d * r * k)
-		if i == 0 or i == n_lat:
-			for j in n_lon: l[j] = l[0]
+			var e := Vector3(signf(d.x) * pow(absf(d.x), carre), signf(d.y) * pow(absf(d.y), carre), signf(d.z) * pow(absf(d.z), carre))
+			l.append(centre + e * r * (1.0 + bosses * fn.get_noise_3dv(d)))
 		P.append(l)
+	var Nn := []
+	for i in n_lat + 1:
+		var l := []
+		for j in n_lon + 1:
+			var a: Vector3 = P[i][(j + 1) % n_lon] - P[i][(j - 1 + n_lon) % n_lon]
+			var b: Vector3 = P[mini(i + 1, n_lat)][j] - P[maxi(i - 1, 0)][j]
+			var nn := b.cross(a)
+			if nn.length() < 1e-6: nn = P[i][j] - centre
+			nn = nn.normalized()
+			if nn.dot(P[i][j] - centre) < 0.0: nn = -nn
+			if gonfle != Vector3.INF: nn = (nn * 0.45 + (P[i][j] - gonfle).normalized()).normalized()
+			l.append(nn)
+		Nn.append(l)
 	for i in n_lat:
 		for j in n_lon:
-			var j2 := (j + 1) % n_lon
-			for t in [[P[i][j], P[i + 1][j2], P[i][j2]], [P[i][j], P[i + 1][j], P[i + 1][j2]]]:
-				if (t[1] - t[0]).cross(t[2] - t[0]).length() < 1e-6: continue
-				var m: Vector3 = (t[0] + t[1] + t[2]) / 3.0
-				var f := clampf((m.y - centre.y) / r.y * 0.5 + 0.5, 0, 1)
-				var col := bas.lerp(haut, f) * rng.randf_range(0.9, 1.1)
-				if rng.randf() < fleurs * f: col = Color(0.72, 0.52, 0.05)
-				for q in t: v.append(q); c.append(col)
+			for t in [[[i, j], [i + 1, j + 1], [i, j + 1]], [[i, j], [i + 1, j], [i + 1, j + 1]]]:
+				var A: Vector3 = P[t[0][0]][t[0][1]]; var B: Vector3 = P[t[1][0]][t[1][1]]; var K: Vector3 = P[t[2][0]][t[2][1]]
+				if (B - A).cross(K - A).length() < 1e-6: continue
+				for q in t:
+					var p: Vector3 = P[q[0]][q[1]]
+					v.append(p); n.append(Nn[q[0]][q[1]]); c.append(Color(clampf(p.y, 0.0, 1.0), 0, 0))
 
 
-func _touffe() -> ArrayMesh:
+const BRUIT_SH := "
+varying vec3 pm; varying vec3 nm; varying vec3 ol;
+float h1(vec3 p) { p = fract(p * vec3(0.1031, 0.1103, 0.0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
+float b3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+ return mix(mix(mix(h1(i), h1(i + vec3(1,0,0)), f.x), mix(h1(i + vec3(0,1,0)), h1(i + vec3(1,1,0)), f.x), f.y), mix(mix(h1(i + vec3(0,0,1)), h1(i + vec3(1,0,1)), f.x), mix(h1(i + vec3(0,1,1)), h1(i + vec3(1,1,1)), f.x), f.y), f.z); }
+void vertex() { pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nm = normalize(mat3(MODEL_MATRIX) * NORMAL); ol = VERTEX; }
+"
+const ROCHE_SH := "shader_type spatial; render_mode specular_disabled;" + BRUIT_SH + "
+void fragment() {
+ vec3 q = pm + 0.5 * (vec3(b3(pm * 1.3), b3(pm * 1.3 + 9.0), b3(pm * 1.3 + 17.0)) - 0.5);
+ float t = b3(q * 0.9) * 0.6 + b3(q * vec3(3.2, 5.0, 3.2)) * 0.4;
+ vec3 c = mix(vec3(0.27, 0.245, 0.215), vec3(0.5, 0.45, 0.375), smoothstep(0.3, 0.7, t));
+ c *= 0.8 + 0.34 * smoothstep(-0.3, 0.8, nm.y);
+ c = mix(c, vec3(0.2, 0.26, 0.1), smoothstep(0.55, 0.85, nm.y + (b3(pm * 2.6) - 0.5) * 0.7) * 0.5 * MOUSSE);
+ c = mix(c, vec3(0.5, 0.46, 0.26), smoothstep(0.66, 0.74, b3(pm * 3.7 + 31.0)) * 0.45);
+ c *= 0.62 + 0.38 * smoothstep(0.0, 0.45, COLOR.r);
+ ALBEDO = c; ROUGHNESS = 1.0; }"
+const AJONC_SH := "shader_type spatial; render_mode specular_disabled;" + BRUIT_SH + "
+void fragment() {
+ float t = b3(pm * 2.2) * 0.5 + b3(pm * 7.0) * 0.5;
+ vec3 c = mix(vec3(0.045, 0.1, 0.04), vec3(0.14, 0.24, 0.07), smoothstep(0.35, 0.65, t) * 0.6 + 0.4 * smoothstep(-0.2, 0.9, nm.y));
+ c = mix(c, c * 1.35, smoothstep(0.55, 0.62, b3(pm * vec3(15.0, 6.0, 15.0))));
+ float massif = smoothstep(0.42, 0.62, b3(pm * 1.6 + 5.0) + 0.16 * nm.y);
+ float fleur = smoothstep(0.55, 0.62, b3(pm * 11.0 + 3.0)) * massif * smoothstep(-0.25, 0.35, nm.y);
+ c = mix(c, mix(vec3(0.6, 0.36, 0.03), vec3(0.88, 0.66, 0.09), smoothstep(0.4, 0.7, b3(pm * 19.0))), fleur);
+ c *= 0.5 + 0.5 * smoothstep(0.0, 0.5, COLOR.r);
+ ALBEDO = c; ROUGHNESS = 1.0; }"
+
+
+func _touffe(lames: int, simple := false) -> ArrayMesh:
 	var v := PackedVector3Array(); var c := PackedColorArray(); var n := PackedVector3Array()
-	for k in 9:
-		var a := TAU * k / 9.0 + rng.randf_range(-0.3, 0.3); var d := Vector3(cos(a), 0, sin(a)); var t := Vector3(-d.z, 0, d.x) * rng.randf_range(0.025, 0.045)
+	for k in lames:
+		var a := TAU * k / float(lames) + rng.randf_range(-0.3, 0.3); var d := Vector3(cos(a), 0, sin(a)); var t := Vector3(-d.z, 0, d.x) * rng.randf_range(0.025, 0.045)
 		var b := d * rng.randf_range(0.02, 0.14); var h := rng.randf_range(0.28, 0.55)
 		var m := b + d * 0.06 + Vector3(0, h * 0.6, 0); var s := b + d * rng.randf_range(0.12, 0.24) + Vector3(0, h, 0)
-		for tri in [[b - t, b + t, m + t * 0.7], [b - t, m + t * 0.7, m - t * 0.7], [m - t * 0.7, m + t * 0.7, s]]:
+		if simple: t *= 2.2
+		for tri in ([[b - t, b + t, s]] if simple else [[b - t, b + t, m + t * 0.7], [b - t, m + t * 0.7, m - t * 0.7], [m - t * 0.7, m + t * 0.7, s]]):
 			for q: Vector3 in tri:
 				v.append(q); n.append(Vector3.UP); c.append(Color(0.07, 0.15, 0.05).lerp(Color(0.27, 0.36, 0.1), clampf(q.y / 0.5, 0, 1)))
 	return _maillage(v, c, n)
@@ -77,27 +117,44 @@ func _semer() -> void:
 void vertex() { vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float f = VERTEX.y * VERTEX.y;
  VERTEX.x += sin(TIME * 1.7 + o.x * 0.25 + o.z * 0.2) * 0.22 * f; VERTEX.z += cos(TIME * 1.3 + o.x * 0.2) * 0.12 * f; }
 void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }")
-	var dur := _mat("shader_type spatial; render_mode specular_disabled; void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; }")
-	# formes
-	var touffes := [_touffe(), _touffe(), _touffe()]
-	var ajoncs := []
+	var roche_mat := _mat(ROCHE_SH.replace("MOUSSE", "1.0")); var ajonc_mat := _mat(AJONC_SH); var pierre_mat := _mat(ROCHE_SH.replace("MOUSSE", "0.35"))
+	# formes : [près, loin]
+	var touffes := []; var ajoncs := []; var rochers := []; var pierres := []
+	for k in 3: touffes.append([_touffe(6), _touffe(3, true)])
 	for k in 3:
-		var v := PackedVector3Array(); var c := PackedColorArray()
-		for b in 11:
-			var r := rng.randf_range(0.2, 0.4)
-			_boule(v, c, Vector3(rng.randf_range(-0.65, 0.65), r * 0.7 + rng.randf_range(0.0, 0.35), rng.randf_range(-0.65, 0.65)), Vector3(r * 1.1, r, r * 1.1), 0.2, Color(0.04, 0.09, 0.04), Color(0.11, 0.2, 0.06), 6, 9, 0.3)
-		ajoncs.append(_maillage(v, c))
-	var rochers := []
+		var l2 := []
+		var boules := []
+		for b in 7:
+			var r := rng.randf_range(0.3, 0.46)
+			var a := TAU * b / 6.0
+			boules.append([Vector3(cos(a) * 0.5, r * 0.6 + rng.randf_range(0, 0.12), sin(a) * 0.5) if b < 6 else Vector3(0, 0.55, 0), r])
+		for niveau in 2:
+			var v := PackedVector3Array(); var c := PackedColorArray(); var n := PackedVector3Array()
+			if niveau == 0:
+				for b in boules: _doux(v, c, n, b[0], Vector3.ONE * b[1] * 1.12, 1.0, 0.45, 6, 9, Vector3(0, 0.15, 0))
+			else: _doux(v, c, n, Vector3(0, 0.38, 0), Vector3(0.88, 0.55, 0.88), 1.0, 0.4, 5, 8)
+			l2.append(_maillage(v, c, n))
+		ajoncs.append(l2)
 	for k in 4:
-		var v := PackedVector3Array(); var c := PackedColorArray()
-		_boule(v, c, Vector3(0, 0.25, 0), Vector3(1.0, rng.randf_range(0.6, 0.95), 0.8), 0.16, Color(0.17, 0.16, 0.14), Color(0.47, 0.43, 0.37), 4, 7, 0.0, 0.75)
-		if k % 2 == 0: _boule(v, c, Vector3(0.9, 0.1, 0.4), Vector3(0.5, 0.4, 0.45), 0.16, Color(0.17, 0.16, 0.14), Color(0.43, 0.39, 0.33), 4, 6, 0.0, 0.75)
-		rochers.append(_maillage(v, c))
-	var pierres := []
+		var l2 := []; var g := rng.randi(); var ht := rng.randf_range(0.6, 0.9)
+		for niveau in 2:
+			rng.seed = g
+			var v := PackedVector3Array(); var c := PackedColorArray(); var n := PackedVector3Array()
+			var la := 10 if niveau == 0 else 5; var lo := 16 if niveau == 0 else 8
+			_doux(v, c, n, Vector3(0, 0.25, 0), Vector3(1.0, ht, 0.8), 0.5, 0.34, la, lo)
+			if k % 2 == 0: _doux(v, c, n, Vector3(0.95, 0.1, 0.45), Vector3(0.5, 0.42, 0.45), 0.62, 0.4, la, lo)
+			l2.append(_maillage(v, c, n))
+		rochers.append(l2)
 	for k in 4:
-		var v := PackedVector3Array(); var c := PackedColorArray()
-		_boule(v, c, Vector3.ZERO, Vector3(0.5, 0.5, 0.5), 0.07, Color(0.2, 0.19, 0.17), Color(0.45, 0.41, 0.35), 4, 8, 0.0, 0.4)
-		pierres.append(_maillage(v, c))
+		var l2 := []; var g := rng.randi()
+		for niveau in 2:
+			rng.seed = g
+			var v := PackedVector3Array(); var c := PackedColorArray(); var n := PackedVector3Array()
+			_doux(v, c, n, Vector3.ZERO, Vector3.ONE * 0.52, 0.45, 0.18, 6 if niveau == 0 else 3, 10 if niveau == 0 else 4)
+			for q in c.size(): c[q] = Color(0.45, 0, 0)
+			l2.append(_maillage(v, c, n))
+		pierres.append(l2)
+	rng.seed = 41
 	# semis
 	var lots := {}
 	var ajouter := func(sorte: String, i: int, t: Transform3D) -> void:
@@ -109,11 +166,17 @@ void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_
 			var d: Vector2 = (p - a[0]).abs() - (a[1] as Vector2)
 			if maxf(d.x, d.y) < marge: return false
 		return ile._dist_chemin(p.x, p.y) > 2.1 + marge
-	for k in 260000:
+	for k in 300000:
 		var p := Vector2(rng.randf_range(-320, 360), rng.randf_range(-215, 200))
-		if bruit.get_noise_2d(p.x, p.y) < rng.randf_range(-0.3, 0.45): continue
+		var dc: float = ile._dist_chemin(p.x, p.y)
+		# plus dense au bord des chemins, des murets et des murs ; plus rare au milieu
+		var pres := 1.0 - smoothstep(2.2, 8.0, dc)
+		for a in ile.ASSISES:
+			var dm: Vector2 = (p - a[0]).abs() - (a[1] as Vector2)
+			pres = maxf(pres, 1.0 - smoothstep(0.0, 5.0, absf(maxf(dm.x, dm.y))))
+		if bruit.get_noise_2d(p.x, p.y) + pres * 0.9 < rng.randf_range(-0.3, 0.6): continue
 		var y: float = ile.sol_vite(p.x, p.y)
-		if y < 4.6 or ile.pente_vite(p.x, p.y) > 0.75 or not libre.call(p, -0.3): continue
+		if y < 4.6 or ile.pente_vite(p.x, p.y) > 0.75 or dc < 1.75 or not libre.call(p, -0.6): continue
 		var e := rng.randf_range(0.7, 1.5)
 		ajouter.call("herbe", rng.randi() % 3, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(e, e * rng.randf_range(0.8, 1.2), e)), Vector3(p.x, y - 0.03, p.y)))
 	for k in 5200:
@@ -158,22 +221,42 @@ void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_
 						_corps_boite(Vector3(p.x, y + 0.5, p.y), Vector3(2.0, 1.1, 0.55), Basis(Vector3.UP, -u.angle()))
 					s += 2.0
 				s += rng.randf_range(6, 26)
+	for k in 1400:
+		var i: int = rng.randi() % int(ile.COTE.size())
+		var a: Vector2 = ile.COTE[i]; var b: Vector2 = ile.COTE[(i + 1) % ile.COTE.size()]
+		var m := a.lerp(b, rng.randf())
+		if ile.haut_falaise(m.x, m.y) < 4.0 or bruit.get_noise_2d(m.x * 2.0, m.y * 2.0) < 0.05: continue
+		var u := (b - a).normalized(); var n := Vector2(-u.y, u.x)
+		if ile._dedans(m + n * 3.0): n = -n
+		var d := rng.randf_range(0.5, 6.0)
+		var p := m + n * d
+		var e := rng.randf_range(0.5, 2.4) * (1.1 - d * 0.08)
+		ajouter.call("rocher", rng.randi() % 4, Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))).scaled(Vector3.ONE * e), Vector3(p.x, -0.75 + 0.1 * e, p.y)))
+	var portees := {"herbe": [34.0, 80.0], "ajonc": [70.0, 0.0], "rocher": [90.0, 0.0], "pierre": [60.0, 330.0]}
+	var formes := {"herbe": touffes, "ajonc": ajoncs, "rocher": rochers, "pierre": pierres}
 	for cle: String in lots:
 		var m := cle.split("|")
 		var sorte := m[0]; var T: Array = lots[cle]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = {"herbe": touffes, "ajonc": ajoncs, "rocher": rochers, "pierre": pierres}[sorte][int(m[1])]
+		mm.mesh = formes[sorte][int(m[1])][0]
 		mm.instance_count = T.size()
 		var o := Vector3((int(m[2]) + 0.5) * CARRE, 0, (int(m[3]) + 0.5) * CARRE)
 		for k in T.size():
 			mm.set_instance_transform(k, Transform3D(T[k].basis, T[k].origin - o))
-		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = o
-		mi.material_override = herbe_mat if sorte == "herbe" else dur
-		mi.set_meta("navigx_garder", true)
-		mi.visibility_range_end = {"herbe": 85.0, "ajonc": 0.0, "rocher": 0.0, "pierre": 330.0}[sorte]
-		mi.visibility_range_end_margin = 4.0
-		if sorte == "herbe": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(mi)
+		for niveau in 2:
+			var mi := MultiMeshInstance3D.new(); mi.position = o
+			if niveau == 0: mi.multimesh = mm
+			else:
+				var m2 := MultiMesh.new(); m2.transform_format = MultiMesh.TRANSFORM_3D
+				m2.mesh = formes[sorte][int(m[1])][1]; m2.instance_count = T.size()
+				for k in T.size(): m2.set_instance_transform(k, Transform3D(T[k].basis, T[k].origin - o))
+				mi.multimesh = m2
+				mi.visibility_range_begin = portees[sorte][0]
+			mi.visibility_range_end = portees[sorte][niveau]
+			mi.material_override = {"herbe": herbe_mat, "ajonc": ajonc_mat, "rocher": roche_mat, "pierre": pierre_mat}[sorte]
+			mi.set_meta("navigx_garder", true)
+			if sorte == "herbe" or (niveau == 1 and sorte != "rocher"): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
 		comptes[sorte] = int(comptes.get(sorte, 0)) + T.size()
 	print("NATURE ", comptes, " en ", Time.get_ticks_msec() - t0, " ms, ", lots.size(), " lots")
 

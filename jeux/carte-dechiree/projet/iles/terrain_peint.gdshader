@@ -8,7 +8,10 @@ uniform int nb_segments = 0;
 varying vec3 pm;
 varying vec3 nm;
 
-float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float h1(vec2 p) {      // hachage entier : l'ancien (fract) donnait des bandes droites de 50 m
+	uvec2 u = uvec2(ivec2(floor(p))) ; uint n = u.x * 1597334677u ^ u.y * 3812015801u; n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u;
+	return float(n & 0xFFFFFFu) / 16777215.0;
+}
 float br(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y);
@@ -52,7 +55,7 @@ void fragment() {
 	float bord = d + (moyen - 0.5) * 1.1 + (fin - 0.5) * 0.9;
 	float ch = 1.0 - smoothstep(1.55, 1.9, bord);
 	vec3 terre = mix(vec3(0.33, 0.24, 0.15), vec3(0.46, 0.36, 0.23), smoothstep(0.3, 0.7, br3(p * 0.5 + 2.0)));
-	terre *= 1.0 - 0.1 * (1.0 - smoothstep(0.12, 0.35, abs(d - 0.8)));
+	terre *= 1.0 - 0.1 * (1.0 - smoothstep(0.1, 0.45, abs(bord - 0.8)));
 	c = mix(c, c * 0.8, (1.0 - smoothstep(1.9, 2.8, bord)) * (1.0 - ch));      // herbe foulée au bord
 	c = mix(c, terre, ch);
 	// place pavée : dalles irrégulières
@@ -69,18 +72,29 @@ void fragment() {
 		c = mix(c, dalle, pl);
 	}
 	// sable : sec et clair en haut, mouillé près de l'eau
-	float sable = smoothstep(0.35, 0.6, COLOR.r + (moyen - 0.5) * 0.35) * smoothstep(0.6, 0.8, nm.y);
+	float sable = smoothstep(0.3, 0.62, COLOR.r + (br3(p * 0.25) - 0.5) * 0.7) * smoothstep(0.6, 0.8, nm.y);
 	vec3 s = mix(vec3(0.46, 0.37, 0.24), vec3(0.74, 0.65, 0.46), smoothstep(0.25, 1.1, pm.y + (moyen - 0.5) * 0.4));
 	s *= 0.95 + 0.1 * smoothstep(0.4, 0.6, br(vec2(p.x * 0.6, p.y * 2.5)));
 	c = mix(c, s, sable);
-	// falaise : strates penchées, grands pans clairs et sombres, coulures ; algues au pied
-	float roc = 1.0 - smoothstep(0.5, 0.68, nm.y + (fin - 0.5) * 0.15);
-	float u = p.x * 0.7 + p.y * 0.7;
-	float st = br(vec2(u * 0.05, (pm.y + u * 0.05 + (br(vec2(u * 0.2, pm.y * 0.3)) - 0.5) * 1.2) * 0.8));
-	vec3 r = mix(vec3(0.2, 0.18, 0.17), vec3(0.45, 0.4, 0.34), smoothstep(0.3, 0.7, st));
-	r *= 0.78 + 0.44 * smoothstep(0.35, 0.65, br(vec2(u * 0.22, pm.y * 0.06)));
-	r *= 1.0 - 0.3 * smoothstep(0.55, 0.75, br(vec2(u * 1.1, pm.y * 0.15 + 9.0)));
+	// falaise : bancs de roche inclinés, décalés par des failles, cassures sombres ; algues au pied ; lèvre d'herbe (COLOR.b)
+	float roc = (1.0 - smoothstep(0.5, 0.68, nm.y + (fin - 0.5) * 0.15)) * (1.0 - smoothstep(0.35, 0.65, COLOR.b + (fin - 0.5) * 0.5));
+	float u = dot(p, vec2(0.75, 0.66));
+	float pan = u * 0.085 + (br(vec2(u * 0.05, pm.y * 0.12)) - 0.5) * 1.4;      // pans de 12 m, limites penchées
+	float cel = floor(pan);
+	float ecart = (h1(vec2(cel, 3.0)) - 0.5) * 2.6;
+	float penche = 0.16 + 0.14 * (h1(vec2(cel, 8.0)) - 0.5);
+	float hs = pm.y + u * penche + ecart + (br3(vec2(u * 0.12, pm.y * 0.2)) - 0.5) * 1.5;
+	float banc = hs * 0.62 + (br(vec2(hs * 0.25, cel)) - 0.5) * 1.1;      // épaisseurs inégales
+	float nb = floor(banc), fb = fract(banc);
+	vec3 r = mix(vec3(0.27, 0.235, 0.205), vec3(0.5, 0.43, 0.345), h1(vec2(nb, cel * 0.0 + 1.0)));
+	r = mix(r, r * vec3(1.08, 0.98, 0.9), h1(vec2(cel, 21.0)));
+	r *= 0.84 + 0.3 * smoothstep(0.1, 0.85, fb);      // chaque banc : arête haute claire, dessous sombre
+	float creux = 1.0 - smoothstep(0.0, 0.09, fb);
+	r *= 1.0 - 0.38 * creux * smoothstep(0.35, 0.6, br(vec2(u * 0.35, nb * 3.0)));      // joint sombre, interrompu
+	r *= 0.86 + 0.28 * smoothstep(0.35, 0.65, br3(vec2(u * 0.16 + nb * 1.7, hs * 0.35)));
+	r *= 0.85 + 0.3 * smoothstep(-0.5, 0.45, nm.y);
 	r = mix(r, vec3(0.1, 0.13, 0.07), 1.0 - smoothstep(0.4, 1.7, pm.y + fin * 0.6));
+	r = mix(r, vec3(0.42, 0.4, 0.2), smoothstep(0.62, 0.72, br3(p * 0.35 + pm.y * 0.4)) * smoothstep(2.5, 6.0, pm.y) * 0.45);      // lichen
 	c = mix(c, r, roc);
 	c = mix(c, vec3(0.1, 0.16, 0.15), 1.0 - smoothstep(-1.6, -0.5, pm.y));      // fond
 	ALBEDO = c;
