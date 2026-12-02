@@ -49,7 +49,7 @@ func _lancer() -> void:
 		var ch: Array = ile.CHEMINS[k]
 		var fin := ch.duplicate(); fin.reverse()
 		var j: NavigxJoueur = ile.joueur
-		j.global_position = Vector3(ch[0].x, ile.sol_vite(ch[0].x, ch[0].y) + 1.2, ch[0].y); j.velocity = Vector3.ZERO
+		j.global_position = Vector3(ch[0].x, maxf(ile.sol_vite(ch[0].x, ch[0].y) + 1.2, 2.8), ch[0].y); j.velocity = Vector3.ZERO
 		for i in 60: await physics_frame
 		await _aller(noms[k], ch.slice(1))
 		await _aller(noms[k] + " (retour)", fin.slice(1))

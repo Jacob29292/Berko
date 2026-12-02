@@ -184,3 +184,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   « vous êtes ici ». `test_carte.gd` : ramassage, chute à l'eau, navire contre la côte.
 - 2 déc. 2026 : navire refait dans Blender (pont calé sur l'écoutille, barres du cabestan à 1,1 m), cuit, peint, exporté ; pente de
   raccord retirée du jeu. Le tambour du cabestan reste la seule collision du cabestan (les barres tournent).
+- 2 déc. 2026 : port bâti dans Blender (quai de 70 m, chaussée, escalier d'embarquement, passerelle, marches de bord, bittes :
+  35 718 triangles), posé dans l'île ; flammes peintes et bruyère (pas vues en image).

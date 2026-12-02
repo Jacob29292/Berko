@@ -413,6 +413,200 @@ def banc_nef():
     return fini_copie(m)
 
 
+QZ, QH = 1.8, 4.25                 # dessus du quai, palier d'embarquement (au-dessus du pavois)
+EX = -4.6                          # axe de la passerelle
+
+
+def port_quai():
+    """Module de quai de 10 m : parement en assises, couronnement de grosses dalles claires, dessus pavé."""
+    r = random.Random(201)
+    m = C.Maillage("port_quai")
+    mur_assises(m, J, 10 - J, -2.25, 2.25, -2.6, 1.42, r, h0=0.45)
+    x = J
+    while x < 10 - J - 1e-6:                  # couronnement des deux bords
+        l = r.uniform(0.9, 1.4)
+        xb = 10 - J if 10 - J - (x + l) < 0.6 else x + l
+        for (ya, yb) in ((-2.35, -1.75), (1.75, 2.35)):
+            usee(m, x + 0.006, xb - 0.006, ya, yb, 1.424, QZ - r.uniform(0, 0.012), r, "claire", 0.0)
+        x = xb
+    y = -1.74
+    while y < 1.74 - 1e-6:                    # pavage
+        h = min(r.uniform(0.45, 0.65), 1.74 - y)
+        if 1.74 - (y + h) < 0.3:
+            h = 1.74 - y
+        x = J
+        while x < 10 - J - 1e-6:
+            l = r.uniform(0.5, 1.0)
+            xb = 10 - J if 10 - J - (x + l) < 0.4 else x + l
+            m.boite((x + 0.008, y + 0.008, 1.42), (xb - 0.008, y + h - 0.008, QZ - r.uniform(0.004, 0.022)), "dallage" if r.random() < 0.25 else "pierre")
+            x = xb
+        y += h
+    m.boite((J, -1.74, 1.3), (10 - J, 1.74, QZ - 0.05), "joint")
+    return fini(m, [((J, -2.3, -2.6), (10 - J, 2.3, QZ))])
+
+
+def port_chaussee():
+    """Chaussée en pente entre le quai (y 2,36) et la plage (y 23) : 6 m de large, pavée, bordée de pierres claires."""
+    r = random.Random(203)
+    m = C.Maillage("port_chaussee")
+    za = lambda y: QZ - 0.012 - (QZ - 0.35) * max(0.0, (y - 3.0)) / 20.0
+    y = 2.362
+    while y < 23 - 1e-6:
+        h = min(r.uniform(0.5, 0.8), 23 - y)
+        if 23 - (y + h) < 0.35:
+            h = 23 - y
+        x = -3.0
+        while x < 3.0 - 1e-6:
+            bord = x < -2.99 or x > 2.3
+            l = 0.55 if bord and x < 0 else r.uniform(0.5, 1.0)
+            xb = 3.0 if 3.0 - (x + l) < 0.35 else min(3.0, x + l)
+            if x < 2.45 < xb < 3.0:
+                xb = 2.45
+            e = r.uniform(0, 0.015)
+            q = lambda yy: [V(x + 0.008, yy, za(yy) - 0.6 - e), V(xb - 0.008, yy, za(yy) - 0.6 - e), V(xb - 0.008, yy, za(yy) - e), V(x + 0.008, yy, za(yy) - e)]
+            m.loft([q(y + h - 0.008), q(y + 0.008)], "claire" if (x < -2.9 or xb > 2.9) else ("dallage" if r.random() < 0.2 else "pierre"))
+            x = xb
+        y += h
+    q = lambda yy, d: [V(-2.97, yy, -2.2), V(2.97, yy, -2.2), V(2.97, yy, za(yy) - d), V(-2.97, yy, za(yy) - d)]
+    m.loft([q(22.97, 0.05), q(2.37, 0.05)], "joint")
+    for sx in (-1, 1):                        # flancs : pierres entassées
+        for g in range(9):                    # assises en léger fruit, blocs inégaux, sommet usé
+            z0_ = -2.2 + 0.44 * g
+            yy = 2.5 + r.uniform(0, 0.3)
+            while yy < 22.8:
+                l = r.uniform(0.5, 1.0)
+                haut = za(yy + l / 2) - 0.16
+                if z0_ + 0.2 < haut:
+                    ext = 3.5 - 0.055 * g + r.uniform(-0.05, 0.07)
+                    der = z0_ + 0.44 > haut - 0.3
+                    if der:
+                        usee(m, *sorted((sx * 2.8, sx * ext)), yy + 0.008, min(22.9, yy + l) - 0.008, z0_, min(z0_ + 0.43, haut), r, "pierre", 0.35)
+                    else:
+                        m.boite(tuple(min(a, b) for a, b in zip((sx * 2.8, yy + 0.008, z0_), (sx * ext, min(22.9, yy + l) - 0.008, z0_ + 0.428))), tuple(max(a, b) for a, b in zip((sx * 2.8, yy + 0.008, z0_), (sx * ext, min(22.9, yy + l) - 0.008, z0_ + 0.428))), "pierre")
+                yy += l
+    ob = fini(m, [((-0.01, 3.0, -2.2), (0.01, 3.1, -2.1))])
+    c = C.Maillage("c")
+    q = lambda yy: [V(-3, yy, -2.2), V(3, yy, -2.2), V(3, yy, za(yy)), V(-3, yy, za(yy))]
+    c.loft([q(23.0), q(3.0), q(2.362)], "pierre")
+    bpy.data.objects.remove(cols["port_chaussee"], do_unlink=True)
+    cols["port_chaussee"] = c.objet(materiaux=mats); cols["port_chaussee"].name = "port_chaussee_col"; cols["port_chaussee"].hide_render = True
+    return ob
+
+
+def main_courante(m, pts, r=0.035):
+    m.tube(pts, r, 8, "cordage")
+
+
+def port_embarquement():
+    """Escalier de bois sur le quai (14 marches de 17,5 cm, 1,7 m de large), palier, passerelle à tasseaux par-dessus le pavois."""
+    r = random.Random(207)
+    m = C.Maillage("port_embarquement")
+    n, pas = 14, 0.32
+    h = (QH - QZ) / n
+    ya, yb = -1.7, 0.0
+    x0 = EX - 0.9 - n * pas
+    for k in range(n):
+        xa, z = x0 + k * pas, QZ + (k + 1) * h
+        m.boite((xa, ya + 0.07, z - 0.05), (xa + pas + 0.035, yb - 0.07, z - r.uniform(0, 0.008)), "usure")
+    for y in (ya, yb - 0.07):                 # limons découpés : planche inclinée, posée sur une semelle
+        d = V(n * pas, 0, n * h).normalized(); nn = V(-d.z, 0, d.x)
+        a, b = V(x0 - 0.02, y, QZ + 0.02), V(x0 + n * pas, y, QH)
+        m.loft([[a + V(0, t, 0) - nn * 0.0, a + V(0.25, t, 0), b + V(0.0, t, -0.2), b + V(0, t, 0.04), a + V(0, t, 0.2)] for t in (0.07, 0.0)], "bois")
+    xs = [EX - 0.86, EX + 0.86]
+    for x in xs:                              # poteaux du palier, croix de Saint-André
+        for y in (ya + 0.07, yb - 0.07):
+            m.boite((x - 0.07, y - 0.07, QZ), (x + 0.07, y + 0.07, QH + 1.05), "bois")
+            m.loft([[V(x + a_, y + b_, z_) for (a_, b_) in ((-t, -t), (t, -t), (t, t), (-t, t))] for (t, z_) in ((0.09, QH + 1.05), (0.09, QH + 1.1), (0.02, QH + 1.18))], "boiserie")
+    for y in (ya + 0.07, yb - 0.07):
+        for (za, zb) in ((QZ + 0.2, QH - 0.35), (QH - 0.35, QZ + 0.2)):
+            m.tube([V(xs[0], y, za), V(xs[1], y, zb)], 0.045, 6, "bois")
+        m.boite((xs[0], y - 0.05, QH - 0.22), (xs[1], y + 0.05, QH - 0.06), "bois")
+    for x in xs:
+        m.boite((x - 0.05, ya, QH - 0.24), (x + 0.05, yb, QH - 0.08), "bois")
+    k = 0
+    y = yb
+    while y > ya + 0.01:                      # plancher du palier
+        l = r.uniform(0.2, 0.26); yy = max(ya, y - l)
+        m.boite((EX - 0.9, yy + 0.008, QH - 0.06), (EX + 0.9, y, QH - r.uniform(0, 0.008)), "usure")
+        y = yy
+    for k in range(6):                        # passerelle : 6 bordages, tasseaux, longerons
+        xa = EX - 0.75 + k * 0.25
+        m.boite((xa + 0.006, -3.3, QH - 0.055), (xa + 0.244, ya - 0.006, QH - r.uniform(0, 0.006)), "usure")
+    for x in (EX - 0.6, EX + 0.56):
+        m.boite((x, -3.3, QH - 0.15), (x + 0.06, ya - 0.006, QH - 0.056), "bois")
+    for k in range(4):
+        m.boite((EX - 0.72, -1.95 - k * 0.38, QH - 0.004), (EX + 0.72, -1.91 - k * 0.38, QH + 0.022), "meuble")
+    for x in (EX - 0.79, EX + 0.79):          # chandeliers et filières de la passerelle
+        for yy in (-1.85, -2.85):
+            m.tube([V(x, yy, QH - 0.1), V(x, yy, QH + 1.0)], 0.03, 6, "metal")
+        for z in (QH + 0.96, QH + 0.5):
+            main_courante(m, [V(x + (0.06 if x < EX else -0.06), ya + 0.07, z + 0.02), V(x, -1.85, z), V(x, -2.35, z - 0.05), V(x, -2.85, z)], 0.022)
+    for z in (QH + 0.96, QH + 0.5):           # garde-corps du palier : est et nord (pas devant l'escalier ni la passerelle)
+        main_courante(m, [V(xs[1], yb - 0.07, z), V(xs[1], (ya + yb) / 2, z - 0.05), V(xs[1], ya + 0.07, z)])
+        main_courante(m, [V(xs[0], yb - 0.07, z), V(EX, yb - 0.07, z - 0.05), V(xs[1], yb - 0.07, z)])
+    for y in (ya + 0.035, yb - 0.035):        # rampes de corde le long de l'escalier
+        for xx, zz in ((x0 + 0.1, QZ), (x0 + n * pas / 2, QZ + (QH - QZ) / 2)):
+            m.boite((xx - 0.05, y - 0.05, zz), (xx + 0.05, y + 0.05, zz + 1.15), "bois")
+        pts = [V(x0 + 0.1, y, QZ + 1.05), V(x0 + n * pas * 0.25, y, QZ + (QH - QZ) * 0.25 + 0.93), V(x0 + n * pas / 2, y, QZ + (QH - QZ) / 2 + 1.05), V(x0 + n * pas * 0.75, y, QZ + (QH - QZ) * 0.75 + 0.93), V(xs[0], y, QH + 0.98)]
+        main_courante(m, pts)
+    ob = fini(m, [((EX - 0.9, ya, QH - 0.15), (EX + 0.9, yb, QH)), ((EX - 0.8, -3.3, QH - 0.12), (EX + 0.8, ya, QH)),
+                  ((EX + 0.83, ya, QH), (EX + 0.9, yb, QH + 1.0)), ((EX - 0.9, yb - 0.1, QH), (EX + 0.9, yb - 0.03, QH + 1.0)),
+                  ((EX - 0.82, -2.95, QH), (EX - 0.76, ya, QH + 1.0)), ((EX + 0.76, -2.95, QH), (EX + 0.82, ya, QH + 1.0)),
+                  ((EX - 0.95, ya, QZ), (EX - 0.79, ya + 0.14, QH + 1.0)), ((EX - 0.95, yb - 0.14, QZ), (EX - 0.79, yb, QH + 1.0)),
+                  ((x0 + 0.03, ya - 0.0, QZ), (x0 + 0.17, ya + 0.07, QZ + 1.1)), ((x0 + 0.03, yb - 0.07, QZ), (x0 + 0.17, yb, QZ + 1.1))])
+    c = C.Maillage("c")
+    q = lambda x, z: [V(x, yb, z), V(x, ya, z), V(x, ya, z + 0.01), V(x, yb, z + 0.01)]
+    c.loft([[V(x0 - 0.15, yb, QZ - 0.05), V(x0 - 0.15, ya, QZ - 0.05), V(x0 - 0.15, ya, QZ - 0.02), V(x0 - 0.15, yb, QZ - 0.02)], [V(EX - 0.88, yb, QZ - 0.05), V(EX - 0.88, ya, QZ - 0.05), V(EX - 0.88, ya, QH), V(EX - 0.88, yb, QH)]], "bois")
+    bm = bmesh.new(); bm.from_mesh(cols["port_embarquement"].data); o2 = c.objet(materiaux=mats); bm.from_mesh(o2.data); bm.to_mesh(cols["port_embarquement"].data); bm.free()
+    bpy.data.objects.remove(o2, do_unlink=True)
+    return ob
+
+
+def port_marches_bord():
+    """Marches posées à bord : du palier intérieur (contre le pavois) au pont, le long du bord. Origine : celle du navire (x travers
+    tribord, y vers l'avant, z=0 la flottaison)."""
+    m = C.Maillage("port_marches_bord")
+    r = random.Random(211)
+    pont, ya = 2.96, 4.6                      # EMB_Z = -4,6 → y = 4,6
+    for k in range(6):
+        yy = ya - 0.75 + k * 0.25
+        m.boite((1.88, yy + 0.006, QH - 0.05), (2.74, yy + 0.244, QH - r.uniform(0, 0.006)), "usure")
+    n = 8
+    h = (QH - pont) / n
+    for k in range(n - 1):
+        z = QH - (k + 1) * h; yb = ya - 0.76 - k * 0.3
+        m.boite((1.95, yb - 0.325, z - 0.045), (2.74, yb, z - r.uniform(0, 0.006)), "usure")
+    for x in (1.88, 2.74):
+        m.loft([[V(x + t, ya - 0.76, QH - 0.02), V(x + t, ya - 0.76, QH - 0.25), V(x + t, ya - 0.76 - n * 0.3 + 0.25, pont + 0.005), V(x + t, ya - 0.76 - n * 0.3, pont + 0.005), V(x + t, ya - 0.76 - n * 0.3, pont + 0.12)] for t in (0.0, 0.06)], "bois")
+    for (x, y) in ((1.9, ya + 0.72), (1.9, ya - 0.72), (2.72, ya + 0.72)):
+        m.boite((x - 0.045, y - 0.045, pont + 0.005), (x + 0.045, y + 0.045, QH + (0.98 if x < 2 or y > ya else 0)), "bois")
+    for z in (QH + 0.9, QH + 0.45):
+        m.tube([V(1.9, ya - 0.72, z), V(1.9, ya, z - 0.04), V(1.9, ya + 0.72, z)], 0.022, 8, "cordage")
+        m.tube([V(1.9, ya + 0.72, z), V(2.72, ya + 0.72, z)], 0.022, 8, "cordage")
+    m.boite((1.86, ya - n * 0.3 - 0.6, pont + 0.005), (1.94, ya - n * 0.3 - 0.52, pont + 1.0), "bois")
+    m.tube([V(1.9, ya - 0.72, QH + 0.9), V(1.9, ya - n * 0.3 - 0.56, pont + 0.95)], 0.022, 8, "cordage")
+    ob = fini(m, [((1.86, ya - 0.76, QH - 0.1), (2.95, ya + 0.76, QH)), ((1.85, ya - 0.76, QH), (1.92, ya + 0.76, QH + 0.95)), ((1.86, ya + 0.69, QH), (2.95, ya + 0.76, QH + 0.95))])
+    c = C.Maillage("c")
+    c.loft([[V(1.88, ya - 0.74, pont - 0.03), V(2.95, ya - 0.74, pont - 0.03), V(2.95, ya - 0.74, QH + 0.003), V(1.88, ya - 0.74, QH + 0.003)],
+            [V(1.88, ya - 0.76 - n * 0.3, pont - 0.03), V(2.95, ya - 0.76 - n * 0.3, pont - 0.03), V(2.95, ya - 0.76 - n * 0.3, pont), V(1.88, ya - 0.76 - n * 0.3, pont)]], "bois")
+    bm = bmesh.new(); bm.from_mesh(cols["port_marches_bord"].data); o2 = c.objet(materiaux=mats); bm.from_mesh(o2.data); bm.to_mesh(cols["port_marches_bord"].data); bm.free()
+    bpy.data.objects.remove(o2, do_unlink=True)
+    return ob
+
+
+def port_bitte():
+    """Bitte d'amarrage : pieu de bois cerclé, cordage lové au pied."""
+    m = C.Maillage("port_bitte")
+    m.tube([V(0, 0, 0.002), V(0, 0, 0.55), V(0, 0, 0.62), V(0, 0, 0.72), V(0, 0, 0.76)], [0.17, 0.16, 0.2, 0.2, 0.14], 12, "bois")
+    m.tube([V(0, 0, 0.3), V(0, 0, 0.36)], 0.175, 12, "metal")
+    pts = []
+    for k in range(70):
+        a = k * math.tau / 14; rr = 0.27 + 0.012 * (k % 14) / 14 + 0.055 * (k // 14 % 2)
+        pts.append(V(0.75 + rr * math.cos(a), rr * math.sin(a), 0.032 + 0.05 * (k / 14)))
+    m.tube(pts, 0.026, 6, "cordage")
+    return fini(m, [((-0.18, -0.18, 0), (0.18, 0.18, 0.75))])
+
+
 garde = {"phare_chambranle", "phare_porte", "phare_lanterne", "ruine_arche", "ruine_colonne_cassee"}
 for n_ in list(pieces):
     if n_ not in garde:
@@ -424,6 +618,7 @@ mur_ruine("ruine_mur_b", 101, [(0, 5.6), (0.8, 5.2), (1.7, 2.0), (2.2, 1.3), (2.
 mur_ruine("ruine_mur_c", 102, [(0, 4.4), (0.9, 6.6), (1.8, 6.2), (2.6, 4.7), (3.3, 5.2), (4, 5.9)])
 mur_ruine("ruine_mur_d", 103, [(0, 5.4), (0.7, 3.0), (1.6, 2.4), (2.6, 1.2), (3.4, 1.7), (4, 3.0)])       # pan presque tombé
 pied(); ruine_fenetre_b()
+port_quai(); port_chaussee(); port_embarquement(); port_marches_bord(); port_bitte()
 ruine_angle(); ruine_fenetre(); clocher(); sol_nef(); crypte(); dalle(); banc_nef()
 PEINT = "--peint" in args
 TEX = os.path.join(ICI, "..", "..", "..", "jeux", "carte-dechiree", "blender", "textures")
@@ -502,6 +697,16 @@ CHAP = list(inst); inst.clear()
 bpy.context.view_layer.update()
 
 
+for k in range(7):
+    pose("port_quai", -35 + 10 * k, 0, 0)
+pose("port_chaussee", 0, 0, 0); pose("port_embarquement", 0, 0, 0)
+mb = pose("port_marches_bord", 0, -120, 0)
+for x in (-26, -15, 6, 17, 27):
+    pose("port_bitte", x, -1.35, QZ)
+PORT = list(inst); inst.clear()
+bpy.context.view_layer.update()
+
+
 def verif(nom, objs):
     inst[:] = objs
     r_ = chevauchements(objs)
@@ -510,7 +715,7 @@ def verif(nom, objs):
     print("B9", nom, "chevauchements :", len(r_), dict(list(r_.items())[:12]))
 
 
-verif("phare", PHARE); verif("chapelle", CHAP)
+verif("phare", PHARE); verif("chapelle", CHAP); verif("port", PORT)
 # portes et dalle balayées
 rap["phare_porte"] = {}
 for a in range(0, 91, 5):
@@ -751,6 +956,14 @@ def sort_haut(o_, d_):      # sort par la lanterne (ou par le bas, où le sol de
 
 bph.matrix_world = bph_base; bpy.context.view_layer.update()
 fuites(ph_o, [bph], [pt(1.7, a, z) for z in (2.2, 6.5, 10.8, 15.6, 19.5) for a in (0.4, 2.0, 3.6, 5.2)], sort_haut, "phare")
+mb.matrix_world = Matrix.Identity(4); bpy.context.view_layer.update()
+tcq, po_o, po_l = exporter("port_complet", PORT, {mb: ("marches_bord", {"objet": "marches_bord"})}, [o for o in PORT if o is not mb])
+mb.matrix_world = Matrix.Translation((0, -120, 0)); bpy.context.view_layer.update()
+QUAI_P = [(-34, 1.0, QZ), (-11.5, -0.85, QZ)] + [(EX - 0.9 - 14 * 0.32 + (k + 0.5) * 0.32, -0.85, QZ + (k + 1) * (QH - QZ) / 14) for k in range(14)] + [(EX, -0.85, QH), (EX, -3.0, QH)]
+CHAUS = [(0, 22.0, 0.45), (0, 12, 1.2), (0, 4.0, QZ), (0, 1.2, QZ), (14, 1.2, QZ)]
+for nm_, pp_ in (("port_embarquement", QUAI_P), ("port_chaussee", CHAUS)):
+    rap["passage_" + nm_] = passage(pp_, PORT); print("B9 PASSAGE", nm_, len(rap["passage_" + nm_]), rap["passage_" + nm_][:4])
+    t_ = passage(pp_, tcq); print("B9 PASSAGE collision", nm_, len(t_), t_[:3])
 for n_, (p_, o_) in PARC.items():
     t_ = passage(p_, tcp if o_ is PHARE else tcc)
     rap["passage_collision_" + n_] = t_
@@ -758,10 +971,13 @@ for n_, (p_, o_) in PARC.items():
 json.dump(rap, open(RAPPORT, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 
 # =========================================================================================== rendus
-for o in list(pieces.values()) + list(cols.values()) + [ph_o, ph_l, ch_o, ch_l]:
+for o in list(pieces.values()) + list(cols.values()) + [ph_o, ph_l, ch_o, ch_l, po_o, po_l]:
     o.hide_render = True
 for o in CHAP:
     o.location.x += 60
+for o in PORT:
+    o.location.x += 160
+rendu.mannequin((160 + EX, -0.85, QH), -1.4, mats, "mannequin_palier"); rendu.mannequin((164, 1.0, QZ), 0.6, mats, "mannequin_quai")
 bph.matrix_world = bph_base @ Matrix.Rotation(math.radians(-90), 4, "Z")
 dl.location.y += 2.6
 rendu.mannequin((62.0, 4.2, 0.0), -1.2, mats, "mannequin_nef")
@@ -783,7 +999,7 @@ for k in range(1, 5):
     lampe(pt(1.9, math.tau * 8.5 / 32, k * H + 2.6), 40, (0.8, 0.9, 1.0))
 CAM = (("phare", (34, -24, 11), (0, 0, 13), 30), ("phare_pied", (9.5, -6.5, 2.2), (1.5, -0.6, 1.9), 28), ("phare_dedans", pt(2.2, 2.4, 9 + 4.0), pt(1.9, 1.2, 9 + 3.2), 14),
        ("phare_lanterne", (2.45, 1.0, 5 * H + 1.85), (0.1, 1.15, 5 * H + 1.45), 17), ("chapelle", (60 - 22, -20, 13), (72, 6, 3), 30), ("chapelle_nef", (60 + 0.8, 6, 1.7), (80, 6, 1.6), 22),
-       ("chapelle_dalle", (60 + 9.5, 3.0, 3.4), (77, 7.0, 0.2), 26), ("crypte", (60 + XC + 0.5, 6, ZC + 1.65), (60 + XC + 6, 6, ZC + 1.1), 18), ("chapelle_dessus", (72, 6, 60), (72, 6, 0), 45))
+       ("chapelle_dalle", (60 + 9.5, 3.0, 3.4), (77, 7.0, 0.2), 26), ("crypte", (60 + XC + 0.5, 6, ZC + 1.65), (60 + XC + 6, 6, ZC + 1.1), 18), ("port_embarquement", (160 - 13, -9.5, 4.6), (160 - 5.6, -1.2, 3.0), 30), ("port_chaussee", (160 + 9, 26, 5), (160, 6, 1.0), 26), ("port_palier", (160 - 6.8, 1.6, 5.9), (160 - 4.6, -2.2, 4.4), 24), ("port_bord", (160 - 3.2, -122, 6.2), (160 + 2.4, -116.4, 3.4), 26), ("chapelle_dessus", (72, 6, 60), (72, 6, 0), 45))
 for (n_, p_, c_, f_) in CAM:
     sc.camera = rendu.camera("c_" + n_, p_, c_, f_)
     if n_ == "chapelle_dessus":

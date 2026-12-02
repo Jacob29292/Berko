@@ -11,7 +11,7 @@ var _porte_base: Transform3D
 var ouverte := false
 
 
-static func poser(parent: Node, pos: Vector3, rot_y: float, quai_y: float) -> NavireAmarre:
+static func poser(parent: Node, pos: Vector3, rot_y: float, _quai_y: float) -> NavireAmarre:
 	var n := NavireAmarre.new(); n.name = "Navire"; parent.add_child(n)
 	n.position = pos; n.rotation.y = rot_y
 	var m := (load("res://modeles/navire_peint.glb") as PackedScene).instantiate() as Node3D
@@ -30,9 +30,6 @@ static func poser(parent: Node, pos: Vector3, rot_y: float, quai_y: float) -> Na
 	if n.porte != null: n._porte_base = n.porte.transform
 	# cabestan : seulement le tambour (les barres pleines bouchaient le passage vers la cabine : 70 cm, la largeur du corps)
 	n._cylindre(Vector3(-1.4, 3.4, 2.6), 0.42, 1.0)
-	n.emb = Node3D.new(); n.emb.name = "Embarquement"; parent.add_child(n.emb)      # reste au quai
-	n.emb.position = pos; n.emb.rotation.y = rot_y
-	n._embarquement(quai_y - pos.y)
 	n.poste_quai = Transform3D(Basis(Vector3.UP, rot_y), pos)
 	n.jeu = NavireJouable.new(); n.add_child(n.jeu)
 	n.jeu.installer(n, m)
@@ -42,7 +39,6 @@ static func poser(parent: Node, pos: Vector3, rot_y: float, quai_y: float) -> Na
 	return n
 
 
-var emb: Node3D
 var jeu: NavireJouable
 var poste_quai: Transform3D
 var joueur: NavigxJoueur
@@ -204,76 +200,12 @@ func _cylindre(c: Vector3, r: float, h: float) -> void:
 	b.add_child(cs); add_child(b); b.position = c
 
 
-func _planche(centre: Vector3, taille: Vector3, ton := 0.0, collision := true) -> void:
-	var dans: Node3D = self if centre.x < 3.0 else emb
-	var sb := AnimatableBody3D.new(); sb.sync_to_physics = false; var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = taille; mi.mesh = b
-	var sm := ShaderMaterial.new(); sm.shader = _bois()
-	sm.set_shader_parameter("ton", ton)
-	mi.material_override = sm; mi.set_meta("navigx_garder", true); sb.add_child(mi)
-	if collision:
-		var cs := CollisionShape3D.new(); var f := BoxShape3D.new(); f.size = taille; cs.shape = f; sb.add_child(cs)
-	dans.add_child(sb); sb.position = centre
-
-
-static var _sh: Shader
-static func _bois() -> Shader:
-	if _sh == null:
-		_sh = Shader.new()
-		_sh.code = "shader_type spatial; render_mode specular_disabled; uniform float ton; varying vec3 p;
-void vertex() { p = VERTEX + vec3(ton * 7.0); }
-float h(float n) { return fract(sin(n * 12.9898) * 43758.5); }
-void fragment() { float v = sin(p.z * 60.0 + sin(p.x * 3.0 + ton * 20.0) * 4.0) * sin(p.x * 55.0 + sin(p.z * 3.0) * 4.0); vec3 c = mix(vec3(0.2, 0.125, 0.07), vec3(0.34, 0.22, 0.125), 0.5 + 0.22 * v + 0.35 * (h(floor(ton * 10.0)) - 0.5)); ALBEDO = c; ROUGHNESS = 1.0; }"
-	return _sh
-
-
-func _embarquement(quai: float) -> void:
-	var haut := 4.25             # au-dessus du pavois
-	var pont := 2.95
-	var n := 14
-	var pas := 0.32
-	var h := (haut - quai) / n
-	# le quai est à tribord (x de 3,8 à 8,3) ; l'escalier monte vers l'arrière, contre le bord du quai
-	var x0 := 4.35; var x1 := 6.05
-	var z0 := EMB_Z - 0.9 - n * pas
-	for k in n:
-		var y := quai + (k + 1) * h
-		_planche(Vector3((x0 + x1) / 2, y - 0.04, z0 + (k + 0.5) * pas), Vector3(x1 - x0, 0.08, pas + 0.03), 0.1 * (k % 5), false)
-		_planche(Vector3((x0 + x1) / 2, y - h / 2 - 0.04, z0 + k * pas + 0.02), Vector3(x1 - x0 - 0.1, h, 0.04), 0.55, false)
-	_pente(Vector3(0, quai - 0.02, z0 - 0.15), Vector3(0, haut, EMB_Z - 0.86), x0, x1)
-	# palier, puis passerelle par-dessus le pavois
-	for k in 7:
-		_planche(Vector3(x1 - 0.14 - k * 0.245, haut - 0.05, EMB_Z), Vector3(0.235, 0.1, 1.8), 0.13 * (k % 4))
-	for k in 5:
-		_planche(Vector3((x0 + 2.75) / 2, haut - 0.05, EMB_Z - 0.72 + k * 0.36), Vector3(x0 - 2.75, 0.1, 0.35), 0.17 * (k % 3))
-	# palier à l'intérieur du pavois, puis marches le long du bord, vers l'arrière
-	for k in 5:
-		_planche(Vector3(2.45, haut - 0.05, EMB_Z - 0.72 + k * 0.36), Vector3(1.15, 0.1, 0.35), 0.17 * (k % 3))
-	var m := 8
-	var hm := (haut - pont) / m
-	for k in m - 1:
-		_planche(Vector3(2.45, haut - (k + 1) * hm - 0.04, EMB_Z + 0.9 + (k + 0.5) * 0.3), Vector3(1.1, 0.08, 0.33), 0.1 * (k % 5), false)
-	_pente(Vector3(0, pont - 0.02, EMB_Z + 0.9 + m * 0.3), Vector3(0, haut + 0.005, EMB_Z + 0.8), 1.9, 3.0)
-	for p in [[1.8, EMB_Z - 0.84], [1.8, EMB_Z + 0.95], [2.97, EMB_Z - 0.84]]:
-		_planche(Vector3(p[0], (haut + 0.95 + pont) / 2, p[1]), Vector3(0.1, haut + 0.95 - pont, 0.1), 0.7)
-	_planche(Vector3(1.8, haut + 0.9, EMB_Z), Vector3(0.07, 0.09, 1.8), 0.6)
-	_planche(Vector3(2.45, haut + 0.9, EMB_Z - 0.84), Vector3(1.1, 0.09, 0.07), 0.6)
-	# poteaux, limons et garde-corps
-	for p in [[x0 + 0.06, EMB_Z - 0.84], [x1 - 0.06, EMB_Z - 0.84], [x0 + 0.06, EMB_Z + 0.84], [x1 - 0.06, EMB_Z + 0.84]]:
-		_planche(Vector3(p[0], (haut + 1.0 + quai) / 2, p[1]), Vector3(0.12, haut + 1.0 - quai, 0.12), 0.7)
-	_planche(Vector3(x1 - 0.06, haut + 0.95, EMB_Z), Vector3(0.08, 0.1, 1.8), 0.6)
-	_planche(Vector3(x1 - 0.06, haut + 0.5, EMB_Z), Vector3(0.06, 0.08, 1.8), 0.6)
-	_planche(Vector3((x0 + x1) / 2, haut + 0.95, EMB_Z + 0.84), Vector3(x1 - x0, 0.1, 0.08), 0.6)
-	_planche(Vector3((x0 + x1) / 2, haut + 0.5, EMB_Z + 0.84), Vector3(x1 - x0, 0.08, 0.06), 0.6)
-	for s in [-1.0, 1.0]:      # mains courantes de la passerelle
-		_planche(Vector3((x0 + 3.15) / 2, haut + 0.95, EMB_Z + s * 0.86), Vector3(x0 - 3.15, 0.08, 0.06), 0.6)
-		if s < 0.0: _planche(Vector3(2.8, haut + 0.45, EMB_Z + s * 0.86), Vector3(0.08, 1.0, 0.08), 0.7)
-
-
-func _pente(a: Vector3, b: Vector3, xa: float, xb: float) -> void:
-	var sb := AnimatableBody3D.new(); sb.sync_to_physics = false; var cs := CollisionShape3D.new(); var f := ConvexPolygonShape3D.new()
-	var pp := PackedVector3Array()
-	for x in [xa, xb]: pp.append_array([a + Vector3(x, 0, 0), b + Vector3(x, 0, 0), b + Vector3(x, -0.25, 0), a + Vector3(x, -0.3, 0)])
-	f.points = pp; cs.shape = f; sb.add_child(cs); (self if xa < 3.0 else emb).add_child(sb)
+## Les marches du bord (pièce « marches_bord » du port) montent à bord : elles suivent le navire.
+func recevoir_marches(port: KitBatiment) -> void:
+	var m := port.find_child("marches_bord", true, false) as MeshInstance3D
+	if m == null: return
+	m.get_parent().remove_child(m); add_child(m)
+	m.transform = Transform3D.IDENTITY
 
 
 ## Porte de la cabine : à moins de la portée, on l'ouvre ou on la ferme.

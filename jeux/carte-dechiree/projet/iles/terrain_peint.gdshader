@@ -41,7 +41,8 @@ void fragment() {
 	c *= 0.9 + 0.2 * smoothstep(0.35, 0.65, fin);
 	// lande : taches de bruyère
 	float lande = smoothstep(0.63, 0.7, br3(p * 0.05 + 71.0)) * smoothstep(9.0, 14.0, pm.y);
-	c = mix(c, vec3(0.2, 0.13, 0.15), lande * 0.6);
+	vec3 bruyere = mix(vec3(0.17, 0.15, 0.07), vec3(0.34, 0.15, 0.26), smoothstep(0.42, 0.62, br3(p * 0.8 + 13.0)));      // bruyère : touffes mauves sur brun-vert
+	c = mix(c, bruyere, lande * 0.75);
 	// terre nue sur les talus raides
 	float raide = 1.0 - smoothstep(0.80, 0.9, nm.y + (fin - 0.5) * 0.08);
 	c = mix(c, vec3(0.21, 0.16, 0.1), raide * 0.55);

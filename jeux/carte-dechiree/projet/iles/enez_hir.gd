@@ -34,6 +34,7 @@ var joueur: NavigxJoueur
 var mat_sol: ShaderMaterial
 var batiments: Array[KitBatiment] = []
 var navire: NavireAmarre
+var port: KitBatiment
 var carte: CartePapier
 
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
@@ -334,9 +335,8 @@ func _sol(x: float, z: float) -> float:
 
 func _batiments() -> void:
 	# Le port : quai de 70 × 4,5 m, ponton flottant de 4 × 6 m pour le canot.
-	_boite("Quai", Vector3(0, 1.8 - 1.5, 175), Vector3(70, 3.0, 4.5), Color(0.55, 0.55, 0.53))
-	# Le quai était coupé de la plage par 8 m d'eau : une chaussée de pierre en pente les relie (1,8 m → 0,4 m).
-	_boite("Chaussee", Vector3(0, 0.6, 162.5), Vector3(6, 1.0, 21.4), Color(0.55, 0.55, 0.53)).rotation.x = -0.0667
+	# Le port, bâti dans Blender : quai de 70 m, chaussée en pente, escalier d'embarquement et passerelle.
+	port = KitBatiment.poser(self, "port_complet", Vector3(0, 0, 175))
 	_boite("Ponton", Vector3(38, 0.35, 180), Vector3(6, 0.4, 4), Color(0.6, 0.5, 0.4))
 	# Le village des goémoniers : 4 cabanes du kit (8 × 10 m dedans), portes vers la place de 25 m.
 	for c in CABANES:
@@ -378,6 +378,7 @@ func _ready() -> void:
 	# Le navire amarré le long du quai.
 	if ResourceLoader.exists("res://modeles/navire_peint.glb"):
 		navire = NavireAmarre.poser(self, Vector3(0, 0, 175 + 2.25 + 3.8), deg_to_rad(90), 1.8)
+		navire.recevoir_marches(port)
 	var jour := "--lumiere=jour" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="): jour = true
@@ -466,16 +467,27 @@ func _lumieres_cabanes() -> void:
 		b.add_child(_flammes(Vector3(2.8, 0.4, -9.35)))
 
 
+## Feu peint : trois nappes croisées, langues qui montent (bruit qui défile), trois teintes franches, braises au pied.
 func _flammes(p: Vector3) -> Node3D:
 	var n := Node3D.new(); n.name = "Feu"
 	var sh := Shader.new()
 	sh.code = "shader_type spatial; render_mode unshaded, cull_disabled, shadows_disabled;
-void vertex() { float f = clamp(VERTEX.y / 0.5, 0.0, 1.0); VERTEX.x += sin(TIME * 9.0 + VERTEX.y * 9.0 + float(INSTANCE_ID)) * 0.05 * f; VERTEX.z += cos(TIME * 7.0 + VERTEX.y * 7.0) * 0.03 * f; }
-void fragment() { ALBEDO = mix(vec3(1.0, 0.78, 0.3), vec3(0.95, 0.28, 0.05), 1.0 - UV.y); }"
-	var m := ShaderMaterial.new(); m.shader = sh
-	for k in 5:
-		var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = 0.09 + 0.02 * (k % 3); c.height = 0.28 + 0.09 * (k % 3); c.radial_segments = 6; c.rings = 3
-		var mi := MeshInstance3D.new(); mi.mesh = c; mi.material_override = m; mi.position = Vector3(-0.3 + 0.15 * k, c.height / 2.0, 0.04 * (k % 2))
+uniform float g;
+float h(vec2 q) { return fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5); }
+float b(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+void fragment() {
+ vec2 u = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y);
+ float t = TIME * 1.7 + g * 5.0;
+ float n = b(vec2(u.x * 3.0 + g * 9.0, u.y * 2.6 - t * 1.6)) * 0.65 + b(vec2(u.x * 7.0, u.y * 6.0 - t * 3.1)) * 0.35;
+ float forme = (1.0 - u.x * u.x) * 1.15 - u.y * (0.85 + 0.35 * abs(u.x)) - (1.0 - n) * 0.75 + 0.22;
+ if (forme < 0.0) discard;
+ vec3 c = forme > 0.42 ? vec3(1.0, 0.86, 0.45) : (forme > 0.17 ? vec3(1.0, 0.55, 0.12) : vec3(0.85, 0.2, 0.04));
+ ALBEDO = c; }"
+	for k in 3:
+		var m := ShaderMaterial.new(); m.shader = sh; m.set_shader_parameter("g", float(k) * 0.37)
+		var q := QuadMesh.new(); q.size = Vector2(0.95 - 0.12 * k, 0.72 - 0.1 * k)
+		var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = m
+		mi.position = Vector3(0.1 * (k - 1), q.size.y / 2.0, 0.07 * (k - 1)); mi.rotation.y = 0.5 * (k - 1)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_meta("navigx_garder", true)
 		n.add_child(mi)
 	n.position = p

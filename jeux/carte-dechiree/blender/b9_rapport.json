@@ -17,6 +17,10 @@
       1,
       932
     ],
+    "port_chaussee": [
+      5,
+      6048
+    ],
     "ruine_fenetre": [
       3,
       1000
@@ -36,6 +40,7 @@
   },
   "phare_chevauchements": {},
   "chapelle_chevauchements": {},
+  "port_chevauchements": {},
   "phare_porte": {},
   "dalle": {},
   "passage_phare_montee": [],
@@ -79,6 +84,18 @@
     "collision_triangles": 4104
   },
   "fuites_export_phare": 11,
+  "port_complet": {
+    "triangles_avant": 44108,
+    "triangles": 35718,
+    "lod1": 20132,
+    "lod1_ecart_p95": 0.013,
+    "lod1_ecart_max": 0.04,
+    "materiaux": 11,
+    "atlas_px": 3072,
+    "collision_triangles": 296
+  },
+  "passage_port_embarquement": [],
+  "passage_port_chaussee": [],
   "passage_collision_phare_montee": [],
   "passage_collision_phare_galerie": [],
   "passage_collision_phare_pupitre": [],
