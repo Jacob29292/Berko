@@ -22,16 +22,8 @@ RACINE = os.path.join(os.path.dirname(__file__), "..", "..", "..", "jeux", "cart
 rendu.scene_vide()
 mats = rendu.materiaux_argile()
 
-K = N.Coque(26.0, 7.0, livet_milieu=3.95, livet_avant=4.7, livet_arriere=4.3, fond=-2.4, quille=-3.0)
-PONT = 2.9            # pont principal (dessus)
-ENTREPONT = -0.4      # plancher du pont inférieur (dessus)
-PLAFOND_ENTREPONT = PONT - 0.3 - ENTREPONT     # 3,0 m sous les barrots
-CABINE = (-12.6, -6.5)                         # la cabine (rouf arrière), pleine largeur
-PLAFOND_CABINE = 3.0
-DUNETTE = PONT + PLAFOND_CABINE + 0.3          # le pont sur la cabine
-ESC = 2.2                                      # largeur des escaliers
-TROU_ESC = (-ESC / 2, ESC / 2, 2.0, 6.7)       # escalier pont → entrepont, entre le grand mât et le mât de misaine
-MATS = {"misaine": (8.5, 19.0), "grand": (1.0, 21.0), "tapecul": (-11.6, 12.0)}
+from navire_plan import *  # noqa: E402,F403  (les cotes validées, partagées avec les formes finales)
+import navire_rendu  # noqa: E402
 objets = {}
 
 
@@ -182,54 +174,7 @@ for o in bpy.context.scene.objects:
 bpy.ops.export_scene.gltf(filepath=os.path.abspath(glb), export_format="GLB", use_selection=True)
 
 # ------------------------------------------------------------------------------------------ mise en scène et rendus
-rendu.eau(80.0)
-mq = []
-def mannequin(nom, x, y, z, rot):
-    rendu.mannequin((x, y, z + 0.07), math.radians(rot), mats, "mannequin_" + nom)
-    mq.append("mannequin_" + nom)
-mannequin("pont_a", 0.9, -0.2, PONT, 180)          # deux qui se croisent au grand mât
-mannequin("pont_b", -1.3, 0.3, PONT, 0)
-mannequin("barre", -1.4, yb + 1.5, PONT, 180)       # à la barre, face à l'avant
-mannequin("entrepont_a", 1.4, 0.0, ENTREPONT, 180)
-mannequin("entrepont_b", -1.6, -3.0, ENTREPONT, 90)
-mannequin("cabine", 1.4, ya + 3.5, PONT, 0)
-mannequin("dunette", 1.6, ya + 3.2, DUNETTE, 180)
-mannequin("proue", 1.2, 9.5, PONT, 180)
-bpy.context.view_layer.update()
-trav = sum(rendu.poser_sans_traverser(n, maxi=0.1) for n in mq)
-print("TRAVERSEES total", trav)
-# Lumière à l'intérieur (lanternes) pour les vues de l'entrepont et de la cabine.
-for (p, e) in [((0, -6, 2.2), 250), ((0, 1, 2.2), 250), ((0, 7, 2.2), 200), ((0, -9.5, PONT + 2.6), 250)]:
-    ld = bpy.data.lights.new("lanterne", "POINT"); ld.energy = e; ld.color = (1.0, 0.85, 0.65); ld.shadow_soft_size = 0.4
-    lo = bpy.data.objects.new("lanterne", ld); lo.location = p; bpy.context.scene.collection.objects.link(lo)
-
-Y = rendu.YEUX
-sc = bpy.context.scene
-vues = [
-    ("1_profil", rendu.camera("profil", (70, 1.5, 10.0), (0, 1.5, 10.0), ortho=48)),
-    ("2_trois_quarts_avant", rendu.camera("av", (34, 42, 17), (0, 1.0, 8.0), 35)),
-    ("3_trois_quarts_arriere", rendu.camera("ar", (-30, -44, 18), (0, -1.0, 7.0), 35)),
-    ("4_dessus", rendu.camera("dessus", (0, 2.5, 80), (0, 2.5, 0), ortho=42)),
-    ("5_premiere_personne_pont_principal", rendu.camera("p_pont", (-2.4, yb + 2.2, PONT + Y), (0.6, 14.0, PONT + 1.4), 20)),
-    ("6_premiere_personne_entrepont", rendu.camera("p_entrepont", (-0.6, -9.0, ENTREPONT + Y), (0.3, 9.0, ENTREPONT + 1.2), 18)),
-    ("7_premiere_personne_dunette", rendu.camera("p_dunette", (-1.3, ya + 2.2, DUNETTE + Y), (0.3, 14.0, DUNETTE - 1.0), 20)),
-    ("8_premiere_personne_cabine", rendu.camera("p_cabine", (-1.0, yb - 0.6, PONT + Y), (0.4, ya, PONT + 1.0), 18)),
-]
-vues[3][1].rotation_euler = (0.0, 0.0, math.radians(90))
-caches_par_vue = {"5_": "mannequin_barre"}
-os.makedirs(dossier, exist_ok=True)
-for nom, cam in vues:
-    cacher = caches_par_vue.get(nom[:2])
-    for o in sc.objects:
-        r = o
-        while r.parent:
-            r = r.parent
-        if r.name.startswith("mannequin_"):
-            o.hide_render = bool(cacher) and r.name.startswith(cacher)
-    sc.objects["Eau"].hide_render = nom[:2] in ("6_", "8_")   # le plan d'eau traverserait l'entrepont (sous la flottaison)
-    sc.camera = cam
-    sc.render.filepath = os.path.join(dossier, "blocage_%s.png" % nom)
-    bpy.ops.render.render(write_still=True)
-    print("RENDU", sc.render.filepath)
+navire_rendu.mise_en_scene(mats)
+navire_rendu.rendre(dossier, "blocage")
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend), compress=True)
 print("BLOCAGE NAVIRE fini")

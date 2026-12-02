@@ -31,6 +31,11 @@ test("le navire à 2 ponts respecte la règle d'espace et les références (mesu
   const m = await lire("blender/navire_mesures.json");
   assert.deepEqual(verifier("navire", m, regle.navire), []);
   assert.equal(m.verification, "OK");
+  if (m.formes_triangles) {   // formes finales : chaque groupe et le total sous leur budget
+    for (const [k, v] of Object.entries(m.formes_triangles as Record<string, number>)) {
+      assert.ok(v <= m.formes_budget[k], `triangles ${k} : ${v} > ${m.formes_budget[k]}`);
+    }
+  }
 });
 
 test("references-echelle.md cite ses sources et la cible du navire", async () => {

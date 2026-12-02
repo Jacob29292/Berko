@@ -7,7 +7,7 @@
 > d'un autre jeu ou d'une autre œuvre.
 >
 > **État : blocage validé par Jacob le 2 déc. 2026** (« 1. a ; 2. le navire de 26 m est bien ») : idée A (lougre à 3 mâts,
-> goéland) et taille de 26 m retenues. Prochaine étape : formes finales en basse résolution.
+> goéland) et taille de 26 m retenues. Formes finales faites (§ 5 bis) ; prochaine étape : sculpture de l'usure.
 
 ## 1. Concept
 
@@ -84,7 +84,49 @@ de navires publié, proportions seulement).
 - **Écume et sillage :** écume à l'étrave, sillage large. Les sabords de l'entrepont laissent voir la mer de près.
 - **Collisions :** coque à sa vraie forme, jamais dans les rochers ni le quai (0 traversée).
 
-## 6. Étapes suivantes (après validation du blocage par Jacob)
+## 5 bis. Formes finales en basse résolution (faites le 2 déc. 2026, `outils/blender/voilier/navire_formes.py`)
+
+Planches avant (blocage) / après (formes) : `rendus/navire/avant_apres_<vue>.png`, une par vue. Les vues sont : profil,
+trois-quarts avant et arrière, dessus, proue, et les 4 vues à la 1re personne.
+
+- **Coque :**
+  - bordé à franc-bord de 22 virures par bord, joints en creux, épaisseur de 7 cm ;
+  - deux préceintes, quille, étrave, tableau en planches ;
+  - plat-bord, usé près des enfléchures ; jambettes tous les 0,9 m ;
+  - 5 sabords encadrés par bord, mantelets relevés ;
+  - une planche de bordé neuve et clouée, à tribord, au-dessus de la flottaison.
+- **Ponts :**
+  - lattes de 0,24 m qui se resserrent vers les bouts, usées sur les chemins (barre ↔ cabestan, grand mât, escalier de
+    la dunette) ; une latte neuve à l'avant ;
+  - dans l'entrepont : membrures tous les 0,6 m, barrots tous les 0,9 m, épontilles, pieds des mâts jusqu'à
+    l'emplanture ;
+  - hiloire et garde-corps autour de l'escalier.
+- **Cabine :**
+  - murs de 0,25 m, porte et fenêtres encadrées (avec meneau), fenêtres de poupe, barrots apparents ;
+  - table à cartes, couchette, coffre ;
+  - dunette à balustres.
+- **Escaliers :** 2,2 m de large, marches de 0,19 m avec giron et contremarche, limons et rampes polies.
+- **Manœuvre :**
+  - barre à roue à 8 rayons et poignées polies : une barre franche ne passerait pas la cabine ;
+  - cabestan à flasques et barres, guindeau et bittes ;
+  - beaupré avec sous-barbe.
+- **Gréement :**
+  - mâts effilés, cerclés de fer, avec étambrai et pomme ;
+  - 3 haubans par bord (2 au tapecul) sur caps de mouton et cadènes, enfléchures tous les 0,38 m ;
+  - vergues, poulies, drisses ;
+  - écoutes ramenées à des taquets du pavois bâbord, à portée de la barre.
+- **Voiles au tiers :** du creux, 8 laizes cousues qui se gonflent chacune, deux bandes de ris avec garcettes, un
+  rapiéçage sur la grand-voile.
+- **Figure de proue :** le goéland, avec corps fuselé, tête ronde, bec crochu entrouvert (il crie), ailes couchées
+  le long de l'avant et cinq rémiges. Sa sculpture se fera à l'étape suivante.
+- **Canot :** à virures, avec bancs, avirons, bossoirs et palans ; une virure neuve.
+- **Budget : 44 804 triangles pour 50 000** (coque 20 332, ponts 7 912, cabine et escaliers 3 676, gréement 7 056,
+  voiles 4 668, figure 612, canot 548).
+  - Justification : un navire de héros, toujours à l'écran, dans un jeu indépendant en 3D stylisée.
+  - Ordre de grandeur courant : 40 000 à 60 000 triangles, avec un LOD1 à 40 % au-delà de 60 m.
+- **Contrôle :** 0 traversée des 8 mannequins.
+
+## 6. Étapes suivantes
 
 Ce sont les étapes du pipeline, reprises pour le navire :
 
