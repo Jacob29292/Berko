@@ -1,0 +1,1455 @@
+# Le navire à 2 ponts comme VRAI ASSET DE JEU : pièces séparées avec pivots et états, voiles à formes, cordages courants
+# en points d'attache, vérification BVH de toute la course de chaque pièce (0 traversée, 0 bout libre), rendus
+# d'amplitude, export .glb avec la hiérarchie. Coque, bordé, cabine et goéland repris des formes finales.
+#   blender.exe --background --factory-startup --python outils/blender/voilier/navire_asset.py -- <dossier_rendus> <navire_asset.blend> <navire_asset.glb>
+#
+# Logique (pas de décor gratuit) :
+#   - bordé à franc-bord (planches jointives, joints en creux) de 0,3 m de large, épaisseur réelle 0,07 m ; deux
+#     préceintes (bandes de renfort) ; quille, étrave et étambot ; tableau arrière en planches ;
+#   - pavois avec jambettes tous les 0,9 m et lisse (main courante) ; membrures dans l'entrepont tous les 0,6 m,
+#     barrots sous le pont tous les 0,9 m, épontilles ; les pieds des mâts descendent jusqu'à l'entrepont ;
+#   - sabords encadrés là où l'entrepont a besoin de jour et d'un poste pour la gaffe ;
+#   - cabine à murs épais (0,25 m), fenêtres encadrées, porte encadrée, barrots apparents ; dunette à balustres ;
+#   - escaliers de 2,2 m à vraies marches (giron 0,27, hauteur 0,19), limons et rampes ;
+#   - barre à roue (une barre franche ne passerait pas la cabine), cabestan à barres, guindeau, taquets, poulies ;
+#   - haubans sur caps de mouton, enfléchures pour grimper, drisses et écoutes qui vont à la barre ;
+#   - voiles au tiers creusées, laizes cousues, deux bandes de ris avec garcettes ;
+#   - usure là où l'on marche, tient et frotte ; réparations : une planche de bordé, une latte de pont, un rapiéçage.
+import math
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+import bpy  # noqa: E402
+from mathutils import Vector  # noqa: E402
+
+import coque as C  # noqa: E402
+import navire_rendu  # noqa: E402
+import rendu  # noqa: E402
+from navire_plan import (BEAUPRE, CABESTAN, CABINE, DUNETTE, ENTREPONT, ESC, ESC_DUNETTE, MATS, PLAFOND_CABINE,  # noqa: E402
+                         PONT, ROUE, TROU_ESC, K, largeur_cabine)
+
+args = sys.argv[sys.argv.index("--") + 1:]
+dossier, blend, glb = args[0], args[1], args[2]
+ANCIEN = "--ancien-greement" in args   # reproduit le gréement d'avant la correction (pour compter ses défauts)
+rendu.scene_vide()
+mats = rendu.materiaux_argile()
+objets = {}
+BUDGET = {"coque": 21000, "ponts": 9000, "cabine_escaliers": 5000, "greement": 6500, "cordages": 5000, "voiles": 6000,
+          "figure": 3000, "canot": 1500, "total": 50000}
+# Budget : un navire de héros, toujours à l'écran, dans un jeu indépendant en 3D stylisée : 40 à 60 k triangles est
+# l'ordre de grandeur courant (personnage principal 15-30 k). On vise 50 k au plus, LOD1 à 40 % au-delà de 60 m.
+
+
+def finir(m):
+    objets[m.nom] = m.objet(materiaux=mats)
+    return objets[m.nom]
+
+
+def normale(s, t, cote):
+    e = 1e-3
+    b0, z0 = K.section(s, max(0.0, t - e))
+    b1, z1 = K.section(s, min(1.0, t + e))
+    db, dz = b1 - b0, z1 - z0
+    n = math.hypot(db, dz) or 1.0
+    return Vector((cote * dz / n, 0.0, -db / n))
+
+
+def decale(s, t, d, cote):
+    return K.point(s, t, cote) + normale(s, t, cote) * d
+
+
+def t_de_z(s, z):
+    zk, zs = K.fond(s), K.livet(s)
+    return min(1.0, max(0.0, (z - zk) / (zs - zk)))
+
+
+def stations(n, s0=0.0, s1=0.993, serre=1.3):
+    return [s0 + (s1 - s0) * (1.0 - (1.0 - k / n) ** serre) for k in range(n + 1)]
+
+
+# =========================================================================================== coque
+co = C.Maillage("voilier_navire_coque")   # préfixe « voilier » : reconnu par les outils de rendu et de traversée
+N_VIR = 22
+EP = 0.07
+JOINT = 0.012   # joint en creux entre deux planches (calfatage)
+ts = [0.02 + 0.98 * k / N_VIR for k in range(N_VIR + 1)]
+S_LONG = stations(36)
+REPAR = (K.s_de(-3.0), K.s_de(-0.4), 9)   # une planche remplacée, tribord, juste au-dessus de la flottaison
+
+
+def virure(i, cote, liste_s, materiau="bois", saillie=0.0):
+    girth = ts[i + 1] - ts[i]
+    ta, tb = ts[i] + girth * JOINT / 0.3, ts[i + 1]
+    secs = []
+    for s in liste_s:
+        secs.append([decale(s, ta, saillie, cote), decale(s, tb, saillie, cote),
+                     decale(s, tb, saillie - EP, cote), decale(s, ta, saillie - EP, cote)])
+    if cote < 0:
+        secs = [list(reversed(q)) for q in secs]
+    co.loft(secs, materiau)
+
+
+# Panneaux de bordé remplaçables (dégâts) : 3 zones par bord autour de la flottaison. Le bordé de la coque s'arrête aux
+# bords de chaque zone ; la zone est un objet à part, en trois états (intact, troué, réparé).
+DEGATS = [(c, y) for c in (1, -1) for y in (-7.0, 1.5, 6.5)]
+PANNEAUX = {k: {"intact": C.Maillage("degat_%d_intact" % k), "troue": C.Maillage("degat_%d_troue" % k),
+                "repare": C.Maillage("degat_%d_repare" % k)} for k in range(len(DEGATS))}
+
+
+def virure_dans(m, i, cote, liste_s, materiau="bois", saillie=0.0):
+    girth = ts[i + 1] - ts[i]
+    ta, tb = ts[i] + girth * JOINT / 0.3, ts[i + 1]
+    secs = []
+    for s in liste_s:
+        secs.append([decale(s, ta, saillie, cote), decale(s, tb, saillie, cote),
+                     decale(s, tb, saillie - EP, cote), decale(s, ta, saillie - EP, cote)])
+    if cote < 0:
+        secs = [list(reversed(q)) for q in secs]
+    m.loft(secs, materiau)
+
+
+def zone_touche(i, y):
+    s = K.s_de(y)
+    z0 = K.fond(s) + ts[i] * (K.livet(s) - K.fond(s))
+    z1 = K.fond(s) + ts[i + 1] * (K.livet(s) - K.fond(s))
+    return z1 > -0.3 and z0 < 0.75
+
+
+import random as _rnd  # noqa: E402
+_rnd.seed(29)
+for cote in (1, -1):
+    for i in range(N_VIR):
+        coupes = []   # (sa, sb, k)
+        for k, (c, y) in enumerate(DEGATS):
+            if c == cote and zone_touche(i, y):
+                coupes.append((K.s_de(y - 0.8), K.s_de(y + 0.8), k))
+        if cote == 1 and i == REPAR[2]:
+            coupes.append((REPAR[0], REPAR[1], "repar"))
+        coupes.sort(key=lambda z: z[0])
+        debut = S_LONG[0]
+        for (sa, sb, k) in coupes:
+            run = [debut] + [s for s in S_LONG if debut < s < sa] + [sa]
+            virure_dans(co, i, cote, run)
+            mil = [sa] + [s for s in S_LONG if sa < s < sb] + [sb]
+            if k == "repar":
+                virure_dans(co, i, cote, mil, "reparation", 0.006)
+            else:
+                P = PANNEAUX[k]
+                virure_dans(P["intact"], i, cote, mil)
+                virure_dans(P["repare"], i, cote, mil)
+                # Troué : la planche est cassée en deux morceaux aux bouts irréguliers, le milieu manque.
+                f1, f2 = _rnd.uniform(0.18, 0.4), _rnd.uniform(0.6, 0.82)
+                s1, s2 = sa + (sb - sa) * f1, sa + (sb - sa) * f2
+                virure_dans(P["troue"], i, cote, [sa, s1])
+                virure_dans(P["troue"], i, cote, [s2, sb])
+                for sx in (s1, s2):   # éclats aux bouts cassés
+                    t = ts[i] + (ts[i + 1] - ts[i]) * _rnd.uniform(0.3, 0.7)
+                    p = decale(sx, t, -0.03, cote)
+                    dy = 0.18 if sx == s1 else -0.18
+                    P["troue"].boite_orientee(p + Vector((0, dy / 2, 0)), Vector((0.012, 0, 0)), Vector((0, abs(dy) / 2, 0)), Vector((0, 0, 0.025)), "bois")
+            debut = sb
+        virure_dans(co, i, cote, [debut] + [s for s in S_LONG if s > debut])
+# Planche de réparation clouée sur chaque zone « réparé » (posée par-dessus le trou rebouché).
+for k, (c, y) in enumerate(DEGATS):
+    s = K.s_de(y)
+    p = decale(s, t_de_z(s, 0.25), 0.02, c)
+    n = normale(s, t_de_z(s, 0.25), c)
+    PANNEAUX[k]["repare"].boite_orientee(p + n * 0.02, n * 0.03, Vector((0, 0.75, 0)), Vector((0, 0, 0.42)), "reparation")
+for s in REPAR[:2]:   # les clous aux abouts de la planche neuve
+    for k in range(3):
+        t = ts[REPAR[2]] + (ts[REPAR[2] + 1] - ts[REPAR[2]]) * (0.2 + 0.3 * k)
+        p = decale(s, t, 0.012, 1)
+        co.boite(p - Vector((0.01, 0.025, 0.025)), p + Vector((0.02, 0.025, 0.025)), "metal")
+# Préceintes : deux bandes de renfort saillantes, sous le pont et au niveau des sabords.
+for tz, haut in ((PONT - 0.15, 0.22), (0.5, 0.18)):
+    for cote in (1, -1):
+        secs = []
+        for s in S_LONG[1:-2]:
+            t0, t1 = t_de_z(s, tz - haut / 2), t_de_z(s, tz + haut / 2)
+            secs.append([decale(s, t0, 0.0, cote), decale(s, t1, 0.0, cote), decale(s, t1, 0.09, cote), decale(s, t0, 0.09, cote)])
+        if cote < 0:
+            secs = [list(reversed(q)) for q in secs]
+        co.loft(secs, "bois")
+# Quille, étrave, étambot.
+K.quille(co)
+etr = []
+for k in range(11):
+    p = K.point(0.993, k / 10, 1); p.x = 0
+    etr.append([p + Vector((-0.12, -0.25, 0)), p + Vector((0.12, -0.25, 0)), p + Vector((0.09, 0.12, 0)), p + Vector((-0.09, 0.12, 0))])
+co.loft(etr, "bois")
+# Tableau arrière : planches horizontales + deux montants, avec une lisse de couronnement.
+for k in range(7):
+    t_a, t_b = 0.12 + 0.88 * k / 7, 0.12 + 0.88 * (k + 1) / 7 - 0.004
+    bord = [K.point(0.0, t_a + (t_b - t_a) * j / 3, 1) for j in range(4)]
+    contour = bord + [Vector((-p.x, p.y, p.z)) for p in reversed(bord)]
+    dos = [p + Vector((0, 0.08, 0)) for p in contour]
+    co.poly(list(reversed(contour)), "bois")
+    co.poly(dos, "bois")
+    for j in range(len(contour)):
+        co.poly([contour[j], contour[(j + 1) % len(contour)], dos[(j + 1) % len(contour)], dos[j]], "bois")
+# Plat-bord (lisse) sur le pavois, usé là où l'on se tient aux enfléchures.
+S_PB = stations(40, 0.0, 0.985)
+zones_usees = [(MATS[m][0] - 1.2, MATS[m][0] + 0.4) for m in ("misaine", "grand")]
+for cote in (1, -1):
+    run, mat_run = [], None
+    for s in S_PB:
+        y = K.y_coque(s, 1.0)
+        m_ici = "usure" if any(a < y < b for a, b in zones_usees) else "bois"
+        if mat_run is not None and m_ici != mat_run:
+            run.append(s)
+        if mat_run is not None and m_ici != mat_run and len(run) > 1:
+            secs = []
+            for ss in run:
+                p = K.point(ss, 1.0, cote)
+                secs.append([p + Vector((cote * 0.04, 0, 0)), p + Vector((-cote * 0.22, 0, 0)), p + Vector((-cote * 0.22, 0, 0.08)), p + Vector((cote * 0.04, 0, 0.08))])
+            if cote < 0:
+                secs = [list(reversed(q)) for q in secs]
+            co.loft(secs, mat_run)
+            run = [s]
+        else:
+            run.append(s)
+        mat_run = m_ici
+    secs = []
+    for ss in run:
+        p = K.point(ss, 1.0, cote)
+        secs.append([p + Vector((cote * 0.04, 0, 0)), p + Vector((-cote * 0.22, 0, 0)), p + Vector((-cote * 0.22, 0, 0.08)), p + Vector((cote * 0.04, 0, 0.08))])
+    if len(secs) > 1:
+        if cote < 0:
+            secs = [list(reversed(q)) for q in secs]
+        co.loft(secs, mat_run)
+# Jambettes du pavois (montants intérieurs, du pont à la lisse) tous les 0,9 m.
+y = K.y_arriere + 0.6
+while y < K.y_avant - 1.6:
+    s = K.s_de(y)
+    if not (CABINE[0] - 0.2 < y < CABINE[1] + 0.1):
+        for cote in (1, -1):
+            p0, p1 = decale(s, t_de_z(s, PONT), -EP - 0.07, cote), decale(s, 1.0, -EP - 0.07, cote)
+            co.boite_orientee((p0 + p1) / 2, Vector((0.07, 0, 0)), Vector((0, 0.08, 0)), (p1 - p0) / 2, "bois")
+    y += 0.9
+# Membrures de l'entrepont (tous les 0,6 m), du plancher aux barrots, à l'intérieur du bordé.
+y = -10.8
+while y < 9.6:
+    s = K.s_de(y)
+    for cote in (1, -1):
+        pts = [decale(s, t, -EP - 0.09, cote) for t in [t_de_z(s, ENTREPONT + k * (PONT - 0.3 - ENTREPONT) / 4) for k in range(5)]]
+        co.tube(pts, 0.09, 4, "bois", lisse=False)
+    y += 0.6
+# Sabords encadrés (jour et poste de gaffe de l'entrepont) ; leurs mantelets sont des pièces mobiles (plus bas).
+SABORDS = []
+for y in (-9.0, -5.6, -2.2, 3.6, 7.0):
+    s = K.s_de(y)
+    for cote in (1, -1):
+        c = decale(s, t_de_z(s, 1.3), 0.04, cote)
+        n = normale(s, t_de_z(s, 1.3), cote)
+        haut = Vector((0, 0, 1)).cross(Vector((0, 1, 0)))  # x
+        for (dy, dz, ly, lz) in ((0, 0.42, 0.55, 0.06), (0, -0.42, 0.55, 0.06), (0.52, 0, 0.06, 0.42), (-0.52, 0, 0.06, 0.42)):
+            co.boite_orientee(c + Vector((0, dy, dz)), n * 0.05, Vector((0, ly, 0)), Vector((0, 0, lz)), "bois")
+        co.boite_orientee(c - n * 0.02, n * 0.015, Vector((0, 0.48, 0)), Vector((0, 0, 0.37)), "metal")   # l'ouverture, sombre
+        SABORDS.append((c.copy(), n.copy(), cote))
+finir(co)
+
+# =========================================================================================== ponts
+pt = C.Maillage("voilier_navire_ponts")
+
+
+def lattes(m, z, s0, s1, n_st, largeur, trous=(), usees=None, neuves=None, ep=0.08, marge=0.2):
+    """Pont en lattes qui suivent la coque (fractions de la largeur) ; trous : rectangles (xa, xb, ya, yb) ;
+    usees(x, y) / neuves(k, y) : matière de chaque morceau."""
+    sts = [s0 + (s1 - s0) * k / n_st for k in range(n_st + 1)]
+    w_max = max(K.largeur_a(s, z) for s in sts) - marge   # lattes de largeur réelle au plus large, qui se resserrent vers les bouts
+    n = max(4, int(2 * w_max / largeur))
+    for k in range(n):
+        fa, fb = -1 + 2 * k / n, -1 + 2 * (k + 1) / n
+        run, mat_run = [], None
+
+        def sortir(run, mat_run):
+            if len(run) < 2:
+                return
+            secs = []
+            for s in run:
+                w = K.largeur_a(s, z) - marge
+                xa, xb = fa * w + 0.006, fb * w - 0.006
+                y = K.y_coque(s, t_de_z(s, z))
+                hz = lambda x: z + 0.06 * (1 - (x / max(w, 0.1)) ** 2)
+                secs.append([Vector((xa, y, hz(xa) - ep)), Vector((xb, y, hz(xb) - ep)), Vector((xb, y, hz(xb))), Vector((xa, y, hz(xa)))])
+            m.loft(secs, mat_run)
+
+        for s in sts:
+            w = K.largeur_a(s, z) - marge
+            y = K.y_coque(s, t_de_z(s, z))
+            xc = (fa + fb) / 2 * w
+            dedans = any(t[0] < xc < t[1] and t[2] < y < t[3] for t in trous)
+            if dedans:
+                if run:
+                    run.append(s)
+                    sortir(run, mat_run)
+                run, mat_run = [], None
+                continue
+            m_ici = "bois"
+            if usees and usees(xc, y):
+                m_ici = "usure"
+            if neuves and neuves(k, y):
+                m_ici = "reparation"
+            if mat_run is not None and m_ici != mat_run:
+                run.append(s)
+                sortir(run, mat_run)
+                run = [s]
+            else:
+                run.append(s)
+            mat_run = m_ici
+        sortir(run, mat_run)
+
+
+trou = (TROU_ESC[0] - 0.05, TROU_ESC[1] + 0.05, TROU_ESC[2], TROU_ESC[3])
+use_pont = lambda x, y: (abs(x - ROUE[0]) < 1.2 and ROUE[1] - 1 < y < CABESTAN[1] + 1) or (abs(x) < 1.6 and -1.5 < y < 2.2) or \
+    (ESC_DUNETTE[0] - 0.2 < x < ESC_DUNETTE[1] + 0.2 and CABINE[1] < y < CABINE[1] + 5.2)
+lattes(pt, PONT, K.s_de(K.y_arriere + 0.3), K.s_de(K.y_avant - 1.4), 22, 0.24, trous=[trou], usees=use_pont,
+       neuves=lambda k, y: k == 20 and 9.0 < y < 10.8)
+lattes(pt, ENTREPONT, K.s_de(-11.0), K.s_de(9.6), 18, 0.26, usees=lambda x, y: abs(x) < 1.3 and -10 < y < 7)
+# Barrots sous le pont principal (tous les 0,9 m) et épontilles dans l'axe.
+y = -11.8
+while y < 10.0:
+    s = K.s_de(y)
+    w = K.largeur_a(s, PONT - 0.3) - EP - 0.1
+    if not (TROU_ESC[2] - 0.1 < y < TROU_ESC[3] + 0.1):
+        pt.boite((-w, y - 0.11, PONT - 0.08 - 0.32), (w, y + 0.11, PONT - 0.08), "bois")
+    else:
+        for sx in (-1, 1):
+            pt.boite((min(sx * w, sx * (ESC / 2 + 0.1)), y - 0.11, PONT - 0.4), (max(sx * w, sx * (ESC / 2 + 0.1)), y + 0.11, PONT - 0.08), "bois")
+    y += 0.9
+for yy in (-9.0, -6.3, -3.6, 8.2):
+    pt.tube([Vector((0, yy, ENTREPONT)), Vector((0, yy, PONT - 0.4))], 0.13, 8, "bois")
+# Encadrement de l'écoutille de l'escalier (hiloire de 0,3 m) et garde-corps.
+xa, xb, y0, y1 = TROU_ESC
+pt.boite((xa - 0.2, y0 - 0.2, PONT), (xb + 0.2, y0, PONT + 0.3), "bois")
+for x in (xa - 0.2, xb):
+    pt.boite((x, y0, PONT), (x + 0.2, y1 + 0.2, PONT + 0.3), "bois")
+    pt.tube([Vector((x + 0.1, y0, PONT + 1.0)), Vector((x + 0.1, y1, PONT + 1.0))], 0.04, 6, "usure")
+    for yy in (y0 + 0.1, (y0 + y1) / 2, y1):
+        pt.tube([Vector((x + 0.1, yy, PONT + 0.3)), Vector((x + 0.1, yy, PONT + 1.0))], 0.04, 6, "bois")
+finir(pt)
+
+# =========================================================================================== cabine, dunette, escaliers
+ca = C.Maillage("voilier_navire_cabine")
+ya, yb = CABINE
+w_av, w_ar = largeur_cabine()
+H = PLAFOND_CABINE
+E = 0.25
+# Façade : morceaux de mur autour de la porte (1,8 × 2,6) et de deux fenêtres (1,0 × 0,9, appui à 1,1 m).
+fen = [(-2.2, -1.2), (1.2, 2.2)]
+z0 = PONT
+ca.boite((-w_av, yb - E, z0), (-2.2, yb, z0 + H), "bois")
+ca.boite((2.2, yb - E, z0), (w_av, yb, z0 + H), "bois")
+ca.boite((-1.2, yb - E, z0), (-0.9, yb, z0 + H), "bois")
+ca.boite((0.9, yb - E, z0), (1.2, yb, z0 + H), "bois")
+ca.boite((-0.9, yb - E, z0 + 2.6), (0.9, yb, z0 + H), "bois")
+for (a, b) in fen:
+    ca.boite((a, yb - E, z0), (b, yb, z0 + 1.1), "bois")
+    ca.boite((a, yb - E, z0 + 2.0), (b, yb, z0 + H), "bois")
+    for (xa_, xb_, za, zb) in ((a, b, 1.05, 1.15), (a, b, 1.95, 2.05), (a - 0.05, a + 0.05, 1.05, 2.05), (b - 0.05, b + 0.05, 1.05, 2.05), ((a + b) / 2 - 0.03, (a + b) / 2 + 0.03, 1.1, 2.0)):
+        ca.boite((xa_, yb - 0.02, z0 + za), (xb_, yb + 0.06, z0 + zb), "usure")   # encadrement + meneau
+    ca.boite((a, yb - E / 2 - 0.01, z0 + 1.1), (b, yb - E / 2 + 0.01, z0 + 2.0), "metal")   # vitre sombre
+for (xa_, xb_, za, zb) in ((-1.0, 1.0, 2.6, 2.75), (-1.0, -0.85, 0, 2.75), (0.85, 1.0, 0, 2.75)):
+    ca.boite((xa_, yb - 0.02, z0 + za), (xb_, yb + 0.08, z0 + zb), "bois")   # encadrement de la porte
+# Côtés et fond : murs épais (doublant le pavois), deux fenêtres de poupe au fond.
+for sx in (-1, 1):
+    ca.boite((min(sx * w_av, sx * (w_av - E)), ya, z0), (max(sx * w_av, sx * (w_av - E)), yb, z0 + H), "bois")
+for (a, b) in ((-2.0, -0.6), (0.6, 2.0)):
+    ca.boite((a, ya, z0 + 1.0), (b, ya + 0.06, z0 + 2.0), "metal")
+ca.boite((-w_ar, ya, z0), (w_ar, ya + E, z0 + 1.0), "bois")
+ca.boite((-w_ar, ya, z0 + 2.0), (w_ar, ya + E, z0 + H), "bois")
+for (a, b) in ((-w_ar, -2.0), (-0.6, 0.6), (2.0, w_ar)):
+    ca.boite((a, ya, z0 + 1.0), (b, ya + E, z0 + 2.0), "bois")
+# Barrots apparents sous la dunette.
+yy = ya + 0.6
+while yy < yb - 0.3:
+    ca.boite((-w_av + E, yy - 0.1, z0 + H - 0.0), (w_av - E, yy + 0.1, z0 + H + 0.3 - 0.02), "bois")
+    yy += 0.8
+# Dunette : lattes + garde-corps à balustres (1,0 m), sauf l'arrivée de l'escalier.
+lattes(ca, DUNETTE, K.s_de(ya - 0.1), K.s_de(yb), 6, 0.24, usees=lambda x, y: abs(x) < 1.2)
+for sx in (-1, 1):
+    ca.boite((sx * w_av - 0.07, ya, DUNETTE + 0.92), (sx * w_av + 0.07, yb, DUNETTE + 1.02), "usure")
+    yy = ya + 0.1
+    while yy < yb:
+        ca.boite((sx * w_av - 0.04, yy - 0.04, DUNETTE), (sx * w_av + 0.04, yy + 0.04, DUNETTE + 0.92), "bois")
+        yy += 0.3
+xs = -w_av
+while xs < ESC_DUNETTE[0] - 0.1:
+    ca.boite((xs - 0.04, yb - 0.04, DUNETTE), (xs + 0.04, yb + 0.04, DUNETTE + 0.92), "bois")
+    xs += 0.3
+ca.boite((-w_av, yb - 0.07, DUNETTE + 0.92), (ESC_DUNETTE[0] - 0.1, yb + 0.07, DUNETTE + 1.02), "usure")
+# Mobilier de la cabine (espacé de 2 m) : table à cartes, couchette, coffre, étagère.
+ca.boite((-1.2, ya + 2.0, z0 + 0.82), (1.2, ya + 3.2, z0 + 0.9), "usure")
+for (px, py) in ((-1.1, ya + 2.1), (1.1, ya + 2.1), (-1.1, ya + 3.1), (1.1, ya + 3.1)):
+    ca.boite((px - 0.05, py - 0.05, z0), (px + 0.05, py + 0.05, z0 + 0.82), "bois")
+ca.boite((-w_ar + E, ya + 0.4, z0), (-w_ar + E + 0.9, ya + 2.4, z0 + 0.55), "bois")
+ca.boite((w_ar - E - 0.6, ya + 0.4, z0), (w_ar - E, ya + 1.4, z0 + 0.6), "bois")
+
+
+def escalier(m, x0, x1, y_haut, z_haut, y_bas, z_bas):
+    n = max(2, int(round((z_haut - z_bas) / 0.19)))
+    for k in range(n):
+        za = z_haut - (k + 1) * (z_haut - z_bas) / n
+        ya_ = y_haut + k * (y_bas - y_haut) / n
+        yb_ = y_haut + (k + 1) * (y_bas - y_haut) / n
+        m.boite((x0, min(ya_, yb_) - 0.03, za - 0.05), (x1, max(ya_, yb_) + 0.03, za), "usure")          # marche (giron)
+        yr = yb_ if y_bas > y_haut else yb_
+        m.boite((x0, min(yr, yr) - 0.02, za - (z_haut - z_bas) / n), (x1, yr + 0.02, za - 0.05), "bois")  # contremarche
+    for x in (x0 - 0.1, x1):   # limons
+        a = Vector((x + 0.05, y_haut, z_haut)); b = Vector((x + 0.05, y_bas, z_bas))
+        d = (b - a)
+        m.boite_orientee((a + b) / 2 + Vector((0, 0, -0.15)), Vector((0.05, 0, 0)), d / 2, Vector((0, 0, 0.18)), "bois")
+        m.tube([a + Vector((0, 0, 0.95)), b + Vector((0, 0, 0.95))], 0.045, 6, "usure")                   # rampe
+        for f in (0.0, 0.5, 1.0):
+            p = a.lerp(b, f)
+            m.tube([p, p + Vector((0, 0, 0.95))], 0.04, 6, "bois")
+
+
+escalier(ca, ESC_DUNETTE[0], ESC_DUNETTE[1], yb, DUNETTE, yb + 4.6, PONT)
+escalier(ca, TROU_ESC[0], TROU_ESC[1], TROU_ESC[2], PONT, TROU_ESC[3] - 0.1, ENTREPONT)
+finir(ca)
+
+# =========================================================================================== figure de proue : le goéland
+# Une vraie figure de proue : une seule masse continue (support sculpté, corps, cou, tête), ailes repliées collées au
+# corps avec 3 grandes masses de plumes superposées, tête fière tournée vers l'avant, bec épais et crochu. La cage est
+# arrondie par une subdivision douce (Catmull-Clark) ; les plumes fines viendront de la sculpture haute définition.
+fp = C.Maillage("voilier_navire_figure")
+
+
+def etrave_y(z):
+    """Position en long de l'étrave à la hauteur z (l'étrave est élancée : elle recule vers le bas)."""
+    t = t_de_z(0.993, z)
+    return K.y_coque(0.993, t)
+
+
+# L'oiseau s'adosse à l'étrave : son ventre touche l'étrave à 2,6 m ; tout est placé par rapport à ce point.
+y_e = etrave_y(2.6) - 0.45
+
+
+def contre_coque(p, ecart=0.07):
+    """Repousse un point des ailes sur la surface extérieure de la coque (les ailes épousent les joues de l'avant)."""
+    s_ = K.s_de(min(p.y, K.y_avant - 0.02))
+    w = K.largeur_a(s_, min(p.z, K.livet(s_))) + ecart
+    if abs(p.x) < w and p.y < etrave_y(p.z) + 0.05:
+        return Vector((math.copysign(w, p.x if p.x != 0 else 1.0), p.y, p.z))
+    return p
+
+
+def section_ellipse(c, d, rx, rz, n=10, aplati_bas=1.0):
+    d = d.normalized()
+    haut = Vector((0, -d.z, d.y)).normalized()
+    pts = []
+    for a in range(n):
+        ang = a * math.tau / n
+        z = math.sin(ang) * rz * (aplati_bas if math.sin(ang) < 0 else 1.0)
+        pts.append(c + Vector((math.cos(ang) * rx, 0, 0)) + haut * z)
+    return pts
+
+
+def loft_courbe(m, chemin, rayons, materiau, n=10):
+    secs = []
+    for k, (c, (rx, rz)) in enumerate(zip(chemin, rayons)):
+        d = chemin[min(k + 1, len(chemin) - 1)] - chemin[max(k - 1, 0)]
+        secs.append(section_ellipse(c, d, rx, rz, n))
+    m.loft(secs, materiau)
+
+
+# Support sculpté : une console en volute qui part de l'étrave et porte le ventre de l'oiseau.
+support = [Vector((0, etrave_y(1.7) - 0.05, 1.7)), Vector((0, etrave_y(1.95) + 0.1, 1.95)), Vector((0, etrave_y(2.25) + 0.3, 2.25)),
+           Vector((0, y_e + 0.75, 2.55))]
+loft_courbe(fp, support, [(0.16, 0.14), (0.2, 0.18), (0.24, 0.22), (0.3, 0.26)], "reparation", 8)
+# Petite volute à la base du support, enroulée contre l'étrave (pas un crochet : elle reste dans l'épaisseur du bois).
+vol = [Vector((0, etrave_y(1.7) + 0.02 + 0.12 * math.sin(a), 1.62 + 0.12 * math.cos(a))) for a in [i * 0.9 for i in range(6)]]
+fp.tube(vol, [0.12 - 0.012 * i for i in range(6)], 8, "reparation", fermer=True)
+# Corps, cou et tête d'un seul tenant, en courbe douce (de la queue contre l'étrave au bout de la tête).
+dos = [Vector((0, y_e + 0.2, 2.25)), Vector((0, y_e + 0.7, 2.6)), Vector((0, y_e + 1.4, 3.0)), Vector((0, y_e + 2.05, 3.35)),
+       Vector((0, y_e + 2.55, 3.7)), Vector((0, y_e + 2.85, 3.92)), Vector((0, y_e + 3.15, 4.02)), Vector((0, y_e + 3.45, 4.0))]
+r_dos = [(0.12, 0.1), (0.42, 0.36), (0.62, 0.55), (0.55, 0.52), (0.3, 0.32), (0.24, 0.27), (0.29, 0.29), (0.17, 0.18)]
+loft_courbe(fp, dos, r_dos, "reparation", 12)
+tete = dos[6]
+# Bec épais, légèrement crochu, et une ligne de commissure ; yeux sous une arcade (regard fier vers l'avant).
+bec = [tete + Vector((0, 0.28, -0.02)), tete + Vector((0, 0.6, -0.04)), tete + Vector((0, 0.86, -0.02)), tete + Vector((0, 0.95, -0.1))]
+loft_courbe(fp, bec, [(0.12, 0.11), (0.09, 0.08), (0.05, 0.05), (0.015, 0.02)], "metal", 8)
+for sx in (-1, 1):
+    fp.tube([tete + Vector((sx * 0.24, 0.05, 0.08)), tete + Vector((sx * 0.27, 0.09, 0.08))], 0.055, 6, "metal")       # œil
+    fp.tube([tete + Vector((sx * 0.2, -0.05, 0.17)), tete + Vector((sx * 0.22, 0.14, 0.15))], 0.05, 6, "reparation")  # arcade
+    # Aile repliée, collée au flanc : une grande masse lisse (les couvertures) qui épouse le corps…
+    aile = [Vector((sx * 0.5, y_e + 2.1, 3.42)), Vector((sx * 0.62, y_e + 1.5, 3.08)), Vector((sx * 0.58, y_e + 0.9, 2.72)),
+            Vector((sx * 0.46, y_e + 0.35, 2.4)), Vector((sx * 0.3, y_e - 0.15, 2.15))]
+    secs = []
+    for k, (c, (h, e)) in enumerate(zip(aile, [(0.18, 0.08), (0.36, 0.14), (0.4, 0.15), (0.3, 0.12), (0.12, 0.06)])):
+        n_out = Vector((sx, 0, 0))
+        secs.append([c + Vector((0, 0, h)), c + n_out * e, c + Vector((0, 0, -h * 0.8)), c - n_out * e * 0.3])
+    secs = [[contre_coque(p) for p in q] for q in secs]
+    fp.loft(secs if sx > 0 else [list(reversed(q)) for q in secs], "reparation")
+    # …puis 3 grandes masses de plumes (rémiges) superposées, qui débordent vers l'arrière le long de l'étrave.
+    for k in range(3):
+        dz = -0.12 - 0.2 * k
+        mass = [Vector((sx * (0.6 + 0.03 * k), y_e + 1.3, 2.95 + dz)), Vector((sx * (0.56 + 0.03 * k), y_e + 0.5, 2.6 + dz)),
+                Vector((sx * (0.42 + 0.03 * k), y_e - 0.3, 2.3 + dz)), Vector((sx * (0.28 + 0.03 * k), y_e - 0.85 - 0.15 * k, 2.12 + dz))]
+        secs = []
+        for c, (h, e) in zip(mass, [(0.16, 0.07), (0.2, 0.09), (0.15, 0.07), (0.04, 0.03)]):
+            n_out = Vector((sx, 0, 0))
+            secs.append([c + Vector((0, 0, h)), c + n_out * e, c + Vector((0, 0, -h)), c - n_out * e * 0.3])
+        secs = [[contre_coque(p, 0.07 + 0.04 * k) for p in q] for q in secs]
+        fp.loft(secs if sx > 0 else [list(reversed(q)) for q in secs], "reparation")
+ob_fp = finir(fp)
+# Arrondi doux de la sculpture (comme un bois taillé et poncé), appliqué : c'est la basse résolution du jeu.
+sd = ob_fp.modifiers.new("Arrondi", "SUBSURF")
+sd.levels = sd.render_levels = 1
+bpy.context.view_layer.objects.active = ob_fp
+for o in bpy.context.scene.objects:
+    o.select_set(o == ob_fp)
+bpy.ops.object.modifier_apply(modifier=sd.name)
+
+# =========================================================================================== pièces séparées, pivots, états
+# Chaque pièce mobile ou cassable est un objet à part, enfant d'un « pivot » (empty) placé sur son point de rotation,
+# axe local Z = axe de mouvement. Hiérarchie : navire > pièces. Voir le cahier des charges (navire-fiche.md § 7).
+from mathutils import Matrix  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
+
+sc = bpy.context.scene
+racine = bpy.data.objects.new("navire", None)
+sc.collection.objects.link(racine)
+PIVOTS = {}      # nom -> empty
+PIECES = {}      # nom de l'objet maillé -> catégorie
+CORDAGES = []    # (nom de l'objet, [points en coordonnées monde]) : cordages dormants
+SOCKETS = {}     # nom -> empty (points d'attache des cordages courants)
+CORDES_DYN = []  # (nom, [noms de sockets])
+mats["toile"].use_backface_culling = False
+
+
+def vu():
+    bpy.context.view_layer.update()
+
+
+def pivot(nom, point, axe=Vector((0, 0, 1)), parent=None, haut="Y"):
+    e = bpy.data.objects.new("pivot_" + nom, None)
+    e.empty_display_size = 0.3
+    sc.collection.objects.link(e)
+    axe = axe.normalized()
+    if haut == "Y" and abs(axe.y) > 0.95:
+        haut = "X"
+    q = axe.to_track_quat("Z", haut)
+    monde = Matrix.Translation(point) @ q.to_matrix().to_4x4()
+    parent = parent or racine
+    vu()
+    e.parent = parent
+    e.matrix_basis = parent.matrix_world.inverted() @ monde
+    vu()
+    PIVOTS[nom] = e
+    return e
+
+
+def enfant(m, nom, parent=None, categorie="mobile"):
+    """Maillage construit en coordonnées monde → objet enfant de parent, sommets exprimés dans son repère."""
+    parent = parent or racine
+    ob = m.objet(materiaux=mats)
+    ob.name = nom
+    ob.data.name = nom
+    vu()
+    ob.data.transform(parent.matrix_world.inverted())
+    ob.parent = parent
+    ob.matrix_basis = Matrix.Identity(4)
+    objets[nom] = ob
+    PIECES[nom] = categorie
+    return ob
+
+
+def socket(nom, point, parent=None):
+    e = bpy.data.objects.new("corde_" + nom, None)
+    e.empty_display_size = 0.08
+    sc.collection.objects.link(e)
+    parent = parent or racine
+    vu()
+    e.parent = parent
+    e.matrix_basis = parent.matrix_world.inverted() @ Matrix.Translation(point)
+    SOCKETS[nom] = e
+    return e
+
+
+# Les grandes pièces fixes (coque, ponts, cabine, figure) sous la racine.
+for nom in ("voilier_navire_coque", "voilier_navire_ponts", "voilier_navire_cabine", "voilier_navire_figure"):
+    objets[nom].parent = racine
+    PIECES[nom] = "fixe"
+ya, yb = CABINE
+w_av, w_ar = largeur_cabine()
+
+# ------------------------------------------------------------------ ferrures fixes : porte-haubans, cadènes, bossoirs…
+fx = C.Maillage("greement_fixe")
+cd_fixe = C.Maillage("cordages_fixes")
+
+
+def cordage_fixe(m, nom_obj, points, r, cotes=4):
+    points = [Vector(p) for p in points]
+    m.tube(points, r, cotes, "cordage", fermer=True, lisse=False)
+    CORDAGES.append((nom_obj, points))
+
+
+tete_beaupre = Vector((0, K.y_avant + BEAUPRE, PONT + 2.4))
+fx.tube([Vector((0, K.y_avant - 2.2, PONT + 0.8)), Vector((0, K.y_avant, PONT + 1.3)), tete_beaupre], [0.34, 0.3, 0.16], 10, "bois")
+etrave_bas = Vector((0, K.y_coque(0.993, t_de_z(0.993, 0.6)) + 0.2, 0.6))
+fx.boite(etrave_bas - Vector((0.08, 0.08, 0.08)), etrave_bas + Vector((0.08, 0.08, 0.08)), "metal")   # piton de sous-barbe
+cordage_fixe(cd_fixe, "cordages_fixes", [tete_beaupre + Vector((0, -0.3, -0.2)), etrave_bas + Vector((0, 0.05, 0))], 0.03)
+# Barre à roue : socle et palier (fixes) ; guindeau et bittes ; linguet du cabestan.
+r0 = Vector((ROUE[0], ROUE[1], PONT))
+fx.boite(r0 + Vector((-0.25, -0.3, 0)), r0 + Vector((0.25, 0.22, 1.05)), "bois")
+fx.boite(r0 + Vector((-0.08, 0.05, 1.05)), r0 + Vector((0.08, 0.2, 1.28)), "bois")   # palier de l'axe
+c0 = Vector((CABESTAN[0], CABESTAN[1], PONT))
+fx.tube([c0, c0 + Vector((0, 0, 0.06))], 0.78, 16, "metal")                         # cercle à linguets
+fx.tube([Vector((-1.0, 10.9, PONT + 0.55)), Vector((1.0, 10.9, PONT + 0.55))], 0.3, 10, "bois")   # guindeau
+for sx in (-1.15, 1.15):
+    fx.boite((sx - 0.12, 10.6, PONT), (sx + 0.12, 11.2, PONT + 0.9), "bois")
+# Bossoir d'ancre (bâbord avant) : poutre qui dépasse de 1,2 m, avec son réa.
+y_bos = 10.0
+x_bos = K.largeur_a(K.s_de(y_bos), PONT + 1.1)
+bout_bossoir = Vector((-(x_bos + 1.2), y_bos, PONT + 1.15))
+fx.boite((-(x_bos + 1.25), y_bos - 0.13, PONT + 1.0), (-(x_bos - 0.6), y_bos + 0.13, PONT + 1.25), "bois")
+ecubier = Vector((-(K.largeur_a(K.s_de(y_bos), PONT + 0.5) + 0.02), y_bos, PONT + 0.5))
+fx.tube([ecubier + Vector((0.3, 0, 0)), ecubier - Vector((0.08, 0, 0))], 0.16, 10, "metal")          # écubier
+galoche = Vector((-1.6, 10.2, PONT + 0.2))
+fx.boite(galoche - Vector((0.12, 0.12, 0.2)), galoche + Vector((0.12, 0.12, 0.06)), "metal")
+# Bossoirs du canot (fixes) et leurs réas.
+bossoirs_canot = []
+for sx in (-1, 1):
+    a = Vector((sx * 1.6, ya + 0.3, DUNETTE + 0.4))
+    b = Vector((sx * 1.6, ya - 1.2, DUNETTE + 1.7))
+    c = Vector((sx * 1.6, ya - 2.0, DUNETTE + 1.3))
+    fx.tube([a, b, c], 0.08, 6, "metal", fermer=True)
+    bossoirs_canot.append(c - Vector((0, 0, 0.1)))
+# Mât de rechange saisi sur ses chantiers (tribord, entre le grand mât et la misaine).
+fx.tube([Vector((2.35, 1.8, PONT + 0.42)), Vector((2.35, 8.0, PONT + 0.42))], [0.24, 0.18], 10, "bois")
+for yy in (2.4, 7.4):
+    fx.boite((2.0, yy - 0.12, PONT), (2.7, yy + 0.12, PONT + 0.2), "bois")
+# Lanternes (fixes ; leur lumière est un point nommé « lumiere_* »).
+LANTERNES = {"poupe_babord": Vector((-w_av + 0.07, ya + 0.15, DUNETTE + 1.35)), "poupe_tribord": Vector((w_av - 0.07, ya + 0.15, DUNETTE + 1.35)),
+             "cabine": Vector((0, ya + 2.6, PONT + PLAFOND_CABINE - 0.6)), "entrepont_av": Vector((0, 4.6, PONT - 0.95)),
+             "entrepont_ar": Vector((0, -4.5, PONT - 0.95))}
+for nom_l, p in LANTERNES.items():
+    fx.boite(p - Vector((0.14, 0.14, 0.2)), p + Vector((0.14, 0.14, 0.15)), "metal")
+    fx.tube([p + Vector((0, 0, 0.15)), p + Vector((0, 0, 0.35 if "entrepont" in nom_l or nom_l == "cabine" else 0.25))], 0.02, 4, "metal")
+SABORD_PIVOTS = []
+
+# ------------------------------------------------------------------ mâts (préfracturés), vergues, voiles, haubans
+SAIL = {}
+X_VOILE = -0.6   # au repos, les voiles sont bordées à bâbord (sous le vent du mât), décalées de 0,6 m par le racage
+RAYONS = {}
+for nom, (y, hm) in MATS.items():
+    z0 = DUNETTE if nom == "tapecul" else PONT
+    pied = Vector((0, y, z0))
+    d = Vector((0, -math.sin(math.radians(4)), math.cos(math.radians(4))))
+    haut = pied + d * hm
+    r_bas = 0.36 if nom != "tapecul" else 0.26
+    RAYONS[nom] = r_bas
+    rayon = lambda h: r_bas * (1.0 - 0.45 * h / hm)
+    f_casse = 0.42 * hm
+    mb = C.Maillage("mat_%s_bas" % nom)
+    if nom != "tapecul":
+        mb.tube([Vector((0, y, ENTREPONT)), pied], r_bas + 0.02, 12, "bois")
+    mb.tube([pied + d * h for h in (0, f_casse * 0.5, f_casse)], [rayon(0), rayon(f_casse * 0.5), rayon(f_casse)], 12, "bois")
+    mb.tube([pied, pied + Vector((0, 0, 0.18))], r_bas + 0.25, 12, "bois")
+    enfant(mb, "mat_%s_bas" % nom, categorie="mat")
+    p_haut = pivot("mat_%s_haut" % nom, pied + d * f_casse, d)
+    mh = C.Maillage("mat_%s_haut" % nom)
+    mh.tube([pied + d * h for h in (f_casse, hm * 0.6, hm * 0.85, hm)], [rayon(f_casse), rayon(hm * 0.6), rayon(hm * 0.85), rayon(hm)], 12, "bois")
+    mh.tube([haut, haut + Vector((0, 0, 0.25))], rayon(hm) * 1.2, 10, "bois")
+    for f in (0.55, 0.78):
+        mh.tube([pied + d * hm * f, pied + d * (hm * f + 0.12)], rayon(hm * f) + 0.03, 12, "metal")
+    capelage = pied + d * hm * 0.82
+    mh.tube([capelage - d * 0.1, capelage + d * 0.25], rayon(hm * 0.82) + 0.06, 10, "bois")
+    bloc_haut = haut - d * 0.6 + Vector((0, 0.4, 0))
+    mh.boite_orientee(bloc_haut, Vector((0.07, 0, 0)), Vector((0, 0.1, 0)), Vector((0, 0, 0.16)), "bois")
+    mh.boite_orientee(bloc_haut + Vector((0, -0.2, 0.1)), Vector((0.03, 0, 0)), Vector((0, 0.14, 0)), Vector((0, 0, 0.03)), "metal")
+    enfant(mh, "mat_%s_haut" % nom, p_haut, "mat")
+    # Éclats du mât cassé (visibles seulement à l'état « cassé »), sur le tronçon qui reste.
+    ec = C.Maillage("eclats_%s" % nom)
+    for k in range(9):
+        a = k * math.tau / 9
+        rr = rayon(f_casse) * 0.85
+        base = pied + d * (f_casse - 0.05) + Vector((math.cos(a) * rr, math.sin(a) * rr, 0))
+        h_e = 0.25 + 0.35 * ((k * 37) % 5) / 4
+        ec.tube([base, base + d * h_e + Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0))], [0.06, 0.005], 4, "bois")
+    enfant(ec, "eclats_%s" % nom, categorie="etat")
+    # Vergue : pivote autour de l'axe du mât (pivot_vergue_*), se hisse le long de lui ; « bord_* » retourne la voile.
+    vh, vl, bo, hb = {"misaine": (16.5, 7.0, 6.5, 3.0), "grand": (18.5, 10.0, 9.5, 3.0), "tapecul": (10.0, 6.0, 5.0, 2.8)}[nom]
+    xv = {"misaine": -1.3, "grand": -0.6, "tapecul": -0.5}[nom]   # misaine plus au large : sa chute passe dehors du guindant de la grand-voile
+    p_vergue = pivot("vergue_%s" % nom, pied + d * vh, d, p_haut)
+    bord = bpy.data.objects.new("bord_%s" % nom, None)
+    sc.collection.objects.link(bord)
+    bord.parent = p_vergue
+    bord.matrix_basis = Matrix.Identity(4)
+    PIVOTS["bord_%s" % nom] = bord
+    vu()
+    point_drisse = pied + d * vh
+    v_av = point_drisse + Vector((xv, 0.3 * vl, -0.4))
+    v_ar = point_drisse + Vector((xv, -0.7 * vl, 1.8))
+    vg = C.Maillage("vergue_%s" % nom)
+    vg.tube([v_av + Vector((0, 0.3, -0.1)), (v_av + v_ar) / 2, v_ar + Vector((0, -0.3, 0.1))], [0.08, 0.13, 0.07], 8, "bois")
+    # Racage : un anneau autour du mât (rayon plus grand que le mât à sa base : il glisse sur toute la hauteur), relié
+    # à la vergue par une estrope ; l'anneau tourne autour de l'axe du mât sans jamais le toucher.
+    anneau_c = point_drisse
+    ring = [anneau_c + (r_bas + 0.12) * Vector((math.cos(a * math.tau / 14), math.sin(a * math.tau / 14), 0)) for a in range(15)]
+    vg.tube(ring, 0.03, 4, "metal", fermer=False)
+    vg.tube([anneau_c + Vector((-(r_bas + 0.12), 0, 0)), point_drisse + Vector((xv + 0.04, 0, 0))], 0.035, 4, "metal")
+    p_dr = point_drisse + Vector((xv, 0, 0.3))
+    vg.boite_orientee(p_dr, Vector((0.07, 0, 0)), Vector((0, 0.1, 0)), Vector((0, 0, 0.16)), "bois")
+    enfant(vg, "vergue_%s" % nom, bord, "vergue")
+    base = pied + d * hb
+    amure = base + Vector((xv, 0.25 * bo, 0))
+    ecoute = base + Vector((xv, -0.75 * bo, 0))
+    SAIL[nom] = dict(amure=amure, ecoute=ecoute, v_av=v_av, v_ar=v_ar, d=d, pied=pied, bord=bord, p_vergue=p_vergue,
+                     chute=(v_av.z - base.z) - 0.55, hm=hm, f_casse=f_casse, p_haut=p_haut, haut=haut)
+    # Sockets des cordages courants : drisse (tête de mât → vergue), écoute (point d'écoute → poulie de pont → taquet).
+    socket("drisse_%s_a" % nom, bloc_haut + Vector((0, 0, -0.12)), p_haut)
+    socket("drisse_%s_b" % nom, p_dr + Vector((0, 0, 0.14)), objets["vergue_%s" % nom])
+    socket("ecoute_%s_a" % nom, ecoute + Vector((0, 0, -0.05)), bord)
+    if nom != "tapecul":
+        yt = ROUE[1] + 3.0 + (1.5 if nom == "grand" else 3.0)
+        taquet = Vector((-K.largeur_a(K.s_de(yt), PONT + 0.7) + 0.3, yt, PONT + 0.7))
+        fx.boite(taquet - Vector((0.08, 0.25, 0.05)), taquet + Vector((0.08, 0.25, 0.05)), "metal")
+        bloc_pont = Vector((ecoute.x - 1.2, ecoute.y, PONT + 0.2))
+    else:
+        taquet = Vector((-w_av + 0.15, ya + 0.6, DUNETTE + 0.95))
+        fx.boite(taquet - Vector((0.08, 0.25, 0.05)), taquet + Vector((0.08, 0.25, 0.05)), "metal")
+        # Queue de malet : espar qui dépasse de l'arrière pour border le tapecul (le point d'écoute est hors du navire).
+        fx.tube([Vector((ecoute.x, ya + 0.6, DUNETTE + 0.12)), Vector((ecoute.x, ecoute.y - 0.2, DUNETTE + 0.45))], [0.12, 0.08], 8, "bois")
+        bloc_pont = Vector((ecoute.x, ecoute.y + 0.05, DUNETTE + 0.62))
+    fx.boite(bloc_pont - Vector((0.1, 0.1, 0.2)), bloc_pont + Vector((0.1, 0.1, 0.08)), "metal")
+    socket("ecoute_%s_b" % nom, bloc_pont + Vector((0, 0, 0.08)))
+    socket("ecoute_%s_c" % nom, taquet + Vector((0.09, 0, 0)))
+    CORDES_DYN.append(("drisse_%s" % nom, ["drisse_%s_a" % nom, "drisse_%s_b" % nom]))
+    CORDES_DYN.append(("ecoute_%s" % nom, ["ecoute_%s_a" % nom, "ecoute_%s_b" % nom, "ecoute_%s_c" % nom]))
+    # Porte-haubans, cadènes et caps de mouton du bas (fixes, des deux bords) ; haubans raidis / largués (états).
+    n_h = 3 if nom == "tapecul" else 5
+    for cote in (1, -1):
+        if nom != "tapecul":
+            s_ = K.s_de(y - 0.5)
+            p_ = K.point(s_, 1.0, cote)
+            z_ph = p_.z - 0.42
+            x_in = max(K.largeur_a(K.s_de(yy_), zz_) for yy_ in (y - 1.9, y - 0.55, y + 0.8) for zz_ in (z_ph, z_ph + 0.6)) - 0.02
+            fx.boite((min(cote * x_in, cote * (x_in + 0.6)), y - 1.9, z_ph), (max(cote * x_in, cote * (x_in + 0.6)), y + 0.8, z_ph + 0.14), "bois")
+            for yy in (y - 1.6, y - 0.55, y + 0.5):
+                xb = K.largeur_a(K.s_de(yy), z_ph - 0.6)
+                fx.boite((min(cote * xb, cote * (x_in + 0.45)), yy - 0.05, z_ph - 0.6), (max(cote * xb, cote * (x_in + 0.45)), yy + 0.05, z_ph), "bois")
+            bord_ext = lambda yc, x_in=x_in, z_ph=z_ph, cote=cote: Vector((cote * (x_in + 0.5), yc, z_ph + 0.14))
+            portee = 2.2
+        else:
+            x_in = w_av + 0.07
+            z_ph = DUNETTE + 0.5
+            fx.boite((min(cote * x_in, cote * (x_in + 0.45)), y - 1.4, z_ph), (max(cote * x_in, cote * (x_in + 0.45)), y + 0.7, z_ph + 0.12), "bois")
+            bord_ext = lambda yc, x_in=x_in, z_ph=z_ph, cote=cote: Vector((cote * (x_in + 0.38), yc, z_ph + 0.12))
+            portee = 1.8
+        raidis = C.Maillage("haubans_%s_%s_raidis" % (nom, "tribord" if cote > 0 else "babord"))
+        largues = C.Maillage("haubans_%s_%s_largues" % (nom, "tribord" if cote > 0 else "babord"))
+        nom_r = raidis.nom
+        bas_list, haut_list = [], []
+        for k in range(n_h):
+            yc = y + 0.6 - k * (portee / (n_h - 1))
+            pl = bord_ext(yc)
+            if nom != "tapecul":
+                bas_cad = Vector((cote * (K.largeur_a(K.s_de(yc), pl.z - 1.2) + 0.04), yc, pl.z - 1.2))
+            else:
+                bas_cad = Vector((cote * (w_av + 0.02), yc, pl.z - 0.5))
+            fx.tube([bas_cad, pl - Vector((0, 0, 0.14)), pl + Vector((0, 0, 0.04))], 0.03, 4, "metal", lisse=False)   # cadène
+            capb = pl + Vector((0, 0, 0.05))
+            h_top = capelage + Vector((cote * (rayon(hm * 0.82) + 0.06), 0, 0))
+            dd = (h_top - capb).normalized()
+            fx.tube([capb, capb + dd * 0.07], 0.11, 8, "bois")                       # cap de mouton du bas (posé)
+            caph = capb + dd * 0.45
+            raidis.tube([caph, caph + dd * 0.07], 0.11, 8, "bois")                   # cap de mouton du haut
+            cordage_fixe(raidis, nom_r, [capb + dd * 0.035, caph + dd * 0.035], 0.025)   # ridoir
+            cordage_fixe(raidis, nom_r, [caph + dd * 0.035, h_top], 0.03)              # hauban → capelage
+            bas_list.append(caph + dd * 0.07)
+            haut_list.append(h_top)
+            # Largué : cap du haut et glène posés sur le porte-hauban, à côté du cap du bas.
+            largues.tube([capb + Vector((0, 0.24, 0.0)), capb + Vector((0, 0.24, 0.07))], 0.11, 8, "bois")
+            glene = [capb + Vector((cote * 0.0, -0.22, 0.03)) + 0.12 * Vector((math.cos(a * math.tau / 10), math.sin(a * math.tau / 10), 0)) for a in range(11)]
+            largues.tube(glene, 0.03, 4, "cordage", fermer=False)
+        zz = bas_list[0].z + 0.4
+        z_fin = haut_list[0].z - 2.0
+        while zz < z_fin:
+            for k in range(n_h - 1):
+                pa = bas_list[k].lerp(haut_list[k], (zz - bas_list[k].z) / (haut_list[k].z - bas_list[k].z))
+                pb = bas_list[k + 1].lerp(haut_list[k + 1], (zz - bas_list[k + 1].z) / (haut_list[k + 1].z - bas_list[k + 1].z))
+                q1 = pa.lerp(pb, 0.5) - Vector((0, 0, 0.05 + 0.08 * (pa - pb).length))
+                raidis.tube([pa, q1, pb], 0.013, 3, "cordage", fermer=False, lisse=False)
+                CORDAGES.append((nom_r, [pa, q1, pb]))
+            zz += 0.42
+        enfant(raidis, raidis.nom, categorie="hauban")
+        enfant(largues, largues.nom, categorie="hauban")
+
+# ------------------------------------------------------------------ voiles : maillage à formes (morph targets)
+COUTURES = [k / 8 for k in range(1, 8)]
+US = sorted(set([0.0, 0.03, 0.97, 1.0, 0.42, 0.55] + [round(c + e, 4) for c in COUTURES for e in (-0.01, 0.0, 0.01)]))
+VS = sorted(set([0.0, 0.04, 0.12, 0.24, 0.96, 1.0, 0.5, 0.62] + [round(k / 6, 4) for k in range(1, 6)]))
+
+
+def construire_voile(nom):
+    S = SAIL[nom]
+    amure, ecoute, v_av, v_ar, d = S["amure"], S["ecoute"], S["v_av"], S["v_ar"], S["d"]
+    nv = (ecoute - amure).cross(v_av - amure).normalized()
+    if nv.x > 0:
+        nv = -nv   # le creux se fait vers bâbord (sous le vent, loin du mât)
+    T = -d * S["chute"]
+    patch = (nom == "grand")
+
+    def point(u, v, face, etat):
+        bas = amure.lerp(ecoute, u)
+        haut = v_av.lerp(v_ar, u)
+        corde = (ecoute - amure).length * (1 - v) + (v_ar - v_av).length * v
+        g = (u ** 0.6) * (1 - u) / 0.3274
+        creux = 0.075 * corde * g * (0.7 + 0.3 * math.sin(math.pi * v))
+        creux += 0.03 * math.sin(math.pi * ((u * 8) % 1.0)) * (1 - abs(2 * v - 1) ** 3) * (0.3 + 0.7 * g)
+        ep = 0.012
+        if u < 0.03 or u > 0.97 or v < 0.04 or v > 0.96:
+            ep += 0.015
+        if any(abs(u - c) < 1e-6 for c in COUTURES):
+            ep += 0.02
+        if abs(v - 0.12) < 1e-6 or abs(v - 0.24) < 1e-6:
+            ep += 0.025
+        if patch and 0.42 <= u <= 0.55 and 0.5 <= v <= 0.62:
+            ep += 0.012
+        pli = 0.0
+        if etat == "affalee":
+            haut = haut + T
+            vv = v
+            pli = 0.18 * math.sin(math.pi * v * 9) * math.sin(math.pi * v) + 0.15 * v
+            creux *= 0.25
+        elif etat in ("ris_1", "ris_2"):
+            r = 0.12 if etat == "ris_1" else 0.24
+            vv = r + (v - r) * 1.0 if v >= r else r - 0.002 * (r - v) * 40
+            if v < r:
+                pli = 0.1 + 0.06 * math.sin(v * 80)
+            v = max(v, r * 0.999) if v < r else v
+            vv = v
+        else:
+            vv = v
+        if etat == "faseye":
+            creux = creux * 0.15 + 0.12 * math.sin(math.pi * u * 7 + v * 3) * math.sin(math.pi * v)
+        if etat == "vent_fort":
+            creux *= 1.6
+        p = bas.lerp(haut, vv)
+        return p + nv * (creux + pli + face * ep)
+
+    etats = ["base", "affalee", "ris_1", "ris_2", "faseye", "vent_fort"]
+    sommets = {e: [] for e in etats}
+    for face in (1, -1):
+        for v in VS:
+            for u in US:
+                for e in etats:
+                    sommets[e].append(point(u, v, face, None if e == "base" else e))
+    nu, nvv = len(US), len(VS)
+    idx = lambda f, i, j: (0 if f > 0 else nu * nvv) + i * nu + j
+    faces, mat_faces = [], []
+    iu = (US.index(0.42), US.index(0.55)); iv = (VS.index(0.5), VS.index(0.62))
+    for f in (1, -1):
+        for i in range(nvv - 1):
+            for j in range(nu - 1):
+                q = [idx(f, i, j), idx(f, i, j + 1), idx(f, i + 1, j + 1), idx(f, i + 1, j)]
+                faces.append(q if f > 0 else list(reversed(q)))
+                mat_faces.append(1 if patch and iv[0] <= i < iv[1] and iu[0] <= j < iu[1] else 0)
+    bordure = [(i, 0) for i in range(nvv)] + [(nvv - 1, j) for j in range(1, nu)] + [(i, nu - 1) for i in range(nvv - 2, -1, -1)] + [(0, j) for j in range(nu - 2, 0, -1)]
+    for k in range(len(bordure)):
+        a, b = bordure[k], bordure[(k + 1) % len(bordure)]
+        faces.append([idx(1, *a), idx(-1, *a), idx(-1, *b), idx(1, *b)])
+        mat_faces.append(0)
+    me = bpy.data.meshes.new("voile_" + nom)
+    me.from_pydata([tuple(p) for p in sommets["base"]], [], faces)
+    me.update()
+    me.materials.append(mats["toile"])
+    me.materials.append(mats["reparation"])
+    for k, p in enumerate(me.polygons):
+        p.material_index = mat_faces[k]
+        p.use_smooth = True
+    ob = bpy.data.objects.new("voile_" + nom, me)
+    sc.collection.objects.link(ob)
+    inv = S["bord"].matrix_world.inverted()
+    me.transform(inv)
+    ob.parent = S["bord"]
+    ob.matrix_basis = Matrix.Identity(4)
+    ob.shape_key_add(name="base")
+    for e in etats[1:]:
+        cle = ob.shape_key_add(name=e)
+        for k, p in enumerate(sommets[e]):
+            cle.data[k].co = inv @ p
+    objets["voile_" + nom] = ob
+    PIECES["voile_" + nom] = "voile"
+    return ob
+
+
+for nom in MATS:
+    construire_voile(nom)
+
+# ------------------------------------------------------------------ roue → drosses → safran
+pr_roue = pivot("roue", r0 + Vector((0, 0.38, 1.35)), Vector((0, 1, 0)))
+ro = C.Maillage("roue")
+centre = r0 + Vector((0, 0.38, 1.35))
+ro.tube([centre - Vector((0, 0.15, 0)), centre + Vector((0, 0.12, 0))], 0.14, 10, "bois")         # moyeu + tambour des drosses
+pts = [centre + 0.72 * Vector((math.cos(a * math.tau / 20), 0, math.sin(a * math.tau / 20))) for a in range(21)]
+ro.tube(pts, 0.045, 6, "bois", fermer=False)
+for k in range(8):
+    dk = Vector((math.cos(k * math.tau / 8), 0, math.sin(k * math.tau / 8)))
+    ro.tube([centre + dk * 0.14, centre + dk * 0.72], 0.025, 5, "bois")
+    ro.tube([centre + dk * 0.74, centre + dk * 0.98], [0.035, 0.03], 6, "usure")
+enfant(ro, "roue", pr_roue, "mobile")
+haut_axe = Vector((0, K.y_arriere - 0.07, K.livet(0.0) + 0.13))
+bas_axe = Vector((0, K.y_coque(0.0, 0.05) - 0.08, K.fond(0.0) + 0.05 * (K.livet(0.0) - K.fond(0.0))))   # le long du tableau incliné
+pr_saf = pivot("safran", bas_axe, haut_axe - bas_axe)
+sf = C.Maillage("safran")
+axe = (haut_axe - bas_axe).normalized()
+arr = axe.cross(Vector((1, 0, 0))).normalized()
+if arr.y > 0:
+    arr = -arr
+secs = []
+for k in range(9):
+    t = k / 8
+    p = bas_axe.lerp(haut_axe, t)
+    corde = 0.62 if t < 0.5 else 0.62 - 0.45 * ((t - 0.5) / 0.5) ** 0.8
+    if t < 0.2:
+        corde *= 0.7 + 0.3 * math.sin(math.pi / 2 * t / 0.2)
+    e = 0.028 - 0.008 * t
+    secs.append([p + Vector((-e, 0, 0)), p + Vector((e, 0, 0)), p + arr * corde + Vector((0.01, 0, 0)), p + arr * corde + Vector((-0.01, 0, 0))])
+sf.loft(secs, "bois")
+tete = haut_axe + Vector((0, 0, 0.1))
+sf.tube([haut_axe - axe * 0.05, tete], 0.07, 8, "bois")                                       # mèche
+secteur = [tete + 0.4 * Vector((math.sin(a), -math.cos(a), 0)) for a in [math.radians(x) for x in range(-50, 51, 10)]]
+sf.tube(secteur, 0.035, 5, "metal", fermer=False)                                              # secteur de barre (vers l'arrière)
+sf.tube([tete, tete + Vector((0, -0.4, 0))], 0.04, 5, "metal")
+enfant(sf, "safran", pr_saf, "mobile")
+# Drosses : du tambour de la roue, elles descendent sous le pont par des réas, courent sous les barrots jusqu'à
+# l'arrière, remontent par une jaumière, traversent le tableau et vont aux bouts du secteur du safran.
+y_tamb = centre.y - 0.08
+y_tab = lambda z: K.y_coque(0.0, t_de_z(0.0, z))
+for sx in (-1, 1):
+    pts_d = [centre + Vector((sx * 0.15, -0.08, -0.1)), Vector((sx * 0.15, y_tamb, PONT + 0.07)), Vector((sx * 0.45, y_tamb, PONT - 0.52)),
+             Vector((sx * 0.45, CABINE[0] - 0.05, PONT - 0.52)), Vector((sx * 0.45, CABINE[0] - 0.05, PONT + 0.12)),
+             Vector((sx * 0.45, y_tab(PONT + 0.5) + 0.12, PONT + 0.5)), Vector((sx * 0.45, y_tab(PONT + 0.5) - 0.14, PONT + 0.5))]
+    for p in pts_d[1:6]:
+        fx.boite(p - Vector((0.06, 0.06, 0.06)), p + Vector((0.06, 0.06, 0.06)), "metal")       # réas et poulies
+    noms_s = []
+    for k, p in enumerate(pts_d):
+        socket("drosse_%d_%d" % (sx, k), p, pr_roue if k == 0 else None)
+        noms_s.append("drosse_%d_%d" % (sx, k))
+    socket("drosse_%d_fin" % sx, tete + 0.4 * Vector((math.sin(math.radians(50 * sx)), -math.cos(math.radians(50 * sx)), 0)), objets["safran"])
+    CORDES_DYN.append(("drosse_%d" % sx, noms_s + ["drosse_%d_fin" % sx]))
+
+# ------------------------------------------------------------------ cabestan → chaîne → ancre
+pr_cab = pivot("cabestan", c0, Vector((0, 0, 1)))
+cb = C.Maillage("cabestan")
+cb.tube([c0 + Vector((0, 0, 0.08)), c0 + Vector((0, 0, 0.18)), c0 + Vector((0, 0, 0.75)), c0 + Vector((0, 0, 0.95))], [0.6, 0.38, 0.42, 0.55], 12, "bois")
+for k in range(6):   # trous des barres + 2 barres en place (rayon 1,5 m : le pavois est à 1,8 m)
+    dk = Vector((math.cos(k * math.tau / 6), math.sin(k * math.tau / 6), 0))
+    cb.boite_orientee(c0 + Vector((0, 0, 0.85)) + dk * 0.55, dk * 0.03, dk.cross(Vector((0, 0, 1))) * 0.07, Vector((0, 0, 0.07)), "metal")
+for k in (0, 3):
+    dk = Vector((math.cos(k * math.tau / 6), math.sin(k * math.tau / 6), 0))
+    cb.tube([c0 + Vector((0, 0, 0.85)) + dk * 0.5, c0 + Vector((0, 0, 0.85)) + dk * 1.5], [0.06, 0.05], 6, "usure")
+enfant(cb, "cabestan", pr_cab, "mobile")
+ancre_rest = bout_bossoir - Vector((0, 0, 0.35))
+pr_anc = pivot("ancre", ancre_rest, Vector((0, 0, 1)))
+an = C.Maillage("ancre")
+an.tube([ancre_rest + Vector((0.12, 0, 0)) + 0.13 * Vector((0, math.cos(a), math.sin(a))) for a in [i * math.tau / 10 for i in range(11)]], 0.025, 4, "metal", fermer=False)   # organeau
+an.tube([ancre_rest - Vector((0, 0, 0.1)), ancre_rest - Vector((0, 0, 2.3))], [0.07, 0.09], 8, "metal")      # verge
+an.tube([ancre_rest + Vector((0, -0.85, -0.3)), ancre_rest + Vector((0, 0.85, -0.3))], [0.08, 0.08], 6, "bois")  # jas
+for sx in (-1, 1):
+    bras = [ancre_rest - Vector((0, 0, 2.3)), ancre_rest + Vector((sx * 0.55, 0, -2.15)), ancre_rest + Vector((sx * 0.85, 0, -1.7))]
+    an.tube(bras, [0.08, 0.07, 0.05], 6, "metal")
+    an.boite_orientee(ancre_rest + Vector((sx * 0.75, 0, -1.85)), Vector((0.12, 0, 0.1)) * sx, Vector((0, 0.18, 0)), Vector((-0.08 * sx, 0, 0.12)), "metal")   # pattes
+enfant(an, "ancre", pr_anc, "mobile")
+socket("chaine_a", c0 + Vector((0, 0.45, 0.45)))   # la chaîne quitte le tambour toujours du côté de l'avant
+socket("chaine_b", galoche + Vector((0, 0, 0.06)))
+socket("chaine_c", ecubier + Vector((0.25, 0, 0)))
+socket("chaine_c2", ecubier - Vector((0.12, 0, 0)))
+socket("chaine_d", bout_bossoir + Vector((0, 0, -0.13)))
+socket("chaine_e", ancre_rest + Vector((0.12, 0, 0.13)), objets["ancre"])
+CORDES_DYN.append(("chaine", ["chaine_a", "chaine_b", "chaine_c", "chaine_c2", "chaine_d", "chaine_e"]))
+
+# ------------------------------------------------------------------ canot (descend sur ses bossoirs), porte, mantelets
+yc0 = ya - 2.25
+zc = DUNETTE - 0.7
+pr_can = pivot("canot", Vector((0, yc0, zc + 0.05)), Vector((0, 0, 1)))
+cn = C.Maillage("canot")
+for cote in (1, -1):
+    for k in range(3):
+        secs = []
+        for i in range(9):
+            f = i / 8
+            x = -2.2 + 4.4 * f
+            w = 0.85 * math.sin(math.pi * f) ** 0.6 + 0.03
+            ta, tb = k / 3, (k + 1) / 3 - 0.02
+            pa = Vector((x, yc0 + cote * w * (0.35 + 0.65 * ta), zc - 0.45 * (1 - ta) * math.sin(math.pi * f) ** 0.5))
+            pb = Vector((x, yc0 + cote * w * (0.35 + 0.65 * tb), zc - 0.45 * (1 - tb) * math.sin(math.pi * f) ** 0.5))
+            secs.append([pa, pb, pb - Vector((0, cote * 0.03, 0)), pa - Vector((0, cote * 0.03, 0))])
+        if cote < 0:
+            secs = [list(reversed(q)) for q in secs]
+        cn.loft(secs, "reparation" if (cote == 1 and k == 1) else "bois")
+for x in (-1.0, 0.0, 1.0):
+    cn.boite((x - 0.12, yc0 - 0.7, zc - 0.2), (x + 0.12, yc0 + 0.7, zc - 0.14), "usure")
+for sx in (-1, 1):
+    cn.tube([Vector((-1.8, yc0 + sx * 0.4, zc - 0.1)), Vector((1.8, yc0 + sx * 0.4, zc - 0.1))], 0.035, 5, "bois")
+    cn.tube([Vector((sx * 1.6, yc0, zc - 0.05)), Vector((sx * 1.6, yc0, zc + 0.1))], 0.04, 5, "metal")   # pitons de levage
+enfant(cn, "canot", pr_can, "mobile")
+for i_b, sx in enumerate((-1, 1)):
+    socket("palan_%d_a" % sx, bossoirs_canot[i_b])
+    socket("palan_%d_b" % sx, Vector((sx * 1.6, yc0, zc + 0.1)), objets["canot"])
+    CORDES_DYN.append(("palan_%d" % sx, ["palan_%d_a" % sx, "palan_%d_b" % sx]))
+# Porte de la cabine (charnière bâbord, s'ouvre vers l'intérieur).
+pr_porte = pivot("porte_cabine", Vector((-0.88, yb - 0.12, PONT + 0.01)), Vector((0, 0, 1)))
+po = C.Maillage("porte_cabine")
+po.boite((-0.86, yb - 0.15, PONT + 0.1), (0.86, yb - 0.09, PONT + 2.57), "bois")
+po.tube([Vector((0.7, yb - 0.06, PONT + 1.1)), Vector((0.7, yb - 0.06, PONT + 1.12))], 0.04, 6, "metal")
+enfant(po, "porte_cabine", pr_porte, "mobile")
+# Mantelets des sabords (charnière en haut, s'ouvrent vers l'extérieur).
+for k, (c_, n_, cote) in enumerate(SABORDS):
+    charniere = c_ + Vector((0, 0, 0.47)) + n_ * 0.2
+    pm = pivot("mantelet_%d" % k, charniere, Vector((0, 1, 0)))
+    mm = C.Maillage("mantelet_%d" % k)
+    mm.boite_orientee(c_ + n_ * 0.2 + Vector((0, 0, 0.02)), n_ * 0.025, Vector((0, 0.52, 0)), Vector((0, 0, 0.45)), "bois")
+    for dz in (0.3, -0.3):   # pentures (charnières de fer) qui relient le mantelet à son encadrement
+        mm.boite_orientee(c_ + n_ * 0.13 + Vector((0, 0.35, 0.47 if dz > 0 else 0.47)) + Vector((0, -0.7 if dz < 0 else 0, 0)), n_ * 0.065, Vector((0, 0.03, 0)), Vector((0, 0, 0.03)), "metal")
+    enfant(mm, "mantelet_%d" % k, pm, "mobile")
+    PIVOTS["mantelet_%d" % k]["cote"] = cote
+# Panneaux de dégâts (3 états) et lanternes (points de lumière).
+for k, P in PANNEAUX.items():
+    for etat, m in P.items():
+        enfant(m, "degat_%d_%s" % (k, etat), categorie="degat")
+for nom_l, p in LANTERNES.items():
+    e = bpy.data.objects.new("lumiere_" + nom_l, None); sc.collection.objects.link(e)
+    e.parent = racine; e.matrix_basis = Matrix.Translation(p)
+enfant(fx, "greement_fixe", categorie="fixe")
+enfant(cd_fixe, "cordages_fixes", categorie="hauban")
+vu()
+
+# =========================================================================================== états, cordages courants, vérification
+import json  # noqa: E402
+
+BASE = {n: e.matrix_basis.copy() for n, e in PIVOTS.items()}
+BASE_OBJ = {n: o.matrix_basis.copy() for n, o in objets.items()}
+STRUCTURE = {"voilier_navire_coque", "voilier_navire_ponts", "voilier_navire_cabine", "voilier_navire_figure"}
+AUTORISES = set()
+for nom in MATS:
+    AUTORISES |= {frozenset(("voile_" + nom, "vergue_" + nom)), frozenset(("mat_%s_haut" % nom, "mat_%s_bas" % nom)),
+                  frozenset(("eclats_" + nom, "mat_%s_bas" % nom)), frozenset(("eclats_" + nom, "mat_%s_haut" % nom)),
+                  frozenset(("mat_%s_bas" % nom, "voilier_navire_ponts")), frozenset(("mat_%s_bas" % nom, "voilier_navire_cabine")),
+                  frozenset(("mat_%s_bas" % nom, "greement_fixe"))}
+for s in STRUCTURE:
+    AUTORISES.add(frozenset(("greement_fixe", s)))
+for nom in MATS:
+    for cote in ("tribord", "babord"):
+        AUTORISES.add(frozenset(("haubans_%s_%s_largues" % (nom, cote), "greement_fixe")))   # glène posée sur le porte-hauban
+for k in PANNEAUX:
+    for e in ("intact", "troue", "repare"):
+        for s in STRUCTURE | {"greement_fixe"}:
+            AUTORISES.add(frozenset(("degat_%d_%s" % (k, e), s)))
+
+
+def est_corde(n):
+    return n.startswith(("haubans_", "cordages_fixes", "dyn_"))
+
+
+def rot_z(deg):
+    return Matrix.Rotation(math.radians(deg), 4, "Z")
+
+
+def rot_y(deg):
+    return Matrix.Rotation(math.radians(deg), 4, "Y")
+
+
+ETAT_REPOS = {"vergue": {n: 0.0 for n in MATS}, "hisse": {n: 1.0 for n in MATS}, "ris": {n: 0 for n in MATS},
+              "bord": {n: "babord" for n in MATS}, "vent": 0.0, "faseye": 0.0, "roue": 0.0, "cabestan": 0.0,
+              "casse": {n: 0.0 for n in MATS}, "canot": 0.0, "porte": 0.0, "mantelets": 0.0,
+              "degats": {str(k): "intact" for k in PANNEAUX}}
+SIGNE_MANTELET = {}
+PROFONDEUR_ANCRE = 9.0
+
+
+def copie(e):
+    return json.loads(json.dumps(e))
+
+
+def appliquer(E):
+    for nom in MATS:
+        S = SAIL[nom]
+        PIVOTS["vergue_" + nom].matrix_basis = BASE["vergue_" + nom] @ rot_z(E["vergue"][nom])
+        PIVOTS["bord_" + nom].matrix_basis = Matrix.Diagonal((1.0 if E["bord"][nom] == "babord" else -1.0, 1.0, 1.0, 1.0))
+        objets["vergue_" + nom].matrix_basis = BASE_OBJ["vergue_" + nom] @ Matrix.Translation((0, 0, -(1 - E["hisse"][nom]) * S["chute"]))
+        cles = objets["voile_" + nom].data.shape_keys.key_blocks
+        cles["affalee"].value = 1 - E["hisse"][nom]
+        cles["ris_1"].value = 1.0 if E["ris"][nom] == 1 else 0.0
+        cles["ris_2"].value = 1.0 if E["ris"][nom] == 2 else 0.0
+        cles["vent_fort"].value = E["vent"]
+        cles["faseye"].value = E["faseye"]
+        casse = E["casse"][nom]
+        PIVOTS["mat_%s_haut" % nom].matrix_basis = BASE["mat_%s_haut" % nom] @ rot_y(casse)
+        vb = E["bord"][nom]
+        raidi = "tribord" if vb == "babord" else "babord"
+        for cote in ("tribord", "babord"):
+            objets["haubans_%s_%s_raidis" % (nom, cote)].hide_render = (cote != raidi) or casse != 0.0
+            objets["haubans_%s_%s_largues" % (nom, cote)].hide_render = (cote == raidi) and casse == 0.0
+        objets["eclats_" + nom].hide_render = casse == 0.0
+        objets["voile_" + nom].hide_render = casse != 0.0
+        objets["vergue_" + nom].hide_render = casse != 0.0
+    PIVOTS["roue"].matrix_basis = BASE["roue"] @ rot_z(E["roue"])
+    PIVOTS["safran"].matrix_basis = BASE["safran"] @ rot_z(max(-35.0, min(35.0, E["roue"] / 540.0 * 35.0)))
+    PIVOTS["cabestan"].matrix_basis = BASE["cabestan"] @ rot_z(E["cabestan"])
+    PIVOTS["ancre"].matrix_basis = BASE["ancre"] @ Matrix.Translation((0, 0, -PROFONDEUR_ANCRE * max(0.0, min(1.0, E["cabestan"] / 720.0))))
+    PIVOTS["canot"].matrix_basis = BASE["canot"] @ Matrix.Translation((0, 0, -(zc - 0.35) * E["canot"]))
+    PIVOTS["porte_cabine"].matrix_basis = BASE["porte_cabine"] @ rot_z(-E["porte"])
+    for k in range(len(SABORDS)):
+        PIVOTS["mantelet_%d" % k].matrix_basis = BASE["mantelet_%d" % k] @ rot_z(E["mantelets"] * SIGNE_MANTELET.get(k, 1.0))
+    for k in PANNEAUX:
+        for e in ("intact", "troue", "repare"):
+            objets["degat_%d_%s" % (k, e)].hide_render = E["degats"][str(k)] != e
+    vu()
+    cordes_dynamiques()
+
+
+DYN = []   # (nom d'objet, points)
+
+
+def chainette(a, b, mou):
+    pts = []
+    for i in range(7):
+        t = i / 6
+        p = a.lerp(b, t)
+        p.z -= mou * 4 * t * (1 - t)
+        pts.append(p)
+    return pts
+
+
+def cordes_dynamiques():
+    for o in list(bpy.data.objects):
+        if o.name.startswith("dyn_"):
+            bpy.data.objects.remove(o, do_unlink=True)
+    DYN.clear()
+    for nom, socks in CORDES_DYN:
+        ps = [SOCKETS[s].matrix_world.translation.copy() for s in socks]
+        if any(SOCKETS[s].parent is not None and SOCKETS[s].parent.hide_render for s in socks if SOCKETS[s].parent.type == "MESH"):
+            continue   # la pièce porteuse est cachée (mât cassé) : le cordage est largué
+        m = C.Maillage("dyn_" + nom)
+        tous = []
+        for a, b in zip(ps, ps[1:]):
+            mou = (0.004 if nom == "chaine" else 0.012) * (b - a).length + 0.01
+            seg = chainette(a, b, mou)
+            tous += seg if not tous else seg[1:]
+        m.tube(tous, 0.035 if nom == "chaine" else 0.02, 4, "metal" if nom == "chaine" else "cordage", fermer=True, lisse=False)
+        ob = m.objet(materiaux=mats)
+        DYN.append((ob.name, ps))
+
+
+_cache = {}
+
+
+def maillage_monde(o):
+    ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    v = [ev.matrix_world @ x.co for x in me.vertices]
+    f = [tuple(p.vertices) for p in me.polygons]
+    ev.to_mesh_clear()
+    return v, f
+
+
+def bvh_de(o):
+    cle = (o.name, tuple(round(x, 5) for row in o.matrix_world for x in row),
+           tuple(round(k.value, 3) for k in o.data.shape_keys.key_blocks) if o.data.shape_keys else ())
+    if cle not in _cache:
+        v, f = maillage_monde(o)
+        lo = Vector((min(p.x for p in v), min(p.y for p in v), min(p.z for p in v)))
+        hi = Vector((max(p.x for p in v), max(p.y for p in v), max(p.z for p in v)))
+        _cache[cle] = (BVHTree.FromPolygons(v, f), v, f, lo, hi)
+    return _cache[cle]
+
+
+def points_attache(nom):
+    pts = [p for (n, l) in CORDAGES if n == nom for p in (l[0], l[-1])]
+    pts += [p for (n, l) in DYN if n == nom for p in l]
+    return pts
+
+
+def verifier(etiquette=""):
+    vis = [o for o in sc.objects if o.type == "MESH" and not o.hide_render and (o.name in objets or o.name.startswith("dyn_"))]
+    infos = {o.name: bvh_de(o) for o in vis}
+    trav, details = 0, {}
+    noms = sorted(infos)
+    for i, a in enumerate(noms):
+        for b in noms[i + 1:]:
+            if a in STRUCTURE and b in STRUCTURE:
+                continue
+            if frozenset((a, b)) in AUTORISES or (est_corde(a) and est_corde(b)):
+                continue
+            ta, va, fa, la, ha = infos[a]
+            tb, vb, fb, lb, hb = infos[b]
+            if any(la[k] > hb[k] + 0.05 or lb[k] > ha[k] + 0.05 for k in range(3)):
+                continue
+            paires = ta.overlap(tb)
+            if not paires:
+                continue
+            reste = 0
+            pa_att = points_attache(a) if est_corde(a) else []
+            pb_att = points_attache(b) if est_corde(b) else []
+            for (ia, ib) in paires:
+                ca = sum((va[j] for j in fa[ia]), Vector()) / len(fa[ia])
+                cb = sum((vb[j] for j in fb[ib]), Vector()) / len(fb[ib])
+                if pa_att and min((ca - p).length for p in pa_att) < 0.4:
+                    continue
+                if pb_att and min((cb - p).length for p in pb_att) < 0.4:
+                    continue
+                reste += 1
+            if reste:
+                trav += reste
+                details["%s x %s" % (a, b)] = reste
+    # Bouts libres : chaque extrémité de cordage doit toucher une autre pièce (ou un autre cordage du même objet).
+    libres = 0
+    cordes = [(n, l) for (n, l) in CORDAGES if not objets[n].hide_render] + list(DYN)
+    for (n, l) in cordes:
+        for p in (l[0], l[-1]):
+            ok = False
+            for m_nom, (t, v, f, lo, hi) in infos.items():
+                if m_nom == n:
+                    continue
+                if any(p[k] < lo[k] - 0.2 or p[k] > hi[k] + 0.2 for k in range(3)):
+                    continue
+                r = t.find_nearest(p)
+                if r[0] is not None and r[3] < 0.15:
+                    ok = True
+                    break
+            if not ok:
+                for (n2, l2) in cordes:   # noué sur un autre cordage (enfléchure sur hauban)
+                    if n2 == n and l2 is l:
+                        continue
+                    for a_, b_ in zip(l2, l2[1:]):
+                        ab = b_ - a_
+                        t_ = max(0.0, min(1.0, (p - a_).dot(ab) / max(ab.length_squared, 1e-9)))
+                        if (a_ + ab * t_ - p).length < 0.06:
+                            ok = True
+                            break
+                    if ok:
+                        break
+            if not ok:
+                libres += 1
+                details.setdefault("bouts_libres", []).append([n, [round(c, 2) for c in p]])
+    print("VERIF %-34s traversées %4d   bouts libres %3d %s" % (etiquette, trav, libres, "" if trav + libres == 0 else details))
+    return trav, libres, details
+
+
+# =========================================================================================== balayage de chaque course
+RESULTATS = {"etats": [], "limites": {}}
+
+
+def tester(etiquette, E):
+    appliquer(E)
+    t, l, d = verifier(etiquette)
+    RESULTATS["etats"].append({"etat": etiquette, "traversees": t, "bouts_libres": l, "details": d})
+    return t + l
+
+
+# Mantelets : sens d'ouverture (vers l'extérieur) trouvé en essayant les deux.
+for k in range(len(SABORDS)):
+    for signe in (1.0, -1.0):
+        SIGNE_MANTELET[k] = signe
+        E = copie(ETAT_REPOS); E["mantelets"] = 60.0
+        appliquer(E)
+        vis_ok = verifier("mantelet %d sens %+d" % (k, signe))
+        if vis_ok[0] == 0:
+            break
+RESULTATS["etats"].clear()
+tester("repos", ETAT_REPOS)
+# Butées des vergues : balayage de 3° en 3°, de 0 vers chaque côté, arrêt au premier contact (marge de 3°).
+for nom in MATS:
+    lim = {}
+    for sens in (-1, 1):
+        ang, dernier_ok = 0.0, 0.0
+        while abs(ang) < 95:
+            ang += 3 * sens
+            E = copie(ETAT_REPOS); E["vergue"][nom] = ang
+            appliquer(E)
+            if verifier("sonde %s %+.0f" % (nom, ang))[0] > 0:
+                break
+            dernier_ok = ang
+        lim["min" if sens < 0 else "max"] = dernier_ok - 3 * sens if dernier_ok != 0 else 0.0
+    RESULTATS["limites"]["vergue_" + nom] = lim
+RESULTATS["etats"].clear()
+tester("repos", ETAT_REPOS)
+for nom in MATS:
+    lim = RESULTATS["limites"]["vergue_" + nom]
+    for ang in (lim["min"], lim["min"] / 2, 0.0, lim["max"]):
+        for hisse in (1.0, 0.5, 0.0):
+            E = copie(ETAT_REPOS); E["vergue"][nom] = ang; E["hisse"][nom] = hisse
+            tester("%s vergue %+.0f° hissée %.0f %%" % (nom, ang, hisse * 100), E)
+    for ris in (1, 2):
+        E = copie(ETAT_REPOS); E["ris"][nom] = ris
+        tester("%s ris %d" % (nom, ris), E)
+    for vent, fas in ((1.0, 0.0), (0.0, 1.0)):
+        E = copie(ETAT_REPOS); E["vent"] = vent; E["faseye"] = fas
+        tester("%s vent %.0f faseye %.0f" % (nom, vent, fas), E)
+    E = copie(ETAT_REPOS); E["bord"][nom] = "tribord"; E["vergue"][nom] = -lim["min"]
+    tester("%s changé de bord, vergue %+.0f°" % (nom, -lim["min"]), E)
+for ang in (-540, -270, 0, 270, 540):
+    E = copie(ETAT_REPOS); E["roue"] = ang
+    tester("roue %+d° (safran %+.0f°)" % (ang, max(-35, min(35, ang / 540 * 35))), E)
+for ang in (0, 180, 360, 540, 720):
+    E = copie(ETAT_REPOS); E["cabestan"] = ang
+    tester("cabestan %d° (ancre -%.1f m)" % (ang, PROFONDEUR_ANCRE * ang / 720), E)
+for f in (0.0, 0.25, 0.5, 0.75, 1.0):
+    E = copie(ETAT_REPOS); E["canot"] = f
+    tester("canot descendu %.0f %%" % (f * 100), E)
+for a in (30, 60, 95):
+    E = copie(ETAT_REPOS); E["porte"] = a
+    tester("porte %d°" % a, E)
+for a in (30, 60):
+    E = copie(ETAT_REPOS); E["mantelets"] = a
+    tester("mantelets %d°" % a, E)
+for k in PANNEAUX:
+    for e in ("troue", "repare"):
+        E = copie(ETAT_REPOS); E["degats"][str(k)] = e
+        tester("dégât %d %s" % (k, e), E)
+# Mâts cassés : la partie haute bascule vers bâbord jusqu'à se poser (angle trouvé par balayage).
+for nom in MATS:
+    ang, ok = 0.0, 0.0
+    while ang > -100:
+        ang -= 5
+        E = copie(ETAT_REPOS); E["casse"][nom] = ang
+        appliquer(E)
+        if verifier("sonde chute %s %.0f" % (nom, ang))[0] > 0:
+            break
+        ok = ang
+    RESULTATS["limites"]["chute_" + nom] = ok
+    RESULTATS["etats"] = [e for e in RESULTATS["etats"] if not e["etat"].startswith("sonde")]
+    E = copie(ETAT_REPOS); E["casse"][nom] = ok
+    tester("mât %s cassé (chute %.0f°)" % (nom, ok), E)
+RESULTATS["total_traversees"] = sum(e["traversees"] for e in RESULTATS["etats"])
+RESULTATS["total_bouts_libres"] = sum(e["bouts_libres"] for e in RESULTATS["etats"])
+RESULTATS["nombre_etats"] = len(RESULTATS["etats"])
+print("BALAYAGE %d états : %d traversées, %d bouts libres ; limites %s" % (RESULTATS["nombre_etats"], RESULTATS["total_traversees"],
+      RESULTATS["total_bouts_libres"], RESULTATS["limites"]))
+
+# =========================================================================================== rendus, export
+RACINE_J = os.path.join(os.path.dirname(__file__), "..", "..", "..", "jeux", "carte-dechiree")
+tri = {n: C.triangles(o) for n, o in objets.items()}
+groupes = {
+    "coque": tri["voilier_navire_coque"] + sum(v for n, v in tri.items() if n.startswith("degat_") and n.endswith("_intact")),
+    "ponts": tri["voilier_navire_ponts"], "cabine_escaliers": tri["voilier_navire_cabine"],
+    "greement": sum(v for n, v in tri.items() if n.startswith(("mat_", "vergue_", "greement_fixe", "roue", "safran", "cabestan", "ancre", "porte", "mantelet"))),
+    "cordages": sum(v for n, v in tri.items() if n.startswith(("haubans_", "cordages_fixes")) and not n.endswith("_largues")),
+    "voiles": sum(v for n, v in tri.items() if n.startswith("voile_")), "figure": tri["voilier_navire_figure"], "canot": tri["canot"],
+}
+groupes["total"] = sum(groupes.values())
+BUDGET_A = {"coque": 21000, "ponts": 9000, "cabine_escaliers": 5000, "greement": 9000, "cordages": 8000, "voiles": 6000,
+            "figure": 3000, "canot": 1500, "total": 55000}
+for k, v in groupes.items():
+    print("TRIANGLES %-17s %6d / %d %s" % (k, v, BUDGET_A[k], "OK" if v <= BUDGET_A[k] else "DÉPASSE"))
+mp = os.path.join(RACINE_J, "blender", "navire_mesures.json")
+mesures = json.load(open(mp, encoding="utf-8"))
+avant = os.path.join(RACINE_J, "blender", "traversees_avant.json")
+mesures["asset"] = {"triangles": groupes, "budget": BUDGET_A, "limites": RESULTATS["limites"],
+                    "nombre_etats": RESULTATS["nombre_etats"], "total_traversees": RESULTATS["total_traversees"],
+                    "total_bouts_libres": RESULTATS["total_bouts_libres"],
+                    "avant_correction_voiles_x_greement": json.load(open(avant, encoding="utf-8"))["voiles_x_greement"] if os.path.exists(avant) else None,
+                    "etats": [{k: e[k] for k in ("etat", "traversees", "bouts_libres")} for e in RESULTATS["etats"]],
+                    "pieces": sorted(n for n, c in PIECES.items()), "pivots": sorted(PIVOTS), "sockets": sorted(SOCKETS),
+                    "cordes_dynamiques": [[n, s] for n, s in CORDES_DYN]}
+json.dump(mesures, open(mp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+
+# Limites notées sur les pivots (exportées en « extras » glTF, lues par le jeu).
+for nom in MATS:
+    lim = RESULTATS["limites"]["vergue_" + nom]
+    PIVOTS["vergue_" + nom]["rotation_min_deg"] = lim["min"]
+    PIVOTS["vergue_" + nom]["rotation_max_deg"] = lim["max"]
+    objets["vergue_" + nom]["hisse_course_m"] = SAIL[nom]["chute"]
+    PIVOTS["mat_%s_haut" % nom]["chute_deg"] = RESULTATS["limites"]["chute_" + nom]
+PIVOTS["roue"]["rotation_min_deg"], PIVOTS["roue"]["rotation_max_deg"] = -540.0, 540.0
+PIVOTS["safran"]["rotation_min_deg"], PIVOTS["safran"]["rotation_max_deg"] = -35.0, 35.0
+PIVOTS["cabestan"]["tours_pour_ancre"] = 2.0
+PIVOTS["ancre"]["course_m"] = PROFONDEUR_ANCRE
+PIVOTS["canot"]["course_m"] = zc - 0.35
+PIVOTS["porte_cabine"]["rotation_max_deg"] = 95.0
+for k in range(len(SABORDS)):
+    PIVOTS["mantelet_%d" % k]["rotation_max_deg"] = 60.0 * SIGNE_MANTELET.get(k, 1.0)
+for n, o in objets.items():
+    if n.startswith(("eclats_", "degat_")) or n.endswith("_largues"):
+        o["etat_initial"] = "cache" if (n.startswith("eclats_") or not n.endswith("_intact")) and not n.endswith("babord_largues") else "visible"
+for n, s in CORDES_DYN:
+    racine["corde_dyn_" + n] = ",".join(s)
+
+# Export glTF : la hiérarchie sous « navire » (pièces, pivots, sockets), formes des voiles comprises.
+appliquer(ETAT_REPOS)
+for o in list(bpy.data.objects):
+    if o.name.startswith("dyn_"):
+        bpy.data.objects.remove(o, do_unlink=True)
+for o in sc.objects:
+    o.select_set(False)
+pile = [racine]
+while pile:
+    o = pile.pop()
+    o.select_set(True)
+    pile += list(o.children)
+bpy.ops.export_scene.gltf(filepath=os.path.abspath(glb), export_format="GLB", use_selection=True, export_extras=True,
+                          export_morph=True, export_animations=False)
+print("EXPORT", glb)
+
+# Rendus d'amplitude de mouvement (sans mannequins), puis rendus de repos avec la mise en scène habituelle.
+amp = os.path.join(dossier, "amplitude")
+os.makedirs(amp, exist_ok=True)
+rendu.eau(80.0)
+for (p, e) in [((0, -6, 2.2), 250), ((0, 1, 2.2), 250), ((0, 7, 2.2), 200), ((0, -9.5, PONT + 2.6), 250)]:
+    ld = bpy.data.lights.new("lanterne", "POINT"); ld.energy = e; ld.color = (1.0, 0.85, 0.65)
+    lo = bpy.data.objects.new("lanterne", ld); lo.location = p; sc.collection.objects.link(lo)
+cams = {
+    "dessus": rendu.camera("a_dessus", (0, 0.0, 80), (0, 0.0, 0), ortho=44),
+    "trois_quarts": rendu.camera("a_34", (34, 42, 17), (0, 1.0, 8.0), 35),
+    "poupe": rendu.camera("a_poupe", (-9.0, -26.0, 9.0), (0, -12.5, 3.5), 32),
+    "roue": rendu.camera("a_roue", (3.5, -2.5, 6.5), (-1.0, -9.0, 3.6), 30),
+    "proue": rendu.camera("a_proue", (-12.0, 20.0, 6.0), (-2.5, 9.0, 2.0), 32),
+    "pont": rendu.camera("a_pont", (2.5, -3.5, 6.0), (-1.5, 0.5, 3.0), 30),
+}
+cams["dessus"].rotation_euler = (0.0, 0.0, math.radians(90))
+SEQUENCES = []
+
+
+def vue(nom_fichier, cam, E, eau=True):
+    appliquer(E)
+    sc.objects["Eau"].hide_render = not eau
+    sc.camera = cams[cam]
+    sc.render.filepath = os.path.join(amp, nom_fichier + ".png")
+    bpy.ops.render.render(write_still=True)
+    SEQUENCES.append(nom_fichier)
+    print("RENDU", sc.render.filepath)
+
+
+lg = RESULTATS["limites"]["vergue_grand"]
+for nom_f, ang, bord_ in (("1a_voiles_babord_butee", "min", "babord"), ("1b_voiles_centre", 0, "babord"),
+                          ("1c_voiles_autre_butee", "max", "babord"), ("1d_voiles_changees_de_bord", "minm", "tribord")):
+    E = copie(ETAT_REPOS)
+    for nom in MATS:
+        lim = RESULTATS["limites"]["vergue_" + nom]
+        E["vergue"][nom] = {"min": lim["min"], "max": lim["max"], "minm": -lim["min"]}.get(ang, 0.0) if isinstance(ang, str) else ang
+        E["bord"][nom] = bord_
+    vue(nom_f, "dessus", E)
+    vue(nom_f + "_34", "trois_quarts", E)
+for nom_f, h, ris in (("2a_voiles_hissees", 1.0, 0), ("2b_voiles_a_mi_hauteur", 0.5, 0), ("2c_voiles_affalees", 0.0, 0), ("2d_deux_ris", 1.0, 2)):
+    E = copie(ETAT_REPOS)
+    for nom in MATS:
+        E["hisse"][nom] = h; E["ris"][nom] = ris
+    vue(nom_f, "trois_quarts", E)
+for nom_f, a in (("3a_roue_babord", -540), ("3b_roue_droite", 0), ("3c_roue_tribord", 540)):
+    E = copie(ETAT_REPOS); E["roue"] = a
+    vue(nom_f + "_safran", "poupe", E, eau=False)
+    vue(nom_f + "_roue", "roue", E)
+for nom_f, a in (("4a_ancre_a_poste", 0), ("4b_ancre_mi_course", 360), ("4c_ancre_mouillee", 720)):
+    E = copie(ETAT_REPOS); E["cabestan"] = a
+    vue(nom_f, "proue", E, eau=False)
+    vue(nom_f + "_cabestan", "pont", E)
+E = copie(ETAT_REPOS); E["casse"]["grand"] = RESULTATS["limites"]["chute_grand"]
+vue("5a_grand_mat_casse", "trois_quarts", E)
+E = copie(ETAT_REPOS); E["degats"] = {str(k): ("troue" if k % 3 == 1 else "repare" if k % 3 == 2 else "intact") for k in PANNEAUX}
+vue("5b_coque_trouee_et_reparee", "trois_quarts", E, eau=False)
+E = copie(ETAT_REPOS); E["canot"] = 1.0; E["porte"] = 95; E["mantelets"] = 60
+vue("6a_canot_a_leau_porte_mantelets_ouverts", "poupe", E)
+appliquer(ETAT_REPOS)
+for o in list(bpy.data.objects):
+    if o.name.startswith(("Eau", "lanterne")):
+        bpy.data.objects.remove(o, do_unlink=True)
+navire_rendu.mise_en_scene(mats)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend), compress=True)
+navire_rendu.rendre(dossier, "asset")
+print("ASSET NAVIRE fini")
