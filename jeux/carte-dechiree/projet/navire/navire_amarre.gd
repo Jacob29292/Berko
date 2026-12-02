@@ -17,6 +17,8 @@ static func poser(parent: Node, pos: Vector3, rot_y: float, _quai_y: float) -> N
 	var m := (load("res://modeles/navire_peint.glb") as PackedScene).instantiate() as Node3D
 	n.add_child(m)
 	var hab := (load("res://modeles/navire_habillage.glb") as PackedScene).instantiate() as Node3D      # château, tableau, préceintes, lisses
+	var vieux := m.find_child("voilier_navire_figure", true, false) as MeshInstance3D      # sa forme solide reste, le nouveau goéland la couvre
+	if vieux: vieux.layers = 0
 	hab.name = "Habillage"; (m.find_child("navire", true, false) if m.find_child("navire", true, false) else m).add_child(hab)
 	load("res://navire/cordages.gd").installer(m)
 	preload("res://navire/peinture.gd").appliquer(m)

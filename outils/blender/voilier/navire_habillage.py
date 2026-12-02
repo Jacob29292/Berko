@@ -249,7 +249,7 @@ deux(f)
 
 # ------------------------------------------------------------------ étrave : herpes courbes sous le goéland
 def f(s):
-    for (za, zb, w) in ((3.25, 3.9, 0.17), (2.45, 3.05, 0.15)):
+    for (za, zb, w) in ((2.2, 2.75, 0.15),):
         pts = []
         for q in range(13):
             t = q / 12; y = 9.6 + 4.6 * t
@@ -303,6 +303,70 @@ for s_ in (0,):
         secs.append([p + V(x * w, 0, z_ * h) for (x, z_) in ((-1, -0.5), (-0.6, -1), (0.6, -1), (1, -0.5), (1, 0.3), (0.5, 0.5), (-0.5, 0.5), (-1, 0.3))])
     loft(secs, "coque_verte")
     tube([p + V(0, 0.12, -0.62 + 0.07 * k) for k, p in enumerate(pts)], [0.15, 0.15, 0.14, 0.13, 0.12, 0.1], "ocre", 8)
+# ------------------------------------------------------------------ le goéland : taillé plume par plume
+def plume(base, bout, n_, w, ep, mat, creux=True):
+    """Plume : deux pans de part et d'autre d'une nervure, bout arrondi, dos épais."""
+    d = bout - base; L_ = d.length; d = d / L_; lat = n_.cross(d).normalized(); n_ = d.cross(lat).normalized()
+    secs = []
+    for (t, q) in ((0.0, 0.5), (0.18, 0.82), (0.45, 1.0), (0.7, 0.96), (0.88, 0.68), (0.97, 0.34), (1.0, 0.08)):
+        c = base + d * (L_ * t) + n_ * (0.10 * L_ * t * t * 0.4)
+        l = w * q; e = ep * (1 - 0.55 * t)
+        secs.append([c + lat * l - n_ * e * 0.5, c + lat * l, c + lat * l * 0.55 + n_ * e * 0.75, c + lat * 0.14 * l + n_ * e * 0.45, c + n_ * e * 0.95, c - lat * 0.14 * l + n_ * e * 0.45, c - lat * l * 0.55 + n_ * e * 0.75, c - lat * l, c - lat * l - n_ * e * 0.5])
+    loft(secs, mat)
+
+
+def ovale(chemin, mat, n=16):
+    secs = []
+    for k, (c, rx, rz) in enumerate(chemin):
+        p0, p1 = chemin[max(0, k - 1)][0], chemin[min(len(chemin) - 1, k + 1)][0]
+        d = (p1 - p0).normalized(); u = V(1, 0, 0); v_ = d.cross(u).normalized(); v_ = v_ if v_.z > 0 else -v_
+        secs.append([c + u * (rx * math.cos(q)) + v_ * (rz * math.sin(q)) for q in [math.tau * j / n for j in range(n)]])
+    loft(secs, mat)
+
+
+DOS = [V(0, 10.9, 2.75), V(0, 11.9, 2.85), V(0, 12.8, 3.02), V(0, 13.6, 3.25), V(0, 14.2, 3.58), V(0, 14.62, 3.98)]
+ovale([(p, rx, rz) for p, rx, rz in zip(DOS, (0.2, 0.36, 0.46, 0.5, 0.42, 0.33), (0.25, 0.4, 0.5, 0.55, 0.45, 0.34))], "goeland")
+T0 = V(0, 14.95, 4.16)      # tête, front bombé, joues
+ovale([(T0 + V(0, -0.45, -0.2), 0.3, 0.3), (T0 + V(0, -0.25, -0.02), 0.37, 0.38), (T0, 0.39, 0.41), (T0 + V(0, 0.22, -0.02), 0.33, 0.34), (T0 + V(0, 0.4, -0.07), 0.22, 0.22), (T0 + V(0, 0.47, -0.09), 0.1, 0.1)], "goeland")
+B0 = T0 + V(0, 0.36, -0.06)      # bec crochu, deux mandibules entrouvertes
+ovale([(B0, 0.17, 0.15), (B0 + V(0, 0.25, 0.0), 0.15, 0.13), (B0 + V(0, 0.5, -0.02), 0.12, 0.11), (B0 + V(0, 0.68, -0.09), 0.08, 0.1), (B0 + V(0, 0.74, -0.2), 0.04, 0.05)], "ocre", 12)
+ovale([(B0 + V(0, 0.02, -0.14), 0.13, 0.07), (B0 + V(0, 0.28, -0.17), 0.11, 0.06), (B0 + V(0, 0.5, -0.19), 0.07, 0.04), (B0 + V(0, 0.58, -0.19), 0.02, 0.02)], "ocre", 10)
+
+
+def f(s):
+    o = T0 + V(s * 0.33, 0.16, 0.08)      # œil : orbite, iris, pupille
+    tube([o + V(s * e, 0, 0) for e in (-0.06, 0.0, 0.03, 0.05)], [0.13, 0.135, 0.11, 0.06], "ocre", 14)
+    tube([o + V(s * e, 0, 0) for e in (0.02, 0.06, 0.085)], [0.075, 0.07, 0.03], "metal", 12)
+    tube([o + V(s * 0.02, -0.16 + 0.3 * q, 0.15 + 0.05 * math.sin(math.pi * q)) for q in (0, 0.33, 0.66, 1)], [0.03, 0.06, 0.06, 0.03], "goeland", 8)      # sourcil
+    # aile couchée le long de l'étrave : bord d'attaque, puis quatre rangs de plumes
+    ep = lambda t: V(s * (0.42 + (coque(9.4, 3.0) + 0.18 - 0.42) * t ** 1.25), 13.7 - 4.3 * t, 3.5 + 0.12 * math.sin(math.pi * t) - 0.05 * t)
+    tube([ep(q / 9) for q in range(10)], [0.2, 0.21, 0.2, 0.19, 0.18, 0.16, 0.14, 0.12, 0.1, 0.05], "goeland", 10)
+    for rg, (nb, dz, lg, w, mat, ec) in enumerate(((7, -0.34, 1.75, 0.2, "goeland", 0.05), (9, -0.24, 1.25, 0.17, "goeland", 0.12), (10, -0.13, 0.85, 0.14, "goeland", 0.18), (11, -0.02, 0.5, 0.11, "goeland", 0.23))):
+        for k in range(nb):
+            t = (k + 0.5) / nb
+            p = ep(t * 0.93); q = ep(min(1, t * 0.93 + 0.02)); dr = (q - p).normalized()
+            hors = V(s, 0.25, 0.0).normalized()
+            b_ = p + V(0, 0, dz) + hors * (ec - 0.07)
+            fin = b_ + dr * lg * (0.72 + 0.45 * t) + V(0, 0, -lg * (0.62 - 0.42 * t)) + hors * 0.05
+            if fin.z < 1.75:
+                fin.z = 1.75
+            plume(b_, fin, hors, w * (1.1 - 0.2 * t), 0.085, mat)
+    # plastron et cou : écailles de plumes, du bas vers le haut
+    for rg in range(7):
+        u = rg / 6
+        c = DOS[1].lerp(DOS[3], u * 1.6) if u < 0.625 else DOS[3].lerp(DOS[5], (u - 0.625) / 0.375)
+        r = 0.47 - 0.1 * u
+        for k in range(4):
+            a = -1.35 + k * 0.62 + (0.31 if rg % 2 else 0)
+            n_ = V(s * math.cos(a), 0.25, math.sin(a)).normalized()
+            b_ = c + V(s * math.cos(a) * r * 0.9, 0.1, math.sin(a) * r) + n_ * 0.02
+            plume(b_ + V(0, 0.12, 0.05), b_ + V(0, -0.42, -0.16) + n_ * 0.05, n_, 0.16, 0.07, "goeland")
+    # serre posée sur la guibre
+    for k in range(3):
+        tube([V(s * 0.22, 12.6, 2.7), V(s * (0.3 + 0.05 * k), 12.75 + 0.14 * k, 2.4), V(s * (0.26 + 0.05 * k), 12.95 + 0.2 * k, 2.2), V(s * 0.24, 13.0 + 0.2 * k, 2.08)], [0.09, 0.075, 0.06, 0.02], "ocre", 8)
+
+
+deux(f)
 PIECES = {"navire_habillage": (VE, FA)}
 for n_ in GUIS:
     VE, FA = [], []
@@ -351,7 +415,11 @@ for NOM_P, VE, FA in TOUT:
             for l in g.loops:
                 p = l.vert.co
                 l[uv].uv = (p[lg] + ox, p[au[0]] + oy) if noms[g.material_index] != "vitre" else (p.x * 0.8 + 1.0, (p.z - 3.8) * 0.9 + 0.2)
-                if noms[g.material_index] == "vitre":
+                if noms[g.material_index] == "goeland" and len(il) < 70:      # plumes : du blanc au gris perle, bout plus sombre
+                k_ = max(0, min(1, (p.y - min(q.y for q in co)) / max(0.05, dim[1])))
+                c = (0.74 + 0.30 * k_) * t
+                l[col] = (min(1, c * 0.97), min(1, c * 0.985), min(1, c), 1); continue
+            if noms[g.material_index] == "vitre":
                     l[col] = (0.34, 0.5, 0.62, 1); continue
                 c = t * (0.86 + 0.2 * max(0, min(1, (p.z - 1.5) / 5))) * (0.82 if g.normal.z < -0.4 else 1.08 if g.normal.z > 0.5 else 1.0)
                 if noms[g.material_index] == "ocre":

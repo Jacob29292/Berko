@@ -139,6 +139,7 @@ func _process(delta: float) -> void:
 		if p.has(nom):
 			p[nom].transform = base[nom] * Transform3D(Basis(Vector3.UP, deg_to_rad(borne(nom, _bordage * 0.3))), Vector3.ZERO)
 		_forme(formes[f], "affalee", 1.0 - _hisse[f])
+		if formes[f]: (formes[f] as Node3D).visible = _hisse[f] > 0.03      # affalés : rangés, plus de zigzag en l'air
 	# Marche : efficacité des voiles selon l'angle entre le vent et l'avant du navire, et le bordage.
 	var avant := -navire.global_transform.basis.z
 	var angle_vent := rad_to_deg(acos(clampf(avant.dot(vent.normalized()), -1.0, 1.0)))   # 0 = vent arrière
