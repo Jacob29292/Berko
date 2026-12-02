@@ -53,7 +53,7 @@ func _lancer() -> void:
 	vues.merge({"v1_village": [au.call(70, 132, 9.0), au.call(27, 85, 3.0)], "v2_longue": [au.call(18.5, 87.5, 3.6), au.call(6.9, 109, 4.0)], "v3_longueest": [au.call(-11, 94, 2.8), au.call(4.5, 109, 4.0)],
 		"v4_porte": [au.call(7.3, 101.6, 1.7), au.call(6.6, 106.6, 1.5)], "v5_trapue": [au.call(55, 86, 3.0), au.call(46, 104, 4.0)], "v6_ell": [au.call(30.8, 85, 3.0), au.call(42, 65, 4.0)], "v7_etage": [au.call(-1, 84.5, 3.0), au.call(10, 62, 5.5)],
 		"v8_place": [au.call(27, 96, 1.7), au.call(27, 60, 3.0)], "v9_port": [Vector3(36, 9, 206), Vector3(0, 4, 174)], "v10_quai": [Vector3(16, 3.6, 173.6), Vector3(-15, 4.0, 177)], "v11_navire": [Vector3(-34, 6, 204), Vector3(0, 7, 180)], "v12_plage": [au.call(34, 150, 2.0), Vector3(10, 4, 172)],
-		"v13_dedans": [au.call(6.2, 107.5, 2.2), au.call(11, 108, 1.2)], "v14_dunette": [Vector3(0, 9.0, 178.5), Vector3(20, 60 * 0.2, 90)]})
+		"v15_toit": [au.call(0.5, 98, 5.2), au.call(6, 107, 6.0)], "v16_egout": [au.call(4.5, 101.5, 2.4), au.call(8, 106, 4.2)], "v13_dedans": [au.call(6.2, 107.5, 2.2), au.call(11, 108, 1.2)], "v14_dunette": [Vector3(0, 9.0, 178.5), Vector3(20, 60 * 0.2, 90)]})
 	if "--sans-mer" in OS.get_cmdline_user_args():
 		for n in ile.find_children("*", "MeshInstance3D", true, false):
 			if n is NavigxOcean: n.visible = false
