@@ -3,6 +3,9 @@
 #define CARTE_BASE
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+float _Toon; // 0 = rendu normal, 1 = toon
+float Cel(float x){ return lerp(x,smoothstep(.16,.20,x)*.42+smoothstep(.50,.54,x)*.58,_Toon); }
+float CelR(float x){ return lerp(x,smoothstep(.45,.55,x)*.75,_Toon); }
 TEXTURE2D(_MasqueIle);SAMPLER(sampler_MasqueIle);
 float4 Masque(float2 xz){ return SAMPLE_TEXTURE2D_LOD(_MasqueIle,sampler_MasqueIle,xz/800+.5,0); }
 uint Hache(int2 p){ uint n=(uint)p.x*1664525u+(uint)p.y*1013904223u; n^=n>>15; n*=2246822519u; n^=n>>13; return n; }
@@ -29,7 +32,7 @@ float3 Lampes(float3 c,float3 n,float3 w,float4 ecran){ float3 r=0;
  return r; }
 float3 Peindre(float3 c,float3 n,float3 w,float4 ecran,float brume,float doux){
  Light l=GetMainLight(TransformWorldToShadowCoord(w));
- float nl=dot(n,l.direction); float k=smoothstep(-.10-doux,.55+doux,nl)*l.shadowAttenuation;
+ float nl=dot(n,l.direction); float k=Cel(smoothstep(-.10-doux,.55+doux,nl)*l.shadowAttenuation);
  float ao=1;
  #if defined(_SCREEN_SPACE_OCCLUSION)
  ao=SampleAmbientOcclusion(GetNormalizedScreenSpaceUV(ecran));
