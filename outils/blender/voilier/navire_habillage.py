@@ -1,0 +1,305 @@
+# Formes du navire remontées au niveau : château arrière bombé, tableau à fronton et trois fenêtres, préceintes et lisses
+# épaisses, herpes sous le goéland, manchons de mât. Posé sur navire_peint.glb sans toucher ponts, postes ni collisions.
+#   blender.exe --background --factory-startup --python navire_habillage.py -- <navire_peint.glb> <sortie.glb>
+import math
+import random
+import sys
+
+import bmesh
+import bpy
+from mathutils import Vector, noise
+from mathutils.bvhtree import BVHTree
+
+SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
+V = lambda x, y, z: Vector((x, y, z))
+R = random.Random(12)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=SRC)
+vs, fs = [], []
+for o in bpy.context.scene.objects:
+    if o.type == "MESH" and o.name == "voilier_navire_coque":
+        vs += [o.matrix_world @ v.co for v in o.data.vertices]; fs += [tuple(p.vertices) for p in o.data.polygons]
+BV = BVHTree.FromPolygons(vs, fs)
+
+
+def brut(y, z):
+    h = BV.ray_cast(V(8, y, z), V(-1, 0, 0))
+    return h[0].x if h[0] else None
+
+
+_c = {}
+
+
+def coque(y, z):
+    """Demi-largeur lissée de la coque."""
+    k = (round(y, 2), round(z, 2))
+    if k not in _c:
+        l = [q for q in (brut(y + dy, z) for dy in (-0.5, -0.25, 0, 0.25, 0.5)) if q]
+        _c[k] = sorted(l)[len(l) // 2] if l else 0.15
+    return _c[k]
+
+
+def haut(y):      # dessus du pavois
+    z = 2.5
+    for k in range(60):
+        if brut(y, 2.5 + k * 0.05):
+            z = 2.5 + k * 0.05
+    return z
+
+
+MAT, FA = {}, []
+VE = []
+
+
+def face(l, mat):
+    FA.append((tuple(l), mat))
+
+
+def loft(secs, mat, ferme=True):
+    n, b = len(secs[0]), len(VE)
+    for s in secs:
+        VE.extend(s)
+    for i in range(len(secs) - 1):
+        for j in range(n):
+            a, c = b + i * n + j, b + i * n + (j + 1) % n
+            face((a, c, c + n, a + n), mat)
+    if ferme:
+        face(range(b + n - 1, b - 1, -1), mat); face(range(b + (len(secs) - 1) * n, b + len(secs) * n), mat)
+
+
+def ruban(pts, hors, haut_, w, h, mat, r=0.35):
+    """Pièce de bois le long de pts : w vers le dehors, h en hauteur, arêtes rondes, bouts amincis."""
+    secs = []
+    for k, p in enumerate(pts):
+        q = min(1.0, 0.35 + 0.65 * min(k, len(pts) - 1 - k) / 1.5)
+        o, u = hors[k], haut_[k]
+        e = 1 + 0.05 * math.sin(k * 1.7)
+        secs.append([p + o * (w * a * q * e) + u * (h * 0.5 * c * q) for (a, c) in ((-0.5, -1), (0.6, -1), (1 - r * 0.3, -0.8), (1, -0.4), (1, 0.4), (1 - r * 0.3, 0.8), (0.6, 1), (-0.5, 1))])
+    loft(secs, mat)
+
+
+def deux(f):
+    for s in (-1, 1):
+        f(s)
+
+
+sx = lambda s, p: V(s * p.x, p.y, p.z)
+Ys = lambda a, b, n: [a + (b - a) * k / n for k in range(n + 1)]
+# ------------------------------------------------------------------ préceintes : trois bandes épaisses, de l'étambot à l'étrave
+for (z0, w, h, mat) in ((2.05, 0.16, 0.30, "ocre"), (2.62, 0.14, 0.24, "bois")):
+    def f(s):
+        ys = Ys(-12.6, 10.4, 60)
+        tz = lambda y: z0 + 0.5 * max(0, (y - 2) / 9) ** 2 + 0.45 * max(0, (-y - 4) / 9) ** 2
+        ruban([V(s * (coque(y, tz(y)) + 0.0), y, tz(y)) for y in ys], [V(s, 0, 0)] * 61, [V(0, 0, 1)] * 61, w, h, mat)
+    deux(f)
+# ------------------------------------------------------------------ lisse du pavois, ronde et épaisse
+hy = {}
+
+
+def zl(y):
+    k = round(y, 1)
+    if k not in hy:
+        l = sorted(haut(k + d) for d in (-0.6, -0.3, 0, 0.3, 0.6)); hy[k] = l[2]
+    return hy[k]
+
+
+def f(s):
+    ys = Ys(-6.1, 10.6, 44)
+    ruban([V(s * (coque(y, zl(y) - 0.15) - 0.12), y, zl(y) + 0.02) for y in ys], [V(s, 0, 0)] * 45, [V(0, 0, 1)] * 45, 0.34, 0.2, "bois_neuf")
+    for y in Ys(-5.6, 9.6, 14):      # jambettes extérieures, rondes
+        if any(abs(y - q) < 0.9 for q in (-4.6,)) and s > 0:
+            continue
+        zt = zl(y) - 0.05
+        pts = [V(s * (coque(y, z) + 0.01), y, z) for z in (2.2 + 0.12 * 0, 2.6, 3.0, 3.4, zt)]
+        ruban(pts, [V(s, 0, 0)] * 5, [V(0, 1, 0)] * 5, 0.13, 0.24, "bois")
+
+
+deux(f)
+# ------------------------------------------------------------------ château arrière : bordés bombés, tonture, fin en volute
+Y0, Y1 = -13.05, -6.3
+lisse = lambda y: 6.35 + 0.95 * max(0.0, (Y1 - y) / (Y1 - Y0)) ** 1.6      # le haut remonte vers l'arrière
+
+
+def peau(y, z):
+    t = max(0.0, min(1.0, (z - 2.3) / 3.9))
+    base = coque(max(-12.4, min(-6.6, y)), 2.3)
+    ventre = 3.12 + 0.30 * math.sin(math.pi * min(1, t * 1.15) ** 0.8) - 0.12 * t * t
+    k = min(1.0, t / 0.22); k = k * k * (3 - 2 * k)
+    x = base + (max(ventre, base + 0.05) - base) * k
+    ar = max(0.0, (-11.6 - y) / 1.45)      # l'arrière s'arrondit
+    return x - 0.55 * ar ** 2.2
+
+
+def f(s):
+    n = 11
+    for i in range(n):
+        u0, u1 = i / n, (i + 1) / n
+        sec = []
+        sail = R.uniform(0.0, 0.035)
+        avant = Y1 + (0.0 if i > 1 else 1.0)
+        fin = avant - 0.35 * max(0, (i - 5) / 5) ** 2 * 1.2
+        for y in Ys(Y0, fin, 18):
+            zb = 2.36 + (lisse(y) - 2.36) * u0 + 0.012; zt = 2.36 + (lisse(y) - 2.36) * u1 - 0.012
+            xb, xt, xm = peau(y, zb) + sail, peau(y, zt) + sail, peau(y, (zb + zt) / 2) + sail + 0.02
+            ep = 0.11
+            sec.append([V(s * (xb - ep), y, zb), V(s * (xb - 0.03), y, zb), V(s * xb, y, zb + 0.04), V(s * xm, y, (zb + zt) / 2), V(s * xt, y, zt - 0.04), V(s * (xt - 0.03), y, zt), V(s * (xt - ep), y, zt)])
+        loft(sec if s < 0 else [list(reversed(q)) for q in sec], "coque_verte" if i < 4 or i > 8 else "coque_blanche")
+    for (u, w, h, mat) in ((0.365, 0.16, 0.26, "ocre"), (0.82, 0.15, 0.22, "ocre"), (1.0, 0.24, 0.26, "bois_neuf")):      # cordons
+        ys = Ys(Y0 - 0.02, Y1 - (0.0 if u < 1 else 0.45), 24)
+        ruban([V(s * (peau(y, 2.36 + (lisse(y) - 2.36) * u) - (0.06 if u == 1 else 0)), y, 2.36 + (lisse(y) - 2.36) * u) for y in ys], [V(s, 0, 0)] * 25, [V(0, 0, 1)] * 25, w, h, mat)
+    for y in Ys(Y0 + 0.75, Y1 - 0.3, 4):      # pilastres
+        zs = [2.4 + (lisse(y) - 2.4) * q for q in (0.36, 0.42, 0.55, 0.7, 0.85, 0.98)]
+        ruban([V(s * (peau(y, z) + 0.05), y, z) for z in zs], [V(s, 0, 0)] * 6, [V(0, 1, 0)] * 6, 0.16, 0.3, "ocre")
+    c = V(s * (peau(Y1, 5.6) - 0.02), Y1 + 0.02, 5.75)      # volute de l'avant du château
+    pts, ray = [], []
+    for k in range(26):
+        a = -0.4 + k * 0.33; r = 0.62 * (1 - k / 29)
+        pts.append(c + V(0, 0.15 + r * math.sin(a) * 0.9, 0.25 + r * math.cos(a) * 0.9)); ray.append(0.15 * (1 - k / 40))
+    tube(pts, ray, "ocre")
+    ruban([V(s * peau(Y1, z), Y1 + 0.02 + 0.5 * max(0, (4.4 - z) / 2.0) ** 2, z) for z in (2.5, 3.0, 3.5, 4.0, 4.6, 5.2, 5.8)], [V(s, 0, 0)] * 7, [V(0, 1, 0)] * 7, 0.18, 0.34, "bois_neuf")
+
+
+def tube(pts, ray, mat, n=8):
+    secs = []
+    for k, p in enumerate(pts):
+        d = (pts[min(k + 1, len(pts) - 1)] - pts[max(k - 1, 0)]).normalized()
+        a = d.cross(V(1, 0, 0)) if abs(d.x) < 0.8 else d.cross(V(0, 0, 1)); a.normalize(); b = d.cross(a)
+        r = ray[k] if isinstance(ray, list) else ray
+        secs.append([p + (a * math.cos(q) + b * math.sin(q)) * r for q in [math.tau * j / n for j in range(n)]])
+    loft(secs, mat)
+
+
+deux(f)
+# ------------------------------------------------------------------ tableau : planches cintrées, fronton, trois fenêtres éclairées
+YT = -13.18
+cren = lambda x: YT - 0.22 * (1 - (x / 2.6) ** 2)      # le tableau bombe vers l'arrière
+bord = lambda z: (peau(Y0, z) if z < 6.8 else peau(Y0, 6.8) * math.sqrt(max(0.02, 1 - ((z - 6.8) / 1.35) ** 2)))
+z = 2.1
+k = 0
+while z < 8.0:
+    h = min(R.uniform(0.3, 0.4), 8.02 - z)
+    b0, b1 = bord(max(2.36, z)) - 0.02, bord(max(2.36, z + h - 0.02)) - 0.02
+    sec = []
+    sail = R.uniform(0, 0.03)
+    for q in range(13):
+        u = -1 + 2 * q / 12
+        x0, x1 = u * b0, u * b1
+        sec.append([V(x0, cren(x0) + 0.12, z), V(x0, cren(x0) - sail + 0.02, z), V(x0, cren(x0) - sail, z + 0.04), V(x1, cren(x1) - sail, z + h - 0.06), V(x1, cren(x1) - sail + 0.02, z + h - 0.02), V(x1, cren(x1) + 0.12, z + h - 0.02)])
+    loft(sec, "coque_verte" if z < 3.5 or z > 6.2 else "coque_blanche")
+    z += h; k += 1
+fr = [V(-bord(6.2), cren(2.6), 6.2)] + [V(math.copysign(peau(Y0, 6.8), math.cos(a)) * abs(math.cos(a)), cren(peau(Y0, 6.8) * math.cos(a)), 6.8 + 1.35 * math.sin(a)) for a in [math.pi - math.pi * q / 22 for q in range(23)]] + [V(bord(6.2), cren(2.6), 6.2)]
+tube(fr, 0.17, "ocre", 10)
+for zz, w, h in ((3.5, 0.2, 0.28), (6.15, 0.2, 0.26), (2.3, 0.16, 0.26)):
+    ys = [-1 + 2 * q / 16 for q in range(17)]
+    ruban([V(u * (bord(zz) - 0.02), cren(u * 2.6), zz) for u in ys], [V(0, -1, 0)] * 17, [V(0, 0, 1)] * 17, w, h, "ocre")
+for cx, l, zb, zt in ((0.0, 0.62, 3.85, 5.5), (-1.62, 0.5, 3.85, 5.3), (1.62, 0.5, 3.85, 5.3)):
+    yy = cren(cx) - 0.05
+    arc = [V(cx - l, yy, zb)] + [V(cx + l * math.cos(a), yy, zt - l * 0.7 + l * 0.7 * math.sin(a) + 0.0) for a in [math.pi - math.pi * q / 12 for q in range(13)]] + [V(cx + l, yy, zb)]
+    n0 = len(VE); VE.extend([p + V(0, -0.01, 0) for p in arc]); VE.extend([p + V(0, 0.05, 0) for p in arc])
+    m = len(arc)
+    face(range(n0, n0 + m), "vitre"); face(range(n0 + 2 * m - 1, n0 + m - 1, -1), "vitre")
+    for j in range(m):
+        face((n0 + j, n0 + (j + 1) % m, n0 + m + (j + 1) % m, n0 + m + j), "vitre")
+    tube(arc + [arc[0]], 0.12, "ocre", 8)
+    tube([V(cx, yy - 0.03, zb), V(cx, yy - 0.03, zt)], 0.05, "ocre", 6); tube([V(cx - l, yy - 0.03, (zb + zt) / 2), V(cx + l, yy - 0.03, (zb + zt) / 2)], 0.05, "ocre", 6)
+    ruban([V(cx - l - 0.2 + (2 * l + 0.4) * q / 6, yy - 0.02, zb - 0.12) for q in range(7)], [V(0, -1, 0)] * 7, [V(0, 0, 1)] * 7, 0.26, 0.2, "bois_neuf")
+# soleil levant d'écailles au fronton : rayons en pétales, un motif à nous
+for q in range(9):
+    a = math.pi * (q + 0.5) / 9
+    d, p = V(math.cos(a), 0, math.sin(a)), V(0, 0, 6.5)
+    lat = V(-math.sin(a), 0, math.cos(a))
+    secs = []
+    L_ = 0.95 + 0.12 * (q % 2)
+    for (t, w, e) in ((0.3, 0.05, 0.05), (0.45, 0.13, 0.11), (0.75, 0.19, 0.14), (0.95, 0.12, 0.08), (1.0, 0.03, 0.03)):
+        c = p + d * (t * L_); c.y = cren(c.x)
+        secs.append([c + lat * w * u + V(0, -e * v_, 0) for (u, v_) in ((-1, -0.4), (-1, 0.3), (-0.5, 0.9), (0, 1), (0.5, 0.9), (1, 0.3), (1, -0.4))])
+    loft(secs, "goeland" if q % 2 else "ocre")
+tube([V(0.34 * math.cos(a), cren(0) - 0.05, 6.5 + 0.34 * math.sin(a)) for a in [math.pi * q / 12 for q in range(13)]], 0.11, "ocre", 8)
+
+
+def f(s):      # grosses lanternes de poupe
+    c = V(s * 2.2, YT + 0.1, 7.95)
+    tube([c + V(0, 0, -0.5), c + V(0, -0.12, -0.2), c], [0.1, 0.08, 0.07], "metal")
+    tube([c, c + V(0, 0, 0.06), c + V(0, 0, 0.1)], [0.2, 0.28, 0.24], "ocre", 8)
+    tube([c + V(0, 0, 0.1), c + V(0, 0, 0.38), c + V(0, 0, 0.62)], [0.2, 0.25, 0.2], "vitre", 8)
+    for j in range(6):
+        a = math.tau * j / 6
+        tube([c + V(0.22 * math.cos(a), 0.22 * math.sin(a), 0.1), c + V(0.275 * math.cos(a), 0.275 * math.sin(a), 0.38), c + V(0.22 * math.cos(a), 0.22 * math.sin(a), 0.64)], 0.03, "metal", 5)
+    tube([c + V(0, 0, 0.62), c + V(0, 0, 0.68), c + V(0, 0, 0.82), c + V(0, 0, 0.95), c + V(0, 0, 1.08)], [0.3, 0.3, 0.17, 0.06, 0.02], "ocre", 8)
+
+
+deux(f)
+
+
+# ------------------------------------------------------------------ étrave : herpes courbes sous le goéland
+def f(s):
+    for (za, zb, w) in ((3.25, 3.9, 0.17), (2.45, 3.05, 0.15)):
+        pts = []
+        for q in range(13):
+            t = q / 12; y = 9.6 + 4.6 * t
+            x = (coque(9.6, za) + 0.04) * (1 - t) ** 1.25 + 0.2
+            pts.append(V(s * x, y, za + (zb - za) * t * t - 0.22 * math.sin(math.pi * t)))
+        ruban(pts, [V(s, 0.2, 0).normalized()] * 13, [V(0, 0, 1)] * 13, w, 0.26, "ocre")
+    o = V(s * (coque(9.9, 3.3) + 0.06), 9.9, 3.45)      # bossoir : gros bois sculpté
+    tube([V(s * (coque(9.4, 3.5) - 0.2), 9.4, 3.95), o + V(s * 0.1, 0.1, 0.35), o + V(s * 0.6, 0.35, 0.3)], [0.17, 0.17, 0.14], "bois_neuf", 8)
+
+
+deux(f)
+# ------------------------------------------------------------------ mâts : pied évasé, colliers, cercles de fer
+for (y, z0, pente, r) in ((1.45, 2.9, -0.095, 0.47), (9.0, 2.9, -0.09, 0.45), (-11.35, 6.2, -0.11, 0.39)):
+    m = lambda z: V(0, y + (z - z0) * pente, z)
+    n0 = [(z0 - 0.02, r + 0.34), (z0 + 0.12, r + 0.36), (z0 + 0.22, r + 0.2), (z0 + 0.5, r + 0.07), (z0 + 0.62, r + 0.1), (z0 + 0.74, r + 0.07), (z0 + 0.8, r)]
+    tube([m(a) for a, _ in n0], [b for _, b in n0], "bois_neuf", 14)
+    for dz in (1.7, 3.1, 4.5):
+        tube([m(z0 + dz - 0.12), m(z0 + dz - 0.1), m(z0 + dz + 0.1), m(z0 + dz + 0.12)], [r * 0.9, r + 0.035, r + 0.03, r * 0.9], "metal", 14)
+print("HABILLAGE", len(FA), "faces")
+
+# ------------------------------------------------------------------ maillage : biseaux par normales pondérées, UV en mètres, teinte par pièce
+for mt in list(bpy.data.materials):
+    bpy.data.materials.remove(mt)
+noms = sorted({m for _, m in FA})
+me = bpy.data.meshes.new("navire_habillage"); me.from_pydata([tuple(p) for p in VE], [], [l for l, _ in FA])
+for n_ in noms:
+    me.materials.append(bpy.data.materials.new("peint_tuile_%s" % n_))
+for p, (_, m_) in zip(me.polygons, FA):
+    p.material_index = noms.index(m_)
+bm = bmesh.new(); bm.from_mesh(me)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.triangulate(bm, faces=[f_ for f_ in bm.faces if len(f_.verts) > 4])
+for f_ in bm.faces:
+    f_.smooth = True
+for e in bm.edges:
+    e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(3) < math.radians(50)
+uv = bm.loops.layers.uv.new("UVMap"); col = bm.loops.layers.float_color.new("Color")
+vu = set()
+for f0 in list(bm.faces):
+    if f0 in vu:
+        continue
+    pile, il = [f0], []; vu.add(f0)
+    while pile:
+        g = pile.pop(); il.append(g)
+        for e in g.edges:
+            for h in e.link_faces:
+                if h not in vu:
+                    vu.add(h); pile.append(h)
+    co = [v.co for g in il for v in g.verts]
+    dim = [max(c[k] for c in co) - min(c[k] for c in co) for k in range(3)]; lg = max(range(3), key=lambda k: dim[k])
+    t = R.uniform(0.9, 1.05); ox, oy = R.random() * 3, R.random() * 3
+    zb = min(c.z for c in co)
+    for g in il:
+        ax = max(range(3), key=lambda k: abs(g.normal[k])); au = [k for k in range(3) if k != lg and k != ax] or [k for k in range(3) if k != lg]
+        for l in g.loops:
+            p = l.vert.co
+            l[uv].uv = (p[lg] + ox, p[au[0]] + oy) if noms[g.material_index] != "vitre" else (p.x * 0.8 + 1.0, (p.z - 3.8) * 0.9 + 0.2)
+            c = t * (0.86 + 0.2 * max(0, min(1, (p.z - 1.5) / 5))) * (0.82 if g.normal.z < -0.4 else 1.08 if g.normal.z > 0.5 else 1.0)
+            if noms[g.material_index] == "ocre":
+                l[col] = (c * 0.72, c * 0.56, c * 0.34, 1); continue
+            l[col] = (min(1, c), min(1, c * 0.97), min(1, c * 0.92), 1)
+bm.to_mesh(me); bm.free()
+ob = bpy.data.objects.new("navire_habillage", me)
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o) if o != ob else None
+bpy.context.scene.collection.objects.link(ob)
+ob.select_set(True); bpy.context.view_layer.objects.active = ob
+md = ob.modifiers.new("w", "WEIGHTED_NORMAL"); md.weight = 60; md.keep_sharp = True
+bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
+me.calc_loop_triangles(); print("HABILLAGE triangles", len(me.loop_triangles))

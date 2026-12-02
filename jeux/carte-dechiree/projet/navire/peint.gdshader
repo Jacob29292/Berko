@@ -28,7 +28,7 @@ void vertex() { pl = VERTEX; nl = NORMAL; }
 void fragment() {
 	vec3 c = texture(tuile, UV).rgb * COLOR.rgb * 1.087;
 	if (avec_lumiere) {
-		c *= texture(lumiere, UV2).rgb * 2.0   /* gris (navire, kit) ou couleur cuite (maisons stylées) */;
+		c *= texture(lumiere, UV2, -2.5).rgb * 2.0   /* gris (navire, kit) ou couleur cuite (maisons stylées) */;
 	}
 	if (coque && abs(nl.y) < 0.75) {
 		float l = abs(nl.x) > abs(nl.z) ? pl.z : pl.x;

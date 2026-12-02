@@ -42,7 +42,8 @@ static func _materiau(nom: String) -> ShaderMaterial:
 	m.shader = SHADER
 	m.set_shader_parameter("stylise", true)
 	m.set_shader_parameter("coque", tuile.begins_with("coque_"))
-	m.set_shader_parameter("tuile", load(DOSSIER + "tuile_%s.png" % tuile))
+	m.set_shader_parameter("tuile", load(DOSSIER + "tuile_%s.png" % ("coque_blanche" if tuile == "vitre" else tuile)))
+	if tuile == "vitre": m.set_shader_parameter("vitre", true); m.set_shader_parameter("rugosite", 0.12)
 	if piece != "":
 		var court := piece.replace("voilier_navire_", "")
 		m.set_shader_parameter("lumiere", load(DOSSIER + "navire_%s_lumiere.png" % court))

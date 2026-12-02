@@ -16,6 +16,8 @@ static func poser(parent: Node, pos: Vector3, rot_y: float, _quai_y: float) -> N
 	n.position = pos; n.rotation.y = rot_y
 	var m := (load("res://modeles/navire_peint.glb") as PackedScene).instantiate() as Node3D
 	n.add_child(m)
+	var hab := (load("res://modeles/navire_habillage.glb") as PackedScene).instantiate() as Node3D      # château, tableau, préceintes, lisses
+	hab.name = "Habillage"; (m.find_child("navire", true, false) if m.find_child("navire", true, false) else m).add_child(hab)
 	load("res://navire/cordages.gd").installer(m)
 	preload("res://navire/peinture.gd").appliquer(m)
 	for nom: String in SOLIDES:
