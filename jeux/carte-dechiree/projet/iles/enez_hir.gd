@@ -33,6 +33,7 @@ const C_FOND := Color(0.36, 0.42, 0.42)
 var joueur: NavigxJoueur
 var mat_sol: ShaderMaterial
 var batiments: Array[KitBatiment] = []
+var navire: NavireAmarre
 
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
 const CHAPELLE := Vector3(232.5, 0, -47.75)      # origine : angle sud-ouest de la nef ; les bords du trou tombent dans les murs
@@ -375,11 +376,7 @@ func _ready() -> void:
 		print("CHEMIN %-24s %4.0f m  ≈ %3.0f s à pied" % [noms[k], longueur_chemin(k), longueur_chemin(k) / 2.2])
 	# Le navire amarré le long du quai.
 	if ResourceLoader.exists("res://modeles/navire_peint.glb"):
-		var nav := (load("res://modeles/navire_peint.glb") as PackedScene).instantiate()
-		add_child(nav)
-		nav.position = Vector3(0, 0, 175 + 2.25 + 3.8)
-		nav.rotation.y = deg_to_rad(90)
-		preload("res://navire/peinture.gd").appliquer(nav)
+		navire = NavireAmarre.poser(self, Vector3(0, 0, 175 + 2.25 + 3.8), deg_to_rad(90), 1.8)
 	var jour := "--lumiere=jour" in OS.get_cmdline_user_args()
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="): jour = true
@@ -391,6 +388,10 @@ func _ready() -> void:
 	add_child(joueur)
 	joueur.global_position = Vector3(0, 2.0, 170)
 	joueur.action = _agir
+	if navire != null:
+		joueur.platform_floor_layers = 0      # c'est le navire qui emmène ceux qui sont à bord : pas deux fois
+		joueur.platform_on_leave = CharacterBody3D.PLATFORM_ON_LEAVE_DO_NOTHING
+		navire.joueur = joueur; navire.mer = mer; navire.terre = distance_cote
 	var cap := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--captures="): cap = a.substr(11)
@@ -398,8 +399,29 @@ func _ready() -> void:
 		_captures.call_deferred(cap)
 
 
+## Indications au-dessus des portes et des postes ; à l'eau, on remonte à bord ou sur le quai.
+func _physics_process(_delta: float) -> void:
+	if joueur == null or not is_instance_valid(joueur): return
+	var ind := navire.indication() if navire != null else []
+	if ind.is_empty():
+		for b in batiments:
+			var k := b.mobile_proche(joueur.global_position + Vector3(0, 0.9, 0), 2.4)
+			if k >= 0:
+				var n: Node3D = b.mobiles[k]["noeud"]
+				ind = ["E  " + ("pousser la dalle" if b.mobiles[k]["type"] == "dalle" else ("fermer" if b.mobiles[k]["ouvert"] else "ouvrir")), joueur.global_position + Vector3(0, 2.1, 0)]
+				break
+	joueur.indiquer(ind[0] if not ind.is_empty() else "", ind[1] if not ind.is_empty() else Vector3.ZERO)
+	if joueur.global_position.y < -1.9 and (navire == null or not navire.a_bord(joueur.global_position)) and not TROU.has_point(Vector2(joueur.global_position.x, joueur.global_position.z)):
+		if hauteur(joueur.global_position.x, joueur.global_position.z) < -0.5:
+			joueur.velocity = Vector3.ZERO
+			var pres_navire: bool = navire != null and navire.etat != "quai" and joueur.global_position.distance_to(navire.global_position) < 60.0
+			joueur.global_position = navire.to_global(Vector3(1.6, 3.3, 0.6)) if pres_navire else Vector3(0, 2.2, 174)
+
+
 ## Touche E : ouvre ou ferme la porte ou la dalle la plus proche (3 m).
 func _agir() -> void:
+	if navire != null and navire.agir():
+		return
 	for b in batiments:
 		var k := b.mobile_proche(joueur.global_position + Vector3(0, 0.9, 0), 3.0)
 		if k >= 0:
