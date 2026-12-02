@@ -95,9 +95,9 @@ peindre("joint", "#5E564C", "#6A6156", "#4E473F", 0.0, 0.5, 80, (3, 6), 17, tach
 peindre("bois_sol", "#5C4632", "#6E563E", "#4A3827", 0.0, 0.04, 200, (8, 18), 18, veines=8, taches=0.1)
 peindre("bois_mur", "#94795A", "#A88C6B", "#7E6549", 0.0, 0.04, 220, (8, 16), 19, veines=7, taches=0.12)
 peindre("boiserie_usee", "#96604F", "#A97463", "#7F4E40", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
-peindre("boiserie_bleue", "#4F7486", "#678C9B", "#3A5A6B", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
+peindre("boiserie_bleue", "#5E7478", "#75898B", "#465B60", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
 peindre("boiserie_verte", "#5F7A5A", "#78926C", "#465E44", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
-peindre("boiserie_ocre", "#B98A3E", "#CFA55A", "#926A2C", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
+peindre("boiserie_ocre", "#9C8358", "#B29A70", "#7B6543", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
 peindre("ardoise", "#55606C", "#616C78", "#48525D", 0.0, 0.1, 120, (4, 9), 15, taches=0.06)
 peindre("brique", "#5A443A", "#684F43", "#49372F", 0.0, 0.5, 120, (3, 7), 22, taches=0.12)
 peindre("cendre", "#8F8A82", "#A39E95", "#7A756E", 0.0, 1.5, 160, (2, 5), 23, taches=0.2)
@@ -108,6 +108,9 @@ peindre("verre", "#2B3A44", "#33434E", "#25323B", 0.8, 0.2, 0, (6, 12), 16, tach
 peindre("ciel", "#9DBAC4", "#B4CCD3", "#86A6B3", 0.8, 0.2, 0, (6, 12), 26, taches=0.3)      # vitre où le ciel se reflète
 peindre("dallage", "#5E564C", "#6C6358", "#4F483F", 0.3, 0.9, 130, (6, 14), 27, taches=0.2)
 peindre("pierre_claire", "#CFC6B2", "#DED6C4", "#BBB19C", 0.3, 0.9, 130, (6, 14), 28, taches=0.15)
+peindre("chaume", "#8E7A52", "#A8945F", "#6E5C3C", math.pi / 2, 0.06, 520, (2, 4), 31, veines=14, taches=0.25)
+peindre("chaume_sec", "#A89156", "#C2AC70", "#82703F", math.pi / 2, 0.08, 420, (2, 4), 32, veines=10, taches=0.2)
+peindre("bardeau", "#7A6A58", "#93826D", "#5C4F42", 0.0, 0.05, 220, (6, 14), 33, veines=6, taches=0.2)
 peindre("mousse", "#5F6E3A", "#78864A", "#49562C", 0.4, 1.5, 200, (2, 5), 29, taches=0.3)
 peindre("laiton", "#A8823A", "#C79E50", "#7E5F28", 0.6, 0.5, 160, (3, 7), 30)
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais

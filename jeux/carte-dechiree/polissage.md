@@ -28,7 +28,7 @@ n'ai pas sourcée.
 Vu = constaté sur une image. Non vu = écrit sans image.
 
 1. **Port et village vides** (vu) : aucun objet, aucune vie.
-2. **Cabanes identiques** : quatre silhouettes faites (toits, faux aplombs, appentis, porches, volets) ; murs dessous encore du même plan de 8 × 10 m.
+2. **Village** : quatre plans, murs, toits et cheminées différents (maisons.py) ; remplace les cabanes a à d.
 3. **Soir trop rose et uniforme** (vu) : pierre rose, côté ombre peu lisible.
 4. **Eau contre le quai et la coque sans écume ni clapot** (vu de loin).
 5. **Ponton : bloc gris** (vu dans la géométrie).

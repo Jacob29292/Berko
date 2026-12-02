@@ -1,0 +1,16 @@
+{
+  "chevauchements": {},
+  "porte_libre_deg": 90,
+  "passage": [],
+  "fuites": 0,
+  "maison_ell": {
+    "triangles_avant": 27561,
+    "triangles": 27455,
+    "lod1": 15116,
+    "lod1_ecart_p95": 0.028,
+    "lod1_ecart_max": 0.049,
+    "materiaux": 15,
+    "atlas_px": 3072,
+    "collision_triangles": 842
+  }
+}

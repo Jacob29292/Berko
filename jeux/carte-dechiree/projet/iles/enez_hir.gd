@@ -40,11 +40,17 @@ var carte: CartePapier
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
 const CHAPELLE := Vector3(232.5, 0, -47.75)      # origine : angle sud-ouest de la nef ; les bords du trou tombent dans les murs
 const PHARE := Vector2(-270, -55)
-const CABANES := [[Vector2(10, 62), 0.0, "b"], [Vector2(42, 64), 0.0, "c"], [Vector2(8, 108), PI, "a"], [Vector2(46, 104), PI, "d"]]
+# Maisons : centre, rotation, modèle, centre du plan (repère Blender), milieu de la porte (x), foyer, lampes.
+const CABANES := [
+	[Vector2(10, 62), 0.0, "maison_etage", Vector2(3.5, 3.5), 4.3, Vector2(5.9, 6.55), [Vector2(1.8, 2.0), Vector2(5.4, 2.4)]],
+	[Vector2(42, 64), 0.0, "maison_ell", Vector2(1.7, 4.0), 3.7, Vector2(4.0, 4.5), [Vector2(6.8, 2.0), Vector2(1.6, 5.0), Vector2(-2.6, 5.5)]],
+	[Vector2(6, 110), PI, "maison_longue", Vector2(6.5, 3.0), 5.9, Vector2(0.45, 3.0), [Vector2(3.0, 2.2), Vector2(7.2, 3.2), Vector2(11.2, 2.8)]],
+	[Vector2(46, 104), PI, "maison_trapue", Vector2(3.2, 3.2), 2.7, Vector2(3.2, 5.95), [Vector2(1.5, 2.2), Vector2(5.0, 3.6)]],
+]
 const ASSISES := [
 	[Vector2(247, -55.5), Vector2(18.5, 13), 7.0], [Vector2(-270, -55), Vector2(6.5, 6.5), 5.0],
-	[Vector2(10, 62), Vector2(6.5, 8.5), 3.5], [Vector2(42, 64), Vector2(6.5, 8.5), 3.5],
-	[Vector2(8, 108), Vector2(6.5, 8.5), 3.5], [Vector2(46, 104), Vector2(6.5, 8.5), 3.5],
+	[Vector2(10, 62), Vector2(5.6, 5.8), 3.5], [Vector2(42, 64), Vector2(8.4, 6.2), 3.5],
+	[Vector2(6, 110), Vector2(8.6, 5.4), 3.5], [Vector2(46, 104), Vector2(5.4, 5.4), 3.5],
 	[PLACE, Vector2(9, 8), 6.0],
 ]
 const PLACE := Vector2(27, 85)
@@ -341,8 +347,10 @@ func _batiments() -> void:
 	# Le village des goémoniers : 4 cabanes du kit (8 × 10 m dedans), portes vers la place de 25 m.
 	for c in CABANES:
 		var p: Vector2 = c[0]
-		var o := Vector3(-4, 0, 5).rotated(Vector3.UP, c[1])
-		batiments.append(KitBatiment.poser(self, "cabane_croche_%s" % c[2], Vector3(p.x, niveau_assise(p) - 0.03, p.y) + o, c[1]))
+		var o := Vector3(-c[3].x, 0, c[3].y).rotated(Vector3.UP, c[1])
+		var b := KitBatiment.poser(self, c[2], Vector3(p.x, niveau_assise(p) - 0.03, p.y) + o, c[1])
+		b.set_meta("porte_x", c[4]); b.set_meta("foyer", c[5]); b.set_meta("lampes", c[6])
+		batiments.append(b)
 	# Le phare éteint et la chapelle en ruine, du kit (le sol dépasse de 3 cm le bas des murs : aucun jour).
 	batiments.append(KitBatiment.poser(self, "phare_complet", Vector3(PHARE.x, niveau_assise(PHARE) - 0.03, PHARE.y)))
 	var ch := Vector3(CHAPELLE.x, niveau_assise(ASSISES[0][0]) - 0.03, CHAPELLE.z)
@@ -457,14 +465,19 @@ func _agir() -> void:
 ## Le jour entre par les fenêtres, le feu brûle dans l'âtre (repère Blender de la cabane : x est, y vers le fond).
 func _lumieres_cabanes() -> void:
 	for b in batiments:
-		if not b.nom_modele.begins_with("cabane_croche"): continue
-		for l in [[Vector3(6.9, 5.0, 2.0), Color(0.85, 0.92, 1.0), 1.5, 6.5], [Vector3(1.1, 5.0, 2.0), Color(0.85, 0.92, 1.0), 1.5, 6.5], [Vector3(4.0, 5.0, 3.2), Color(1.0, 0.9, 0.78), 0.7, 7.0], [Vector3(2.8, 8.3, 0.95), Color(1.0, 0.58, 0.26), 1.5, 6.0]]:
+		if not b.has_meta("foyer"): continue
+		var f: Vector2 = b.get_meta("foyer")
+		var liste := []
+		for l: Vector2 in b.get_meta("lampes"): liste.append([Vector3(l.x, l.y, 2.3), Color(0.9, 0.93, 1.0), 1.2, 6.0])
+		var av := Vector2(1.0, 0.0) if b.nom_modele == "maison_longue" else Vector2(0.0, -1.0)
+		liste.append([Vector3(f.x + av.x * 0.9, f.y + av.y * 0.9, 0.95), Color(1.0, 0.58, 0.26), 1.5, 6.0])
+		for l in liste:
 			var o := OmniLight3D.new(); var p: Vector3 = l[0]
 			o.light_color = l[1]; o.light_energy = l[2]; o.omni_range = l[3]; o.omni_attenuation = 1.2
 			o.distance_fade_enabled = true; o.distance_fade_begin = 30.0; o.distance_fade_length = 10.0
 			o.shadow_enabled = true      # sans ombre, la lumière traversait les murs et éclairait l'herbe dehors
 			b.add_child(o); o.position = Vector3(p.x, p.z, -p.y)
-		b.add_child(_flammes(Vector3(2.8, 0.4, -9.35)))
+		b.add_child(_flammes(Vector3(f.x + av.x * 0.02, 0.28, -(f.y + av.y * 0.02))))
 
 
 ## Feu peint : trois nappes croisées, langues qui montent (bruit qui défile), trois teintes franches, braises au pied.

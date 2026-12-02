@@ -29,6 +29,9 @@ TONS = {
     "mousse": (0.3, 0.36, 0.2),
     "laiton": (0.6, 0.46, 0.2),
     "corde": (0.36, 0.28, 0.19),
+    "chaume": (0.45, 0.38, 0.25),
+    "chaume_sec": (0.55, 0.47, 0.3),
+    "bardeau": (0.4, 0.34, 0.28),
     "joint": (0.2, 0.19, 0.18),        # mortier en creux
     "chaux": (0.78, 0.75, 0.68),       # murs hauts chaulés
     "meuble": (0.4, 0.3, 0.2),

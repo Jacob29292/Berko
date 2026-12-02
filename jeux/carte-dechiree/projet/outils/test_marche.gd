@@ -64,18 +64,28 @@ func _lancer() -> void:
 	for b: KitBatiment in ile.batiments:
 		var T := b.global_transform
 		var pt := func(x: float, y: float, z := 0.0) -> Vector3: return T * Vector3(x, z, -y)      # repère Blender
-		if b.nom_modele.begins_with("cabane_croche"):
-			j.global_position = pt.call(2.0, -4.0, 0.3); j.velocity = Vector3.ZERO
+		if b.has_meta("porte_x"):
+			var c: float = b.get_meta("porte_x")
+			j.global_position = pt.call(c, -4.0, 0.3); j.velocity = Vector3.ZERO
 			for i in 30: await physics_frame
-			var ferme: bool = await _aller_muet([pt.call(2.0, 2.0)])
-			if ferme: err += 1; print("ECHEC porte fermée traversée")
-			j.global_position = pt.call(1.8, -2.2, 0.3)
+			var ferme: bool = await _aller_muet([pt.call(c, 1.6)])
+			if ferme: err += 1; print("ECHEC porte fermée traversée ", b.nom_modele)
+			j.global_position = pt.call(c - 0.2, -2.3, 0.3)
+			for i in 10: await physics_frame
 			j.action.call()
 			for i in 90: await physics_frame
 			if b.mobiles[0]["ouvert"]: portes += 1
-			j.global_position = pt.call(2.2, -4.0, 0.3)
-			var ok: bool = await _aller("cabane", [pt.call(2.1, -0.4), pt.call(2.2, 2.0), pt.call(2.6, 6.0)])
-			_verdict("cabane, entrée", ok, T.origin.y + 0.06)
+			j.global_position = pt.call(c + 0.2, -4.0, 0.3)
+			var ok: bool = await _aller(b.nom_modele, [pt.call(c + 0.25, -0.4), pt.call(c + 0.2, 1.6)])
+			_verdict(b.nom_modele + ", entrée", ok, T.origin.y + 0.06)
+			if b.nom_modele == "maison_etage":
+				ok = await _aller("escalier", [pt.call(5.2, 4.5), pt.call(4.6, 5.2), pt.call(1.8, 5.95), pt.call(0.65, 6.2), pt.call(0.65, 0.9), pt.call(0.65, 0.25), pt.call(2.2, 0.25), pt.call(3.6, 2.6)])
+				_verdict("maison à étage, en haut", ok, T.origin.y + 3.66)
+				ok = await _aller("descente", [pt.call(2.2, 0.25), pt.call(0.65, 0.25), pt.call(0.65, 6.2), pt.call(1.8, 5.95)])
+				_verdict("maison à étage, redescendu", ok, T.origin.y + 0.06)
+			elif b.nom_modele == "maison_ell":
+				ok = await _aller("annexe", [pt.call(2.6, 2.5), pt.call(1.0, 4.4), pt.call(1.0, 5.5), pt.call(-2.4, 5.5)])
+				_verdict("maison en L, annexe", ok, T.origin.y + 0.06)
 		elif b.nom_modele == "phare_complet":
 			var H := 4.5; var ap := -TAU * 2.0 / 32.0
 			var ph := func(d: float, a: float, z: float) -> Vector3:

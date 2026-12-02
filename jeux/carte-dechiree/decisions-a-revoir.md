@@ -83,3 +83,6 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   accoster. Vent de terre fixe. À confirmer avec Jacob.
 - **Village :** quatre maisons (a rouge, b bleue à toit raide et appentis, c verte basse à porche, d ocre penchée à l'ouest). Même plan
   intérieur de 8 × 10 m. Porte arrêtée à 85° pour b, c et d (à 90°, elle touche le mur). Leur charnière suit le faux aplomb.
+- **Village, deuxième version (maisons.py) :** longue (13 × 6 m, chaulée, chaume), en L (pierre, ardoise, annexe en bardeaux), à étage
+  (colombage, lucarne, étage visitable), trapue (6,4 m, pierre et bardage, quatre pans). Remplacent les cabanes a à d, gardées dans le kit.
+  Chaque maison est une seule pièce : les chevauchements ne sont contrôlés qu'entre la maison, la porte et les meubles.
