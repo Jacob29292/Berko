@@ -31,3 +31,14 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 | 2 déc. 2026 | Dégâts en jeu :<br>• l'eau embarque à 8 cm/s par trou ;<br>• le navire alourdi s'enfonce (jusqu'à 35 cm) et gîte vers bâbord ;<br>• un bouillon d'écume marque chaque trou ouvert ;<br>• 3 s pour réparer, 6 s pour remplacer un mât. | Lisible et jouable seule. La gîte vers bâbord lève le flanc tribord de la démonstration. | Constantes en tête de `navire/degats.gd`. |
 | 2 déc. 2026 | Les zones de dégâts restent à la flottaison (-0,45 à 0,85 m). | Réaliste (écueils, vagues). Mais le trou est souvent sous la vague. | Les monter dans `navire_asset.py` (`ZONE_Z`, `zc`), en évitant les sabords. |
 | 2 déc. 2026 | Zones de dégâts (décidé, sera fait en 6 bis) : les 3 zones de chaque bord gardent leur place en longueur ; celles de l'avant et du milieu montent juste au-dessus de la flottaison (coups de requin, trou lisible), celle de l'arrière reste à la flottaison (écueils). | Lisible pour le joueur et réaliste : le requin frappe au-dessus de l'eau, l'écueil dessous. | `DEGATS` et `ZONE_Z` dans `navire_asset.py`. |
+
+## Corrections de mes rapports (2 déc. 2026)
+
+- **Fenêtres Godot :** la consigne (sans fenêtre seulement) n'a pas été respectée pour les vidéos et captures. Première
+  vidéo : fenêtre sur le 2e écran. Suivantes : hors écran (-20000). Plus aucune fenêtre sans l'accord de Jacob.
+- **Mer vue de haut :** damier et stries atténués, pas supprimés (`enez_hir_6_ensemble`). À reprendre.
+- **Mer au soir et la nuit :** pas revérifiée après la dernière retouche des reflets.
+- **Falaises d'Enez Hir :** bord en dents de scie régulières (grille de 2,5 m). À reprendre en B10.
+- **« 0 traversée » :** seulement les états balayés, avec la liste `AUTORISES`. Les cordes de Godot ne sont pas contrôlées.
+- **Budgets relevés sans le signaler :** cordages 6 000 → 13 000, voiles 6 000 → 6 500, total 55 000 → 60 000.
+- **Durée d'Enez Hir (15 min) :** estimation, jamais jouée.

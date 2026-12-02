@@ -149,3 +149,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - Littoral redessiné (falaises côté large, anses, pointe), terrasses, Menez en silhouette.
   - Couleurs plates par fonction, arrêts sur les chemins, plan de level design dans `iles-plans.md`.
   - Captures avant / après.
+- Corrections (2 déc.) : la mer vue de haut garde un damier pâle, à reprendre ; plus de fenêtre Godot sans l'accord de
+  Jacob (voir `decisions-a-revoir.md`). B8 en cours.

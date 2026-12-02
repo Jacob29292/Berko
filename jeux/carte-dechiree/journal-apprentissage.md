@@ -34,8 +34,8 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **La vraie cause :** la basse résolution n'était pas triangulée. La coque courbe a des quadrilatères non plans.
   Blender (pour cuire) et EEVEE (pour afficher) les coupaient en triangles dans des sens différents. La carte de
   normales corrigeait une forme qui n'était pas celle affichée, d'où les taches.
-- **La règle de studio :** trianguler la basse résolution avant de cuire, et exporter ces mêmes triangles. Après ça, les
-  taches ont disparu.
+- **La règle de studio :** trianguler la basse résolution avant de cuire, et exporter ces mêmes triangles. **Correction :**
+  les taches n'ont pas disparu ; la cause n'est pas trouvée, et la carte est désactivée sur la coque et les ponts.
 - **Autres leçons :**
   - la cage de cuisson doit rester plus fine que la pièce. Sur le canot, une cage de 2,5 cm pour des planches de 2 cm
     cuisait du noir ;
