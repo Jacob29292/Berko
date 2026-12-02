@@ -57,8 +57,22 @@ void fragment() {
 	}
 	// sable : sec et clair en haut, mouillé près de l'eau
 	float sable = smoothstep(0.3, 0.62, COLOR.r + (br3(p * 0.25) - 0.5) * 0.7) * smoothstep(0.6, 0.8, nm.y);
-	vec3 s = mix(vec3(0.46, 0.37, 0.24), vec3(0.74, 0.65, 0.46), smoothstep(0.25, 1.1, pm.y + (moyen - 0.5) * 0.4));
-	s *= 0.95 + 0.1 * smoothstep(0.4, 0.6, br(vec2(p.x * 0.6, p.y * 2.5)));
+	float sec_s = smoothstep(0.35, 1.5, pm.y + (moyen - 0.5) * 0.7);
+	vec3 s = mix(vec3(0.60, 0.43, 0.23), vec3(0.86, 0.70, 0.43), sec_s);
+	s = mix(s, vec3(0.96, 0.83, 0.58), smoothstep(0.50, 0.58, br3(p * 0.11 + 51.0)) * sec_s * 0.75);      // grandes plages claires
+	s = mix(s, vec3(0.74, 0.55, 0.32), smoothstep(0.55, 0.63, br3(p * 0.16 + 83.0)) * 0.6);
+	vec2 q_s = p + 1.1 * (vec2(br(p * 0.35), br(p * 0.35 + 9.0)) - 0.5);      // rides du vent, interrompues
+	float ride = sin(q_s.y * 5.2 + q_s.x * 1.1 + 3.0 * br(p * 0.22));
+	float ou = (0.35 + 0.65 * smoothstep(0.40, 0.55, br3(p * 0.13 + 27.0))) * (0.4 + 0.6 * sec_s);
+	s *= 1.0 + (0.16 * smoothstep(0.2, 0.75, ride) - 0.20 * smoothstep(-0.25, -0.8, ride)) * ou;
+	vec2 g_s = p * 4.2; vec2 gi = floor(g_s); float gr = h1(gi + 5.0);      // galets et coquillages épars
+	float gd = distance(fract(g_s), vec2(0.35 + 0.3 * h1(gi), 0.35 + 0.3 * h1(gi + 7.0)));
+	float gal = (1.0 - smoothstep(0.10 + 0.14 * h1(gi + 2.0), 0.13 + 0.14 * h1(gi + 2.0), gd)) * step(0.93 - 0.05 * (1.0 - sec_s), gr);
+	s = mix(s, s * 0.6, (1.0 - smoothstep(0.2, 0.36, gd)) * step(0.93 - 0.05 * (1.0 - sec_s), gr) * 0.5);
+	s = mix(s, mix(vec3(0.42, 0.40, 0.40), vec3(0.80, 0.70, 0.56), step(0.5, h1(gi + 11.0))), gal);
+	float laisse = 1.0 - smoothstep(0.02, 0.07, abs(pm.y - 0.75 + (moyen - 0.5) * 0.5));      // laisse de mer : algues sombres
+	s = mix(s, vec3(0.26, 0.22, 0.12), laisse * smoothstep(0.5, 0.6, br3(p * 2.6 + 3.0)) * 0.6);
+	s = mix(s, vec3(0.42, 0.31, 0.18), 1.0 - smoothstep(0.15, 0.5, pm.y + (moyen - 0.5) * 0.3));      // sable mouillé
 	c = mix(c, s, sable);
 	// falaise : bancs de roche inclinés, décalés par des failles, cassures sombres ; algues au pied ; lèvre d'herbe (COLOR.b)
 	float roc = (1.0 - smoothstep(0.5, 0.68, nm.y + (fin - 0.5) * 0.15)) * (1.0 - smoothstep(0.35, 0.65, COLOR.b + (fin - 0.5) * 0.5));
