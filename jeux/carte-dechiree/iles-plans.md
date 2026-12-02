@@ -87,6 +87,42 @@ Une case ASCII ≈ 13,6 m.
 Chemins : le port → le village → fourche (vers le phare à l'ouest, vers le Menez au nord, vers la chapelle à l'est par
 le plateau). Chemins de 4 m de large. Boucle complète ≈ 1 200 m, soit ≈ 8 min à pied sans courir.
 
+### 1 bis. Plan de level design d'Enez Hir (blocage du 2 déc. 2026, `projet/iles/enez_hir.tscn`)
+
+**Littoral, avec une logique.**
+- Côté large (ouest et nord) : falaises de 10 à 13 m, découpées, avec des rochers à leur pied.
+- Côté est : falaises plus basses (7 m), puis une pointe rocheuse qui file vers le récif de l'Est.
+- Au sud, côté abri : l'anse du port, avec une plage de sable, le quai et le ponton.
+- Au nord : l'anse du Nord et sa cale.
+- Le plateau monte en deux terrasses aux ruptures nettes (+3 m à 40 m du bord, +3,5 m à 110 m). Le Menez fait un cône
+  franc, avec un plateau sommital en ressaut.
+
+**Repères (lignes de vue).**
+- Depuis le quai, on voit le phare (à l'ouest, 22,5 m plus la lanterne, sur la falaise) et le Menez. Les cabanes du
+  village tiennent le premier plan. Capture : `rendus/iles/enez_hir/apres/enez_hir_8_quai_lignes_de_vue.png`.
+- Le clocher de la chapelle (18 m) se découvre depuis la fourche, puis tout le long du chemin de l'est.
+- Depuis le sommet du Menez, on voit les trois repères à la fois : phare, chapelle, port.
+
+**Chemins critiques et temps de marche** (à 2,2 m/s, la marche du kit) :
+
+| Trajet | Longueur | À pied | Arrêt en route |
+|---|---|---|---|
+| Port → village | 68 m | 31 s | croix du village |
+| Village → fourche | 89 m | 40 s | panneau de la fourche |
+| Fourche → phare (morceau 1) | 259 m | 2 min | rocher du belvédère, puis muret de la falaise |
+| Fourche → Menez (point de vue) | 87 m | 40 s | rocher |
+| Fourche → chapelle (morceau 2) | 227 m | 1 min 45 | croix du plateau, puis muret |
+| Fourche → anse du Nord | 184 m | 1 min 25 | panneau |
+
+**Tenue dans les 45 minutes du déroulement.**
+- La boucle du chapitre 1 fait environ 1 200 m : port, phare, retour à la fourche, chapelle, retour au port. Cela
+  fait environ 9 minutes de marche.
+- On y ajoute la montée au phare, la crypte et les temps d'arrêt, soit environ 15 minutes pour Enez Hir. Les trois autres
+  îles et les traversées se partagent les 30 minutes restantes.
+
+**Couleurs du blocage** (aplats, sans bruit) : herbe vert pâle, roche grise, sable, chemin ocre, bâti gris clair,
+fond de mer sombre.
+
 ## 2. Karreg Ruz — le rocher rouge (220 × 150 m)
 
 Une case ASCII ≈ 6,9 m.

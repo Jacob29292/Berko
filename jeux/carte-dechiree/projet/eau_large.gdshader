@@ -69,14 +69,19 @@ void vertex() {
 	vec3 tan = vec3(1.0, 0.0, 0.0);
 	vec3 bin = vec3(0.0, 0.0, 1.0);
 	float r = clamp(hauteur_vagues / longueur_vagues * 6.0, 0.0, 0.9);
+	// Vu de haut ou de loin, le maillage de la mer (en anneaux autour de la caméra) échantillonne trop peu les vagues :
+	// elles se replient en rayons et en damier. On les aplatit avec la distance à la caméra, les petites d'abord.
+	float dcam = length(p - CAMERA_POSITION_WORLD);
+	float loin_g = 1.0 - smoothstep(110.0, 380.0, dcam);
+	float loin_p = 1.0 - smoothstep(50.0, 200.0, dcam);
 	vec3 dep = vec3(0.0);
 	// 6 vagues aux directions et longueurs sans rapport simple entre elles : pas de motif en damier vu de haut.
-	dep += gerstner(p.xz, vec2(0.956, 0.292), longueur_vagues, r * 0.45, t, tan, bin);
-	dep += gerstner(p.xz, vec2(-0.191, 0.982), longueur_vagues * 0.731, r * 0.3, t, tan, bin);
-	dep += gerstner(p.xz, vec2(-0.731, -0.682), longueur_vagues * 0.473, r * 0.22, t, tan, bin);
-	dep += gerstner(p.xz, vec2(0.857, -0.515), longueur_vagues * 0.317, r * 0.16, t, tan, bin);
-	dep += gerstner(p.xz, vec2(0.515, 0.857), longueur_vagues * 0.193, r * 0.1, t, tan, bin);
-	dep += gerstner(p.xz, vec2(-0.921, 0.391), longueur_vagues * 0.131, r * 0.07, t, tan, bin);
+	dep += gerstner(p.xz, vec2(0.956, 0.292), longueur_vagues, r * 0.45 * loin_g, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.191, 0.982), longueur_vagues * 0.731, r * 0.3 * loin_g, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.731, -0.682), longueur_vagues * 0.473, r * 0.22 * loin_p, t, tan, bin);
+	dep += gerstner(p.xz, vec2(0.857, -0.515), longueur_vagues * 0.317, r * 0.16 * loin_p, t, tan, bin);
+	dep += gerstner(p.xz, vec2(0.515, 0.857), longueur_vagues * 0.193, r * 0.1 * loin_p, t, tan, bin);
+	dep += gerstner(p.xz, vec2(-0.921, 0.391), longueur_vagues * 0.131, r * 0.07 * loin_p, t, tan, bin);
 	p += dep;
 	crete = clamp(dep.y / max(hauteur_vagues, 0.01) * 0.5 + 0.5, 0.0, 1.0);
 	pos_monde = p;
@@ -99,6 +104,11 @@ void fragment() {
 	vec3 fond_monde = (INV_VIEW_MATRIX * vec4(fond.xyz, 1.0)).xyz;
 	float epaisseur = clamp(pos_monde.y - fond_monde.y, 0.0, 100.0);
 	float rivage = 1.0 - smoothstep(0.0, largeur_rivage, epaisseur);
+	// Vu de très haut, la profondeur lue à l'écran perd sa précision : rivage, transparence et liseré faisaient des
+	// stries en rayons. On les éteint avec la distance.
+	float pres = 1.0 - smoothstep(180.0, 420.0, length(VERTEX));
+	rivage *= pres;
+	epaisseur = mix(100.0, epaisseur, pres);
 
 	// Petites rides qui bougent : la lune et les lanternes y accrochent des reflets (sinon l'eau calme est un aplat).
 	vec2 rp = pos_monde.xz * 1.3;

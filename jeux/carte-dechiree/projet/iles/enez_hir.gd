@@ -1,108 +1,101 @@
-# B7 — Enez Hir en blocage gris jouable, à l'échelle des plans (iles-plans.md § 1 : 600 × 410 m, le Menez à 34 m).
-# Le relief vient de la carte ASCII des plans (même lecture que le document : on change l'un, on change l'autre).
-# Blocage gris : quai, ponton, village (4 cabanes), place, chemins de 4 m, phare (Ø 7 m, 22,5 m), chapelle (nef 12 × 24,
-# clocher cassé de 18 m, entrée de la crypte), cale du Nord, récif de l'Est ; le navire est amarré au quai.
+# B7 — Enez Hir en blocage de level design, à l'échelle des plans (iles-plans.md § 1 : 600 × 410 m, le Menez à 34 m).
+# Deuxième passe (2 déc. 2026) : un littoral dessiné avec une logique (falaises hautes et découpées côté large, à
+# l'ouest et au nord ; anse abritée du port au sud ; anse du Nord ; pointe rocheuse à l'est vers le récif), de vraies
+# falaises verticales, un plateau en terrasses aux ruptures nettes, le Menez en silhouette. Couleurs plates par fonction
+# (herbe, roche, sable, chemin, bâti), sans bruit. Arrêts le long des chemins (rocher, croix, muret, panneau).
 #   godot --path . res://iles/enez_hir.tscn                               (jouable : ZQSD, E)
 #   godot --path . res://iles/enez_hir.tscn -- --captures=C:/dossier      (vues de contrôle + vue de dessus, puis quitte)
 extends Node3D
 
-const CARTE := [
-	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^~~~A~~~~~~~~~~~~~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~^^^^^^^^........^^^#^^^^^^~~~~~~~~~~~~~~~~~~~~",
-	"~~~~~~~~~^^^^^......................=......^^^^^~~~~~~~~~~~~",
-	"~~~~~~^^^^............................=.........^^^^^~~~~~~~",
-	"~~~~^^P=====...........V..............=.............^^^~~~~~",
-	"~~~^^^^^^^...=========Menez===========..............R2^^~~~",
-	"~~~^^^^^^......(28 m)....=.............=========R=====^^~~***",
-	"~~~~~^^^^^.................=...........................^^~~***",
-	"~~~~~~~^^^^................=.........................^^^~~~***",
-	"~~~~~~~~~^^^^..............=......................^^^^~~~~~~",
-	"~~~~~~~~~~~^^^^............=...................^^^^~~~~~~~~~",
-	"~~~~~~~~~~~~~~^^^^.........=.C.C.............^^^~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~~~^^^^......=C..C..........^^^~~~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~~~~~~^^^....=====C......^^^~~~~~~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~~~~~~~~~^^^^^^###^^^^^^^~~~~~~~~~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~###A~~~~~~~~~~~~~~~~~~~~~~~~~~~",
-	"~~~~~~~~~~~~~~~~~~~~~~~~~~~~~###~~~~~~~~~~~~~~~~~~~~~~~~~~~~",
+# Le trait de côte, dans le sens des aiguilles d'une montre depuis l'anse du port (x : est, z : sud ; mètres).
+const COTE := [
+	Vector2(-40, 190), Vector2(-25, 166), Vector2(0, 158), Vector2(25, 166), Vector2(40, 192),
+	Vector2(80, 186), Vector2(130, 162), Vector2(172, 130), Vector2(205, 104), Vector2(214, 82), Vector2(234, 62),
+	Vector2(262, 38), Vector2(292, 12), Vector2(318, -4), Vector2(348, -26), Vector2(338, -38), Vector2(316, -46),
+	Vector2(300, -62), Vector2(292, -96), Vector2(258, -122), Vector2(232, -150), Vector2(190, -168),
+	Vector2(142, -180), Vector2(92, -196), Vector2(62, -176), Vector2(44, -158), Vector2(24, -176), Vector2(-8, -200),
+	Vector2(-58, -206), Vector2(-108, -194), Vector2(-150, -184), Vector2(-162, -170), Vector2(-206, -152),
+	Vector2(-240, -122), Vector2(-262, -102), Vector2(-286, -84), Vector2(-300, -62), Vector2(-288, -44),
+	Vector2(-306, -24), Vector2(-284, -2), Vector2(-292, 14), Vector2(-268, 28), Vector2(-246, 56),
+	Vector2(-214, 92), Vector2(-176, 122), Vector2(-140, 150), Vector2(-100, 172), Vector2(-66, 188),
 ]
-const COL_ZERO := 30.0          # colonne de X = 0 (en-tête des plans)
-const M_PAR_COL := 11.1         # 300 m sur 27 colonnes
-const M_PAR_LIGNE := 24.1       # 410 m sur 17 lignes
-const Z_HAUT := -205.0
 const MENEZ := Vector2(-80, -70)
 const PORT := Vector3(0, 1.8, 175)
 const GRIS := Color(0.62, 0.62, 0.6)
+# Couleurs plates du blocage, une par fonction.
+const C_HERBE := Color(0.47, 0.6, 0.38)
+const C_ROCHE := Color(0.55, 0.53, 0.5)
+const C_SABLE := Color(0.86, 0.8, 0.64)
+const C_CHEMIN := Color(0.72, 0.56, 0.38)
+const C_BATI := Color(0.78, 0.76, 0.72)
+const C_FOND := Color(0.36, 0.42, 0.42)
 
 var joueur: NavigxJoueur
-var _terre := {}   # (ligne, colonne) → 1 terre, 0 mer ; "c" chemin, "#" cale
 
 
-func _case(l: int, c: int) -> String:
-	if l < 0 or l >= CARTE.size():
-		return "~"
-	var ligne: String = CARTE[l]
-	return ligne[c] if c >= 0 and c < ligne.length() else "~"
+func _dedans(p: Vector2) -> bool:
+	var dedans := false
+	var j := COTE.size() - 1
+	for i in COTE.size():
+		var a: Vector2 = COTE[i]; var b: Vector2 = COTE[j]
+		if ((a.y > p.y) != (b.y > p.y)) and (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x):
+			dedans = not dedans
+		j = i
+	return dedans
 
 
-func _echant(x: float, z: float, quoi: String) -> float:
-	# Échantillonnage bilinéaire de la carte : terre (tout sauf mer et récif) ou chemin.
-	var fc := x / M_PAR_COL + COL_ZERO
-	var fl := (z - Z_HAUT) / M_PAR_LIGNE
-	var c0 := int(floor(fc)); var l0 := int(floor(fl))
-	var tx := fc - c0; var tl := fl - l0
-	var v := [[0.0, 0.0], [0.0, 0.0]]
-	for a in 2:
-		for b in 2:
-			var ch := _case(l0 + a, c0 + b)
-			var val := 0.0
-			if quoi == "terre":
-				val = 0.0 if ch in ["~", "*", "A", "#"] else 1.0   # « # » : la cale et le quai, construits à part
-			elif quoi == "chemin":
-				val = 1.0 if ch == "=" else 0.0
-			elif quoi == "cale":
-				val = 1.0 if ch == "#" else 0.0
-			v[a][b] = val
-	return lerpf(lerpf(v[0][0], v[0][1], tx), lerpf(v[1][0], v[1][1], tx), tl)
+## Distance signée au trait de côte (positive à terre).
+func distance_cote(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var d := 1e9
+	for i in COTE.size():
+		var a: Vector2 = COTE[i]; var b: Vector2 = COTE[(i + 1) % COTE.size()]
+		var t := clampf((p - a).dot(b - a) / (b - a).length_squared(), 0.0, 1.0)
+		d = minf(d, p.distance_to(a + (b - a) * t))
+	return d if _dedans(p) else -d
 
 
-## Le relief : mer à -6 m, falaises de 7 m le long de la côte, plateau de lande qui monte doucement, le Menez à 34 m,
-## une descente douce vers le port (cale), chemins aplanis.
-func _terre_lisse(x: float, z: float) -> float:
-	# Moyenne de 9 échantillons à ±9 m : la côte ne suit plus les marches des cases de la carte.
-	var t := 0.0
-	for dx in [-9.0, 0.0, 9.0]:
-		for dz in [-9.0, 0.0, 9.0]:
-			t += _echant(x + dx, z + dz, "terre")
-	return t / 9.0
+## Hauteur des falaises selon l'exposition : hautes côté large (ouest, nord), basses vers l'est, nulles dans l'anse du
+## port (une plage de sable, puis la cale).
+func haut_falaise(x: float, z: float) -> float:
+	var ouest := smoothstep(-120.0, -260.0, x)
+	var nord := smoothstep(-60.0, -180.0, z)
+	var abri := 1.0 - smoothstep(40.0, 110.0, Vector2(x, z - 170.0).length())
+	return lerpf(lerpf(7.0, 13.0, maxf(ouest, nord * 0.7)), 0.0, abri)
 
 
 func hauteur(x: float, z: float) -> float:
-	var t := _terre_lisse(x, z)
-	var falaise := smoothstep(0.42, 0.62, t)
-	var dans := smoothstep(0.6, 1.0, t)
-	var h := -6.0 + 6.0 * smoothstep(0.25, 0.45, t)            # estran
-	h += 7.0 * falaise                                            # falaise
-	h += 5.0 * dans                                               # plateau
+	var d := distance_cote(x, z)
+	if d < 0.0:
+		return lerpf(-1.2, -7.0, smoothstep(0.0, 25.0, -d))   # estran, puis fond de mer
+	var hf := haut_falaise(x, z)
+	var h := hf * smoothstep(0.0, 2.5, d)                    # falaise presque verticale (2,5 m de large)
+	h += (1.0 - hf / 13.0) * minf(d * 0.06, 3.0) * (1.0 if hf < 2.0 else 0.0)   # plage en pente douce dans l'anse
+	h += 3.0 * smoothstep(40.0, 43.5, d)                     # 1re terrasse
+	h += 3.5 * smoothstep(108.0, 111.5, d)                   # 2e terrasse
 	var r := Vector2(x, z).distance_to(MENEZ)
-	h += 22.0 * exp(-r * r / (2.0 * 62.0 * 62.0)) * dans          # le Menez
-	# Vers le port, la falaise s'efface : on descend en pente douce jusqu'au quai (1,8 m).
-	var port := 1.0 - smoothstep(25.0, 95.0, Vector2(x, z - 150.0).length())
-	h = lerpf(h, maxf(minf(h, 1.8 + (150.0 - z) * 0.1), -6.0), port * smoothstep(0.3, 0.6, t))
-	# Chemins : un peu aplanis (on marche sans buter).
-	h -= 0.2 * (1.0 - smoothstep(2.0, 3.0, _dist_chemin(x, z)))
+	h += 16.0 * pow(maxf(0.0, 1.0 - r / 115.0), 1.4)         # le Menez : un cône franc...
+	h += 4.0 * smoothstep(28.0, 20.0, r)                     # ...et son plateau sommital de 30 m, en ressaut
+	# Chemins : creusés de 15 cm (on les suit sans y penser).
+	h -= 0.15 * (1.0 - smoothstep(2.0, 3.0, _dist_chemin(x, z)))
 	return h
 
 
-# Les chemins des plans (4 m de large) : port → village → fourche ; fourche → phare (le long de la falaise ouest),
-# → le Menez, → la chapelle par le plateau ; village → anse du Nord.
+# Les chemins (4 m de large) : port → village → fourche ; fourche → phare le long de la falaise ouest, → le Menez,
+# → la chapelle par le plateau ; fourche → anse du Nord.
 const CHEMINS := [
-	[Vector2(0, 168), Vector2(10, 130), Vector2(27, 98)],
-	[Vector2(27, 72), Vector2(20, 30), Vector2(-20, 0)],
-	[Vector2(-20, 0), Vector2(-110, 10), Vector2(-190, -15), Vector2(-255, -48)],
-	[Vector2(-20, 0), Vector2(-55, -40), Vector2(-80, -66)],
-	[Vector2(20, 30), Vector2(110, 5), Vector2(190, -35), Vector2(232, -55)],
-	[Vector2(20, 30), Vector2(45, -60), Vector2(40, -150), Vector2(40, -176)],
+	[Vector2(0, 160), Vector2(8, 130), Vector2(27, 98)],
+	[Vector2(27, 72), Vector2(22, 30), Vector2(-15, 2)],
+	[Vector2(-15, 2), Vector2(-100, 6), Vector2(-185, -12), Vector2(-238, -36), Vector2(-262, -52)],
+	[Vector2(-15, 2), Vector2(-50, -36), Vector2(-74, -62)],
+	[Vector2(22, 30), Vector2(105, 8), Vector2(180, -30), Vector2(231, -55)],
+	[Vector2(22, 30), Vector2(48, -60), Vector2(44, -130), Vector2(44, -150)],
+]
+# Les arrêts entre deux repères : on s'y retourne, on y voit le repère suivant.
+const ARRETS := [
+	["croix", Vector2(14, 112)], ["panneau", Vector2(20, 40)], ["rocher", Vector2(-140, 0)],
+	["muret", Vector2(-200, -24)], ["rocher", Vector2(-55, -40)], ["croix", Vector2(140, -10)],
+	["muret", Vector2(196, -40)], ["panneau", Vector2(46, -100)],
 ]
 
 
@@ -117,14 +110,114 @@ func _dist_chemin(x: float, z: float) -> float:
 	return d
 
 
+func longueur_chemin(k: int) -> float:
+	var l := 0.0
+	for i in CHEMINS[k].size() - 1:
+		l += (CHEMINS[k][i] as Vector2).distance_to(CHEMINS[k][i + 1])
+	return l
+
+
+## Le sol du blocage : grille de 2,5 m, couleurs plates par fonction (sable bas, roche en pente forte, chemin, herbe),
+## collision en triangles à la vraie forme.
+func _terrain(taille: float, pas: float) -> void:
+	var N := int(taille / pas) + 1
+	var o := -taille / 2.0
+	var h := PackedFloat32Array(); h.resize(N * N)
+	for k in N:
+		for i in N:
+			h[k * N + i] = hauteur(o + i * pas, o + k * pas)
+	# Sommets partagés, couleur par sommet : les zones se fondent sur un pas de grille (pas d'escaliers de cases).
+	var v := PackedVector3Array(); var nrm := PackedVector3Array(); var col := PackedColorArray(); var idx := PackedInt32Array()
+	v.resize(N * N); nrm.resize(N * N); col.resize(N * N)
+	for k in N:
+		for i in N:
+			var x := o + i * pas; var z := o + k * pas; var y := h[k * N + i]
+			var n := Vector3(h[k * N + maxi(i - 1, 0)] - h[k * N + mini(i + 1, N - 1)], 2.0 * pas,
+				h[maxi(k - 1, 0) * N + i] - h[mini(k + 1, N - 1) * N + i]).normalized()
+			var c := C_HERBE
+			c = c.lerp(C_CHEMIN, chemin(x, z))
+			c = c.lerp(C_SABLE, (1.0 - smoothstep(1.0, 2.2, y)) * smoothstep(0.7, 0.85, n.y))
+			c = c.lerp(C_ROCHE, 1.0 - smoothstep(0.62, 0.78, n.y))
+			c = c.lerp(C_FOND, 1.0 - smoothstep(-1.4, -0.6, y))
+			v[k * N + i] = Vector3(x, y, z); nrm[k * N + i] = n; col[k * N + i] = c.srgb_to_linear()   # le shader attend du linéaire
+	for k in N - 1:
+		for i in N - 1:
+			var a := k * N + i
+			idx.append_array([a, a + 1, a + N + 1, a, a + N + 1, a + N])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nrm; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = idx
+	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new(); mi.name = "Sol"; mi.mesh = am
+	# Shader maison (le style du projet convertit les StandardMaterial et y ajoute du grain : en blocage, aplats seulement).
+	var sm := ShaderMaterial.new(); var sh := Shader.new()
+	sh.code = "shader_type spatial;
+void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; SPECULAR = 0.2; }
+"
+	sm.shader = sh
+	mi.material_override = sm
+	add_child(mi)
+	var sb := StaticBody3D.new(); sb.name = "SolCollision"
+	var cs := CollisionShape3D.new(); cs.shape = am.create_trimesh_shape()
+	sb.add_child(cs); add_child(sb)
+	# Rochers au pied des falaises (côté large seulement), posés sur l'estran.
+	var n_r := 0
+	for i in COTE.size():
+		var a: Vector2 = COTE[i]; var b: Vector2 = COTE[(i + 1) % COTE.size()]
+		var mil := (a + b) / 2.0
+		if haut_falaise(mil.x, mil.y) < 6.0:
+			continue
+		var dehors := Vector2(-(b - a).y, (b - a).x).normalized()
+		if _dedans(mil + dehors * 4.0): dehors = -dehors
+		for s in 3:
+			var p := a.lerp(b, randf()) + dehors * randf_range(2.0, 9.0)
+			var ro := KitRoche.rocher("pied_%d" % n_r, 300 + n_r)
+			add_child(ro); n_r += 1
+			ro.global_position = Vector3(p.x, -1.0, p.y)
+			ro.scale = Vector3.ONE * randf_range(1.6, 3.4)
+
+
 func chemin(x: float, z: float) -> float:
-	return 1.0 - smoothstep(1.6, 2.6, _dist_chemin(x, z))   # 4 m de large, bords fondus
+	return 1.0 - smoothstep(1.6, 2.6, _dist_chemin(x, z))
+
+
+func _arrets() -> void:
+	for a in ARRETS:
+		var p: Vector2 = a[1]
+		var y := hauteur(p.x, p.y)
+		match a[0]:
+			"croix":
+				_boite("Croix", Vector3(p.x, y + 1.6, p.y), Vector3(0.35, 3.2, 0.35), C_BATI)
+				_boite("CroixBras", Vector3(p.x, y + 2.4, p.y), Vector3(1.6, 0.3, 0.3), C_BATI)
+				_boite("CroixSocle", Vector3(p.x, y + 0.3, p.y), Vector3(1.4, 0.6, 1.4), C_BATI)
+			"panneau":
+				_boite("PanneauPoteau", Vector3(p.x, y + 1.1, p.y), Vector3(0.2, 2.2, 0.2), C_BATI)
+				_boite("Panneau", Vector3(p.x, y + 2.0, p.y + 0.15), Vector3(1.4, 0.5, 0.08), Color(0.6, 0.45, 0.3))
+			"muret":
+				_boite("Muret", Vector3(p.x, y + 0.55, p.y), Vector3(8.0, 1.1, 0.7), C_ROCHE)
+			"rocher":
+				var ro := KitRoche.rocher("arret", 900 + int(p.x))
+				add_child(ro); ro.global_position = Vector3(p.x + 4.0, y - 0.3, p.y); ro.scale = Vector3.ONE * 2.2
+
+
+var _plats := {}
+
+
+func _mat_plat(couleur: Color) -> ShaderMaterial:
+	if not _plats.has(couleur):
+		var sm := ShaderMaterial.new(); var sh := Shader.new()
+		sh.code = "shader_type spatial;
+uniform vec3 c : source_color;
+void fragment() { ALBEDO = c; ROUGHNESS = 1.0; SPECULAR = 0.2; }
+"
+		sm.shader = sh; sm.set_shader_parameter("c", Color(couleur.r, couleur.g, couleur.b))
+		_plats[couleur] = sm
+	return _plats[couleur]
 
 
 func _boite(nom: String, centre: Vector3, taille: Vector3, couleur := GRIS) -> StaticBody3D:
 	var sb := StaticBody3D.new(); sb.name = nom
 	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = taille; mi.mesh = bm
-	var m := StandardMaterial3D.new(); m.albedo_color = couleur; m.roughness = 0.9; mi.material_override = m
+	mi.material_override = _mat_plat(couleur)
 	sb.add_child(mi)
 	var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = taille; cs.shape = sh
 	sb.add_child(cs)
@@ -138,7 +231,7 @@ func _cylindre(nom: String, centre: Vector3, rayon: float, haut: float, couleur 
 	var sb := StaticBody3D.new(); sb.name = nom
 	var mi := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = rayon; cm.bottom_radius = rayon * 1.08
 	cm.height = haut; cm.radial_segments = 24; mi.mesh = cm
-	var m := StandardMaterial3D.new(); m.albedo_color = couleur; m.roughness = 0.9; mi.material_override = m
+	mi.material_override = _mat_plat(couleur)
 	sb.add_child(mi)
 	var cs := CollisionShape3D.new(); var sh := CylinderShape3D.new(); sh.radius = rayon; sh.height = haut; cs.shape = sh
 	sb.add_child(cs)
@@ -148,7 +241,7 @@ func _cylindre(nom: String, centre: Vector3, rayon: float, haut: float, couleur 
 
 
 func _sol(x: float, z: float) -> float:
-	return hauteur(x, z)
+	return maxf(hauteur(x, z), 0.0)
 
 
 func _batiments() -> void:
@@ -180,7 +273,7 @@ func _batiments() -> void:
 	_boite("Clocher", Vector3(245 - 15, yc + 9, -55), Vector3(5, 18, 5), Color(0.7, 0.68, 0.64))
 	_boite("EntreeCrypte", Vector3(245 + 7, yc + 0.6, -55), Vector3(3.0, 1.2, 2.6), Color(0.3, 0.28, 0.26))
 	# L'anse du Nord : cale de 8 m de large.
-	_boite("CaleNord", Vector3(40, -0.5, -185), Vector3(8, 1.0, 18), Color(0.55, 0.55, 0.53))
+	_boite("CaleNord", Vector3(44, -0.2, -168), Vector3(8, 1.2, 18), Color(0.55, 0.55, 0.53))
 	# Le récif de l'Est : rochers à fleur d'eau.
 	for k in 14:
 		var p := Vector3(355 + randf() * 55, 0, -55 + randf() * 55)
@@ -192,9 +285,16 @@ func _batiments() -> void:
 
 func _ready() -> void:
 	seed(7)
-	NavigxIle.terrain(self, hauteur, 760.0, 2.5, [], 3.0, chemin, 0.0, 1.9)
-	NavigxOcean.creer(self, 0.0, "jour")
+	_terrain(760.0, 2.5)
+	var mer := NavigxOcean.creer(self, 0.0, "jour")
+	var mo := mer.material_override as ShaderMaterial
+	mo.shader = load("res://eau_large.gdshader")   # la mer du projet (tient de jour, de haut et de loin)
+	mo.set_shader_parameter("rides_loin", 0.0)
 	_batiments()
+	_arrets()
+	var noms := ["port → village", "village → fourche", "fourche → phare", "fourche → Menez", "fourche → chapelle", "fourche → anse du Nord"]
+	for k in CHEMINS.size():
+		print("CHEMIN %-24s %4.0f m  ≈ %3.0f s à pied" % [noms[k], longueur_chemin(k), longueur_chemin(k) / 2.2])
 	# Le navire amarré le long du quai.
 	if ResourceLoader.exists("res://modeles/navire_peint.glb"):
 		var nav := (load("res://modeles/navire_peint.glb") as PackedScene).instantiate()
@@ -246,10 +346,13 @@ func _captures(dossier: String) -> void:
 		"4_chapelle": [Vector3(205, 20, -10), Vector3(245, 6, -55)],
 		"5_menez": [Vector3(-80, 40, -40), Vector3(150, 10, -60)],
 		"6_ensemble": [Vector3(420, 180, 420), Vector3(0, 0, 0)],
+		"8_quai_lignes_de_vue": [Vector3(0, 3.6, 172), Vector3(0, 12, 0)],
+		"9_falaises_ouest": [Vector3(-380, 30, 40), Vector3(-280, 5, -50)],
 	}
 	await get_tree().create_timer(2.0).timeout
 	for nom in vues:
 		cam.global_position = vues[nom][0]; cam.look_at(vues[nom][1])
+		cam.fov = 78.0 if nom.begins_with("8_") else 60.0
 		for i in 6: await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png(dossier.path_join("enez_hir_%s.png" % nom))
 		print("CAPTURE ", nom)

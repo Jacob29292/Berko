@@ -90,5 +90,8 @@ peindre("metal", "#3A3D40", "#565A5E", "#26282A", 0.6, 0.5, 160, (3, 7), 8)
 peindre("ocre", "#E2A23B", "#F0BC5E", "#C0822A", 0.0, 0.3, 180, (4, 9), 9)
 peindre("goeland", "#F1EEE6", "#FFFFFF", "#C9C3B8", 0.4, 0.4, 180, (3, 7), 10)
 peindre("boiserie", "#C8553D", "#DE6E52", "#9E3E2C", 0.0, 0.08, 200, (4, 10), 13, veines=2)   # encadrements peints rouge brique
+peindre("pierre", "#B98C80", "#D2A898", "#8E6C66", 0.0, 0.6, 220, (4, 9), 14)      # granit rose
+peindre("ardoise", "#55606C", "#6C7884", "#3E4752", 0.0, 0.1, 200, (4, 9), 15)
+peindre("verre", "#2B3A44", "#4A6270", "#1C262E", 0.8, 0.2, 80, (6, 12), 16)
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
 peindre("bois_mat", "#9C7148", "#BC8F60", "#77522F", math.pi / 2, 0.04, 260, (8, 16), 12, veines=5)   # mâts : fil en long

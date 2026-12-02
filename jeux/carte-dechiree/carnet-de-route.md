@@ -144,3 +144,8 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - Phare (Ø 7 m, 22,5 m) ; chapelle (nef de 12 × 24 m, clocher de 18 m, entrée de la crypte) ; cale du Nord ; récif.
   - Navire amarré au quai. Captures et vue de dessus.
   - Limite : la crypte n'est qu'une entrée (son intérieur viendra en B9).
+- 2 déc. 2026 : B7, deuxième passe.
+  - Mer : plus de rayons ni de damier vue de haut (vagues et rivage éteints avec la distance).
+  - Littoral redessiné (falaises côté large, anses, pointe), terrasses, Menez en silhouette.
+  - Couleurs plates par fonction, arrêts sur les chemins, plan de level design dans `iles-plans.md`.
+  - Captures avant / après.
