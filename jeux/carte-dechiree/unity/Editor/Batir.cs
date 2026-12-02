@@ -16,6 +16,9 @@ public static class Batir {
   u.msaaSampleCount=4; u.shadowDistance=220; u.shadowCascadeCount=4; u.supportsHDR=true; u.supportsCameraDepthTexture=true; u.supportsCameraOpaqueTexture=true;
   var so=new SerializedObject(u); foreach(var (n,v) in new[]{("m_MainLightShadowmapResolution",4096),("m_SoftShadowsSupported",1)}){ var p=so.FindProperty(n); if(p!=null){ if(p.propertyType==SerializedPropertyType.Boolean)p.boolValue=v!=0; else p.intValue=v; } } so.ApplyModifiedProperties(); EditorUtility.SetDirty(u);
   GraphicsSettings.defaultRenderPipeline=u; QualitySettings.renderPipeline=u; PlayerSettings.colorSpace=ColorSpace.Linear; AssetDatabase.SaveAssets(); }
+ static Vector3 Haut(float x,float y,float z)=>new Vector3(-x,z,-y);
+ public static void Jeu(){ Tout(); PlayerSettings.companyName="Essai"; PlayerSettings.productName="La carte dechiree"; PlayerSettings.runInBackground=true; PlayerSettings.fullScreenMode=FullScreenMode.FullScreenWindow; PlayerSettings.defaultScreenWidth=1920; PlayerSettings.defaultScreenHeight=1080; AssetDatabase.SaveAssets();
+  var r=BuildPipeline.BuildPlayer(new[]{"Assets/Scenes/Ile.unity"},"C:/Users/berge/navigx-jeux/Carte-dechiree-Unity-jeu/La carte dechiree.exe",BuildTarget.StandaloneWindows64,BuildOptions.None); Debug.Log("JEU "+r.summary.result+" erreurs "+r.summary.totalErrors+" taille "+r.summary.totalSize/1000000+" Mo"); }
  static float Sol(float bx,float by){ return Physics.Raycast(new Vector3(-bx,200,-by),Vector3.down,out var h,400)?h.point.y:0; }
  public static void Tout(){ Pipeline(); var sc=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene);
   var s=new GameObject("Soleil").AddComponent<Light>(); s.type=LightType.Directional; s.color=new Color(1,.94f,.80f); s.intensity=1.35f; s.shadows=LightShadows.Soft; s.shadowStrength=1; s.shadowBias=.6f; s.transform.rotation=Quaternion.LookRotation(new Vector3(-.50f,-.62f,-.60f)); RenderSettings.sun=s;
@@ -34,8 +37,15 @@ public static class Batir {
   var me=new Mesh{name="mer",indexFormat=IndexFormat.UInt32}; int N=420; var v=new Vector3[(N+1)*(N+1)]; var ix=new int[N*N*6]; float G(int k){ float x=(k/(float)N)*2-1; return Mathf.Sign(x)*(Mathf.Abs(x)*420+Mathf.Pow(Mathf.Abs(x),6)*3600); }
   for(int j=0;j<=N;j++)for(int k=0;k<=N;k++)v[j*(N+1)+k]=new Vector3(G(k),0,G(j)); int q=0; for(int j=0;j<N;j++)for(int k=0;k<N;k++){int a=j*(N+1)+k; ix[q++]=a;ix[q++]=a+N+1;ix[q++]=a+1;ix[q++]=a+1;ix[q++]=a+N+1;ix[q++]=a+N+2;} me.vertices=v;me.triangles=ix;me.RecalculateBounds(); AssetDatabase.CreateAsset(me,"Assets/Modeles/mer.asset");
   var mer=new GameObject("Mer"); mer.AddComponent<MeshFilter>().sharedMesh=me; var mr=mer.AddComponent<MeshRenderer>(); mr.sharedMaterial=M("mer","Ile/Mer"); mr.shadowCastingMode=ShadowCastingMode.Off;
-  foreach(var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) if(r.enabled&&!r.GetComponent<Collider>()&&r.name!="Mer") r.gameObject.AddComponent<MeshCollider>();
+  foreach(var r in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None)) if(r.enabled&&!r.GetComponent<Collider>()&&r.name!="Mer"&&!r.name.Contains("decor")&&!r.name.Contains("hauban")&&!r.name.Contains("cordage")&&!r.name.Contains("etais")) r.gameObject.AddComponent<MeshCollider>();
   Physics.SyncTransforms(); pr.SetActive(true);
+  var jo=new GameObject("Joueur"); var cc=jo.AddComponent<CharacterController>(); cc.height=1.77f; cc.radius=.32f; cc.center=new Vector3(0,.885f,0); cc.stepOffset=.45f; cc.slopeLimit=50; cc.skinWidth=.04f;
+  var co=new GameObject("Camera"); co.tag="MainCamera"; co.transform.SetParent(jo.transform); co.transform.localPosition=Vector3.up*1.65f; var ca=co.AddComponent<Camera>(); ca.fieldOfView=68; ca.nearClipPlane=.12f; ca.farClipPlane=6000; co.AddComponent<UniversalAdditionalCameraData>(); co.AddComponent<AudioListener>();
+  var ma=jo.AddComponent<Marcheur>(); ma.cam=ca; ma.depart=O(27,-92,.3f); jo.transform.position=ma.depart; jo.transform.rotation=Quaternion.Euler(0,160,0);
+  Vector3 Q(float x,float y)=>O(x,y,.2f);
+  ma.noms=new[]{"plage_village","village_fourche","fourche_phare_1","vers_phare","fourche_sommet","sommet_flanc","chapelle_chemin","entre_longue","entre_etage","entre_ell","entre_trapue","entre_phare"};
+  ma.etapes=new[]{Q(22,-118),Q(26,-100),Q(27,-80),Q(20,-40),Q(-15,-4),Q(-70,-18),Q(-205,22),Q(-262,52),Q(-15,-4),Q(-58,2),Q(-128,62),Q(-116,100),Q(140,14),Q(200,24),
+   Haut(6.6f,-101,5.8f),Haut(6.6f,-109,5.8f),Haut(10.8f,-70,5.8f),Haut(10.8f,-61.5f,5.8f),Haut(44,-74,5.8f),Haut(44,-65,5.8f),Haut(46.5f,-96,5.8f),Haut(46.5f,-104,5.8f),Haut(-262,51,27.3f),Haut(-269,54.5f,27.3f)};
   Directory.CreateDirectory("Assets/Scenes"); EditorSceneManager.SaveScene(sc,"Assets/Scenes/Ile.unity"); Vues(); }
  public static void Revoir(){ EditorSceneManager.OpenScene("Assets/Scenes/Ile.unity"); Physics.SyncTransforms(); Vues(); }
  static Vector3 U(float x,float y,float z)=>new Vector3(-x,z,-y);

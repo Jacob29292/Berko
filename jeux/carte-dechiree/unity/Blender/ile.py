@@ -82,8 +82,8 @@ def dist_cote(x, y):
 
 
 # ---- plan garde : village, port, phare a l'ouest, chapelle a l'est, sommet au nord
-PLATS = [((27, -84), 64, 5.6), ((-270, 55), 15, 27.0), ((247, 52), 27, 19.0), ((-72, 70), 15, 50.0)]
-CHEMINS = [[(0, -128), (10, -112), (27, -86)], [(27, -86), (20, -40), (-15, -4)], [(-15, -4), (-70, -18), (-140, 0), (-205, 22), (-270, 55)], [(-15, -4), (-58, 2), (-104, 24), (-128, 62), (-116, 100), (-84, 112), (-50, 100), (-42, 74), (-60, 56), (-72, 70)], [(20, -40), (80, -22), (140, 14), (200, 24), (247, 52)]]
+PLATS = [((25, -82), 66, 5.6), ((-270, 55), 15, 27.0), ((247, 52), 27, 19.0), ((-72, 70), 15, 50.0)]
+CHEMINS = [[(2, -128), (20, -121), (26, -104), (27, -86)], [(27, -86), (20, -40), (-15, -4)], [(-15, -4), (-70, -18), (-140, 0), (-205, 22), (-270, 55)], [(-15, -4), (-58, 2), (-104, 24), (-128, 62), (-116, 100), (-84, 112), (-50, 100), (-42, 74), (-60, 56), (-72, 70)], [(20, -40), (80, -22), (140, 14), (200, 24), (247, 52)]]
 CH = [catmull_ouvert for catmull_ouvert in []]
 
 
@@ -124,32 +124,47 @@ def relief_brut(x, y, d):
     return h + 0.9 * (fbm(x * 0.05, y * 0.05, 41) - 0.5) * st(4, 24, d)
 
 
-def relief(x, y, d):
-    h = relief_brut(x, y, d)
+NOEUDS = {(-15, -4): 14.0, (20, -40): 7.4}
+
+
+def poser_plats(h, x, y, d):
     for (c, r, z) in PLATS:
-        k = 1 - st(r * 0.55, r * 1.35, np.hypot(x - c[0], y - c[1]))
+        k = (1 - st(r * 0.58, r * 1.25, np.hypot(x - c[0], y - c[1]))) * st(0, 13, d)
         h = h * (1 - k) + z * k
-    for P in CH:      # chemins : en pente reguliere, un peu creux
-        pr = relief_brut(P[:, 0], P[:, 1], dist_cote(P[:, 0], P[:, 1]))
-        for (c, r, z) in PLATS:
-            k = 1 - st(r * 0.55, r * 1.35, np.hypot(P[:, 0] - c[0], P[:, 1] - c[1])); pr = pr * (1 - k) + z * k
-        for _ in range(400):
-            pr[1:-1] = (pr[:-2] + pr[1:-1] * 2 + pr[2:]) / 4
-        u_ = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))]); u_ /= u_[-1]
-        if P is CH[3]:
-            pr = pr[0] + (pr[-1] - pr[0]) * u_
-        else:
-            pr = pr + 0
+    return h
+
+
+def profil(P):
+    """Altitude le long d'un chemin : calee aux noeuds et sur les plats, pente constante entre deux."""
+    d = np.maximum(dist_cote(P[:, 0], P[:, 1]), 0)
+    z = poser_plats(relief_brut(P[:, 0], P[:, 1], d), P[:, 0], P[:, 1], d)
+    fixe = np.zeros(len(P), bool); fixe[0] = fixe[-1] = True
+    for (c, r, zz) in PLATS:
+        q = np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]) < r * 0.58; z = np.where(q, zz, z); fixe |= q
+    for (c, zz) in NOEUDS.items():
+        q = np.argmin(np.hypot(P[:, 0] - c[0], P[:, 1] - c[1]))
+        if np.hypot(P[q, 0] - c[0], P[q, 1] - c[1]) < 2:
+            z[q] = zz; fixe[q] = True
+    u = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+    z = np.interp(u, u[fixe], z[fixe])
+    for _ in range(12):
+        z[1:-1] = np.where(fixe[1:-1] & (np.arange(1, len(z) - 1) > len(z)), z[1:-1], (z[:-2] + 2 * z[1:-1] + z[2:]) / 4)
+    return z
+
+
+PROFILS = [profil(P) for P in CH]
+
+
+def relief(x, y, d):
+    h = poser_plats(relief_brut(x, y, d), x, y, d)
+    for P, pr in zip(CH, PROFILS):
         dd = np.full(x.shape, 1e9); zz = np.zeros(x.shape)
         for a, b, za, zb in zip(P[:-1], P[1:], pr[:-1], pr[1:]):
             ab = b - a; t = np.clip(((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / (ab @ ab + 1e-9), 0, 1)
             e = np.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t)
             zz = np.where(e < dd, za + (zb - za) * t, zz); dd = np.minimum(dd, e)
-        k = 1 - st(2.8, 13.0, dd)
+        k = 1 - st(2.8, 14.0, dd)
         h = h * (1 - k) + (zz - 0.12) * k
-    for (c, r, z) in PLATS:
-        k = 1 - st(r * 0.6, r * 0.86, np.hypot(x - c[0], y - c[1]))
-        h = h * (1 - k) + z * k
     return h
 
 
