@@ -42,6 +42,8 @@ static func _materiau(nom: String, r: Dictionary) -> ShaderMaterial:
 	var rel := DOSSIER + "tuile_%s_n.png" % mo[0]
 	if ResourceLoader.exists(rel):
 		m.set_shader_parameter("relief", load(rel)); m.set_shader_parameter("avec_relief", true); m.set_shader_parameter("stylise", true)
+	if mo[0] == "style_vitre":
+		m.set_shader_parameter("rugosite", 0.12); m.set_shader_parameter("stylise", true)
 	if ResourceLoader.exists(l):
 		m.set_shader_parameter("lumiere", load(l)); m.set_shader_parameter("avec_lumiere", true)
 	return m

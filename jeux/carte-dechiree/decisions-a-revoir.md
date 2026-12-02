@@ -94,3 +94,5 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - **2 déc. 2026** : maison en L et maison à étage passées au même style, avant un avis de Jacob (avant : blender/kit/maison_*_avant.glb). À étage, la fenêtre nord du bas est murée : elle était derrière la cheminée.
 
 - **2 déc. 2026, 2e saut (maison longue)** : relief des tuiles en cartes de normales générées (pas de sculpture à la main), plantes et récit autour de la maison, ombrage à rampe douce dans le jeu, fumée aux quatre cheminées. L'« avant » est gardé dans blender/kit/maison_longue_avant2.glb.
+
+- **2 déc. 2026, 3e saut (maison longue)** : améliorer l'existant, sans ajouter. Le 2e saut des trois autres maisons est annulé (Jacob). L'« avant » : blender/kit/maison_longue_avant3.glb. Coût : 64 446 triangles dehors, à alléger une fois la qualité validée.

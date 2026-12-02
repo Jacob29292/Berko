@@ -169,3 +169,16 @@ peindre("style_feuille_claire", "#90A552", "#B3C270", "#6C8640", 0.4, 0.6, 12, (
 peindre("style_fleur", "#D2626C", "#EA9492", "#A9485C", 0.4, 0.8, 10, (12, 24), 88, taches=0.4)
 peindre("style_fleur_jaune", "#E5B84C", "#F6D987", "#C28F36", 0.4, 0.8, 10, (12, 24), 89, taches=0.4)
 peindre("style_terre", "#7B6148", "#957A5C", "#5E4938", 0.3, 1.2, 16, (14, 32), 90, taches=0.55)
+
+
+# vitre : le ciel du soir qui se reflète (un carreau = une tuile), lueur chaude au pied, deux traînées claires
+yy, xx = np.mgrid[0:T, 0:T] / T
+A_, B_, C_, D_ = (np.array(hexa(c), "f4") for c in ("#6E88B8", "#B7A9C0", "#F3C08A", "#FBE3B4"))
+v_ = yy + 0.05 * np.sin(xx * 5)
+im_ = np.where(v_[..., None] < 0.45, A_ + (B_ - A_) * (np.clip(v_ / 0.45, 0, 1))[..., None], B_ + (C_ - B_) * (np.clip((v_ - 0.45) / 0.4, 0, 1))[..., None])
+d_ = (xx + yy * 0.8) % 1.0
+for c0, l0, k0 in ((0.36, 0.07, 0.75), (0.5, 0.025, 0.55)):
+    im_ = im_ + (D_ - im_) * (np.clip((l0 - np.abs(d_ - c0)) / 0.012, 0, 1) * k0 * np.clip((0.85 - yy) * 2, 0, 1))[..., None]
+b_ = np.minimum(np.minimum(xx, 1 - xx), np.minimum(yy, 1 - yy))
+im_ = im_ * (0.62 + 0.38 * np.clip(b_ / 0.07, 0, 1))[..., None]
+Image.fromarray(np.clip(im_, 0, 255).astype("u1")).save(os.path.join(sortie, "tuile_style_vitre.png"))

@@ -65,6 +65,8 @@ for mt in list(bpy.data.materials):
     em = N("ShaderNodeEmission"); L(fi.outputs[0], em.inputs[0])
     if t == "ciel":
         em.inputs[0].default_value = (1, .68, .3, 1); nt.links.remove(em.inputs[0].links[0]); em.inputs[1].default_value = 1.5
+    if t == "style_vitre":      # reflet : presque pas d'ombre propre
+        nt.links.remove(em.inputs[0].links[0]); L(m3.outputs[0], em.inputs[0]); em.inputs[1].default_value = 1.15
     if t == "flamme":
         em.inputs[1].default_value = 2.6
     o = N("ShaderNodeOutputMaterial")
@@ -260,4 +262,10 @@ if TRAP:
 vue("ensemble", (-6, -19.5, 3.6), (5.6, 2, 4.3), 33)
 vue("est", (23.5, -13, 2.6), (8.0, 2, 4.1), 33)
 vue("pres", (10.6, -7.2, 1.75), (7.6, 0, 2.2), 26)
+if "--gros-plans" in sys.argv:
+    vue("gp_chaume", (12.5, -7.0, 5.0), (9.6, 0.0, 5.6), 42)
+    vue("gp_mur", (16.8, -5.6, 2.0), (13.2, 0.2, 1.5), 34)
+    vue("gp_fenetre", (3.7, -4.4, 1.8), (2.0, -0.4, 1.75), 40)
+    vue("gp_porte", (5.2, -5.4, 1.7), (5.9, -0.4, 1.5), 34)
+    vue("gp_cheminee", (-8.6, -3.4, 6.2), (-1.2, 2.6, 6.6), 38)
 print("DECOR fini")

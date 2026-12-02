@@ -489,7 +489,7 @@ func _lumieres_cabanes() -> void:
 
 
 ## Sommet des cheminées (repère Blender de la maison).
-const CHEMINEES := {"maison_longue": Vector3(-1.25, 2.95, 9.9), "maison_ell": Vector3(4.15, 4.5, 10.2), "maison_etage": Vector3(6.1, 8.15, 11.2), "maison_trapue": Vector3(3.35, 7.5, 8.0)}
+const CHEMINEES := {"maison_longue": Vector3(-1.25, 2.95, 10.3), "maison_ell": Vector3(4.15, 4.5, 10.2), "maison_etage": Vector3(6.1, 8.15, 11.2), "maison_trapue": Vector3(3.35, 7.5, 8.0)}
 
 
 ## Fumée : bouffées douces, emportées vers l'est, peu nombreuses.

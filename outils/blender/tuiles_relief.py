@@ -112,6 +112,13 @@ for nom, ((h, creux), force, peint) in L.items():
     im = np.asarray(Image.open(f).convert("RGB")).astype(float)
     violet = np.array([0.52, 0.42, 0.5])
     c = (creux * peint)[..., None]
+    g_ = sum(map(ord, nom))      # plages de teinte : chaud, froid, vert, posées en touches à bord net
+    for k_, (s0, seuil, t_) in enumerate(((34, 0.5, (1.07, 0.98, 0.9)), (28, 0.6, (0.92, 0.97, 1.06)), (18, 0.9, (1.06, 1.03, 0.94)), (14, 1.0, (0.88, 0.86, 0.92)))):
+        etire = 3.0 if nom in ("style_bois", "style_meuble", "style_sol", "style_bardeau") or "boiserie" in nom else 1.0
+        sx_, sy_ = (s0, s0 * 3) if "chaume" in nom else (s0 * etire, s0)
+        mou = "chaux" in nom or "pierre" in nom or "brique" in nom      # enduit et pierre : passages fondus, jamais des taches
+        m_ = lisse(bruit(g_ + 400 + k_, sx_ * (1.6 if mou else 1), sy_ * (1.6 if mou else 1)), seuil - (0.5 if mou else 0), seuil + (1.2 if mou else 0.3))[..., None]
+        im = im * (1 + m_ * (np.array(t_) - 1) * (0.5 if mou else 0.65))
     haut = np.clip(h / (np.abs(h).max() + 1e-6), 0, 1)[..., None]
     im = im * (1 - c * (1 - violet)) * (1 + 0.14 * haut)
     Image.fromarray(np.clip(im, 0, 255).astype("u1")).save(f)
