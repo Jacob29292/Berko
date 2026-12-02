@@ -38,6 +38,7 @@ func _ready() -> void:
 	add_child(forme)
 	_modele()
 	camera = NavigxCamera.suivre(self, 5.0)
+	_regler_premiere()
 	camera.groupes_effaces = ["crabes"]     # un crabe collé à la caméra s'efface (pas d'écran rempli de carapace)
 	camera.groupe_combat = "crabes"         # caméra de combat : recule, monte, cadre le gardien et le crabe
 	_indic = NavigxMonde.indication(self)
@@ -111,6 +112,7 @@ func _modele() -> void:
 	# Le sabre fait en code (acier patiné, garde en laiton, poignée en cuir) ; le modèle acheté avait une lame bleue.
 	sabre = _sabre_peint() if not OS.get_cmdline_user_args().has("--ancien-sabre") else ((load(sab_chemin) as PackedScene).instantiate() if sab_chemin != "" else _forme_sabre())
 	jeu.mettre_a_la_taille(sabre, 0.8)
+	sabre.set_meta("navigx_arme", true)   # (mesure des traversées : le sabre ne doit pas entrer dans le corps)
 	if NavigxPerso.squelette(modele) != null:
 		corps = preload("res://scripts/gardien_anim.gd").new()
 		corps.name = "Corps"
@@ -123,7 +125,7 @@ func _modele() -> void:
 		corps.lanterne_porteur = lan_p
 		lan_p.add_child(lanterne)
 		lanterne.position = Vector3(0.15, -0.25, 0.5)   # un peu devant et à côté : le gardien n'est pas brûlé d'orange de près
-		corps.tenir(_poignee(sabre, true, 0.85), "RightHand", Vector3(-0.12, -0.85, -0.5))
+		corps.tenir(_poignee(sabre, true, 0.85), "RightHand", Vector3(-0.12, -0.72, -0.68))   # (plus en arrière : la pointe frottait le sol en descente)
 		if not OS.get_cmdline_user_args().has("--sans-tenue"):
 			_habiller()
 	else:
@@ -488,6 +490,19 @@ func _lanterne(delta: float) -> void:
 ## La tenue du gardien en morceaux, attachés aux os (semaine 3) : chapeau ciré à large bord (tête), écharpe rouge
 ## brique avec deux bouts qui pendent (cou), ceinture de cuir à boucle de laiton avec clé, gourde et corne (hanches).
 ## Faits en code avec le kit (shader peint) : silhouette lisible de loin (chapeau + lanterne).
+var _oeil_fp: Node3D
+var _masquer_fp: Array = []
+
+
+## La 1re personne (touche V) : les yeux du gardien, ce qu'on cache. Appelé quand la caméra et la tenue existent.
+func _regler_premiere() -> void:
+	if camera == null or _oeil_fp == null:
+		return
+	camera.oeil = _oeil_fp
+	camera.avance_oeil = 0.3   # devant le grand col du manteau (sinon il remplissait le bas de l'image)
+	camera.masquer_premiere = _masquer_fp
+
+
 func _habiller() -> void:
 	var sk: Skeleton3D = corps.sk
 	var os_pos := func(nom: String) -> Vector3:
@@ -597,6 +612,22 @@ func _habiller() -> void:
 	for mi in [chapeau, echarpe, ceinture]:
 		for m in (mi as Node3D).find_children("*", "MeshInstance3D", true, false):
 			m.set_meta("navigx_garder", true)
+	# La vue à la 1re personne (touche V) : la caméra aux yeux du gardien (place mesurée des yeux, yeux.json), le
+	# chapeau caché (son bord remplirait l'image).
+	if true:
+		var ba := BoneAttachment3D.new(); ba.name = "Yeux"; ba.bone_name = "Head"
+		sk.add_child(ba)
+		var o := Node3D.new(); o.name = "Oeil"
+		ba.add_child(o)
+		var y := Vector3(0.02, 0.185, 0.27)
+		if FileAccess.file_exists("res://modeles/gardien-v2/yeux.json"):
+			var js: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modeles/gardien-v2/yeux.json"))
+			var a0: Array = js["oeil0"]["head"]; var a1: Array = js["oeil1"]["head"]
+			y = (Vector3(a0[0], a0[1], a0[2]) + Vector3(a1[0], a1[1], a1[2])) * 0.5
+		o.position = y
+		_oeil_fp = o
+		_masquer_fp = [chapeau, echarpe]   # (le bord du chapeau, l’écharpe sous le menton : ils rempliraient l’image)
+		_regler_premiere()
 
 
 ## Un sabre d'abordage (0,85 m, le long de +Y, poignée en bas) : lame courbe d'acier gris patiné avec un tranchant

@@ -52,6 +52,14 @@ var _monte := 0.0                      # 0-1 : la caméra monte et plonge quand 
 var _grands := {}                      # gros obstacles tout près qui couvrent > 15 % de l'image (effacés en trame)
 var _grille_n := 0
 var _cote := 1.0                      # 1 : épaule droite, -1 : gauche (côté libre)
+## 1re personne (touche V : bascule 3e ↔ 1re) : la caméra à hauteur des yeux, un peu devant le visage ; le corps reste
+## (on voit ses mains, sa lanterne, son sabre en baissant les yeux) ; masquer_premiere : ce qui gênerait la vue (le
+## chapeau, des cheveux...). Mêmes règles : jamais dans un mur (elle recule vers la poitrine si le visage touche).
+var premiere_personne := false
+var yeux := 1.62                      # m au-dessus des pieds
+var oeil: Node3D = null               # sinon : un nœud qui suit la tête (ex. BoneAttachment3D sur l'os Head)
+var avance_oeil := 0.12               # m devant les yeux (on ne voit pas l'intérieur de la tête)
+var masquer_premiere: Array = []
 var _envie_cote := 0.0
 var _retour_cote := 0.0
 
@@ -93,7 +101,7 @@ func _ready() -> void:
 
 
 func _actions() -> void:
-	for a in [["camera_gauche", KEY_J], ["camera_droite", KEY_L], ["camera_haut", KEY_I], ["camera_bas", KEY_K]]:
+	for a in [["camera_gauche", KEY_J], ["camera_droite", KEY_L], ["camera_haut", KEY_I], ["camera_bas", KEY_K], ["camera_vue", KEY_V]]:
 		if not InputMap.has_action(a[0]):
 			InputMap.add_action(a[0])
 			var k := InputEventKey.new()
@@ -128,6 +136,9 @@ func _en_jeu() -> bool:
 func _unhandled_input(e: InputEvent) -> void:
 	if not _en_jeu():
 		return
+	if e.is_action_pressed("camera_vue"):
+		basculer_vue()
+		return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var m := e as InputEventMouseMotion
 		lacet -= m.relative.x * sensibilite
@@ -152,6 +163,10 @@ func _process(delta: float) -> void:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		lacet += (Input.get_action_strength("camera_gauche") - Input.get_action_strength("camera_droite")) * vitesse_touches * delta
 		tangage += (Input.get_action_strength("camera_haut") - Input.get_action_strength("camera_bas")) * vitesse_touches * delta
+	if premiere_personne:
+		tangage = clampf(tangage, deg_to_rad(-80.0), deg_to_rad(70.0))
+		_premiere()
+		return
 	tangage = clampf(tangage, deg_to_rad(inclinaison_min), deg_to_rad(inclinaison_max))
 	# Caméra de combat (revue DA 3) : dès qu'un adversaire est engagé tout près, elle recule et monte un peu, et se
 	# tourne doucement pour cadrer le joueur ET l'adversaire (comme les jeux d'action à la 3e personne).
@@ -193,8 +208,9 @@ func _process(delta: float) -> void:
 			monte_m = maxf(0.0, tete_l.distance_to(hh.position) - 0.4)
 	var voulu := cible.global_position + Vector3.UP * (hauteur + 0.6 * _combat_t + monte_m)
 	global_position = global_position.lerp(voulu, 1.0 - exp(-douceur * delta))
-	# Retard vertical plafonné (une chute ou un saut en bas d'une marche : la tête sortait de l'image, caméra proche).
-	global_position.y = clampf(global_position.y, voulu.y - 0.15, voulu.y + 0.15)
+	# Retard vertical plafonné EN DESCENTE seulement (une chute, un saut en bas d'une marche : la tête sortait par le bas
+	# de l'image, caméra proche). En montée (escaliers du phare), le retard doux reste : le plafonner bloquait le testeur.
+	global_position.y = minf(global_position.y, voulu.y + 0.15)
 	rotation = Vector3(tangage - 0.75 * _monte, lacet, 0.0)
 	# Le départ du bras ne doit JAMAIS être dans un mur (sinon le bras ne voit pas le mur et la caméra passe au travers) :
 	# on vérifie la ligne tête → pivot → épaule, et on la raccourcit si elle touche quelque chose.
@@ -315,10 +331,53 @@ func _process(delta: float) -> void:
 	_estomper_joueur()
 
 
+## 3e personne ↔ 1re personne.
+func basculer_vue(premiere = null) -> void:
+	premiere_personne = (not premiere_personne) if premiere == null else bool(premiere)
+	for m in masquer_premiere:
+		if is_instance_valid(m) and m is Node3D:
+			(m as Node3D).visible = not premiere_personne
+	if premiere_personne:
+		tangage = clampf(tangage + 0.2, deg_to_rad(-80.0), deg_to_rad(70.0))
+		var style := get_node_or_null("/root/NavigxStyle")
+		if style != null and style.has_method("estomper"):
+			style.estomper(cible, 0.0)
+		_fondu_joueur = 0.0
+
+
+func _premiere() -> void:
+	if camera == null or not camera.is_inside_tree():
+		return
+	var tete: Vector3 = oeil.global_position if oeil != null and is_instance_valid(oeil) else cible.global_position + Vector3.UP * yeux
+	var regard := Basis.from_euler(Vector3(tangage, lacet, 0.0))
+	var devant_plat := Vector3(-sin(lacet), 0, -cos(lacet))
+	var voulu := tete + devant_plat * avance_oeil
+	# Jamais dans un mur : de la poitrine vers le point voulu ; si ça touche, on s'arrête 12 cm avant.
+	var esp := get_world_3d().direct_space_state
+	var poitrine := cible.global_position + Vector3.UP * (yeux * 0.75)
+	var q := PhysicsRayQueryParameters3D.create(poitrine, voulu + (voulu - poitrine).normalized() * 0.12, _bras.collision_mask)
+	if cible is CollisionObject3D:
+		q.exclude = [(cible as CollisionObject3D).get_rid()]
+	var h := esp.intersect_ray(q)
+	if not h.is_empty():
+		voulu = (h.position as Vector3) - (voulu - poitrine).normalized() * 0.12
+	global_position = tete
+	camera.global_transform = Transform3D(regard, voulu)
+	# Un crabe (ou autre membre de groupes_effaces) collé au visage s'efface en trame (jamais l'écran rempli de carapace).
+	var style := get_node_or_null("/root/NavigxStyle")
+	if style != null and style.has_method("estomper"):
+		for g in groupes_effaces:
+			for m in get_tree().get_nodes_in_group(g):
+				if m is Node3D:
+					style.estomper(m, 0.75 if (m as Node3D).global_position.distance_to(voulu) < 1.6 else 0.0)
+
+
 var _fondu_joueur := 0.0
 
 ## Collée contre un mur, la caméra frôle le joueur : on l'estompe un peu pour voir devant.
 func _estomper_joueur() -> void:
+	if premiere_personne:
+		return
 	var style := get_node_or_null("/root/NavigxStyle")
 	if style == null or camera == null or not camera.is_inside_tree():
 		return

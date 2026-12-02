@@ -52,6 +52,9 @@ func _ready() -> void:
 	modele = corps
 	add_child(modele)
 	modele.scale = Vector3.ONE * 0.85 * randf_range(0.75, 1.22)   # pas deux crabes de la même taille
+	# La boule de collision couvre la carapace et le haut des pattes (passe collisions : avec 0,55 m pour tous, les
+	# pattes et la carapace des gros crabes entraient dans les rochers).
+	b.radius = maxf(0.55, 0.82 * modele.scale.x); forme.position.y = b.radius
 	_corps_y = modele.position.y
 	_phase = randf() * TAU
 	_menace = randf_range(0.5, 4.0)
@@ -175,8 +178,13 @@ func _physics_process(delta: float) -> void:
 		if autre != self:
 			var ecart: Vector3 = global_position - (autre as Node3D).global_position
 			ecart.y = 0
-			if ecart.length() < ecart_min and ecart.length() > 0.01:
+			if ecart.length() <= 0.01:
+				ecart = Vector3(cos(float(get_instance_id() % 628) / 100.0), 0, sin(float(get_instance_id() % 628) / 100.0)) * 0.02   # posés au même endroit : on les sépare
+			if ecart.length() < ecart_min:
 				vers += ecart.normalized() * (ecart_min - ecart.length()) * 1.6
+			# Jamais l'un dans l'autre (passe collisions) : trop près, on les écarte tout de suite.
+			if ecart.length() < 1.1:
+				global_position += ecart.normalized() * (1.1 - ecart.length()) * 0.5
 	_sur_le_dos = maxf(0.0, _sur_le_dos - delta)
 	var voulu := vers * vitesse
 	velocity.x = lerpf(velocity.x, voulu.x, 1.0 - exp(-6.0 * delta))

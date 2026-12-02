@@ -101,6 +101,11 @@ export async function testerProjetGodot(lanceur: Lanceur, executableGodot: strin
   const lp = pl.sortie.split("\n").filter((l) => l.startsWith("TEST_PLACEMENT"));
   lignes.push(...lp);
   if (lp.length < 3 || lp.slice(1).some((l) => nombres(l).some((n) => n > 0))) ok = false;
+  // Les collisions (passe collisions, déc. 2026) : objets qui s'interpénètrent, objets à portée sans collision.
+  const co = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "-s", "res://navigx/navigx_test_collisions.gd"], { cwd: racine, delaiMs: 300_000 });
+  const lco = co.sortie.split("\n").filter((l) => /^COLLISIONS (objets|rochers)/.test(l));
+  lignes.push(...lco);
+  if (lco.filter((l) => l.startsWith("COLLISIONS objets")).some((l) => /: [1-9]\d*$/.test(l.trim()))) ok = false;
   const ri = await lanceur.lancer(executableGodot, ["--headless", "--path", racine, "-s", "res://navigx/navigx_test_rives.gd"], { cwd: racine, delaiMs: 300_000 });
   const lr = ri.sortie.split("\n").filter((l) => l.startsWith("RIVES"));
   lignes.push(...lr);

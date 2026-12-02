@@ -32,6 +32,8 @@ var _cote_attaque := 1.0
 var _dos := 0.0             # 0 = sur ses pattes, 1 = sur le dos
 var _t := 0.0
 var appuis: Array[bool] = []      # pour les mesures : patte au sol ?
+var poser_au_sol := not OS.get_cmdline_user_args().has("--sans-pieds-au-sol")   # pieds posés sur le vrai sol (rayons), corps incliné sur la pente
+var _incl := Vector2.ZERO
 var pieds: Array[Vector3] = []    # position monde de chaque pied
 
 
@@ -151,6 +153,21 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 	_carapace.rotation = Vector3(0.0, 0.0, pas * 0.05 * minf(vit, 2.0) / 2.0 + _dos * PI)
 	for i in _yeux.size():
 		(_yeux[i] as Node3D).rotation = Vector3(sin(_t * 1.7 + i) * 0.2, 0, sin(_t * 1.3 + i * 2.0) * 0.15)
+	# Le vrai sol (passe collisions) : le corps s'incline sur la pente, chaque pied se pose sur ce qu'il y a dessous
+	# (sol, rocher, quai) au lieu d'un plan à plat (les pattes entraient dans le sol et les rochers).
+	var esp: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if poser_au_sol and is_inside_tree() else null
+	if esp != null and _dos < 0.01:
+		var h := func(local: Vector3) -> float:
+			var w := global_transform * local
+			var q := PhysicsRayQueryParameters3D.create(w + Vector3.UP * 0.7, w + Vector3.DOWN * 0.9, 1)
+			var hit := esp.intersect_ray(q)
+			return (hit["position"] as Vector3).y if not hit.is_empty() else w.y
+		var e := 0.6
+		var av: float = h.call(Vector3(0, 0, e)); var ar: float = h.call(Vector3(0, 0, -e))
+		var dr: float = h.call(Vector3(e, 0, 0)); var ga: float = h.call(Vector3(-e, 0, 0))
+		var s := maxf(global_transform.basis.get_scale().x, 0.01)
+		_incl = _incl.lerp(Vector2(clampf(-atan2(av - ar, 2.0 * e * s), -0.5, 0.5), clampf(atan2(dr - ga, 2.0 * e * s), -0.5, 0.5)), 1.0 - exp(-8.0 * delta))
+		rotation.x = _incl.x; rotation.z = _incl.y
 	# Pattes.
 	var corps := _carapace.transform
 	# Profilage : immobile (vitesse nulle, pas retourné), les pattes ne bougent pas d'une image à l'autre ; on ne refait
@@ -178,6 +195,13 @@ func maj(delta: float, vitesse_locale: Vector3, sur_le_dos: bool) -> void:
 				var replie := corps * Vector3(repos.x * 0.45, -0.25 + agite * 0.3, repos.z * 0.6)
 				pied = pied.lerp(corps * Vector3(repos.x * 0.85, -0.45 + agite, repos.z), _dos)
 				pied = pied.lerp(replie, _dos * smoothstep(0.3, 0.9, _t_dos))
+			if esp != null and _dos < 0.01:
+				var w := global_transform * Vector3(pied.x, 0.0, pied.z)
+				var q := PhysicsRayQueryParameters3D.create(w + Vector3.UP * 0.6, w + Vector3.DOWN * 0.8, 1)
+				var hit := esp.intersect_ray(q)
+				if not hit.is_empty():
+					var s2 := maxf(global_transform.basis.get_scale().x, 0.01)
+					pied.y += clampf(((hit["position"] as Vector3).y - w.y) / s2, -0.35, 0.35) + 0.05   # (+5 cm : l'épaisseur du bout de la patte)
 			_ik(hanche, pied, p[3], p[4], signf(repos.x))
 			appuis.append(ph < 0.5 and _dos < 0.01)
 			pieds.append(global_transform * pied)

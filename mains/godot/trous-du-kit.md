@@ -146,3 +146,41 @@ s'arrête (20 m après le bord).
 - **Teinte au bout du sol peint** : herbe de la masse mesurée sur l'image (écart ~8/255 au lieu de ~35). Face au soleil,
   le sol peint brille (reflet) et les collines plus loin restent à contre-jour : c'est voulu.
 Reste : la forêt en masse du milieu est surtout visible d'en haut ; les arbres simplifiés restent des formes basses.
+Note (horizon accepté) : la ligne des cimes reste un peu uniforme (arbres de taille proche, crêtes régulières).
+
+## Personnage vivant (L'île du phare, déc. 2026)
+- **NavigxVivant.paupieres(squelette, maillage, yeux, rayon)** : des paupières pour des yeux PEINTS dans la texture (Meshy) :
+  deux demi-coques à la couleur de la peau (lue dans la texture au-dessus de l'œil), attachées à l'os Head, qui
+  ferment l'œil 0,12 s toutes les 3 à 6 s (parfois double ; plus lent blessé), même en courant. La place des yeux se
+  mesure une fois (outils/yeux_gardien.gd --reperes de l'île : repères posés sur les pupilles d'une vue de face).
+- **NavigxVivant.regard_groupes** : au calme, la tête suit l'objet proche (crabes, groupe « navigx_regard »), < 7 m, devant.
+- **NavigxTissu.pan(...)** : une partie d'un maillage d'un seul morceau confiée à une chaîne d'os nouveaux +
+  SpringBoneSimulator3D (+ capsules, + vent). Marche pour la barbe du gardien. Leçon : les poids doivent dépendre
+  SEULEMENT de la place (lisses) ; choisir par couleur de texture ou par os dominant fait des poids voisins très
+  différents → le maillage se déchire en pointes. Pour un pan de manteau Meshy (collé aux jambes), ça déchire : à faire
+  avec un morceau séparé.
+- **NavigxTissu.rabat(...)** : un pan rigide séparé, avec un ressort en code (jamais vers les jambes). Le ressort marche
+  (0,5 rad à la course, rebond à l'arrêt) mais sur le gardien les pans rentrent dans le manteau évasé : désactivés
+  (essai : -- --pans-manteau). Il faut soit la vraie forme du dos (rayons contre le maillage posé), soit un manteau
+  séparé (Meshy, accessoire).
+
+## Passe collisions (L'île du phare, déc. 2026 : « des objets qui passent à travers d'autres choses partout »)
+- **navigx_test_collisions.gd** (statique) : les formes de collision des objets posés essayées contre le reste du monde
+  (profondeur = écart des points de contact) + les objets visibles à portée sans collision. Les rochers fondus entre eux
+  (falaises, éboulis) et les plantes sont comptés à part (voulu). Rapide (quelques secondes) ; dans testerProjetGodot.
+  (Une 1re version par rayons contre les triangles de chaque objet était beaucoup trop lente : 287 objets → > 15 min.)
+- **NavigxTestTraversees** (dynamique, pendant une partie) : sommets des objets rigides des personnages (chapeau, sabre,
+  lanterne, carapace, pattes) et os d'extrémité, dans un objet solide ou sous le sol ; créatures l'une dans l'autre ;
+  arme dans le corps de son porteur. Compte une faute par genre, par personnage et par image ; liste les pires paires.
+- **NavigxReparer** : collisions_manquantes (triangles pour les grands, boîte pour les petits), decoincer (les petits
+  objets mobiles coincés dans un autre sont décalés à plat au plus près).
+- **Crabes** : la boule de collision suit la taille du crabe (les grosses carapaces entraient dans les rochers), ils ne
+  peuvent plus se superposer (écartés tout de suite sous 1,1 m) ; NavigxCreaturePattes pose chaque pied sur le vrai sol
+  (rayon : sol, rocher, quai) et incline le corps sur la pente.
+- **Caméra 1re personne** (NavigxCamera.basculer_vue, touche V) : aux yeux (oeil = nœud sur l'os Head), un peu devant le
+  visage (avance_oeil), masquer_premiere (chapeau, écharpe), jamais dans un mur (rayon poitrine → yeux), crabes collés
+  au visage effacés en trame.
+Reste : les mains, la lanterne et le sabre ne se voient en 1re personne qu'en baissant les yeux (pas de bras « de vue »
+comme les jeux de studio) ; quelques objets restent coincés (coffre du quai dans une planche, ancre près du phare) ;
+les pattes des crabes touchent encore le sol de quelques cm sur les pentes raides ; le testeur se bloque au point 39
+(escalier du phare), aussi sans les changements de ce lot.

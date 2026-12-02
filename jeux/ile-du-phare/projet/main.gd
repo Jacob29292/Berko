@@ -242,20 +242,39 @@ func poser(mots: Array, ou: Vector3, hauteur_m: float, rot_y := 0.0, secours: Ca
 	var haut := Vector3.UP.lerp(normale(ou.x, ou.z), clampf(pente, 0.0, 1.0)).normalized()
 	n.basis = Basis(Quaternion(Vector3.UP, haut)) * Basis(Vector3.UP, rot_y) * Basis().scaled(n.scale)
 	if collision and str(mots[0]) in ["cabane", "grotte", "falaise-a", "falaise-b", "arche-rocheuse"]:
-		# Les blocs (cabane, pans de roche) : une boîte à leur taille, sinon la caméra passe au travers des coins.
-		var ab := boite(n)
-		var cb := StaticBody3D.new()
-		var fb := CollisionShape3D.new()
-		var bx := BoxShape3D.new()
-		# Le cœur du bloc seulement (sans l'avancée du toit ni la cheminée) : on ne bloque pas le sentier.
-		bx.size = Vector3(ab.size.x * 0.72, ab.size.y * 0.9, ab.size.z * 0.72)
-		fb.shape = bx
-		fb.position = ab.get_center()
-		cb.add_child(fb)
-		n.add_child(cb)
+		# Les blocs (cabane, pans de roche, arche, grotte) : collision à la VRAIE forme (les triangles du maillage).
+		# Avant (passe collisions, déc. 2026) : une boîte de 72 % : on entrait dans la roche sur les bords et le trou de
+		# l'arche était bouché.
+		if OS.get_cmdline_user_args().has("--anciennes-collisions"):
+			var ab := boite(n)
+			var cb := StaticBody3D.new(); var fb := CollisionShape3D.new(); var bx := BoxShape3D.new()
+			bx.size = Vector3(ab.size.x * 0.72, ab.size.y * 0.9, ab.size.z * 0.72)
+			fb.shape = bx; fb.position = ab.get_center(); cb.add_child(fb); n.add_child(cb)
+		else:
+			for mi in n.find_children("*", "MeshInstance3D", true, false):
+				var m3 := mi as MeshInstance3D
+				if m3.mesh == null:
+					continue
+				var cb := StaticBody3D.new()
+				var fc := CollisionShape3D.new()
+				fc.shape = m3.mesh.create_trimesh_shape()
+				cb.add_child(fc)
+				m3.add_child(cb)
 	elif collision and str(mots[0]).begins_with("rock_medium"):
 		# Les rochers : collision à leur vraie forme (enveloppe convexe du maillage). Avant, un petit cylindre (35 % de
 		# la largeur) : la caméra entrait dans la roche (coffre de la grotte) et le gardien s'accrochait aux bords.
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			var m3 := mi as MeshInstance3D
+			if m3.mesh == null:
+				continue
+			var cb := StaticBody3D.new()
+			var fc := CollisionShape3D.new()
+			fc.shape = m3.mesh.create_convex_shape(true, true)
+			cb.add_child(fc)
+			m3.add_child(cb)
+	elif collision and not n.has_meta("kit_vege") and not OS.get_cmdline_user_args().has("--anciennes-collisions"):
+		# Les autres objets posés (tonneaux, caisses, coffres, ancres...) : leur enveloppe convexe (avant : un cylindre de
+		# 35 % de la largeur, on entrait dans les tonneaux et les caisses).
 		for mi in n.find_children("*", "MeshInstance3D", true, false):
 			var m3 := mi as MeshInstance3D
 			if m3.mesh == null:
@@ -1336,6 +1355,7 @@ func _ready() -> void:
 		for m in find_children("*", "MultiMeshInstance3D", true, false):
 			m.queue_free()
 	_obstacles_camera.call_deferred()
+	_reparer_collisions.call_deferred()
 	NavigxUI.sur_recommencer(func(): get_tree().reload_current_scene())
 	# Test de bout en bout dans le jeu exporté (l'option -s n'y lance pas les outils) : -- --partie-auto
 	if OS.get_cmdline_user_args().has("--mesure-fps"):
@@ -1400,6 +1420,34 @@ func _vie() -> void:
 ## Tout ce qui est construit en code et plus grand qu'1,2 m (poteaux, potences, mâts, membrures de l'épave, rambardes,
 ## quai…) arrête la CAMÉRA (couche 2 : le gardien n'y est pas bloqué, ses collisions restent celles d'avant).
 ## Critique du testeur : la caméra passait dans les objets fins et l'image devenait noire.
+## Les collisions réparées une fois tout posé (passe collisions, déc. 2026 : « des objets qui passent à travers
+## d'autres choses partout ») : chaque objet à portée a une forme ; les petits objets coincés dans un autre sont décalés.
+func _reparer_collisions() -> void:
+	if OS.get_cmdline_user_args().has("--sans-reparer"):
+		return
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var nf := NavigxReparer.collisions_manquantes(self)
+	await get_tree().physics_frame
+	# (Pas les rames : posées contre le mur de la cabane, elles y sont voulues ; décalées, elles passaient devant la fenêtre.)
+	var nd := NavigxReparer.decoincer(self, ["tonneau", "caisse", "ancre", "filet", "seau", "bouee", "lanterne", "coffre", "cordage", "panier", "pot", "livre", "marmite", "chaise", "tabouret"])
+	# Les coffres posés SUR ce qu'il y a dessous (un coffre du quai était à moitié dans les planches).
+	var esp := get_world_3d().direct_space_state
+	for c in get_tree().get_nodes_in_group("coffres"):
+		if not (c is Node3D):
+			continue
+		var cn := c as Node3D
+		var ex: Array[RID] = []
+		for o: CollisionObject3D in cn.find_children("*", "CollisionObject3D", true, false):
+			ex.append(o.get_rid())
+		var q := PhysicsRayQueryParameters3D.create(cn.global_position + Vector3.UP * 1.5, cn.global_position + Vector3.DOWN * 0.5, 1)
+		q.exclude = ex
+		var h := esp.intersect_ray(q)
+		if not h.is_empty() and (h["position"] as Vector3).y > cn.global_position.y + 0.03:
+			cn.global_position.y = (h["position"] as Vector3).y
+	print("COLLISIONS réparées : %d formes ajoutées, %d objets décoincés" % [nf, nd])
+
+
 func _obstacles_camera() -> void:
 	var nb := NavigxCamera.arreter_sur_objets_construits(self, [joueur], ["crabes"])
 	if OS.get_cmdline_user_args().has("--debug-obstacles"):

@@ -117,6 +117,10 @@ func _process(_d: float) -> bool:
 			ui._action_titre.call()
 		ui.pause_active = false
 	if n == 20:
+		if OS.get_cmdline_user_args().has("--traversees"):
+			var tr := NavigxTestTraversees.new(); tr.name = "Traversees"
+			tr.jeu = root.get_child(root.get_child_count() - 1) if not ("jeu" in self) else self.get("jeu")
+			root.add_child(tr)
 		for c in root.find_children("*", "CharacterBody3D", true, false):
 			if "camera" in c and "corps" in c and c.corps != null:
 				j = c

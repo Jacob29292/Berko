@@ -351,6 +351,14 @@ func mettre_a_jour(vitesse: float, au_sol: bool, delta: float) -> void:
 	vitesse_actuelle = vitesse
 	if _vivant != null:
 		_vivant.vitesse = vitesse
+	# Le vent de la course (et une petite brise de mer qui varie) sur la barbe et le pan du manteau.
+	if (not tissus.is_empty() or not rabats.is_empty()) and modele != null:
+		var t_s := Time.get_ticks_msec() * 0.001
+		var air := -modele.global_transform.basis.z.normalized() * vitesse * 0.6 + Vector3(0.25 + 0.2 * sin(t_s * 0.7), 0, 0.15 * sin(t_s * 1.3))
+		for s in tissus:
+			NavigxTissu.vent(s, air)
+		for r in rabats:
+			r.vent = Vector3(0.6 + 0.5 * sin(t_s * 0.9), 0, 0.3 * sin(t_s * 1.7))
 	if arbre == null:
 		return
 	var m := _melange(vitesse)
@@ -398,6 +406,64 @@ func attaque_en_cours() -> bool:
 
 # ---------------------------------------------------------------- Les pieds sur le sol (IK)
 
+var tissus: Array[SpringBoneSimulator3D] = []
+var rabats: Array = []
+
+
+## La barbe (sous la bouche, grise) et les pans arrière du manteau (sous les hanches, ocre), choisis dans le maillage
+## d'un seul morceau par leur place et leur couleur ; deux pans (gauche, droite) qui ne traversent pas les jambes.
+func _tissus() -> void:
+	var maillage: MeshInstance3D = null
+	for mi: MeshInstance3D in modele.find_children("*", "MeshInstance3D", true, false):
+		if mi.skin != null:
+			maillage = mi
+	if maillage == null:
+		return
+	var tete := sk.get_bone_global_rest(sk.find_bone("Head"))
+	var hanches := sk.get_bone_global_rest(sk.find_bone("Hips")).origin
+	var pied := sk.get_bone_global_rest(sk.find_bone("LeftFoot")).origin
+	var orteil := sk.get_bone_global_rest(sk.find_bone("LeftToes")).origin if sk.find_bone("LeftToes") >= 0 else pied + Vector3(0, 0, 1)
+	var devant := signf((orteil - pied).z) if absf((orteil - pied).z) > 0.001 else 1.0   # +Z ou -Z : le devant du modèle
+	# Des poids qui ne dépendent QUE de la place (lisses d'un sommet à l'autre) : avec la couleur de la texture, deux
+	# sommets voisins recevaient des poids très différents et le maillage se déchirait en pointes.
+	var barbe := NavigxTissu.pan(sk, maillage, "Barbe", "Head", func(p: Vector3, _c: Color, os: String) -> float:
+		if not (os.contains("Head") or os.contains("Neck")):
+			return 0.0   # l'écharpe et le manteau (portés par la poitrine) ne sont pas la barbe
+		var l := tete.affine_inverse() * p
+		return smoothstep(0.07, -0.16, l.y) * smoothstep(0.02, 0.1, l.z * devant) * (1.0 - smoothstep(0.1, 0.2, absf(l.x))) * 0.85, 3, Vector3.DOWN, {"raideur": 0.9, "trainee": 0.3, "gravite": 1.5, "rayon": 0.03})
+	if barbe != null:
+		tissus.append(barbe)
+	# (Pas encore assez bons pour le jeu : le dos du manteau s'évase plus que la place mesurée, les pans rentrent dedans.
+	# Essai seulement avec -- --pans-manteau.)
+	if not OS.get_cmdline_user_args().has("--pans-manteau"):
+		print("TISSU chaînes : ", tissus.size(), " ; pans : 0")
+		return
+	# Les pans du manteau : deux morceaux séparés (re-peser le maillage d'un seul morceau le déchirait), posés sur le bas
+	# du dos (la place du dos est lue dans le maillage), à la couleur du manteau, avec leur ressort ; jamais vers les jambes.
+	var m_sq := sk.global_transform.affine_inverse() * maillage.global_transform
+	var pos: PackedVector3Array = maillage.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var teinte := Color.WHITE
+	if maillage.get_surface_override_material_count() > 0 and maillage.get_surface_override_material(0) is BaseMaterial3D:
+		teinte = (maillage.get_surface_override_material(0) as BaseMaterial3D).albedo_color
+	var y0 := hanches.y + 0.02   # sous la ceinture
+	# Le dos du manteau à cette hauteur : le sommet le plus en arrière, sur toute la largeur des hanches.
+	var dos := -INF
+	for v in pos:
+		var p := m_sq * v
+		if absf(p.y - y0) < 0.05 and absf(p.x - hanches.x) < 0.16:
+			dos = maxf(dos, -(p.z - hanches.z) * devant)
+	for cote in [-1.0, 1.0]:
+		var xc: float = hanches.x + cote * 0.085
+		if dos == -INF:
+			continue
+		var point := Vector3(xc, y0, hanches.z - devant * (dos + 0.025))
+		var c := NavigxVivant._couleur_peau(sk, maillage, point + Vector3(0, -0.1, devant * 0.02)) * teinte
+		var r := NavigxTissu.rabat(sk, "Hips", point, Vector3(0, 0, -devant), Vector2(0.19, 0.5), Color(1, 0, 0) if OS.get_cmdline_user_args().has("--rabat-rouge") else Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1)), 1.1, 0.26)
+		if r != null:
+			rabats.append(r)
+	print("TISSU chaînes : ", tissus.size(), " ; pans : ", rabats.size(), " ; devant ", devant, " ; hanches ", hanches)
+
+
 func _ik_pieds() -> void:
 	var cibles := []
 	var poles := []
@@ -425,6 +491,27 @@ func _ik_pieds() -> void:
 	_vivant.name = "Vivant"
 	_vivant.modele = modele
 	sk.add_child(_vivant)
+	# Les yeux sont peints dans la texture Meshy : des paupières qui clignent (place des yeux mesurée : yeux.json).
+	# Le gardien vivant (paupières, barbe) est mis de côté (priorité : les collisions) : seulement avec -- --gardien-vivant.
+	var vivant_on := OS.get_cmdline_user_args().has("--gardien-vivant")
+	var rg: Array[String] = []
+	if vivant_on:
+		rg = ["crabes", "navigx_regard"]   # il suit des yeux un crabe ou un objet proche
+	_vivant.regard_groupes = rg
+	if vivant_on and FileAccess.file_exists("res://modeles/gardien-v2/yeux.json") and not OS.get_cmdline_user_args().has("--sans-paupieres"):
+		var y: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://modeles/gardien-v2/yeux.json"))
+		var maillage: MeshInstance3D = null
+		for mi: MeshInstance3D in modele.find_children("*", "MeshInstance3D", true, false):
+			if mi.skin != null:
+				maillage = mi
+		var yeux := []
+		for k in ["oeil0", "oeil1"]:
+			var h: Array = y[k]["head"]
+			yeux.append(Vector3(h[0], h[1], h[2]))
+		_vivant.paupieres(sk, maillage, yeux, float(y.get("rayon", 0.022)))
+	# La barbe et les pans du manteau bougent (ressorts du kit NavigxTissu) : ils suivent la course, les arrêts, le vent.
+	if vivant_on and not OS.get_cmdline_user_args().has("--sans-tissu"):
+		_tissus()
 	var os_jambes := [["LeftUpperLeg", "LeftLowerLeg", "LeftFoot"], ["RightUpperLeg", "RightLowerLeg", "RightFoot"]]
 	for i in 2:
 		_ik.set_root_bone_name(i, os_jambes[i][0])
