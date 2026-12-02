@@ -29,7 +29,7 @@ Shader "Ile/MerMieux" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Q
    float pr=1-smoothstep(30,260,dist); float2 r=Rid(p*.33+t*float2(.22,.13))*.26+Rid(p*.9-t*float2(.25,.34))*.15*pr+Rid(p*2.4+t*.5)*.07*(1-smoothstep(10,60,dist)); r=r*.55+Fines(p,t,dist)*.62; r*=lerp(.6,1,i.am);
    float3 n=normalize(float3(-g.x-r.x,1,-g.y-r.y)); n=normalize(lerp(n,float3(0,1,0),smoothstep(300,2200,dist)*.75));
    float z=SampleSceneDepth(uv); float3 fond=ComputeWorldSpacePosition(uv,z,UNITY_MATRIX_I_VP); float ep=max(0,i.w.y-fond.y); if(z<=0.000001)ep=40;
-   float large=(.5-Masque(p).g)*120; float e=min(ep+smoothstep(.4,2.6,ep)*18,max(0,large)*.20)+1.6*(Fbm(p*.11)-.5); e=any(abs(p)>395)?20:e;
+   float large=(.5-Masque(p).g)*120; float e=min(ep+smoothstep(.4,2.6,ep)*18,max(0,large)*.20)+1.6*(Fbm(p*.11)-.5); e=any(abs(p)>395)?20:e; { float2 dn=p-_NavPos.xz; if(dot(dn,dn)<484&&(large>25||any(abs(p)>395)))e=20; }
    Light l=GetMainLight(TransformWorldToShadowCoord(i.w)); float so=lerp(.45,1,l.shadowAttenuation); float3 v=normalize(cam-i.w);
    float3 c=lerp(float3(.004,.058,.135),float3(.006,.115,.205),smoothstep(-1.0,.9,i.h)); c=lerp(c,float3(.004,.15,.20),smoothstep(.4,.7,Fbm(p*.02+t*.006))*.6);
    float facing=saturate(dot(n,normalize(float3(l.direction.x,.35,l.direction.z)))); c*=lerp(.62,1.28,facing);

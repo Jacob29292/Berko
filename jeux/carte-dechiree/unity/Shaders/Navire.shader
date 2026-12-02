@@ -53,12 +53,16 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
    else if(G<4.5){ float tw=abs(frac(i.a.x*7+i.a.y*2)-.5)*2; n=Relief(n,i.w,tw*.012*loin); c*=lerp(1,lerp(.50,1.25,smoothstep(.1,.8,tw)),loin); }
    else if(G<5.5){ c*=.9+.2*Vag(i.a*9); }
    else if(G>9.5&&G<10.5){ return half4(MixFog(float3(1.0,.55,.16)*lerp(1.0,1.7,Vag(i.w.xz*2+i.w.y)),i.f),1); }
-   else if(G>10.5){ return half4(lerp(float3(.55,.74,.86),float3(.95,.98,1),Vag(i.w.zy*1.6+i.w.x))*1.05,1); }
+   else if(G>10.5&&G<11.5){ return half4(lerp(float3(.55,.74,.86),float3(.95,.98,1),Vag(i.w.zy*1.6+i.w.x))*1.05,1); }
    else if(G<6.5){ float fr=.15+.85*pow(1-saturate(dot(n,v)),3); c=lerp(float3(.03,.07,.08),float3(.10,.13,.11),Vag(i.w.xz*2+i.w.y)); return half4(MixFog(lerp(c,float3(.42,.64,.86),fr*.75),i.f),1); }
-   else if(G<7.5){ float2 u=i.a; float3 s=_Voile.rgb; float pn=floor(u.x*9); float vr=Alea(float2(pn,h*97)); s*=.90+.16*vr; float se=abs(frac(u.x*9)-.5); s*=1-.28*smoothstep(.465,.495,se); float lz=abs(frac(u.y*3+vr*.6)-.5); s*=1-.16*smoothstep(.485,.497,lz);
+   else if(G<7.5){ float2 u=i.a; float loin2=1-smoothstep(12,45,distance(i.w,_WorldSpaceCameraPos)); float3 s=_Voile.rgb; float pn=floor(u.x*9); float vr=Alea(float2(pn,h*97)); s*=.90+.16*vr; float se=abs(frac(u.x*9)-.5); s*=1-.28*smoothstep(.465,.495,se); float lz=abs(frac(u.y*3+vr*.6)-.5); s*=1-.16*smoothstep(.485,.497,lz);
      float ta=Fbm(u*float2(7,5)+h*30); s=lerp(s,s*float3(.80,.70,.52),smoothstep(.50,.72,ta)*.75); s=lerp(s,s*float3(.66,.60,.52),smoothstep(.16,0,u.y+.12*(Fbm(u*9)-.5))*.65); s*=.93+.14*Vag(u*float2(160,24)); s=lerp(s,s*1.10,Vag(u*float2(4,60)+3)*.5);
      float ba=max(step(.93,u.y),smoothstep(.012,0,abs(u.y-.895)-.006)); float us2=smoothstep(.22,.50,Fbm(u*float2(16,11)+4)+.14); s=lerp(s,_Encre.rgb*(.75+.5*ta),max(ba*_Bande,SAMPLE_TEXTURE2D(_Embleme,sampler_Embleme,u).r*_Force)*us2*.92);
+     { float2 pc=u*float2(5,4)+h*3; float2 pi=floor(pc),pf=frac(pc); if(Alea(pi+h*91)>.80){ float2 pd=abs(pf-.5-(float2(Alea(pi+3),Alea(pi+7))-.5)*.2)-float2(.26+.12*Alea(pi+11),.24+.12*Alea(pi+13)); pd+=.02*(Vag(u*40)-.5); float d=max(pd.x,pd.y); float da=step(d,0); float3 to=lerp(float3(.62,.52,.36),float3(.50,.40,.30),Alea(pi+17)); s=lerp(s,lerp(s,to*(.8+.3*Vag(u*float2(90,90))),.55),da); float pt=smoothstep(.016,.004,abs(d+.028))*step(.45,frac((pd.x>pd.y?pf.y:pf.x)*26)); s*=1-.55*pt*loin2; s*=1-.30*smoothstep(.02,0,abs(d))*loin2; } }
+     { float tr=Fbm(u*float2(9,6)+h*57+3); float bas=smoothstep(.20,.0,u.y)+.35*smoothstep(.08,0,min(u.x,1-u.x)); clip(.80-tr-bas*.10*step(.58,tr)); s*=1-.45*smoothstep(.72,.80,tr); }
      s=lerp(s,s*.62,us*.5); float se2=smoothstep(.43,.5,se); n=Relief(n,i.w,-se2*.02+.012*Vag(u*float2(60,44))+.05*Fbm(u*float2(14,9)+h*7)); float nl=dot(n,l.direction); float so=l.shadowAttenuation; float3 j=s*l.color*(saturate(nl*.75+.25)*so*1.02+saturate(-nl)*.62*lerp(.35,1,so)*float3(1.0,.86,.60)); float ci=n.y*.5+.5; float3 am=s*lerp(float3(.30,.34,.38),float3(.42,.54,.78),ci)*.92; return half4(MixFog(j+am,i.f),1); }
+   else if(G>11.5&&G<12.5){ float q=Vag(i.a*9)*.6+Vag(i.a*23)*.4; c*=lerp(.86,1.12,smoothstep(.3,.7,q)); c=lerp(c,c*float3(1.25,.72,.60),smoothstep(.95,.55,ao)*.6); n=Relief(n,i.w,Vag(i.a*38)*.0006); rug=.52; }
+   else if(G>12.5){ c*=.88+.2*Vag(i.a*float2(40,7)); n=Relief(n,i.w,.0012*Vag(i.a*float2(60,60))); rug=.85; }
    else if(G<8.5){ c*=.8+.4*Vag(i.a*float2(3,9)); }
    else { c=lerp(c,float3(.86,.80,.66),.4)*(.82+.3*Vag(i.w.zy*7)); }
    float cr=smoothstep(.35,.98,ao); c*=lerp(float3(.30,.22,.22),1,cr); if(G<2.5)c=lerp(c,c*float3(.72,.60,.62),smoothstep(6,0,i.w.y)*.15); ao=lerp(.55,1,cr);

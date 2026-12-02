@@ -2,7 +2,7 @@ using UnityEngine; using System.Collections; using System.Collections.Generic; u
 // Navire jouable : flotte sur la meme houle que la mer. Chaque mat a sa toile et son orientation, reglees aux cordes ; ancre au cabestan ;
 // canons ; mats a grimper. A bord, le joueur marche dans une copie fixe (le fantome) et la camera est reportee sur le vrai navire.
 public class Navire : MonoBehaviour {
- public Transform fantome,roue,aiguille; public float cap,vitesse,barre; public bool aBord,pilote; public string mot=""; public Marcheur joueur; public Texture2D masque; public TextAsset plan; public Material matCorde,matFer,embrun;
+ public Transform fantome,roue,aiguille,mainD,mainG; Quaternion qD,qG; float priseD,priseG,lacheD,lacheG,dernD,dernG; public float cap,vitesse,barre; public bool aBord,pilote; public string mot=""; public Marcheur joueur; public Texture2D masque; public TextAsset plan; public Material matCorde,matFer,embrun;
  public List<Transform> flammes=new List<Transform>();
  public List<Transform> vergues=new List<Transform>(),voilures=new List<Transform>(),canons=new List<Transform>(); public Transform cabestan,ancre,focs;
  public void Ajouter(Transform t){ if(t.name.StartsWith("vergue"))vergues.Add(t); else if(t.name.StartsWith("voiles_foc"))focs=t; else if(t.name.StartsWith("voiles"))voilures.Add(t); else if(t.name.StartsWith("canon"))canons.Add(t); else if(t.name.StartsWith("cabestan"))cabestan=t; else if(t.name.StartsWith("ancre_t"))ancre=t; }
@@ -16,9 +16,10 @@ public class Navire : MonoBehaviour {
  static readonly Vector4[] ON={new Vector4(.93f,.37f,64,.95f),new Vector4(.62f,.78f,43,.62f),new Vector4(.99f,-.14f,27,.44f),new Vector4(.36f,.93f,17,.27f),new Vector4(.80f,-.60f,11,.17f),new Vector4(-.25f,.97f,7,.10f)};
  Vector3 pos; float lx,lz,ly,vb; public float angleVent=153; public Vector3 Vent=>Quaternion.Euler(0,angleVent,0)*Vector3.forward;
  public static Vector3 L(float bx,float by,float z)=>new Vector3(-bx,z,-by);
- static readonly Vector3 BARRE=L(0,-11.55f,5.97f), CAB=L(0,-1.2f,2.6f);
+ static readonly Vector3 BARRE=L(0,-10.92f,5.97f), CAB=L(0,-1.2f,2.6f);
  void Start(){ pos=transform.position; pos.y=0; cap=transform.eulerAngles.y; mpb=new MaterialPropertyBlock();
   foreach(var t in vergues.Concat(voilures).Concat(canons).Concat(flammes).Concat(new[]{roue,aiguille,cabestan,ancre}).Where(x=>x)){ repos[t]=Quaternion.Inverse(transform.rotation)*t.rotation; place[t]=transform.InverseTransformPoint(t.position); }
+  if(mainD){ qD=Quaternion.Inverse(transform.rotation)*mainD.rotation; qG=Quaternion.Inverse(transform.rotation)*mainG.rotation; mainD.localScale*=1.18f; mainG.localScale*=1.18f; }
   void M(string n,float ym,float z0,float z1,float r,params Vector3[] p){ mats.Add(new Mat{nom=n,vergue=vergues.FirstOrDefault(x=>x.name.Contains(n)),voile=voilures.FirstOrDefault(x=>x.name.Contains(n)),ym=ym,zh=z0+(z1-z0)*.58f,r=r,postes=p}); }
   M("misaine",9.9f,4.45f,25,.44f,L(1.4f,10.6f,4.45f),L(-1.5f,10.4f,4.45f)); M("grand",.6f,2.6f,28.5f,.5f,L(3.5f,0,2.6f),L(-3.5f,0,2.6f)); M("artimon",-14.2f,5.95f,24,.38f,L(2.6f,-13.6f,5.95f),L(-2.6f,-13.6f,5.95f));
   foreach(var li in (plan?plan.text:"").Split('\n')){ var q=li.Trim().Split(' '); if(q.Length<7)continue; float f(int k)=>float.Parse(q[k],System.Globalization.CultureInfo.InvariantCulture); var a=L(f(1),f(2),f(3)); var b=L(f(4),f(5),f(6)); if(q[0].StartsWith("ancre")){ if(q[0]=="ancre_t"){ bossoir=b; cable=Ligne(.10f); } continue; } var m=mats.First(x=>x.nom==q[0]); bras.Add(new Bras{m=m,bout=a+L(0,m.ym,0),taquet=b,l=Ligne(.07f)}); }
@@ -55,6 +56,12 @@ public class Navire : MonoBehaviour {
   foreach(var p in pieces){ p.charge=Mathf.MoveTowards(p.charge,1,dt/2.6f); p.recul=Mathf.MoveTowards(p.recul,0,dt*.45f); var q=Viser(p); Orienter(p.t,q*Quaternion.Inverse(Quaternion.identity)); p.t.position=transform.TransformPoint(p.pivot-q*p.dir*p.recul); }
   Voler(dt); eclair.intensity=Mathf.MoveTowards(eclair.intensity,0,dt*90); secousse=Mathf.MoveTowards(secousse,0,dt*1.2f);
   Shader.SetGlobalVector("_NavPos",new Vector4(pos.x,0,pos.z,Mathf.Abs(vitesse))); Shader.SetGlobalVector("_NavDir",av); }
+ // mains sur la jante : elles suivent la roue, puis se replacent
+ void Mains(){ if(!mainD)return; bool on=aBord&&pilote; mainD.gameObject.SetActive(on); mainG.gameObject.SetActive(on); if(!on)return; float w=barre*430; var c=L(0,-9.6f,6.93f); float dt=Time.deltaTime;
+  void Une(Transform t,Quaternion q0,float s,ref float prise,ref float lache){ float th=w-prise; if(Mathf.Abs(th)>46){ prise=w+Mathf.Sign(th)*22; lache=1; } lache=Mathf.MoveTowards(lache,0,dt*3.2f); th=w-prise; float a=(s>0?28:152)-Mathf.Lerp(th,-Mathf.Sign(th)*10,0)+0; a=(s>0?28:152)-th; float ra=a*Mathf.Deg2Rad; var rad=new Vector3(-Mathf.Cos(ra),Mathf.Sin(ra),0); float sou=Mathf.Sin(lache*Mathf.PI); var p=c+rad*(.61f+.05f*sou)+Vector3.forward*(.10f*sou); var ep=fantome.InverseTransformPoint(joueur.transform.position)+new Vector3(-s*.30f,1.12f,0); var av=(p-ep).normalized; var tan=Vector3.Cross(rad,Vector3.forward).normalized; var ax=Vector3.ProjectOnPlane(-tan*(s>0?1:-1),av).normalized; if(Vector3.Dot(ax,Vector3.left)<0&&false)ax=-ax; var haut=Vector3.Cross(av,ax);
+   // repere de la main : X axe de prise, Y Blender (avant) -> -Z Unity, Z Blender -> Y Unity
+   t.position=transform.TransformPoint(p); t.rotation=transform.rotation*Quaternion.LookRotation(-av,Vector3.ProjectOnPlane(Vector3.up+rad*.4f,av).normalized)*Quaternion.AngleAxis(s*Mathf.Clamp(90-a,-62,62)*(s>0?1:-1)*.55f,Vector3.forward)*q0; }
+  Une(mainD,qD,1,ref priseD,ref lacheD); Une(mainG,qG,-1,ref priseG,ref lacheG); }
  void Toiler(Transform t,float toile,float prise,Vector3 avant){ if(!t)return; foreach(var r in t.GetComponentsInChildren<MeshRenderer>()){ r.GetPropertyBlock(mpb); mpb.SetVector("_Toile",new Vector4(toile,prise,0,0)); mpb.SetVector("_Avant",avant); r.SetPropertyBlock(mpb); } }
  // ---- canons
  Quaternion Viser(Piece p){ var axe=Vector3.Cross(p.dir,Vector3.up).normalized; return Quaternion.AngleAxis(p.lacet,Vector3.up)*Quaternion.AngleAxis(p.tang,axe); }
@@ -86,7 +93,7 @@ public class Navire : MonoBehaviour {
  static string Nom(Mat m)=>m.nom=="misaine"?"avant":m.nom=="grand"?"du grand mât":"arrière";
  bool Rive(Vector3 l,out Vector3 p){ var o=transform.TransformPoint(l); var s=transform.right*Mathf.Sign(l.x); s.y=0; for(float k=2;k<16;k+=1){ var q=o+s.normalized*k; if(Physics.Raycast(new Vector3(q.x,14,q.z),Vector3.down,out var h,16)&&h.point.y>.15f){ p=h.point+Vector3.up*.2f; return true; } } p=o; return false; }
  public void Quitter(Marcheur m,Vector3 p){ float y=m.lacet+cap; aBord=pilote=false; tenu=grimpe=null; servi=null; m.Remettre(p); m.lacet=y; m.cam.transform.localRotation=Quaternion.identity; }
- void LateUpdate(){ if(!aBord||!joueur)return; var ct=joueur.cam.transform; var tr=secousse>0?Random.insideUnitSphere*secousse*.10f:Vector3.zero;
+ void LateUpdate(){ Mains(); if(!aBord||!joueur)return; var ct=joueur.cam.transform; var tr=secousse>0?Random.insideUnitSphere*secousse*.10f:Vector3.zero;
   if(servi!=null){ var q=Viser(servi); var d=q*servi.dir; ct.position=transform.TransformPoint(servi.pivot-d*1.55f+Vector3.up*1.42f)+tr; ct.rotation=transform.rotation*Quaternion.LookRotation(d+Vector3.down*.10f,Vector3.up); return; }
   var lo=fantome.InverseTransformPoint(joueur.transform.position+Vector3.up*joueur.oeil); ct.position=transform.TransformPoint(lo)+tr; ct.rotation=transform.rotation*Quaternion.Euler(joueur.tangage,joueur.lacet,0); }
  // ---- essai automatique

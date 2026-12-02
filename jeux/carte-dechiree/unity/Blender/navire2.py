@@ -406,17 +406,17 @@ for s in (-1, 1): lanterne(s * w * .62, a[1] - .05, float(np.interp(w * .62, (np
 for s in (-1, 1): lanterne(s * 2.2, -6.75, ZD + 1.22, .62)
 
 # ------------------------------------------------------------------ barre, habitacle, cabestan, canons
-bar = lot("roue"); yb0 = -9.6; zb = ZD + 1.10
+bar = lot("roue"); yb0 = -9.6; zb = ZD + .98
 def roue():
     c = np.array([0, yb0, zb]); an = np.linspace(0, 2 * math.pi, 49)
-    for r, e, w_, col, m in ((.72, .15, .13, BOIS, "bois"), (.59, .06, .15, OR, "or"), (.34, .09, .12, BOIS, "bois")): planche(bar, np.stack([r * np.cos(an), np.full(49, yb0), zb + r * np.sin(an)], 1), [0, 1, 0], w_, e, col, mat=m, c=.03, reech=False)
+    for r, e, w_, col, m in ((.61, .12, .12, BOIS, "bois"), (.50, .05, .14, OR, "or"), (.28, .08, .11, BOIS, "bois")): planche(bar, np.stack([r * np.cos(an), np.full(49, yb0), zb + r * np.sin(an)], 1), [0, 1, 0], w_, e, col, mat=m, c=.03, reech=False)
     for k in range(8):
-        q = k * math.pi / 4; d = np.array([math.cos(q), 0, math.sin(q)]); tour(bar, c, [(.045, .10), (.06, .20), (.04, .30), (.055, .42), (.043, .55), (.06, .67), (.045, .79), (.04, .82), (.056, .92), (.054, 1.02), (.03, 1.07), (.01, 1.08)], CLAIR, n=10, axe=d)
+        q = k * math.pi / 4; d = np.array([math.cos(q), 0, math.sin(q)]); tour(bar, c, [(.042, .08), (.055, .16), (.038, .25), (.050, .35), (.040, .46), (.055, .57), (.042, .67), (.038, .70), (.052, .78), (.050, .88), (.030, .92), (.01, .93)], CLAIR, n=10, axe=d)
     tour(bar, c + [0, -.2, 0], [(.10, 0), (.19, .04), (.19, .14), (.24, .17), (.24, .24), (.19, .27), (.19, .36), (.10, .40)], OR, "or", 16, (0, 1, 0))
 roue()
 for dy in (-.42, .42):
     t = np.linspace(0, 1, 12)
-    for s in (-1, 1): planche(A, np.stack([s * (.55 - .38 * t ** .6), np.full(12, yb0 + dy), ZD + t * 1.10], 1), [0, 1, 0], .20, .24, SOMBRE, c=.05, reech=False)
+    for s in (-1, 1): planche(A, np.stack([s * (.55 - .38 * t ** .6), np.full(12, yb0 + dy), ZD + t * .98], 1), [0, 1, 0], .20, .24, SOMBRE, c=.05, reech=False)
     tour(A, (0, yb0 + dy - .12, zb), [(.22, 0), (.25, .03), (.25, .21), (.22, .24)], SOMBRE, n=14, axe=(0, 1, 0))
 bloc(A, (0, yb0, ZD + .10), (1.5, 1.3, .20), SOMBRE, cc=.06); bloc(A, (0, yb0, ZD + .24), (1.3, 1.1, .08), OR, mat="or", cc=.03)
 tour(A, (0, yb0 - .6, zb), [(.06, 0), (.06, 1.2)], FER, "fer", 10, (0, 1, 0)); bloc(A, (0, yb0, ZD + .62), (.5, .8, .6), BOIS, cc=.05)
