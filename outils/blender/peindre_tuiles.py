@@ -109,3 +109,18 @@ peindre("mousse", "#5F6E3A", "#78864A", "#49562C", 0.4, 1.5, 200, (2, 5), 29, ta
 peindre("laiton", "#A8823A", "#C79E50", "#7E5F28", 0.6, 0.5, 160, (3, 7), 30)
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
 peindre("bois_mat", "#9C7148", "#BC8F60", "#77522F", math.pi / 2, 0.04, 260, (8, 16), 12, veines=5)   # mâts : fil en long
+
+
+# corde à trois torons : u = tour complet, v = 1 m le long ; 4 torsades par mètre
+import numpy as np  # noqa: E402
+yy, xx = np.mgrid[0:T, 0:T] / T
+ph = (3 * xx + 12 * yy) % 1.0
+b_ = np.sin(np.pi * ph)
+fib = np.sin(2 * np.pi * (26 * xx - 40 * yy + 0.6 * np.sin(2 * np.pi * (3 * xx + 2 * yy)))) * 0.5 + 0.5
+val = np.clip(b_ ** 0.7, 0, 1)
+val = np.where(ph < 0.09, 0.0, val)
+fonce, moyen, clair = (np.array(hexa(c), "f4") for c in ("#4A3622", "#8A6B45", "#C3A06C"))
+im_ = fonce + (moyen - fonce) * np.clip(val * 1.7, 0, 1)[..., None]
+im_ = im_ + (clair - im_) * (np.clip((val - 0.62) / 0.3, 0, 1) * (0.45 + 0.4 * fib))[..., None]
+im_ = im_ * (0.93 + 0.07 * fib)[..., None]
+Image.fromarray(np.clip(im_, 0, 255).astype("u1")).save(os.path.join(sortie, "tuile_corde_torsadee.png"))

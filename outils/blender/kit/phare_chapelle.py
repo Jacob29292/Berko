@@ -499,13 +499,33 @@ def port_chaussee():
     return ob
 
 
+def corde(m, P, L, r, cotes=10):
+    """Peau ronde et lisse ; les torons sont peints dans la tuile « corde_torsadee », déroulée le long de la corde (UV propres)."""
+    if not hasattr(m, "cordes"):
+        m.cordes = []
+    secs = []
+    for k, p in enumerate(P):
+        d = (P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]).normalized()
+        u = d.cross(V(0, 0, 1) if abs(d.z) < 0.95 else V(1, 0, 0)).normalized(); w = u.cross(d)
+        secs.append([p + (u * math.cos(math.tau * i_ / cotes) + w * math.sin(math.tau * i_ / cotes)) * r for i_ in range(cotes)])
+    for i_ in range(len(secs) - 1):
+        for j_ in range(cotes):
+            j2 = (j_ + 1) % cotes
+            m.cordes.append([(secs[i_][j_], (j_ / cotes, L[i_])), (secs[i_][j2], ((j_ + 1) / cotes, L[i_])), (secs[i_ + 1][j2], ((j_ + 1) / cotes, L[i_ + 1])), (secs[i_ + 1][j_], (j_ / cotes, L[i_ + 1]))])
+    m.loft(secs, "corde")
+    CORDES.setdefault(m.nom, []).extend(m.cordes); m.cordes = []
+
+
+CORDES = {}
+
+
 def main_courante(m, pts, r=0.035, pas=0.26, noeuds=True):
     """Cordage à trois torons : trois brins tordus autour d'une courbe lissée, et un nœud (tours serrés) à chaque attache."""
     P = []                                    # courbe lissée (Catmull-Rom)
     n = len(pts)
     for k in range(n - 1):
         a, b, c, d = pts[max(0, k - 1)], pts[k], pts[k + 1], pts[min(n - 1, k + 2)]
-        q = max(3, int((c - b).length / 0.055))
+        q = max(3, int((c - b).length / 0.12))
         for i_ in range(q):
             t = i_ / q
             P.append(0.5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t ** 3))
@@ -513,20 +533,14 @@ def main_courante(m, pts, r=0.035, pas=0.26, noeuds=True):
     L = [0.0]
     for a, b in zip(P, P[1:]):
         L.append(L[-1] + (b - a).length)
-    secs = []                                 # une seule peau à trois lobes qui tourne avec la corde : torons ronds, peu de faces
-    for k, p in enumerate(P):
-        d = (P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]).normalized()
-        u = d.cross(V(0, 0, 1) if abs(d.z) < 0.95 else V(1, 0, 0)).normalized(); w = u.cross(d)
-        a0 = math.tau * L[k] / pas
-        secs.append([p + (u * math.cos(a0 + math.tau * i_ / 9) + w * math.sin(a0 + math.tau * i_ / 9)) * r * (1.12 if i_ % 3 == 1 else 0.98 if i_ % 3 == 2 else 0.66) for i_ in range(9)])
-    m.loft(secs, "cordage")
+    corde(m, P, L, r)
     if noeuds:
         for k in (0, len(P) - 1):
             d = (P[1] - P[0] if k == 0 else P[-1] - P[-2]).normalized()
             for t in (0.015, 0.06, 0.105):
                 c = P[k] + d * (t if k == 0 else -t)
                 u = d.cross(V(0, 0, 1) if abs(d.z) < 0.95 else V(1, 0, 0)).normalized(); w = u.cross(d)
-                m.tube([c + (u * math.cos(math.tau * i_ / 10) + w * math.sin(math.tau * i_ / 10)) * r * 1.35 + d * 0.02 * i_ / 10 for i_ in range(11)], r * 0.5, 5, "cordage")
+                m.tube([c + (u * math.cos(math.tau * i_ / 10) + w * math.sin(math.tau * i_ / 10)) * r * 1.4 + d * 0.02 * i_ / 10 for i_ in range(11)], r * 0.52, 8, "corde")
 
 
 def port_ponton():
@@ -707,6 +721,7 @@ TEX = os.path.join(ICI, "..", "..", "..", "jeux", "carte-dechiree", "blender", "
 if PEINT:
     sys.path.insert(0, ICI)
     import peindre_kit
+    peindre_kit.CORDES = CORDES
     rap["cuissons_vides"] = peindre_kit.peindre(pieces, TEX)
     rap["faces_noires"] = {k: v for k, v in peindre_kit.NOIRES.items() if v[0]}
     rap["faces_reprises"] = peindre_kit.REPRISES

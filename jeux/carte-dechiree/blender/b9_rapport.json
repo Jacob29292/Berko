@@ -80,12 +80,12 @@
   },
   "fuites_export_phare": 11,
   "port_complet": {
-    "triangles_avant": 70610,
-    "triangles": 61592,
-    "lod1": 37829,
-    "lod1_ecart_p95": 0.007,
-    "lod1_ecart_max": 0.104,
-    "materiaux": 10,
+    "triangles_avant": 72508,
+    "triangles": 62660,
+    "lod1": 37363,
+    "lod1_ecart_p95": 0.003,
+    "lod1_ecart_max": 0.011,
+    "materiaux": 11,
     "atlas_px": 3072,
     "collision_triangles": 368
   },

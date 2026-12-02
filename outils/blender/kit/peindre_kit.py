@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "mousse": "mousse", "laiton": "laiton", "ciel": "ciel", "dallage": "dallage", "claire": "pierre_claire",
+TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "corde": "corde_torsadee", "mousse": "mousse", "laiton": "laiton", "ciel": "ciel", "dallage": "dallage", "claire": "pierre_claire",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 
@@ -42,6 +42,30 @@ def preparer(ob, rnd):
                 t = v.x if ax == 1 else v.y
                 uv = (v.z, t) if vert and ob.name.startswith(("cabane_mur", "cabane_couvre")) or ob.name == "cabane_porte" else (t, v.z)
             car.data[li].uv = uv
+    if ob.name in CORDES:                     # cordes : UV déroulées le long (retrouvées par la position des coins)
+        cle = lambda q: (round(q[0], 3), round(q[1], 3), round(q[2], 3))
+        table = {}
+        for quad in CORDES[ob.name]:
+            c_ = tuple(sum(q[0][k] for q in quad) / 4 for k in range(3))
+            table[cle(c_)] = quad
+        perdues = 0
+        for p in me.polygons:
+            if "corde" not in me.materials[p.material_index].name or "cordage" in me.materials[p.material_index].name:
+                continue
+            vs = [me.vertices[me.loops[li].vertex_index].co for li in p.loop_indices]
+            c_ = [sum(v[k] for v in vs) / len(vs) for k in range(3)]
+            quad = table.get(cle(c_))
+            if quad is None:
+                for dx in (-0.001, 0, 0.001):
+                    for dy in (-0.001, 0, 0.001):
+                        for dz in (-0.001, 0, 0.001):
+                            quad = quad or table.get((round(c_[0] + dx, 3), round(c_[1] + dy, 3), round(c_[2] + dz, 3)))
+            if quad is None:
+                perdues += 1
+                continue
+            for li, v in zip(p.loop_indices, vs):
+                car.data[li].uv = min(quad, key=lambda q: (q[0] - v).length)[1]
+        print("CORDES", ob.name, len(table), "quadrilatères, sans UV propre :", perdues)
     att = me.color_attributes.new("teinte", "BYTE_COLOR", "CORNER")
     bm = bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table()
     vu = {}
@@ -178,6 +202,7 @@ def cuire(ob, taille, dossier):
 
 MATS = {}
 NOIRES = {}
+CORDES = {}
 REPRISES = {}      # faces noires remises à une valeur neutre
 
 

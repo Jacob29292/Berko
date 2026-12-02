@@ -80,3 +80,5 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **Faces à l'envers :** `recalc_face_normals` retourne des faces quand des volumes soudés partagent une face. Invisible dans Blender
   (deux côtés dessinés), troué dans Godot. Volumes fermés séparés, et contrôle par rayons qui traversent les dos de face.
 - **Terrain :** zones calculées au pixel (chemins en segments, strates, sable), jamais par sommet de grille.
+- **Cordage :** sculpter les torons dans le maillage donne une corde hérissée de près et lourde. Peau ronde, torons peints dans une tuile
+  déroulée le long (UV en mètres), nœuds en volume aux attaches.
