@@ -39,7 +39,14 @@ void fragment() {
 	float bord = d + (moyen - 0.5) * 1.1 + (fin - 0.5) * 0.9;
 	float ch = 1.0 - smoothstep(1.55, 1.9, bord);
 	vec3 terre = mix(vec3(0.33, 0.24, 0.15), vec3(0.46, 0.36, 0.23), smoothstep(0.3, 0.7, br3(p * 0.5 + 2.0)));
-	terre *= 1.0 - 0.1 * (1.0 - smoothstep(0.1, 0.45, abs(bord - 0.8)));
+	terre = mix(terre, vec3(0.56, 0.44, 0.29), smoothstep(0.52, 0.58, br3(p * 1.1 + 61.0)) * 0.55);
+	terre *= 1.0 - 0.30 * (1.0 - smoothstep(0.08, 0.34, abs(bord - 0.8)));      // ornières marquées
+	terre *= 1.0 + 0.12 * (1.0 - smoothstep(0.0, 0.4, bord));
+	vec2 gq = p * 3.1; vec2 gk = floor(gq); float gx = distance(fract(gq), vec2(0.3 + 0.4 * h1(gk), 0.3 + 0.4 * h1(gk + 7.0)));
+	float cail = step(0.90, h1(gk + 21.0)); float ray = 0.07 + 0.16 * h1(gk + 4.0);
+	terre *= 1.0 - 0.45 * cail * (1.0 - smoothstep(ray, ray + 0.12, gx));
+	terre = mix(terre, mix(vec3(0.46, 0.43, 0.42), vec3(0.54, 0.48, 0.41), h1(gk + 2.0)), cail * (1.0 - smoothstep(ray - 0.03, ray, gx)));      // cailloux
+	terre *= 0.72 + 0.28 * smoothstep(1.9, 1.3, bord);      // bord plus sombre, en creux
 	c = mix(c, c * 0.8, (1.0 - smoothstep(1.9, 2.8, bord)) * (1.0 - ch));      // herbe foulée au bord
 	c = mix(c, terre, ch);
 	// place pavée : dalles irrégulières

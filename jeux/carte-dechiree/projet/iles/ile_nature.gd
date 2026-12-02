@@ -76,20 +76,39 @@ float b3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 void vertex() { pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; nm = normalize(mat3(MODEL_MATRIX) * NORMAL); ol = VERTEX; }
 "
 const ROCHE_SH := "shader_type spatial; render_mode specular_disabled;" + BRUIT_SH + "
+vec3 facette(vec3 p, out float bord) {
+ vec3 i = floor(p); float m1 = 9.0, m2 = 9.0; vec3 id = vec3(0.0);
+ for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
+  vec3 o = i + vec3(float(x), float(y), float(z)); vec3 q = o + vec3(h1(o), h1(o + 13.0), h1(o + 29.0));
+  float e = distance(p, q); if (e < m1) { m2 = m1; m1 = e; id = o; } else if (e < m2) m2 = e; }
+ bord = m2 - m1; return id; }
 void fragment() {
- vec3 q = pm + 0.5 * (vec3(b3(pm * 1.3), b3(pm * 1.3 + 9.0), b3(pm * 1.3 + 17.0)) - 0.5);
- float t = b3(q * 0.9) * 0.6 + b3(q * vec3(3.2, 5.0, 3.2)) * 0.4;
- vec3 c = mix(vec3(0.27, 0.245, 0.215), vec3(0.5, 0.45, 0.375), smoothstep(0.3, 0.7, t));
- c *= 0.8 + 0.34 * smoothstep(-0.3, 0.8, nm.y);
- c = mix(c, vec3(0.2, 0.26, 0.1), smoothstep(0.55, 0.85, nm.y + (b3(pm * 2.6) - 0.5) * 0.7) * 0.5 * MOUSSE);
- c = mix(c, vec3(0.5, 0.46, 0.26), smoothstep(0.66, 0.74, b3(pm * 3.7 + 31.0)) * 0.45);
- c *= 0.62 + 0.38 * smoothstep(0.0, 0.45, COLOR.r);
+ vec3 q = pm + 0.35 * (vec3(b3(pm * 1.3), b3(pm * 1.3 + 9.0), b3(pm * 1.3 + 17.0)) - 0.5);
+ float bd; vec3 id = facette(q * vec3(1.25, 1.9, 1.25), bd);      // pans taillés
+ float bd2; vec3 id2 = facette(q * vec3(3.4, 4.6, 3.4) + 7.0, bd2);      // éclats
+ float t = h1(id + 3.0);
+ vec3 c = mix(vec3(0.26, 0.235, 0.245), vec3(0.46, 0.40, 0.33), smoothstep(0.1, 0.9, t * 0.75 + b3(q * 0.9) * 0.35));
+ c = mix(c, vec3(0.60, 0.53, 0.42), step(0.80, t) * 0.6);
+ c *= 0.90 + 0.20 * h1(id2);
+ vec3 bosse = normalize(vec3(h1(id), h1(id + 5.0), h1(id + 9.0)) - 0.5);
+ float pan = dot(normalize(nm + bosse * 0.75), normalize(vec3(0.35, 0.85, 0.3)));      // chaque pan prend le jour à sa façon
+ c *= 0.60 + 0.62 * smoothstep(-0.35, 0.95, pan);
+ c *= 1.0 - 0.55 * (1.0 - smoothstep(0.015, 0.07, bd)) * smoothstep(0.35, 0.6, b3(q * 2.0 + 4.0));      // fissures, interrompues
+ c *= 1.0 + 0.34 * smoothstep(0.06, 0.10, bd) * (1.0 - smoothstep(0.10, 0.19, bd)) * smoothstep(0.1, 0.7, nm.y);      // arête usée, claire
+ c *= 1.0 - 0.14 * (1.0 - smoothstep(0.02, 0.07, bd2));
+ float mo = smoothstep(0.62, 0.70, nm.y * 0.55 + b3(pm * 2.2) * 0.55);
+ c = mix(c, mix(vec3(0.10, 0.19, 0.05), vec3(0.24, 0.36, 0.09), smoothstep(0.35, 0.6, b3(pm * 5.0))), mo * 0.85 * MOUSSE);
+ float li = smoothstep(0.70, 0.73, b3(pm * 6.5 + 31.0)); c = mix(c, vec3(0.60, 0.50, 0.22), li * 0.35); c = mix(c, vec3(0.62, 0.62, 0.55), smoothstep(0.72, 0.75, b3(pm * 8.0 + 77.0)) * 0.35);
+ c *= mix(vec3(0.46, 0.42, 0.52), vec3(1.0), smoothstep(0.0, 0.5, COLOR.r));
+ NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nm + bosse * 0.34 * smoothstep(0.0, 0.1, bd)), 0.0)).xyz);
  ALBEDO = c; ROUGHNESS = 1.0; }"
 const AJONC_SH := "shader_type spatial; render_mode specular_disabled;" + BRUIT_SH + "
 void fragment() {
- float t = b3(pm * 2.2) * 0.5 + b3(pm * 7.0) * 0.5;
+ float tf = b3(pm * 8.5); float t = b3(pm * 2.2) * 0.4 + tf * 0.6;
  vec3 c = mix(vec3(0.045, 0.1, 0.04), vec3(0.14, 0.24, 0.07), smoothstep(0.35, 0.65, t) * 0.6 + 0.4 * smoothstep(-0.2, 0.9, nm.y));
- c = mix(c, c * 1.35, smoothstep(0.55, 0.62, b3(pm * vec3(15.0, 6.0, 15.0))));
+ c *= 0.55 + 0.75 * smoothstep(0.30, 0.62, tf);      // chaque touffe : dessus clair, creux sombre
+ float ep = b3(pm * vec3(34.0, 12.0, 34.0)); c = mix(c, c * 1.75, smoothstep(0.58, 0.64, ep)); c = mix(c, c * 0.55, smoothstep(0.40, 0.34, ep));      // épines
+ NORMAL = normalize((VIEW_MATRIX * vec4(normalize(nm + 0.9 * (vec3(b3(pm * 8.5 + vec3(0.5, 0.0, 0.0)), b3(pm * 8.5 + vec3(0.0, 0.5, 0.0)), b3(pm * 8.5 + vec3(0.0, 0.0, 0.5))) - tf)), 0.0)).xyz);
  float massif = smoothstep(0.42, 0.62, b3(pm * 1.6 + 5.0) + 0.16 * nm.y);
  float fleur = smoothstep(0.55, 0.62, b3(pm * 11.0 + 3.0)) * massif * smoothstep(-0.25, 0.35, nm.y);
  c = mix(c, mix(vec3(0.6, 0.36, 0.03), vec3(0.88, 0.66, 0.09), smoothstep(0.4, 0.7, b3(pm * 19.0))), fleur);
