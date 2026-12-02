@@ -112,16 +112,21 @@ trois-quarts avant et arrière, dessus, proue, et les 4 vues à la 1re personne.
   - beaupré avec sous-barbe.
 - **Gréement :**
   - mâts effilés, cerclés de fer, avec étambrai et pomme ;
-  - 3 haubans par bord (2 au tapecul) sur caps de mouton et cadènes, enfléchures tous les 0,38 m ;
+  - 3 haubans par bord (2 au tapecul) sur caps de mouton et cadènes, écartés de 1,05 m en bas et réunis en haut ;
+  - enfléchures en cordes nouées sur les haubans tous les 0,38 m, qui fléchissent entre deux haubans : un filet
+    triangulaire, pas une échelle ;
   - vergues, poulies, drisses ;
   - écoutes ramenées à des taquets du pavois bâbord, à portée de la barre.
 - **Voiles au tiers :** du creux, 8 laizes cousues qui se gonflent chacune, deux bandes de ris avec garcettes, un
   rapiéçage sur la grand-voile.
-- **Figure de proue :** le goéland, avec corps fuselé, tête ronde, bec crochu entrouvert (il crie), ailes couchées
-  le long de l'avant et cinq rémiges. Sa sculpture se fera à l'étape suivante.
+- **Figure de proue :** le goéland, refait le 2 déc. comme une vraie figure de proue :
+  - une seule masse continue, adossée à l'étrave sous le beaupré et portée par une console sculptée à petite volute ;
+  - corps et cou en courbe douce, tête fière tournée vers l'avant, arcades, bec épais et crochu ;
+  - ailes repliées collées au corps, qui épousent les joues de l'avant, avec 3 grandes masses de plumes ;
+  - arrondi par une subdivision douce ; les plumes fines viendront de la sculpture haute définition.
 - **Canot :** à virures, avec bancs, avirons, bossoirs et palans ; une virure neuve.
-- **Budget : 44 804 triangles pour 50 000** (coque 20 332, ponts 7 912, cabine et escaliers 3 676, gréement 7 056,
-  voiles 4 668, figure 612, canot 548).
+- **Budget : 48 540 triangles pour 50 000** (coque 20 332, ponts 7 912, cabine et escaliers 3 676, gréement 8 796,
+  voiles 4 668, figure 2 608, canot 548).
   - Justification : un navire de héros, toujours à l'écran, dans un jeu indépendant en 3D stylisée.
   - Ordre de grandeur courant : 40 000 à 60 000 triangles, avec un LOD1 à 40 % au-delà de 60 m.
 - **Contrôle :** 0 traversée des 8 mannequins.

@@ -33,8 +33,8 @@ dossier, blend, glb = args[0], args[1], args[2]
 rendu.scene_vide()
 mats = rendu.materiaux_argile()
 objets = {}
-BUDGET = {"coque": 21000, "ponts": 9000, "cabine_escaliers": 5000, "greement": 7500, "voiles": 6000,
-          "figure": 2500, "canot": 1500, "total": 50000}
+BUDGET = {"coque": 21000, "ponts": 9000, "cabine_escaliers": 5000, "greement": 9000, "voiles": 6000,
+          "figure": 3000, "canot": 1500, "total": 50000}
 # Budget : un navire de héros, toujours à l'écran, dans un jeu indépendant en 3D stylisée : 40 à 60 k triangles est
 # l'ordre de grandeur courant (personnage principal 15-30 k). On vise 50 k au plus, LOD1 à 40 % au-delà de 60 m.
 
@@ -404,7 +404,7 @@ for nom, (y, hm) in MATS.items():
     for cote in (1, -1):
         bas_list, haut_list = [], []
         for k in range(n_h):
-            yc = y - 0.4 - k * 0.75
+            yc = y - 0.3 - k * 1.05   # haubans écartés en bas, réunis en haut : le filet des enfléchures est triangulaire
             s = K.s_de(yc)
             pl = K.point(s, 1.0, cote) + Vector((cote * 0.12, 0, 0))
             if nom == "tapecul":
@@ -427,7 +427,12 @@ for nom, (y, hm) in MATS.items():
             for k in range(n_h - 1):
                 pa = bas_list[k].lerp(haut_list[k], (zz - bas_list[k].z) / (haut_list[k].z - bas_list[k].z))
                 pb = bas_list[k + 1].lerp(haut_list[k + 1], (zz - bas_list[k + 1].z) / (haut_list[k + 1].z - bas_list[k + 1].z))
-                gr.tube([pa, pb], 0.018, 4, "cordage", lisse=False)
+                # Enfléchure : une corde nouée sur chaque hauban, qui fléchit un peu entre les deux (filet qui suit
+                # les haubans, de plus en plus étroit vers le haut).
+                l_ = (pa - pb).length
+                q1 = pa.lerp(pb, 0.33) - Vector((0, 0, 0.05 + 0.06 * l_))
+                q2 = pa.lerp(pb, 0.67) - Vector((0, 0, 0.05 + 0.06 * l_))
+                gr.tube([pa, q1, q2, pb], 0.013, 3, "cordage", fermer=False, lisse=False)
             zz += 0.38
     # Vergue de la voile au tiers et ses points.
     params = {"misaine": (16.5, 8.5, 8.0, 3.0), "grand": (18.5, 10.0, 9.5, 3.0), "tapecul": (10.0, 6.0, 5.0, 2.8)}[nom]
@@ -503,49 +508,97 @@ for nom, (amure, ecoute, v_av, v_ar) in voiles_coins.items():
 finir(vo)
 
 # =========================================================================================== figure de proue : le goéland
+# Une vraie figure de proue : une seule masse continue (support sculpté, corps, cou, tête), ailes repliées collées au
+# corps avec 3 grandes masses de plumes superposées, tête fière tournée vers l'avant, bec épais et crochu. La cage est
+# arrondie par une subdivision douce (Catmull-Clark) ; les plumes fines viendront de la sculpture haute définition.
 fp = C.Maillage("voilier_navire_figure")
-pr = K.point(0.993, 0.72, 1); pr.x = 0
-# Corps : sections elliptiques le long d'une courbe (de la queue contre l'étrave à la poitrine bombée).
-chemin = [pr + Vector((0, 0.1, -1.0)), pr + Vector((0, 0.6, -0.55)), pr + Vector((0, 1.15, -0.05)), pr + Vector((0, 1.6, 0.4)), pr + Vector((0, 1.95, 0.85))]
-rayons = [(0.18, 0.12), (0.42, 0.36), (0.55, 0.5), (0.48, 0.45), (0.3, 0.3)]
-secs = []
-for (c, (rx, rz)), k in zip(zip(chemin, rayons), range(len(chemin))):
-    d = (chemin[min(k + 1, 4)] - chemin[max(k - 1, 0)]).normalized()
-    up = Vector((0, -d.z, d.y)).normalized()
-    secs.append([c + rx * math.cos(a * math.tau / 12) * Vector((1, 0, 0)) + rz * math.sin(a * math.tau / 12) * up for a in range(12)])
-fp.loft(secs, "reparation")
-tete = pr + Vector((0, 2.3, 1.25))
-fp.tube([chemin[-1], tete], [0.3, 0.27], 10, "reparation")                                   # cou
-fp.tube([tete - Vector((0, 0.2, 0.1)), tete + Vector((0, 0.2, 0.06)), tete + Vector((0, 0.42, 0.02))], [0.3, 0.33, 0.24], 12, "reparation")   # tête ronde
-fp.tube([tete + Vector((0, 0.45, 0.06)), tete + Vector((0, 1.05, 0.1)), tete + Vector((0, 1.18, 0.0))], [0.13, 0.06, 0.015], 8, "metal")      # bec, crochet au bout
-fp.tube([tete + Vector((0, 0.45, -0.04)), tete + Vector((0, 0.85, -0.14))], [0.08, 0.01], 6, "metal")                                        # bec inférieur entrouvert (il crie)
-for sx in (-1, 1):
-    fp.tube([tete + Vector((sx * 0.27, 0.25, 0.14)), tete + Vector((sx * 0.31, 0.29, 0.14))], 0.06, 6, "metal")   # œil
-    # Aile à demi ouverte, couchée contre l'étrave et le bordé de l'avant : une aile épaisse qui suit la coque, bout relevé,
-    # et cinq rémiges en éventail au bord de fuite.
+
+
+def etrave_y(z):
+    """Position en long de l'étrave à la hauteur z (l'étrave est élancée : elle recule vers le bas)."""
+    t = t_de_z(0.993, z)
+    return K.y_coque(0.993, t)
+
+
+# L'oiseau s'adosse à l'étrave : son ventre touche l'étrave à 2,6 m ; tout est placé par rapport à ce point.
+y_e = etrave_y(2.6) - 0.45
+
+
+def contre_coque(p, ecart=0.07):
+    """Repousse un point des ailes sur la surface extérieure de la coque (les ailes épousent les joues de l'avant)."""
+    s_ = K.s_de(min(p.y, K.y_avant - 0.02))
+    w = K.largeur_a(s_, min(p.z, K.livet(s_))) + ecart
+    if abs(p.x) < w and p.y < etrave_y(p.z) + 0.05:
+        return Vector((math.copysign(w, p.x if p.x != 0 else 1.0), p.y, p.z))
+    return p
+
+
+def section_ellipse(c, d, rx, rz, n=10, aplati_bas=1.0):
+    d = d.normalized()
+    haut = Vector((0, -d.z, d.y)).normalized()
+    pts = []
+    for a in range(n):
+        ang = a * math.tau / n
+        z = math.sin(ang) * rz * (aplati_bas if math.sin(ang) < 0 else 1.0)
+        pts.append(c + Vector((math.cos(ang) * rx, 0, 0)) + haut * z)
+    return pts
+
+
+def loft_courbe(m, chemin, rayons, materiau, n=10):
     secs = []
-    for k in range(6):
-        f = k / 5
-        yy = pr.y + 1.0 - 3.6 * f
-        zz = pr.z - 0.55 + 0.75 * f ** 1.4
-        xx = sx * (K.largeur_a(K.s_de(min(yy, K.y_avant - 0.05)), min(zz, K.livet(0.99))) + 0.1)
-        if yy > K.y_avant - 0.3:
-            xx = sx * (0.45 + 0.1 * (1 - f))
-        c = Vector((xx, yy, zz))
-        hauteur = 0.55 * (1 - f) + 0.15
-        epai = 0.13 * (1 - 0.6 * f)
-        secs.append([c + Vector((0, 0, hauteur)), c + Vector((sx * epai, 0, 0)), c + Vector((0, 0, -hauteur * 0.6)), c - Vector((sx * epai * 0.5, 0, 0))])
+    for k, (c, (rx, rz)) in enumerate(zip(chemin, rayons)):
+        d = chemin[min(k + 1, len(chemin) - 1)] - chemin[max(k - 1, 0)]
+        secs.append(section_ellipse(c, d, rx, rz, n))
+    m.loft(secs, materiau)
+
+
+# Support sculpté : une console en volute qui part de l'étrave et porte le ventre de l'oiseau.
+support = [Vector((0, etrave_y(1.7) - 0.05, 1.7)), Vector((0, etrave_y(1.95) + 0.1, 1.95)), Vector((0, etrave_y(2.25) + 0.3, 2.25)),
+           Vector((0, y_e + 0.75, 2.55))]
+loft_courbe(fp, support, [(0.16, 0.14), (0.2, 0.18), (0.24, 0.22), (0.3, 0.26)], "reparation", 8)
+# Petite volute à la base du support, enroulée contre l'étrave (pas un crochet : elle reste dans l'épaisseur du bois).
+vol = [Vector((0, etrave_y(1.7) + 0.02 + 0.12 * math.sin(a), 1.62 + 0.12 * math.cos(a))) for a in [i * 0.9 for i in range(6)]]
+fp.tube(vol, [0.12 - 0.012 * i for i in range(6)], 8, "reparation", fermer=True)
+# Corps, cou et tête d'un seul tenant, en courbe douce (de la queue contre l'étrave au bout de la tête).
+dos = [Vector((0, y_e + 0.2, 2.25)), Vector((0, y_e + 0.7, 2.6)), Vector((0, y_e + 1.4, 3.0)), Vector((0, y_e + 2.05, 3.35)),
+       Vector((0, y_e + 2.55, 3.7)), Vector((0, y_e + 2.85, 3.92)), Vector((0, y_e + 3.15, 4.02)), Vector((0, y_e + 3.45, 4.0))]
+r_dos = [(0.12, 0.1), (0.42, 0.36), (0.62, 0.55), (0.55, 0.52), (0.3, 0.32), (0.24, 0.27), (0.29, 0.29), (0.17, 0.18)]
+loft_courbe(fp, dos, r_dos, "reparation", 12)
+tete = dos[6]
+# Bec épais, légèrement crochu, et une ligne de commissure ; yeux sous une arcade (regard fier vers l'avant).
+bec = [tete + Vector((0, 0.28, -0.02)), tete + Vector((0, 0.6, -0.04)), tete + Vector((0, 0.86, -0.02)), tete + Vector((0, 0.95, -0.1))]
+loft_courbe(fp, bec, [(0.12, 0.11), (0.09, 0.08), (0.05, 0.05), (0.015, 0.02)], "metal", 8)
+for sx in (-1, 1):
+    fp.tube([tete + Vector((sx * 0.24, 0.05, 0.08)), tete + Vector((sx * 0.27, 0.09, 0.08))], 0.055, 6, "metal")       # œil
+    fp.tube([tete + Vector((sx * 0.2, -0.05, 0.17)), tete + Vector((sx * 0.22, 0.14, 0.15))], 0.05, 6, "reparation")  # arcade
+    # Aile repliée, collée au flanc : une grande masse lisse (les couvertures) qui épouse le corps…
+    aile = [Vector((sx * 0.5, y_e + 2.1, 3.42)), Vector((sx * 0.62, y_e + 1.5, 3.08)), Vector((sx * 0.58, y_e + 0.9, 2.72)),
+            Vector((sx * 0.46, y_e + 0.35, 2.4)), Vector((sx * 0.3, y_e - 0.15, 2.15))]
+    secs = []
+    for k, (c, (h, e)) in enumerate(zip(aile, [(0.18, 0.08), (0.36, 0.14), (0.4, 0.15), (0.3, 0.12), (0.12, 0.06)])):
+        n_out = Vector((sx, 0, 0))
+        secs.append([c + Vector((0, 0, h)), c + n_out * e, c + Vector((0, 0, -h * 0.8)), c - n_out * e * 0.3])
+    secs = [[contre_coque(p) for p in q] for q in secs]
     fp.loft(secs if sx > 0 else [list(reversed(q)) for q in secs], "reparation")
-    bout = secs[-1][0]
-    for k in range(5):
-        base = Vector((secs[4][1].x, secs[4][1].y + 0.15 * k, secs[4][1].z - 0.3 + 0.12 * k))
-        dirr = Vector((sx * 0.03, -1.0, 0.1 + 0.08 * k)).normalized()
-        L = 1.2 - 0.1 * k
-        q0 = [base + Vector((0, 0, 0.09)), base + Vector((sx * 0.035, 0, 0)), base + Vector((0, 0, -0.09)), base - Vector((sx * 0.035, 0, 0))]
-        q1 = [p + dirr * L * 0.7 for p in q0]
-        q2 = [base + dirr * L + Vector((0, 0, 0.01)), base + dirr * L + Vector((sx * 0.01, 0, 0)), base + dirr * L - Vector((0, 0, 0.01)), base + dirr * L - Vector((sx * 0.01, 0, 0))]
-        fp.loft([q0, q1, q2] if sx > 0 else [list(reversed(q)) for q in (q0, q1, q2)], "reparation")
-finir(fp)
+    # …puis 3 grandes masses de plumes (rémiges) superposées, qui débordent vers l'arrière le long de l'étrave.
+    for k in range(3):
+        dz = -0.12 - 0.2 * k
+        mass = [Vector((sx * (0.6 + 0.03 * k), y_e + 1.3, 2.95 + dz)), Vector((sx * (0.56 + 0.03 * k), y_e + 0.5, 2.6 + dz)),
+                Vector((sx * (0.42 + 0.03 * k), y_e - 0.3, 2.3 + dz)), Vector((sx * (0.28 + 0.03 * k), y_e - 0.85 - 0.15 * k, 2.12 + dz))]
+        secs = []
+        for c, (h, e) in zip(mass, [(0.16, 0.07), (0.2, 0.09), (0.15, 0.07), (0.04, 0.03)]):
+            n_out = Vector((sx, 0, 0))
+            secs.append([c + Vector((0, 0, h)), c + n_out * e, c + Vector((0, 0, -h)), c - n_out * e * 0.3])
+        secs = [[contre_coque(p, 0.07 + 0.04 * k) for p in q] for q in secs]
+        fp.loft(secs if sx > 0 else [list(reversed(q)) for q in secs], "reparation")
+ob_fp = finir(fp)
+# Arrondi doux de la sculpture (comme un bois taillé et poncé), appliqué : c'est la basse résolution du jeu.
+sd = ob_fp.modifiers.new("Arrondi", "SUBSURF")
+sd.levels = sd.render_levels = 1
+bpy.context.view_layer.objects.active = ob_fp
+for o in bpy.context.scene.objects:
+    o.select_set(o == ob_fp)
+bpy.ops.object.modifier_apply(modifier=sd.name)
 
 # =========================================================================================== canot sur ses bossoirs
 cn = C.Maillage("voilier_navire_canot")

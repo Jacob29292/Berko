@@ -33,19 +33,19 @@
     "coque": 20332,
     "ponts": 7912,
     "cabine_escaliers": 3676,
-    "greement": 7056,
+    "greement": 8796,
     "voiles": 4668,
-    "figure": 612,
+    "figure": 2608,
     "canot": 548,
-    "total": 44804
+    "total": 48540
   },
   "formes_budget": {
     "coque": 21000,
     "ponts": 9000,
     "cabine_escaliers": 5000,
-    "greement": 7500,
+    "greement": 9000,
     "voiles": 6000,
-    "figure": 2500,
+    "figure": 3000,
     "canot": 1500,
     "total": 50000
   }
