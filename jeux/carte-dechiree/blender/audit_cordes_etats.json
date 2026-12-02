@@ -1,0 +1,173 @@
+{
+  "repos": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "1a_voiles_babord_butee": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "1b_voiles_centre": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "1c_voiles_autre_butee": {
+    "traversees": [
+      {
+        "corde": "haubans_tapecul_tribord_raidis",
+        "morceau": 8,
+        "voile": "voile_tapecul",
+        "triangles": 18,
+        "milieu": [
+          1.72,
+          -12.53,
+          11.67
+        ]
+      },
+      {
+        "corde": "haubans_tapecul_tribord_raidis",
+        "morceau": 13,
+        "voile": "voile_tapecul",
+        "triangles": 5,
+        "milieu": [
+          2.48,
+          -12.01,
+          9.4
+        ]
+      }
+    ],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 2,
+    "total_flottent": 0
+  },
+  "1d_voiles_changees_de_bord": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "2a_voiles_hissees": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "2b_voiles_a_mi_hauteur": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "2c_voiles_affalees": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "2d_deux_ris": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "3a_roue_babord": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [
+      {
+        "a": "dyn_drosse_-1",
+        "b": "dyn_drosse_1",
+        "triangles": 12
+      }
+    ],
+    "total_croisements": 1,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "3c_roue_tribord": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [
+      {
+        "a": "dyn_drosse_-1",
+        "b": "dyn_drosse_1",
+        "triangles": 12
+      }
+    ],
+    "total_croisements": 1,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "4b_ancre_mi_course": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "4c_ancre_mouillee": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "6a_canot_porte_mantelets": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "vent 0.5": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "vent 1.0": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  },
+  "faseye": {
+    "traversees": [],
+    "flottent": [],
+    "croisements": [],
+    "total_croisements": 0,
+    "total_traversees": 0,
+    "total_flottent": 0
+  }
+}

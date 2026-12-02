@@ -1,0 +1,32 @@
+# Journal d'apprentissage
+
+Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et corrections. Une entrée par leçon.
+
+## 2 déc. 2026 — un contrôle qui excuse trop ne contrôle rien
+
+- **Ce qui s'est passé :** le balayage disait « 0 traversée », mais Jacob voyait des enfléchures passer à travers la
+  voile du tapecul.
+- **La cause :**
+  - le contrôle excusait les triangles d'une corde à moins de 60 cm de ses points d'attache ;
+  - les enfléchures s'attachent aux haubans tous les 42 cm ;
+  - les haubans entiers échappaient donc au contrôle.
+- **La leçon :**
+  - une exception doit viser la pièce exacte (le bout d'une écoute, à son point d'écoute), pas une zone autour d'une
+    pièce ;
+  - garder deux contrôles indépendants : le balayage et un audit strict sans exception (`audit_cordes.py`) ;
+  - et regarder soi-même les images, en gros plan.
+
+## 2 déc. 2026 — une voile opaque paraît sale à contre-jour
+
+- **Ce qui s'est passé :** une voile vue du côté de l'ombre devenait gris foncé et plate.
+- **La correction :** une vraie toile laisse passer la lumière. J'ai ajouté une composante translucide (Translucent
+  BSDF, ajoutée au BSDF principal et non mélangée avec lui). Les deux faces restent claires, avec leurs laizes.
+- **La leçon :** sur une matière fine (toile, feuille, papier), il faut de la translucidité. Sinon, l'éclairage dépend
+  trop de l'angle.
+
+## 2 déc. 2026 — cordes de Rare dans Godot
+
+- **Ce qui marche :**
+  - le .glb n'exporte que les points d'attache (vides `corde_*`) et la liste des cordes, dans les extras ;
+  - le jeu redessine à chaque image une chaînette entre ces points (`projet/navire/cordages.gd`) ;
+  - les cordes suivent les vergues et le roulis sans aucune animation précalculée.

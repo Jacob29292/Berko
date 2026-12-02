@@ -25,7 +25,7 @@ PLANCHES = {
                                    ("4c_ancre_mouillee_cabestan", "cabestan 720°"), ("4a_ancre_a_poste", "ancre à poste"),
                                    ("4b_ancre_mi_course", "ancre à mi-course"), ("4c_ancre_mouillee", "ancre mouillée")],
     "amplitude_5_6_degats_canot": [("5a_grand_mat_casse", "grand mât cassé (bâbord)"), ("5a_grand_mat_casse_34", "grand mât cassé (3/4)"),
-                                   ("5b_coque_trouee_et_reparee", "bordé troué / réparé"), ("6a_canot_a_leau_porte_mantelets_ouverts", "canot à l'eau, mantelets ouverts")],
+                                   ("5b_coque_trouee", "bordé troué"), ("5c_coque_reparee", "bordé réparé"), ("6a_canot_a_leau_porte_mantelets_ouverts", "canot à l'eau, mantelets ouverts")],
 }
 L, H = 800, 500
 for nom, cases in PLANCHES.items():

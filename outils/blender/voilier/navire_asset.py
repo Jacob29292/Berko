@@ -24,6 +24,7 @@ import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 import coque as C  # noqa: E402
+import audit_cordes  # noqa: E402
 import navire_rendu  # noqa: E402
 import rendu  # noqa: E402
 from navire_plan import (BEAUPRE, CABESTAN, CABINE, DUNETTE, ENTREPONT, ESC, ESC_DUNETTE, MATS, PLAFOND_CABINE,  # noqa: E402
@@ -109,11 +110,46 @@ def virure_dans(m, i, cote, liste_s, materiau="bois", saillie=0.0):
     m.loft(secs, materiau)
 
 
+ZONE_Z = (-0.45, 0.85)   # hauteur des zones de dégâts (autour de la flottaison)
+ZONE_DEMI = 1.3          # demi-longueur d'une zone
+
+
+def z_virure(i, s):
+    return [K.fond(s) + t * (K.livet(s) - K.fond(s)) for t in (ts[i], ts[i + 1])]
+
+
 def zone_touche(i, y):
-    s = K.s_de(y)
-    z0 = K.fond(s) + ts[i] * (K.livet(s) - K.fond(s))
-    z1 = K.fond(s) + ts[i + 1] * (K.livet(s) - K.fond(s))
-    return z1 > -0.3 and z0 < 0.75
+    z0, z1 = z_virure(i, K.s_de(y))
+    return z1 > ZONE_Z[0] and z0 < ZONE_Z[1]
+
+
+def planche_sur(m, y0, y1, z0, z1, cote, saillie, materiau="reparation"):
+    """Planche clouée par-dessus le bordé, qui épouse la coque (de y0 à y1, de z0 à z1)."""
+    ss = [K.s_de(y0 + (y1 - y0) * f / 6) for f in range(7)]
+    secs = []
+    for s_ in ss:
+        ta, tb = t_de_z(s_, z0), t_de_z(s_, z1)
+        secs.append([decale(s_, ta, saillie + 0.04, cote), decale(s_, tb, saillie + 0.04, cote),
+                     decale(s_, tb, saillie, cote), decale(s_, ta, saillie, cote)])
+    if cote < 0:
+        secs = [list(reversed(q)) for q in secs]
+    m.loft(secs, materiau)
+
+
+def eclats(m, s_bout, i, cote, vers):
+    """Bout de planche arraché : 3 à 4 échardes de longueurs inégales qui dépassent dans le trou, tordues vers
+    l'intérieur (le choc vient du dehors)."""
+    n_e = _rnd.choice((3, 4))
+    for e in range(n_e):
+        t = ts[i] + (ts[i + 1] - ts[i]) * (e + 0.5) / n_e
+        p0 = decale(s_bout, t, -EP / 2, cote)
+        n0 = normale(s_bout, t, cote)
+        lg = _rnd.uniform(0.08, 0.38)
+        larg = (ts[i + 1] - ts[i]) * (K.livet(s_bout) - K.fond(s_bout)) / n_e * 0.42
+        bout = p0 + Vector((0, vers * lg, 0)) - n0 * lg * _rnd.uniform(0.15, 0.5)
+        mil = (p0 + bout) / 2
+        ax = (bout - p0)
+        m.boite_orientee(mil, n0 * 0.018, ax / 2, Vector((0, 0, larg * _rnd.uniform(0.5, 1.0))), "bois")
 
 
 import random as _rnd  # noqa: E402
@@ -123,7 +159,7 @@ for cote in (1, -1):
         coupes = []   # (sa, sb, k)
         for k, (c, y) in enumerate(DEGATS):
             if c == cote and zone_touche(i, y):
-                coupes.append((K.s_de(y - 0.8), K.s_de(y + 0.8), k))
+                coupes.append((K.s_de(y - ZONE_DEMI), K.s_de(y + ZONE_DEMI), k))
         if cote == 1 and i == REPAR[2]:
             coupes.append((REPAR[0], REPAR[1], "repar"))
         coupes.sort(key=lambda z: z[0])
@@ -138,24 +174,43 @@ for cote in (1, -1):
                 P = PANNEAUX[k]
                 virure_dans(P["intact"], i, cote, mil)
                 virure_dans(P["repare"], i, cote, mil)
-                # Troué : la planche est cassée en deux morceaux aux bouts irréguliers, le milieu manque.
-                f1, f2 = _rnd.uniform(0.18, 0.4), _rnd.uniform(0.6, 0.82)
-                s1, s2 = sa + (sb - sa) * f1, sa + (sb - sa) * f2
-                virure_dans(P["troue"], i, cote, [sa, s1])
-                virure_dans(P["troue"], i, cote, [s2, sb])
-                for sx in (s1, s2):   # éclats aux bouts cassés
-                    t = ts[i] + (ts[i + 1] - ts[i]) * _rnd.uniform(0.3, 0.7)
-                    p = decale(sx, t, -0.03, cote)
-                    dy = 0.18 if sx == s1 else -0.18
-                    P["troue"].boite_orientee(p + Vector((0, dy / 2, 0)), Vector((0.012, 0, 0)), Vector((0, abs(dy) / 2, 0)), Vector((0, 0, 0.025)), "bois")
+                # Troué : un trou en ovale (1,9 m sur 0,9 m), plus long sur les virures du milieu ; chaque planche est
+                # arrachée entre deux bouts éclatés, à des longueurs différentes.
+                yc = DEGATS[k][1]
+                zm = sum(z_virure(i, K.s_de(yc))) / 2
+                zc, hz = 0.15, 0.48
+                q = 1 - ((zm - zc) / hz) ** 2
+                if q <= 0.02:
+                    virure_dans(P["troue"], i, cote, mil)
+                else:
+                    demi = 0.95 * math.sqrt(q) * _rnd.uniform(0.8, 1.15)
+                    y1, y2 = yc - demi + _rnd.uniform(-0.12, 0.12), yc + demi + _rnd.uniform(-0.12, 0.12)
+                    s1, s2 = K.s_de(y1), K.s_de(y2)
+                    virure_dans(P["troue"], i, cote, [sa] + [x for x in S_LONG if sa < x < s1] + [s1])
+                    virure_dans(P["troue"], i, cote, [s2] + [x for x in S_LONG if s2 < x < sb] + [sb])
+                    eclats(P["troue"], s1, i, cote, +1)
+                    eclats(P["troue"], s2, i, cote, -1)
             debut = sb
         virure_dans(co, i, cote, [debut] + [s for s in S_LONG if s > debut])
-# Planche de réparation clouée sur chaque zone « réparé » (posée par-dessus le trou rebouché).
+# Derrière le trou : deux membrures et le vaigrage intérieur dans l'ombre (le trou se lit comme un trou, pas comme du vide).
+# Réparé : trois planches neuves clouées en travers par-dessus le trou rebouché, avec leurs clous.
 for k, (c, y) in enumerate(DEGATS):
     s = K.s_de(y)
-    p = decale(s, t_de_z(s, 0.25), 0.02, c)
-    n = normale(s, t_de_z(s, 0.25), c)
-    PANNEAUX[k]["repare"].boite_orientee(p + n * 0.02, n * 0.03, Vector((0, 0.75, 0)), Vector((0, 0, 0.42)), "reparation")
+    t_c = t_de_z(s, 0.2)
+    n = normale(s, t_c, c)
+    p_c = K.point(s, t_c, c)
+    for dy in (-0.45, 0.45):
+        sm = K.s_de(y + dy)
+        pm = decale(sm, t_de_z(sm, 0.2), -EP - 0.09, c)
+        PANNEAUX[k]["troue"].boite_orientee(pm, n * 0.08, Vector((0, 0.09, 0)), Vector((0, 0, 0.62)), "bois")
+    PANNEAUX[k]["troue"].boite_orientee(p_c - n * (EP + 0.22), n * 0.02, Vector((0, 1.05, 0)), Vector((0, 0, 0.6)), "metal")
+    for (za, zb, ya, yb) in ((-0.36, -0.12, -1.05, 0.95), (-0.06, 0.18, -0.9, 1.1), (0.24, 0.48, -1.1, 0.85)):
+        planche_sur(PANNEAUX[k]["repare"], y + ya, y + yb, za, zb, c, 0.035)
+        for yy in (y + ya + 0.08, y + yb - 0.08):
+            sy = K.s_de(yy)
+            for zz in (za + 0.06, zb - 0.06):
+                cl = decale(sy, t_de_z(sy, zz), 0.035 + 0.04, c)
+                PANNEAUX[k]["repare"].boite(cl - Vector((0.015, 0.015, 0.015)), cl + Vector((0.015, 0.015, 0.015)), "metal")
 for s in REPAR[:2]:   # les clous aux abouts de la planche neuve
     for k in range(3):
         t = ts[REPAR[2]] + (ts[REPAR[2] + 1] - ts[REPAR[2]]) * (0.2 + 0.3 * k)
@@ -519,6 +574,22 @@ CORDAGES = []    # (nom de l'objet, [points en coordonnées monde]) : cordages d
 SOCKETS = {}     # nom -> empty (points d'attache des cordages courants)
 CORDES_DYN = []  # (nom, [noms de sockets])
 mats["toile"].use_backface_culling = False
+# Toile translucide (comme une vraie voile de coton) : la face à l'ombre reçoit la lumière qui traverse, elle reste
+# claire avec ses laizes quel que soit l'angle de la vergue (avant, la face à l'ombre devenait gris foncé et plate).
+_nt = mats["toile"].node_tree
+_bsdf = _nt.nodes.get("Principled BSDF")
+_sortie = _nt.nodes.get("Material Output")
+_tr = _nt.nodes.new("ShaderNodeBsdfTranslucent")
+_lien = _bsdf.inputs["Base Color"].links[0].from_socket
+_nt.links.new(_lien, _tr.inputs["Color"])
+_att = _nt.nodes.new("ShaderNodeMix")
+_att.data_type = "RGBA"; _att.blend_type = "MULTIPLY"; _att.inputs[0].default_value = 1.0
+_nt.links.new(_lien, _att.inputs[6]); _att.inputs[7].default_value = (0.6, 0.6, 0.6, 1.0)
+_nt.links.new(_att.outputs[2], _tr.inputs["Color"])
+_add = _nt.nodes.new("ShaderNodeAddShader")
+_nt.links.new(_bsdf.outputs[0], _add.inputs[0])
+_nt.links.new(_tr.outputs[0], _add.inputs[1])
+_nt.links.new(_add.outputs[0], _sortie.inputs["Surface"])
 
 
 def vu():
@@ -709,7 +780,7 @@ for nom, (y, hm) in MATS.items():
     amure = base + Vector((xv, 0.25 * bo, 0))
     ecoute = base + Vector((xv, -0.75 * bo, 0))
     SAIL[nom] = dict(amure=amure, ecoute=ecoute, v_av=v_av, v_ar=v_ar, d=d, pied=pied, bord=bord, p_vergue=p_vergue,
-                     chute=(v_av.z - base.z) - 0.55, hm=hm, f_casse=f_casse, p_haut=p_haut, haut=haut)
+                     chute=(v_av.z - 0.2) - (z0 + 2.1), hm=hm, f_casse=f_casse, p_haut=p_haut, haut=haut)
     # Sockets des cordages courants : drisse (tête de mât → vergue), écoute (point d'écoute → poulie de pont → taquet).
     socket("drisse_%s_a" % nom, bloc_haut + Vector((0, 0, -0.12)), p_haut)
     socket("drisse_%s_b" % nom, p_dr + Vector((0, 0, 0.14)), objets["vergue_%s" % nom])
@@ -822,10 +893,11 @@ def construire_voile(nom):
             ep += 0.012
         pli = 0.0
         if etat == "affalee":
+            # Ferlée : toute la toile est roulée en un boudin sous la vergue descendue (au-dessus des têtes).
             haut = haut + T
-            vv = v
-            pli = 0.18 * math.sin(math.pi * v * 9) * math.sin(math.pi * v) + 0.15 * v
-            creux *= 0.25
+            plis = 0.06 * math.sin(math.pi * v * 7) + 0.04 * math.sin(math.pi * u * 11)
+            p_f = haut - d * (0.14 + 0.16 * (1 - v)) + nv * (0.1 * math.sin(math.pi * v * 3) + plis)
+            return p_f + nv * face * ep
         elif etat in ("ris_1", "ris_2"):
             r = 0.12 if etat == "ris_1" else 0.24
             vv = r + (v - r) * 1.0 if v >= r else r - 0.002 * (r - v) * 40
@@ -1197,6 +1269,10 @@ def points_attache(nom):
     return pts
 
 
+def bouts_dyn(nom):
+    return [p for (n, l) in DYN if n == nom for p in (l[0], l[-1])]
+
+
 def verifier(etiquette="", focus=None):
     vis = [o for o in sc.objects if o.type == "MESH" and not o.hide_render and (o.name in objets or o.name.startswith("dyn_"))]
     infos = {o.name: bvh_de(o) for o in vis}
@@ -1218,14 +1294,18 @@ def verifier(etiquette="", focus=None):
             if not paires:
                 continue
             reste = 0
-            pa_att = points_attache(a) if est_corde(a) else []
-            pb_att = points_attache(b) if est_corde(b) else []
+            # Contre une voile, aucune excuse aux haubans ni aux enfléchures (leurs points d'attache sont partout le
+            # long des haubans) : seul le bout d'une écoute amarrée au point d'écoute est toléré, sur 30 cm.
+            contre_voile = a.startswith("voile_") or b.startswith("voile_")
+            rayon_att = 0.3 if contre_voile else 0.6
+            pa_att = (bouts_dyn(a) if contre_voile else points_attache(a)) if est_corde(a) else []
+            pb_att = (bouts_dyn(b) if contre_voile else points_attache(b)) if est_corde(b) else []
             for (ia, ib) in paires:
                 ca = sum((va[j] for j in fa[ia]), Vector()) / len(fa[ia])
                 cb = sum((vb[j] for j in fb[ib]), Vector()) / len(fb[ib])
-                if pa_att and min((ca - p).length for p in pa_att) < 0.6:
+                if pa_att and min((ca - p).length for p in pa_att) < rayon_att:
                     continue
-                if pb_att and min((cb - p).length for p in pb_att) < 0.6:
+                if pb_att and min((cb - p).length for p in pb_att) < rayon_att:
                     continue
                 reste += 1
                 if reste <= 2:
@@ -1275,6 +1355,11 @@ RESULTATS = {"etats": [], "limites": {}}
 def tester(etiquette, E):
     appliquer(E)
     t, l, d = verifier(etiquette)
+    au = audit_cordes.auditer()   # audit strict indépendant : chaque morceau de corde contre les voiles, chaque bout libre
+    if au["total_traversees"] or au["total_flottent"]:
+        d["audit_strict"] = {"traversees": au["traversees"][:4], "flottent": au["flottent"][:4]}
+    t += au["total_traversees"]
+    l += au["total_flottent"]
     RESULTATS["etats"].append({"etat": etiquette, "traversees": t, "bouts_libres": l, "details": d})
     return t + l
 
@@ -1294,6 +1379,83 @@ MANTELET_SEUL = None
 RESULTATS["etats"].clear()
 tester("repos", ETAT_REPOS)
 if "--repos-seulement" in args:
+    sys.exit(0)
+
+
+def etats_montres(lim):
+    """Les états des rendus d'amplitude (ceux qu'on montre), avec les butées données."""
+    L = []
+    for nom_f, ang, bord_ in (("1a_voiles_babord_butee", "min", "babord"), ("1b_voiles_centre", 0, "babord"),
+                              ("1c_voiles_autre_butee", "max", "babord"), ("1d_voiles_changees_de_bord", "minm", "tribord")):
+        E = copie(ETAT_REPOS)
+        for nom in MATS:
+            l_ = lim["vergue_" + nom]
+            E["vergue"][nom] = {"min": l_["min"], "max": l_["max"], "minm": -l_["min"]}.get(ang, 0.0) if isinstance(ang, str) else ang
+            E["bord"][nom] = bord_
+        L.append((nom_f, E))
+    for nom_f, h, ris in (("2a_voiles_hissees", 1.0, 0), ("2b_voiles_a_mi_hauteur", 0.5, 0), ("2c_voiles_affalees", 0.0, 0), ("2d_deux_ris", 1.0, 2)):
+        E = copie(ETAT_REPOS)
+        for nom in MATS:
+            E["hisse"][nom] = h; E["ris"][nom] = ris
+        L.append((nom_f, E))
+    for nom_f, a in (("3a_roue_babord", -540), ("3c_roue_tribord", 540)):
+        E = copie(ETAT_REPOS); E["roue"] = a; L.append((nom_f, E))
+    for nom_f, a in (("4b_ancre_mi_course", 360), ("4c_ancre_mouillee", 720)):
+        E = copie(ETAT_REPOS); E["cabestan"] = a; L.append((nom_f, E))
+    E = copie(ETAT_REPOS); E["canot"] = 1.0; E["porte"] = 95; E["mantelets"] = 60; L.append(("6a_canot_porte_mantelets", E))
+    for v in (0.5, 1.0):
+        E = copie(ETAT_REPOS); E["vent"] = v; L.append(("vent %.1f" % v, E))
+    E = copie(ETAT_REPOS); E["faseye"] = 1.0; L.append(("faseye", E))
+    return L
+
+
+if "--audit" in args:   # audit strict (sans exception) des cordes dans chaque état montré, avec les butées déjà mesurées
+    lim0 = json.load(open(os.path.join(os.path.dirname(__file__), "..", "..", "..", "jeux", "carte-dechiree", "blender",
+                                       "navire_mesures.json"), encoding="utf-8"))["asset"]["limites"]
+    rapport = {}
+    for nom_f, E in [("repos", ETAT_REPOS)] + etats_montres(lim0):
+        appliquer(E)
+        r = audit_cordes.auditer()
+        rapport[nom_f] = r
+        print("AUDIT %-28s traversent %3d  flottent %3d  croisent %3d" % (nom_f, r["total_traversees"], r["total_flottent"], r["total_croisements"]))
+    json.dump(rapport, open(args[args.index("--audit") + 1], "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    sys.exit(0)
+
+if "--videos" in args:   # images des vidéos roue + safran, puis cabestan + ancre (deux caméras par image, assemblées hors Blender)
+    dossier_v = args[args.index("--videos") + 1]
+    rendu.eau(80.0)
+    for (p_, e_) in [((0, -6, 2.2), 250), ((0, 1, 2.2), 250), ((0, 7, 2.2), 200), ((0, -9.5, PONT + 2.6), 250)]:
+        ld = bpy.data.lights.new("lanterne", "POINT"); ld.energy = e_; ld.color = (1.0, 0.85, 0.65)
+        lo = bpy.data.objects.new("lanterne", ld); lo.location = p_; sc.collection.objects.link(lo)
+    sc.render.resolution_x, sc.render.resolution_y = 960, 600
+    try:
+        sc.eevee.taa_render_samples = 16
+    except AttributeError:
+        pass
+    c_roue = rendu.camera("v_roue", (1.0, -3.0, PONT + 2.7), (-1.4, -5.3, PONT + 1.3), 30)
+    c_safran = rendu.camera("v_safran", (-2.0, -15.5, -8.0), (0.0, -13.3, -1.0), 34)
+    c_cab = rendu.camera("v_cabestan", (1.6, -0.2, PONT + 2.6), (CABESTAN[0], CABESTAN[1], PONT + 0.6), 30)
+    c_ancre = rendu.camera("v_ancre", (-13.0, 17.0, 3.0), (-2.2, 10.0, -1.2), 34)
+    N = 144
+    for f in range(2 * N):
+        E = copie(ETAT_REPOS)
+        if f < N:
+            E["roue"] = 540.0 * math.sin(2 * math.pi * f / N)
+            paires_c = (("a", c_roue, True), ("b", c_safran, False))
+        else:
+            g = f - N
+            E["cabestan"] = 720.0 * (0.5 - 0.5 * math.cos(math.pi * min(1.0, g / (N * 0.8))))
+            paires_c = (("a", c_cab, True), ("b", c_ancre, False))
+        appliquer(E)
+        for (cote_i, cam_, eau_) in paires_c:
+            sc.objects["Eau"].hide_render = not eau_
+            sc.camera = cam_
+            sc.render.filepath = os.path.join(dossier_v, "%s_%04d.png" % (cote_i, f))
+            bpy.ops.render.render(write_still=True)
+        with open(os.path.join(dossier_v, "etat_%04d.txt" % f), "w", encoding="utf-8") as fe:
+            fe.write("roue %+.0f° · safran %+.0f°" % (E["roue"], E["roue"] / 540 * 35) if f < N else
+                     "cabestan %.0f° · ancre descendue de %.1f m" % (E["cabestan"], E["cabestan"] / 720 * PROFONDEUR_ANCRE))
+        print("IMAGE", f)
     sys.exit(0)
 # Butées des vergues : balayage de 3° en 3°, de 0 vers chaque côté, arrêt au premier contact (marge de 3°).
 for nom in MATS:
@@ -1406,9 +1568,15 @@ PIVOTS["canot"]["course_m"] = zc - 0.35
 PIVOTS["porte_cabine"]["rotation_max_deg"] = 90.0
 for k in range(len(SABORDS)):
     PIVOTS["mantelet_%d" % k]["rotation_max_deg"] = 60.0 * SIGNE_MANTELET.get(k, 1.0)
-for n, o in objets.items():
-    if n.startswith(("eclats_", "degat_")) or n.endswith("_largues"):
-        o["etat_initial"] = "cache" if (n.startswith("eclats_") or not n.endswith("_intact")) and not n.endswith("babord_largues") else "visible"
+for n, o in objets.items():   # état au repos (voiles à bâbord : haubans tribord raidis, bâbord largués), lu par le jeu
+    if n.startswith("eclats_") or (n.startswith("degat_") and not n.endswith("_intact")):
+        o["etat_initial"] = "cache"
+    elif n.startswith("degat_"):
+        o["etat_initial"] = "visible"
+    elif n.endswith("_largues"):
+        o["etat_initial"] = "visible" if "_babord_" in n else "cache"
+    elif n.endswith("_raidis"):
+        o["etat_initial"] = "visible" if "_tribord_" in n else "cache"
 for n, s in CORDES_DYN:
     racine["corde_dyn_" + n] = ",".join(s)
 
@@ -1441,7 +1609,7 @@ cams = {
     "poupe": rendu.camera("a_poupe", (-9.0, -26.0, 9.0), (0, -12.5, 3.5), 32),
     "roue": rendu.camera("a_roue", (-4.8, -1.6, 5.6), (-1.4, -5.4, 4.0), 34),
     "babord": rendu.camera("a_babord", (-34, -14, 15), (-4.0, 1.0, 5.0), 35),
-    "flanc": rendu.camera("a_flanc", (15.0, 3.5, 1.6), (3.4, 3.5, 0.4), 40),
+    "flanc": rendu.camera("a_flanc", (9.5, 3.2, 1.3), (3.4, 1.5, 0.15), 35),
     "proue": rendu.camera("a_proue", (-12.0, 20.0, 6.0), (-2.5, 9.0, 2.0), 32),
     "pont": rendu.camera("a_pont", (2.5, -3.5, 6.0), (-1.5, 0.5, 3.0), 30),
 }
@@ -1485,8 +1653,10 @@ for nom_f, a in (("4a_ancre_a_poste", 0), ("4b_ancre_mi_course", 360), ("4c_ancr
 E = copie(ETAT_REPOS); E["casse"]["grand"] = RESULTATS["limites"]["chute_grand"]
 vue("5a_grand_mat_casse", "babord", E)
 vue("5a_grand_mat_casse_34", "trois_quarts", E)
-E = copie(ETAT_REPOS); E["degats"] = {str(k): ("troue" if k % 3 == 1 else "repare" if k % 3 == 2 else "intact") for k in PANNEAUX}
-vue("5b_coque_trouee_et_reparee", "flanc", E, eau=False)
+E = copie(ETAT_REPOS); E["degats"]["1"] = "troue"
+vue("5b_coque_trouee", "flanc", E, eau=False)
+E = copie(ETAT_REPOS); E["degats"]["1"] = "repare"
+vue("5c_coque_reparee", "flanc", E, eau=False)
 E = copie(ETAT_REPOS); E["canot"] = 1.0; E["porte"] = 90; E["mantelets"] = 60
 vue("6a_canot_a_leau_porte_mantelets_ouverts", "poupe", E)
 appliquer(ETAT_REPOS)

@@ -1,0 +1,94 @@
+# Carnet de route — « La carte déchirée »
+
+> **Consignes de nuit de Jacob (2 déc. 2026)** : « Mon PC s'éteindra pas. Si la limite est atteinte, tu repars quand
+> elle se réinitialise. Si un truc coûte plus que 20 $, continue gratuitement à travailler dans Blender, à apprendre, à
+> faire des tests et à recommencer, à l'infini. »
+>
+> Ce que j'en fais :
+> - Je ne dépasse jamais le budget. Une étape qui coûte de l'argent est sautée et notée dans `decisions-a-revoir.md`.
+> - Quand le carnet est fini ou bloqué : exercices gratuits dans Blender, en lien avec le jeu, notés dans
+>   `journal-apprentissage.md`.
+
+Le travail continue sans arrêt (demande de Jacob, 2 déc. 2026). Je coche chaque tâche quand elle est finie, regardée et
+poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
+
+## Règles de chaque tâche
+
+- Pipeline de studio : blocage, puis formes, sculpture, bake, UV, textures, rig, export, essai dans le jeu.
+- Pièces fonctionnelles. Faire plus grand plutôt que plus petit.
+- Tailles tirées de jeux qui marchent (sources notées). Les principes de Sea of Thieves seulement, jamais une recréation.
+- Avant chaque rendu, deux contrôles :
+  - un contrôle strict automatique : 0 traversée et 0 bout libre, sans exception ;
+  - un examen zoomé des images.
+- Godot toujours sans fenêtre visible. Blender toujours en `--background`, avec la commande seule.
+- 0 $ dépensé. Ne jamais toucher `C:\Users\berge\la-montee`.
+- Commits réguliers avec le trailer habituel, push, `npm test`.
+
+## A. Navire
+
+- [ ] 1. Corrections en cours :
+  - contrôle strict, butée du tapecul, vergues affalées, toile uniforme ;
+  - vidéos roue + safran et cabestan + ancre ;
+  - trou de coque lisible.
+- [ ] 2. Navire dans le bassin Godot :
+  - flottaison sur les 6 vagues, tangage et roulis ;
+  - voiles qui réagissent au vent par leurs formes ;
+  - cordes recalculées entre leurs points d'attache ;
+  - vidéo de 30 s.
+- [ ] 3. Sculpture haute définition de l'usure et du goéland, puis bake des normales et de l'occlusion sur la basse
+  résolution.
+- [ ] 4. Dépliage UV propre et textures peintes à la main :
+  - aplats et coups de pinceau, sans photos ;
+  - couleurs vives et joyeuses selon la bible ;
+  - images avant/après.
+- [ ] 5. Commandes jouables seule dans Godot :
+  - barre, voiles orientées et hissées ;
+  - ancre levée au cabestan, canot descendu ;
+  - vidéo.
+- [ ] 6. Dégâts en jeu :
+  - trous qui font embarquer l'eau ;
+  - réparation avec des planches ;
+  - mât cassé puis remplacé.
+
+## B. Îles (avec le kit modulaire)
+
+- [ ] 7. Enez Hir en blocage gris jouable à l'échelle :
+  - ponton, sentiers, phare, chapelle et crypte ;
+  - captures et vue de dessus.
+- [ ] 8. Kit modulaire dans Blender :
+  - murs épais, poutres, toits débordants, portes de 3 m, escaliers ;
+  - formes un peu croches, avec une logique ;
+  - portes qui s'ouvrent.
+- [ ] 9. Phare et chapelle bâtis avec le kit :
+  - intérieurs visitables ;
+  - morceaux de carte 1 et 2 placés.
+- [ ] 10. Terrain sculpté sans bruit : falaises, plages, végétation peinte. Puis trois îles, du blocage jusqu'au fini :
+  - Karreg Ruz ;
+  - Enez ar Vrumenn ;
+  - l'Écueil sans nom.
+
+## C. Créatures et personnage
+
+- [ ] 11. Requin de 9 m :
+  - modèle et rig fait main (colonne) ;
+  - animations : nage, attaque, fuite ;
+  - comportement : tourner autour, cogner la coque, être repoussé à la gaffe.
+- [ ] 12. Maëlle :
+  - modèle original et rig sur le squelette commun ;
+  - animations : marche droite, grimper, barrer, tirer les cordes ;
+  - vérification du glissement des pieds.
+
+## D. Monde et jeu
+
+- [ ] 13. Cycle du jour sur 45 min : lumière, ciel, eau, lanternes.
+- [ ] 14. Interface intégrée au monde, sans texte plat : carte papier qui s'assemble, boussole sur le pont.
+- [ ] 15. Boucle complète jouable :
+  - 4 morceaux, puis le trésor ;
+  - sauvegarde ;
+  - sons provisoires CC0 seulement (demander à Jacob avant de télécharger un binaire ou une musique).
+- [ ] 16. Export Windows, partie automatique de bout en bout, vidéo de 60 s.
+
+## Journal
+
+- 2 déc. 2026 : carnet créé. A1 en cours : audit strict des cordes, butée du tapecul ramenée de 87° à 78°, vergues
+  affalées, toile translucide, nouveau trou de coque. Le navire flotte déjà dans le bassin, avec une vidéo de 25 s.

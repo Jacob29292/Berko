@@ -83,7 +83,7 @@
       },
       "vergue_tapecul": {
         "min": -87.0,
-        "max": 87.0
+        "max": 78.0
       },
       "chute_misaine": -75.0,
       "chute_grand": -85.0,
@@ -315,17 +315,17 @@
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue +87° hissée 100 %",
+        "etat": "tapecul vergue +78° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue +87° hissée 50 %",
+        "etat": "tapecul vergue +78° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue +87° hissée 0 %",
+        "etat": "tapecul vergue +78° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },

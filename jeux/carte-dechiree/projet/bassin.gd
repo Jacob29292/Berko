@@ -3,6 +3,8 @@ extends Node3D
 # (même principe : plusieurs points posés sur la houle, la hauteur et l'inclinaison suivent avec un peu de retard).
 #   godot --path . res://bassin.tscn                 (fenêtre ; ambiance : -- --ambiance=soir | nuit | tempete)
 #   godot --path . res://bassin.tscn -- --navigx-capture=C:/chemin/bassin.png --navigx-apres=6
+#   godot --path . res://bassin.tscn --write-movie C:/chemin/images/i.png --fixed-fps 24 -- --navire=asset --duree=25
+#     (le navire jouable : il flotte, tangue, ses voiles se gonflent et faseyent ; caméra qui tourne autour)
 # À chaque seconde, la console affiche « BASSIN » : l'écart entre la bouée et l'eau, et son inclinaison.
 
 const COTE := 1.5          # la bouée de corps-mort : un cube de 1,5 m (à l'échelle du voilier agrandi)
@@ -11,7 +13,13 @@ const ENFONCEMENT := 0.65  # partie sous l'eau (m)
 var mer: NavigxOcean
 var bouee: Node3D
 var voilier: Node3D
-const VOILIER := "res://modeles/navire_blocage.glb"   # le navire à 2 ponts (blocage gris)
+var VOILIER := "res://modeles/navire_blocage.glb"   # le navire à 2 ponts (blocage gris) ; --navire=asset : le navire jouable
+var voiles: Array[MeshInstance3D] = []
+var vergues: Array[Node3D] = []
+var _base_vergues: Array[Transform3D] = []
+var cam: Camera3D
+var _orbite := false
+var _duree := 0.0
 var _points: Array[Vector3] = []   # points de flottaison, dans le repère de la bouée
 var _t := 0.0
 var _mesures := 0
@@ -57,8 +65,12 @@ func hauteur_eau(x: float, z: float) -> float:
 
 func _ready() -> void:
 	var ambiance := "soir"   # comme l'éclairage du style du projet (style.json : « soir »)
+	var houle := -1.0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ambiance="): ambiance = a.substr(11)
+		elif a == "--navire=asset": VOILIER = "res://modeles/navire_asset.glb"; _orbite = true
+		elif a.begins_with("--duree="): _duree = float(a.substr(8))
+		elif a.begins_with("--houle="): houle = float(a.substr(8))
 	# Ciel, soleil bas et chaud (bible § 3, « jour »).
 	var env := WorldEnvironment.new(); var e := Environment.new()
 	var ciel := Sky.new(); var mat_ciel := ProceduralSkyMaterial.new()
@@ -81,6 +93,8 @@ func _ready() -> void:
 	mo.set_shader_parameter("clair_rivage", 0.35)   # la coque immergée se lit sombre et teintée, pas turquoise vif
 	mo.set_shader_parameter("eclat_fond", 0.9)
 	mo.set_shader_parameter("teinte_fond", Color(0.3, 0.45, 0.5))
+	if houle > 0.0:
+		mo.set_shader_parameter("hauteur_vagues", houle)
 	# La bouée : un cube ocre (couleur d'accent), arêtes biseautées par la lumière peinte plus tard dans Blender.
 	bouee = Node3D.new(); bouee.name = "Bouee"; add_child(bouee)
 	var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3.ONE * COTE; mi.mesh = b
@@ -92,7 +106,7 @@ func _ready() -> void:
 	bouee.position = Vector3(0, hauteur_eau(0, 0), 0)
 	# Repères d'échelle : deux perches de 4 m à 6 m de la bouée (comme les amers de la passe).
 	# La passe de l'Écueil : 16 m de large (règle d'espace).
-	for x in [-8.0, 8.0]:
+	for x in ([] if _orbite else [-8.0, 8.0]):
 		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.08; c.bottom_radius = 0.1; c.height = 7.0
 		p.mesh = c; p.position = Vector3(x, 2.5, -6.0)
 		var pm := StandardMaterial3D.new(); pm.albedo_color = Color("8A6A4A"); p.material_override = pm
@@ -101,10 +115,24 @@ func _ready() -> void:
 	# 3 m dans l'eau, bastingage 3,95 m dehors. Il flotte comme la bouée, plus lourd.
 	if ResourceLoader.exists(VOILIER):
 		voilier = Node3D.new(); voilier.name = "Voilier"; add_child(voilier)
-		voilier.add_child((load(VOILIER) as PackedScene).instantiate())
+		var modele := (load(VOILIER) as PackedScene).instantiate()
+		voilier.add_child(modele)
 		voilier.position = Vector3(-22.0, hauteur_eau(-22.0, -4.0), -4.0)
 		voilier.rotation.y = deg_to_rad(-25.0)
-	var cam := Camera3D.new(); cam.position = Vector3(16.0, 7.0, 30.0); cam.fov = 60.0
+		# Navire jouable : ses voiles (formes « vent_fort », « faseye ») et ses vergues (pivots) bougent.
+		for nom in ["misaine", "grand", "tapecul"]:
+			var v := modele.find_child("voile_" + nom, true, false) as MeshInstance3D
+			if v: voiles.append(v)
+			var p := modele.find_child("pivot_vergue_" + nom, true, false) as Node3D
+			if p: vergues.append(p); _base_vergues.append(p.transform)
+		if VOILIER.ends_with("navire_asset.glb"):
+			preload("res://navire/cordages.gd").installer(modele)
+		if _orbite:
+			voilier.position = Vector3(0.0, hauteur_eau(0.0, 0.0), 0.0)
+			voilier.rotation.y = deg_to_rad(20.0)
+			bouee.position = Vector3(18.0, hauteur_eau(18.0, -12.0), -12.0)
+			print("NAVIRE JOUABLE : %d voiles, %d vergues" % [voiles.size(), vergues.size()])
+	cam = Camera3D.new(); cam.position = Vector3(16.0, 7.0, 30.0); cam.fov = 60.0
 	add_child(cam); cam.look_at(Vector3(-8.0, 4.0, 0))
 
 
@@ -129,6 +157,23 @@ func _process(delta: float) -> void:
 	_temps += delta
 	if voilier != null:
 		flotter(voilier, 3.0, 11.0, delta, 2.5, 1.2)
+	# Vent qui forcit et mollit : les voiles se gonflent, faseyent par risées, les vergues jouent un peu sur leurs écoutes.
+	for i in voiles.size():
+		var v := voiles[i]
+		var ph := float(i) * 1.7
+		var vent := 0.55 + 0.35 * sin(_temps * 0.45 + ph)
+		v.set_blend_shape_value(v.find_blend_shape_by_name("vent_fort"), vent)
+		v.set_blend_shape_value(v.find_blend_shape_by_name("faseye"), 0.25 * maxf(0.0, sin(_temps * 2.3 + ph)) * (1.0 - vent))
+	for i in vergues.size():
+		var a := deg_to_rad(-12.0 + 5.0 * sin(_temps * 0.45 + float(i) * 1.7))
+		vergues[i].transform = _base_vergues[i] * Transform3D(Basis(Vector3.UP, a), Vector3.ZERO)
+	if _orbite:   # caméra qui fait le tour du navire (un demi-tour en 30 s), à hauteur de pont puis plus haut
+		var ang := 0.6 + _temps * PI / 30.0
+		var r := 34.0
+		cam.position = voilier.global_position + Vector3(cos(ang) * r, 7.0 + 4.0 * sin(_temps * 0.25), sin(ang) * r)
+		cam.look_at(voilier.global_position + Vector3(0, 6.0, 0))
+	if _duree > 0.0 and _temps >= _duree:
+		get_tree().quit()
 	# Hauteur de l'eau sous chaque point de flottaison : la bouée prend la hauteur moyenne et le plan des 4 points.
 	var hs: Array[float] = []
 	for p in _points:
