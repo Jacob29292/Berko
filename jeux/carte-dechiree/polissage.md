@@ -5,6 +5,31 @@ Consigne de Jacob (2 déc. 2026) : perfectionner ce qui existe avant de bâtir p
 village, au coucher du soleil. Le reste de l'île attend. Chaque rendu est jugé contre les principes ci-dessous, pas contre la
 version d'avant.
 
+## 0. Reprise (2 déc. 2026, 16 h UTC) : état et reste à faire
+
+État : les quatre maisons sont au style jeu ; maison longue au 3e saut (bc431fb) ; 31 objets gonflés. Tous les tests sans fenêtre passaient à bc431fb. Scripts : outils/blender/kit/maison_stylee.py (HERO = longue), objets_port.py, decor_soir.py (--style --gros-plans), outils/blender/peindre_tuiles.py PUIS outils/blender/tuiles_relief.py (dans cet ordre, toujours les deux), verif_pose.py. « Avant » : blender/kit/maison_*_avant*.glb.
+
+Consigne de Jacob : améliorer ce qui existe, ne rien ajouter. Avant / après au même cadrage, ensemble et gros plans.
+
+Reste à faire, dans l'ordre :
+1. Murs : bombement et coins usés dans la géométrie, fissures en creux, motif non répété au pignon.
+2. Cheminée : couronnement arrondi (aujourd'hui en marches), suie lisible.
+3. Fenêtres : garder le reflet, remettre la lueur chaude du soir (mélange selon l'angle).
+4. Défauts : filet qui traverse un volet, taches sombres entre planches des volets, eau du tonneau qui brille (matière « ciel » : changer de matière).
+5. Alléger la maison longue : 64 446 dehors, 33 720 dedans, 20 945 plantes ; viser 35 000 dehors ou moins.
+6. Puis même niveau pour trapue (18 804 dehors), en L (21 823), à étage (21 021), sans rien ajouter. (2e saut « ancrage » des trois : annulé par Jacob.)
+7. Puis port : quai, chaussée, escalier.
+
+Vu dans le vrai jeu (captures du 2 déc., rendus/jeu/ : jour_v* et soir_v*, bureau invisible, 0 fenêtre sur le bureau de Jacob) :
+- Le nouvel ombrage, le relief et la fumée fonctionnent ; aucune erreur dans le journal ; 215 à 255 images/s en 1280 × 720 le soir.
+- Soir : ombre trop rouge et trop dense, maisons presque illisibles à contre-jour (trapue, en L, à étage) ; image trop rose.
+- Trous visibles le long de la rive de toit de la maison en L, vue de la place (soir et jour v8).
+- Jour : façade de la maison longue presque noire à l'ombre (v4) ; la lanterne éclaire fort en plein jour.
+- Flanc du navire au quai : grand panneau crème vide et nu, créneaux blancs (v10).
+- Terre autour de la maison longue : plaques isolées qui sortent de l'herbe (v4) ; talus raide à l'est de la maison.
+- Herbe très clairsemée, sol en aplats, touffes posées sur le pavage de la place ; plage nue ; ponton et quai raides.
+- Pas vu : maison dedans la nuit, port la nuit, navire en mer.
+
 ## 1. Comment un studio le fait, et ce que ça impose ici
 
 Sources lues par extraits de recherche, pas en entier : voir § 4. Ce qui est marqué (métier) est une pratique courante que je

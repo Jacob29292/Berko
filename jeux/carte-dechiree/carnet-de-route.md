@@ -190,3 +190,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   et le requin sont en pause. Passe de perfectionnement sur Enez Hir, port, cabane, phare, chapelle, navire, carte.
 
 - **2 déc. 2026** : P3 (31 objets, 110 posés) en pause. Passe « langage de formes » sur la maison longue : rendus/style/avant_apres.png.
+
+- **2 déc. 2026, 16 h UTC** : premières captures du vrai jeu avec les maisons stylées (rendus/jeu). Passage de relais à un nouveau fil : voir polissage.md § 0.
