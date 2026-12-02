@@ -4,13 +4,13 @@
   "passage": [],
   "fuites": 0,
   "maison_longue": {
-    "triangles_avant": 24629,
-    "triangles": 24575,
-    "lod1": 12287,
-    "lod1_ecart_p95": 0.006,
-    "lod1_ecart_max": 0.834,
+    "triangles_avant": 30509,
+    "triangles": 30326,
+    "lod1": 7733,
+    "lod1_ecart_p95": 0.032,
+    "lod1_ecart_max": 0.063,
     "materiaux": 16,
-    "atlas_px": 5120,
-    "collision_triangles": 758
+    "atlas_px": 2048,
+    "collision_triangles": 506
   }
 }

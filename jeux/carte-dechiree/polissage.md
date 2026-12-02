@@ -68,7 +68,7 @@ Vu = constaté sur une image. Non vu = écrit sans image.
 17. **Cabane** : 1 rayon sur 40 000 sort.
 18. **Marche** : 43 courses au hasard sur l'île, 0 endroit coincé ; 1 point à 61 cm sous la hauteur calculée, en (41, 120), au talus d'une cabane (le maillage est plus grossier que le calcul).
 
-19. **Maison stylée (essai)** : image de peinture de 5 120 px (environ 105 Mo en mémoire graphique, à ramener à 2 048 ou compresser) ; écart de 83 cm en un point de la version lointaine ; 2 faces noires ; pignon intérieur en retrait d'un pas ; intérieur moins poussé que le dehors ; pas vue dans le jeu.
+19. **Maisons stylées (longue, trapue)** : 30 326 et 34 736 triangles, meubles compris (cible 25 000 dépassée) ; les pierres du foyer tirent au violet ; pas vues dans le jeu ; maison en L et maison à étage encore à l'ancien style ; objets posés (P3) encore à l'ancien style.
 
 ## 3. Ordre de travail
 

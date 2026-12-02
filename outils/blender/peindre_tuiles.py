@@ -158,3 +158,6 @@ peindre("style_bois", "#835B3E", "#A87C55", "#5E3F31", 0.0, 0.06, 18, (30, 60), 
 peindre("style_boiserie", "#36788C", "#5B9DA6", "#265A73", 0.0, 0.08, 16, (28, 55), 77, veines=4, taches=0.4)
 peindre("style_meuble", "#8E5630", "#B27745", "#683B22", 0.0, 0.06, 16, (30, 60), 78, veines=5, taches=0.35)
 peindre("style_sol", "#70503A", "#8C684B", "#543A2D", 0.0, 0.06, 16, (30, 60), 79, veines=5, taches=0.35)
+peindre("style_bardeau", "#9A7B60", "#BC9C7C", "#735A4C", 0.0, 0.07, 16, (30, 60), 80, veines=5, taches=0.4)
+peindre("style_boiserie_ocre", "#B27C34", "#CF9F55", "#8B5C2A", 0.0, 0.08, 16, (28, 55), 81, veines=4, taches=0.4)
+peindre("style_brique", "#8E4B38", "#AC6A50", "#6C3A34", 0.4, 0.8, 12, (18, 36), 82, taches=0.5)

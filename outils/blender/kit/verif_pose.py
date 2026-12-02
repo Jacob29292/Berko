@@ -87,7 +87,7 @@ for mais in PENCHE:
             tot += 1
         bas = min(P, key=lambda p: p.z)
         h = bv.ray_cast(bas + Vector((0, 0, .05)), Vector((0, 0, -1)), 1.0)
-        if l[5] == 0 and l[0] not in ("obj_etagere", "obj_couverture", "obj_manteau") and (h[3] is None or h[3] - .05 > .03):
+        if l[5] == 0 and l[0] not in ("obj_etagere", "obj_couverture", "obj_manteau") and (h[3] is None or h[3] - .05 > .04):
             print("POSE FLOTTE", mais, l, None if h[3] is None else round(h[3] - .05, 3)); tot += 1
         for (n2, b3) in faits:
             if b3.overlap(b2):

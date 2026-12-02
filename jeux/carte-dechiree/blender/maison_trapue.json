@@ -4,13 +4,13 @@
   "passage": [],
   "fuites": 0,
   "maison_trapue": {
-    "triangles_avant": 24384,
-    "triangles": 24213,
-    "lod1": 13406,
-    "lod1_ecart_p95": 0.018,
-    "lod1_ecart_max": 0.051,
-    "materiaux": 15,
-    "atlas_px": 3072,
-    "collision_triangles": 624
+    "triangles_avant": 34888,
+    "triangles": 34736,
+    "lod1": 7038,
+    "lod1_ecart_p95": 0.04,
+    "lod1_ecart_max": 0.074,
+    "materiaux": 14,
+    "atlas_px": 2048,
+    "collision_triangles": 408
   }
 }

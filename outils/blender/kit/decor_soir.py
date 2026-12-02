@@ -8,6 +8,8 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 RAC, REN, PRE, GLB, LUM = sys.argv[sys.argv.index("--") + 1:][:5]
+TRAP = "trapue" in GLB
+BX, BY, PX_ = (7.0, 7.0, 2.7) if TRAP else (13.0, 6.0, 5.9)      # emprise, axe de la porte
 TUI = RAC + "/blender/textures/tuiles/"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -58,7 +60,7 @@ def par_sommet(nom, vs, fs, cs, lisse=False):
 
 
 rnd = random.Random(4)
-chem = lambda x, y: abs(x - (5.9 + 0.5 * math.sin(y * 0.35))) if y < -0.5 else 99
+chem = lambda x, y: abs(x - (PX_ + 0.5 * math.sin(y * 0.35))) if y < -0.5 else 99
 haut = lambda x, y: 0.5 * noise.noise(Vector((x * .12, y * .12, 0))) * max(0, min(1, (max(abs(x - 6.5) - 8.5, abs(y - 3) - 5, 0)) / 4)) - (0.06 if chem(x, y) < 1.1 else 0) + max(0, y - 16) * 0.1
 n, S = 120, 90
 vs, fs, cs = [], [], []
@@ -96,9 +98,9 @@ def touffe(x, y, h, nb):
 
 for _ in range(26000):
     x, y = rnd.uniform(-20, 33), rnd.uniform(-17, 26)
-    if chem(x, y) < 1.4 or (-1.1 < x < 14.1 and -1.0 < y < 7.0) or (-2 < x < -.5 and 1.6 < y < 4.4):
+    if chem(x, y) < 1.4 or (-1.1 < x < BX + 1.1 and -1.0 < y < BY + 1.0) or (not TRAP and -2 < x < -.5 and 1.6 < y < 4.4):
         continue
-    dm = max(-1.1 - x, x - 14.1, -1.0 - y, y - 7.0)
+    dm = max(-1.1 - x, x - BX - 1.1, -1.0 - y, y - BY - 1.0)
     if noise.noise(Vector((x * .35, y * .35, 2))) < -.12 and dm > .5:
         continue
     touffe(x, y, rnd.uniform(.16, .34) * (1.5 if dm < .5 else 1), 5)
@@ -113,7 +115,7 @@ def boule(loc, sca):
         p.use_smooth = True
 
 
-X, Y = 9.0, -2.4
+X, Y = (5.4 if TRAP else 9.0), -2.4
 boule((X, Y, 1.64), (.105, .115, .13)); boule((X, Y, 1.2), (.23, .15, .34))
 for s in (-1, 1):
     boule((X + s * .1, Y, .45), (.09, .1, .47)); boule((X + s * .27, Y, 1.08), (.06, .07, .36))
@@ -127,7 +129,7 @@ for p, c in ((.1, (.98, .62, .36, 1)), (.24, (.55, .45, .55, 1)), (.42, (.22, .3
 bg.inputs[1].default_value = .95
 su = bpy.data.lights.new("soleil", "SUN"); su.color = (1, .78, .52); su.energy = 4.4; su.angle = .02
 so = bpy.data.objects.new("soleil", su); so.rotation_euler = Vector((.62, .66, -.36)).to_track_quat("-Z", "Y").to_euler(); sc.collection.objects.link(so)
-for p in ((4, 3, 2.3), (9, 3, 2.3)):
+for p in (((3.2, 3, 2.3),) if TRAP else ((4, 3, 2.3), (9, 3, 2.3))):
     la = bpy.data.lights.new("l", "POINT"); la.energy = 120; la.color = (1, .6, .28)
     lo = bpy.data.objects.new("l", la); lo.location = p; sc.collection.objects.link(lo)
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 48
@@ -145,6 +147,9 @@ def vue(nom, p, c, f):
     sc.render.filepath = "%s/%s_%s.png" % (REN, PRE, nom); bpy.ops.render.render(write_still=True)
 
 
+if TRAP:
+    vue("ensemble", (-6, -15, 3.2), (2.9, 2.5, 3.9), 33); vue("est", (15.5, -12, 2.4), (3.4, 2.5, 3.9), 33); vue("pres", (6.8, -7.0, 1.75), (3.6, 0, 2.3), 26); vue("nord", (-9, 17, 3.2), (3.0, 3.5, 3.9), 33)
+    sys.exit()
 vue("ensemble", (-6, -19.5, 3.6), (5.6, 2, 4.3), 33)
 vue("est", (23.5, -13, 2.6), (8.0, 2, 4.1), 33)
 vue("pres", (10.6, -7.2, 1.75), (7.6, 0, 2.2), 26)

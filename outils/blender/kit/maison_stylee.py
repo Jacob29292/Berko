@@ -1,4 +1,4 @@
-# Passe « langage de formes » (polissage.md § 1 bis) sur la maison longue : mêmes pièces, mêmes baies, même dedans que
+# Passe « langage de formes » (polissage.md § 1 bis) sur les maisons longue et trapue : mêmes pièces, mêmes baies, même dedans que
 # maisons.py, mais formes trapues et gonflées, gros biseaux, normales pondérées, et une peinture couleur cuite (dégradé,
 # creux violets, arêtes crème, coups de pinceau). Remplace maison_longue.glb ; mêmes contrôles.
 #   blender.exe --background --factory-startup --python maison_stylee.py -- <glb> <rendus> <rapport.json> --peint --maison=longue
@@ -9,7 +9,7 @@ _src = open(os.path.join(_ICI, "maisons.py"), encoding="utf-8").read().replace("
 _i = _src.index("# =========================================================================================== les quatre maisons")
 _j = _src.index("# =========================================================================================== fabrication")
 exec(compile(_src[:_i], "maisons (outils)", "exec"))
-assert QUI == "longue"
+assert QUI in ("longue", "trapue")
 R = random.Random(777)
 PORTE_HS = 2.55
 sn = lambda x, y, z, g=0.0: noise.noise(Vector((x + g * 17.3, y - g * 5.1, z + g * 3.7)))
@@ -83,12 +83,55 @@ FRUIT = 0.24
 fruit = lambda z, h: FRUIT * max(0.0, 1 - z / h) ** 1.7
 
 
-def mur_s(T, L, h, trous=(), etend=0.0):
+def decoupe(u, v, z0, z1, trous, e=0.0):
+    seg = [(u, v)]
+    for (a, b, c, d, *_) in trous:
+        if z1 > c + 0.01 and z0 < d - 0.01:
+            seg = [q for (x, y) in seg for q in ((x, min(y, a - e)), (max(x, b + e), y)) if q[1] - q[0] > 0.14]
+    return seg
+
+
+def peau(t, X, Z, trous, f, mat, inverse=False):
+    """Nappe continue, fermée par un dos caché (une nappe ouverte se fait retourner au recalcul des normales)."""
+    mi, b0, nx_ = t._m(mat), len(t.v), len(X)
+    pts = [Vector(f(x, z)) for z in Z for x in X]
+    dy = 0.03 if not inverse else -0.03
+    for p in pts:
+        t.v.append(tuple(p))
+    for p in pts:
+        t.v.append((p.x, p.y + dy, p.z))
+    n, vu = len(pts), {}
+
+    def add(l):
+        t.f.append(tuple(l)); t.lisse.append(True); t.mat.append(mi)
+    for k in range(len(Z) - 1):
+        for q in range(nx_ - 1):
+            xm, zm = (X[q] + X[q + 1]) / 2, (Z[k] + Z[k + 1]) / 2
+            if any(tt[0] < xm < tt[1] and tt[2] < zm < tt[3] for tt in trous):
+                continue
+            a = b0 + k * nx_ + q
+            l = [a, a + 1, a + nx_ + 1, a + nx_]
+            l = l[::-1] if inverse else l
+            add(l); add([v + n for v in reversed(l)])
+            for e in zip(l, l[1:] + l[:1]):
+                vu[e] = vu.get(e, 0) + 1
+    for (a, b) in vu:
+        if (b, a) not in vu:
+            add([b, a, a + n, b + n])
+
+
+def mailles(A, pas=0.5):
+    return [a + (b - a) * k / max(1, round((b - a) / pas)) for a, b in zip(A, A[1:]) for k in range(max(1, round((b - a) / pas)))] + [A[-1]]
+
+
+def mur_s(T, L, h, trous=(), etend=0.0, style="chaux"):
     t = C.Maillage("t")
     for (a, b, u, v) in pans(L, 0, h, trous):
         a_, b_ = (a, b) if etend else (max(a, 0.11), min(b, L - 0.11))
-        t.boite((a_, 0.12, u), (b_, EPM - 0.04, v), "joint"); t.boite((a, EPM - 0.05, u), (b, EPM, v), "chaux")
+        t.boite((a_, 0.12, u), (b_, EPM - 0.05, v), "joint")
         boite_col(T, (a, -0.1, u), (b, EPM, v))
+    X0_, Z0_ = mailles(sorted({0.0, L} | {tt[k] for tt in trous for k in (0, 1)})), mailles(sorted({0.0, h} | {tt[k] for tt in trous for k in (2, 3)}))
+    peau(t, X0_, Z0_, trous, lambda x, z: V(x, EPM - 0.018 + 0.016 * sn(x * 0.8, z * 0.8, 4.0, L), z), "chaux", True)      # dedans : enduit posé à la main
     ajouter(t, T)
     t = C.Maillage("t"); T = T @ Matrix.Translation((-etend, 0, 0)); L = L + 2 * etend
     trous = tuple((a + etend, b + etend, *q) for (a, b, *q) in trous)
@@ -100,29 +143,16 @@ def mur_s(T, L, h, trous=(), etend=0.0):
             q = min(q, max(0.0, min(1.0, (max(tt[0] - x, x - tt[1]) - 0.45) / 0.9)))
         return q * q * (3 - 2 * q)
     fy = lambda x, z: -0.02 - fruit(z, h) * pied(x) - (0.055 * sn(x * 0.55, z * 0.55, 2.0, len(trous) + L) + 0.02 * sn(x * 1.6, z * 1.6, 5.0)) * (0.25 + 0.75 * pied(x))
-    Xs = sorted({0.0, L} | {tt[k] for tt in trous for k in (0, 1)}); Zs = sorted({0.0, h} | {tt[k] for tt in trous for k in (2, 3)})
-    cou = lambda A: [a + (b - a) * k / max(1, round((b - a) / 0.5)) for a, b in zip(A, A[1:]) for k in range(max(1, round((b - a) / 0.5)))] + [A[-1]]
-    X, Z = cou(Xs), cou(Zs)
+    X = mailles(sorted({0.0, L} | {tt[k] for tt in trous for k in (0, 1)})); Z = mailles(sorted({0.0, h} | {tt[k] for tt in trous for k in (2, 3)}))
 
     def pt(x, z):
         f = fruit(z, h)
         return V(-f, -0.02 - f, z) if x < 1e-4 else V(L + f, -0.02 - f, z) if x > L - 1e-4 else V(x, fy(x, z), z)
-    mc_, b0 = t._m("chaux"), len(t.v)
-    for z in Z:
-        for x in X:
-            t.v.append(tuple(pt(x, z)))
-    nx_ = len(X)
-    for k in range(len(Z) - 1):      # une seule peau : plus de couture d'un panneau à l'autre
-        for q in range(nx_ - 1):
-            xm, zm = (X[q] + X[q + 1]) / 2, (Z[k] + Z[k + 1]) / 2
-            if any(tt[0] < xm < tt[1] and tt[2] < zm < tt[3] for tt in trous):
-                continue
-            a = b0 + k * nx_ + q
-            t.f.append((a, a + 1, a + nx_ + 1, a + nx_)); t.lisse.append(True); t.mat.append(mc_)
+    peau(t, X, Z, trous, pt, "chaux" if style == "chaux" else "joint")
     libre = lambda x0, x1, z0, z1, e=0.1: not any(x0 < tt[1] + e and x1 > tt[0] - e and z0 < tt[3] + e and z1 > tt[2] - e for tt in trous)
     # soubassement : deux rangs de gros galets équarris, sommet irrégulier, qui sortent de l'enduit
     z = -0.12
-    for rg, (hm, prob) in enumerate(((0.72, 1.0), (0.4, 0.6))):
+    for rg, (hm, prob) in enumerate(((0.72, 1.0), (0.4, 0.6)) if style == "chaux" else ()):
         x = 0.45 + 0.3 * rg
         while x < L - 0.5:
             l = R.uniform(0.6, 1.15); l = min(l, L - 0.45 - x)
@@ -134,7 +164,39 @@ def mur_s(T, L, h, trous=(), etend=0.0):
             x += l
         z += hm - 0.03
     # enduit tombé : grappes de grosses pierres
-    for _ in range(max(1, int(L / 4.0))):
+    if style in ("pierre", "bardage"):      # gros moellons, sur toute la hauteur ou en soubassement
+        z, ht = -0.12, h if style == "pierre" else 1.02
+        while z < ht - 0.02:
+            q = min(R.uniform(0.5, 0.72), ht - z)
+            q = ht - z if ht - (z + q) < 0.36 else q
+            x = 0.3 + R.uniform(0, 0.3)
+            while x < L - 0.3:
+                l = R.uniform(0.7, 1.25); xb = L - 0.25 if L - 0.25 - (x + l) < 0.4 else x + l
+                for (u, v) in decoupe(x, xb, z, z + q, [tt if tt[4] != "porte" else (tt[0] - 0.36, tt[1] + 0.36, *tt[2:]) for tt in trous], 0.02):
+                    sa = R.uniform(0.03, 0.12)
+                    fb, fh = fruit(max(0, z), h), fruit(z + q, h)
+                    bloc(t, [(v - 0.014 if i_ & 1 else u + 0.014, 0.1 if i_ & 2 else -(fh if i_ & 4 else fb) * pied((u + v) / 2) - 0.03 - sa, z + (q - 0.022 if i_ & 4 else 0.0)) for i_ in range(8)], 0.085, "pierre", 0.02)
+                x = xb
+            z += q
+    if style == "bardage":      # larges planches debout, inégales, sur une sablière
+        zs = 1.06
+        poutre(t, [V(x_, -fruit(zs, h) - 0.07, zs + 0.02 * math.sin(x_ * 1.3)) for x_ in mailles([0.15] + sorted(q for tt in trous if tt[4] == "porte" for q in (tt[0] - 0.36, tt[1] + 0.36)) + [L - 0.15], 1.0)][:2] if False else [V(x_, -fruit(zs, h) * pied(x_) - 0.06, zs) for x_ in mailles([0.1, (min([tt[0] for tt in trous if tt[4] == "porte"] + [L + 0.2]) - 0.3)], 0.8)], 0.22, 0.2, 0.05, "bois")
+        for tt in trous:
+            if tt[4] == "porte":
+                poutre(t, [V(x_, -fruit(zs, h) * pied(x_) - 0.06, zs) for x_ in mailles([tt[1] + 0.3, L - 0.1], 0.8)], 0.22, 0.2, 0.05, "bois")
+        x, xf = (0.12, L - 0.5) if etend else (0.5, L - 0.12)      # les planches s'arrêtent à la chaîne d'angle
+        while x < xf - 0.02:
+            l = R.uniform(0.26, 0.46); xb = xf if xf - (x + l) < 0.18 else x + l
+            for (z0, z1) in [(zs + 0.06, h - 0.02)]:
+                morceaux = [(z0, z1)]
+                for (a, b, c_, d, *_) in trous:
+                    if xb > a - 0.12 and x < b + 0.12:
+                        morceaux = [q for (u, v) in morceaux for q in ((u, min(v, c_ - 0.06)), (max(u, d + 0.12), v)) if q[1] - q[0] > 0.15]
+                for (u, v) in morceaux:
+                    sa, e = R.uniform(0.03, 0.09), R.uniform(-0.02, 0.02)
+                    bloc(t, [((xb - 0.012 if i_ & 1 else x + 0.012) + (e if i_ & 4 else 0), 0.08 if i_ & 2 else -(fruit(v, h) if i_ & 4 else fruit(u, h)) * pied((x + xb) / 2) - sa, v if i_ & 4 else u) for i_ in range(8)], 0.032, "bardeau", 0.006)
+            x = xb
+    for _ in range(max(1, int(L / 4.0)) if style == "chaux" else 0):
         cx, cz = R.uniform(1.0, L - 1.0), R.choice((R.uniform(1.4, 1.8), R.uniform(h - 1.1, h - 0.7)))
         for (dx, dz) in ((-0.5, 0.03), (0.02, 0.0), (0.5, 0.06), (-0.25, 0.36), (0.3, 0.38), (-0.1, -0.34)):
             l, q = R.uniform(0.38, 0.52), R.uniform(0.24, 0.33)
@@ -150,7 +212,7 @@ def mur_s(T, L, h, trous=(), etend=0.0):
                 e = 0.09
                 bloc(t, [((x1_ if i & 1 else x0_) + (s_ * e if not i & 4 and ((i & 1) if s_ > 0 else not (i & 1)) else 0), EPM + 0.08 if i & 2 else yf - (0.05 if not i & 4 else 0.0) + (0.05 if not i & 4 else 0.0), zb + 0.02 if i & 4 else -0.05) for i in range(8)], 0.06, "boiserie")
             poutre(t, [V(xa - 0.66 + (xb - xa + 1.32) * k / 6, (yf - 0.22 + EPM + 0.1) / 2, zb + 0.25 + 0.1 * math.sin(math.pi * k / 6) + 0.02 * (k - 3) / 3) for k in range(7)], EPM + 0.32 - yf, 0.5, 0.08, "boiserie")
-            for (a_, b_) in (((xa, 0.06, 0), (xa + 0.07, 0.14, zb)), ((xb - 0.07, 0.06, 0), (xb, 0.14, zb)), ((xa, 0.06, zb - 0.07), (xb, 0.14, zb)), ((xa, 0.06, 0), (xb, 0.14, 0.034))):
+            for (a_, b_) in (((xa, 0.06, 0), (xa + 0.11, 0.14, zb)), ((xb - 0.11, 0.06, 0), (xb, 0.14, zb)), ((xa, 0.06, zb - 0.07), (xb, 0.14, zb)), ((xa, 0.06, 0), (xb, 0.14, 0.034))):
                 t.boite(a_, b_, "boiserie")      # feuillure : le battant ferme dessus
             boite_r(t, (xa - 0.32, -0.75, -0.2), (xb + 0.3, -0.16, 0.0), 0.06, "claire", 0.02)
             t.boite((xa - 0.01, -0.17, -0.14), (xb + 0.01, EPM, 0.004), "claire")
@@ -178,7 +240,7 @@ def mur_s(T, L, h, trous=(), etend=0.0):
     ajouter(t, T)
 
 
-def angle(x, y, sx, sy, h):
+def angle(x, y, sx, sy, h, la_=None, lb_=None):
     """Chaîne d'angle : gros blocs qui retournent le coin, longs et courts en alternance, évasés comme le mur."""
     z, k = -0.14, 0
     t = C.Maillage("t")
@@ -186,7 +248,8 @@ def angle(x, y, sx, sy, h):
         q = min(R.uniform(0.46, 0.64), h - z)
         if h - (z + q) < 0.3:
             q = h - z
-        la, lb = (R.uniform(0.85, 1.0), R.uniform(0.5, 0.62)) if k % 2 else (R.uniform(0.5, 0.62), R.uniform(0.85, 1.0))
+        la, lb = (R.uniform(0.85, 1.0), R.uniform(0.44, 0.52)) if k % 2 else (R.uniform(0.44, 0.52), R.uniform(0.85, 1.0))
+        la, lb = la_ or la, lb_ or lb      # du côté des planches, la chaîne s'arrête net
         o0, o1 = fruit(max(0, z), h) + 0.09, fruit(z + q, h) + 0.08
         if z < 0:
             o0 += 0.05
@@ -201,19 +264,33 @@ def angle(x, y, sx, sy, h):
 
 
 # ------------------------------------------------------------------------------------------- la maison longue
-W, D, HM, MO = 13.0, 6.0, 3.5, 3.9
-px = 5.6
-TR = (((px, px + PORTE_L, 0, PORTE_HS, "porte"), (2.0, 3.1, 1.15, 2.4, "fenetre"), (9.4, 10.5, 1.15, 2.4, "fenetre"), (12.1, 13.0, 1.15, 2.3, "fenetre")),
-      ((2.4, 3.5, 1.2, 2.4, "fenetre"),), ((3.2, 4.2, 1.2, 2.3, "fenetre"), (9.2, 10.2, 1.2, 2.3, "fenetre")), ())
 Tr, Rz = Matrix.Translation, lambda a: Matrix.Rotation(math.radians(a), 4, "Z")
-mur_s(Tr((-EPM, -EPM, 0)), W + 2 * EPM, HM, TR[0])
-mur_s(Tr((W + EPM, 0, 0)) @ Rz(90), D, HM, TR[1], EPM)
-mur_s(Tr((W + EPM, D + EPM, 0)) @ Rz(180), W + 2 * EPM, HM, TR[2])
-mur_s(Tr((-EPM, D, 0)) @ Rz(-90), D, HM, TR[3], EPM)
-for (x, y, sx, sy) in ((-EPM, -EPM, 1, 1), (W + EPM, -EPM, -1, 1), (W + EPM, D + EPM, -1, -1), (-EPM, D + EPM, 1, -1)):
-    angle(x, y, sx, sy, HM - 0.05)
-porte_pos = (px - EPM, -EPM - 0.065)
+if QUI == "longue":
+    W, D, HM, MO = 13.0, 6.0, 3.5, 3.9
+    px = 5.6
+    TR = (((px, px + PORTE_L, 0, PORTE_HS, "porte"), (2.0, 3.1, 1.15, 2.4, "fenetre"), (9.4, 10.5, 1.15, 2.4, "fenetre"), (12.1, 13.0, 1.15, 2.3, "fenetre")),
+          ((2.4, 3.5, 1.2, 2.4, "fenetre"),), ((3.2, 4.2, 1.2, 2.3, "fenetre"), (9.2, 10.2, 1.2, 2.3, "fenetre")), ())
+    mur_s(Tr((-EPM, -EPM, 0)), W + 2 * EPM, HM, TR[0])
+    mur_s(Tr((W + EPM, 0, 0)) @ Rz(90), D, HM, TR[1], EPM)
+    mur_s(Tr((W + EPM, D + EPM, 0)) @ Rz(180), W + 2 * EPM, HM, TR[2])
+    mur_s(Tr((-EPM, D, 0)) @ Rz(-90), D, HM, TR[3], EPM)
+    for (x, y, sx, sy) in ((-EPM, -EPM, 1, 1), (W + EPM, -EPM, -1, 1), (W + EPM, D + EPM, -1, -1), (-EPM, D + EPM, 1, -1)):
+        angle(x, y, sx, sy, HM - 0.05)
+    porte_pos = (px - EPM, -EPM - 0.065)
 
+else:
+    W, D, HM, MO = 6.4, 6.4, 4.0, 4.5
+    px = 2.4
+    TR = (((px, px + PORTE_L, 0, PORTE_HS, "porte"), (5.6, 6.6, 1.25, 2.4, "fenetre")), ((2.6, 3.7, 1.25, 2.4, "fenetre"),), ((1.0, 2.0, 1.25, 2.4, "fenetre"),), ((2.6, 3.7, 1.25, 2.4, "fenetre"),))
+    mur_s(Tr((-EPM, -EPM, 0)), W + 2 * EPM, HM, TR[0], 0.0, "bardage")
+    mur_s(Tr((W + EPM, 0, 0)) @ Rz(90), D, HM, TR[1], EPM, "bardage")
+    mur_s(Tr((W + EPM, D + EPM, 0)) @ Rz(180), W + 2 * EPM, HM, TR[2], 0.0, "pierre")
+    mur_s(Tr((-EPM, D, 0)) @ Rz(-90), D, HM, TR[3], EPM, "pierre")
+    angle(-EPM, -EPM, 1, 1, HM - 0.05, 0.52); angle(W + EPM, D + EPM, -1, -1, HM - 0.05, None, 0.52); angle(-EPM, D + EPM, 1, -1, HM - 0.05)
+    x, y = W + EPM, -EPM      # angle de planches : un gros poteau équarri, évasé, sur un dé de pierre
+    bloc(m, [(x + (fruit(0.6 if not i_ & 4 else HM, HM) + 0.14 if i_ & 1 else -0.3), y + (0.3 if i_ & 2 else -fruit(0.6 if not i_ & 4 else HM, HM) - 0.14), HM + 0.02 if i_ & 4 else 0.58) for i_ in range(8)], 0.06, "bois", 0.01)
+    bloc(m, [(x + (fruit(0, HM) + 0.22 if i_ & 1 else -0.5), y + (0.5 if i_ & 2 else -fruit(0, HM) - 0.22), 0.62 if i_ & 4 else -0.14) for i_ in range(8)], 0.1, "pierre", 0.02)
+    porte_pos = (px - EPM, -EPM - 0.065)
 # ---- battant : cinq grosses planches bombées, deux pentures, un anneau
 bpy.data.objects.remove(pieces.pop("cabane_porte"), do_unlink=True); bpy.data.objects.remove(cols.pop("cabane_porte"), do_unlink=True)
 mp = C.Maillage("cabane_porte")
@@ -221,6 +298,7 @@ w_ = PORTE_L - 0.024
 for k in range(5):
     x0_, x1_ = 0.012 + w_ * k / 5, 0.012 + w_ * (k + 1) / 5 - 0.014
     boite_r(mp, (x0_, 0.0, 0.03), (x1_, 0.1, PORTE_HS - 0.03 - (0.02 if k in (0, 4) else 0)), 0.03, "bois", 0.004)
+mp.boite((0.02, 0.04, 0.035), (w_ - 0.005, 0.07, PORTE_HS - 0.06), "bois")      # doublage : pas de jour entre les planches
 for z in (0.5, 2.0):
     boite_r(mp, (0.06, -0.035, z - 0.075), (w_ * 0.82, 0.01, z + 0.075), 0.018, "metal")
     mp.tube([V(w_ * 0.82, -0.02, z - 0.0), V(w_ * 0.9, -0.02, z)], [0.1, 0.02], 8, "metal")
@@ -229,103 +307,167 @@ mp.tube([V(w_ - 0.2 + 0.09 * math.sin(math.tau * k / 10), -0.05, 1.2 + 0.09 * ma
 mp.tube([V(w_ - 0.2, 0.0, 1.29), V(w_ - 0.2, -0.06, 1.29)], 0.03, 6, "metal")
 fini(mp, [((0.012, 0.0, 0.03), (w_, 0.12, PORTE_HS - 0.03))])
 
-# ---- chaume : une masse ronde à quatre étages, égouts épais en paquets, pignons retroussés, sourcil au-dessus de la porte
-deb, ex = 1.15, 0.95
-demi = D / 2 + EPM + deb
-X0, X1 = -EPM - ex, W + EPM + ex
-sag = lambda u: 0.5 * max(0.0, math.sin(math.pi * u)) ** 1.5 - 0.32 * abs(2 * u - 1) ** 4
-pente = lambda v: MO + deb * 1.0
+if QUI == "longue":
+    # ---- chaume : une masse ronde à quatre étages, égouts épais en paquets, pignons retroussés, sourcil au-dessus de la porte
+    deb, ex = 1.15, 0.95
+    demi = D / 2 + EPM + deb
+    X0, X1 = -EPM - ex, W + EPM + ex
+    sag = lambda u: 0.5 * max(0.0, math.sin(math.pi * u)) ** 1.5 - 0.32 * abs(2 * u - 1) ** 4
+    pente = lambda v: MO + deb * 1.0
 
 
-def dessous(x, dy):
-    u = (x - X0) / (X1 - X0); v = abs(dy) / demi
-    sour = 0.42 * math.exp(-((x - 5.9) / 1.25) ** 2) * v ** 3 if dy < 0 else 0.0
-    return HM + MO + 0.15 - (MO + deb * 0.92) * v - sag(u) * (1 - 0.35 * v) + 0.12 * v ** 8 + sour
+    def dessous(x, dy):
+        u = (x - X0) / (X1 - X0); v = abs(dy) / demi
+        sour = 0.42 * math.exp(-((x - 5.9) / 1.25) ** 2) * v ** 3 if dy < 0 else 0.0
+        return HM + MO + 0.15 - (MO + deb * 0.92) * v - sag(u) * (1 - 0.35 * v) + 0.12 * v ** 8 + sour
 
 
-lim = [0.0, 0.3, 0.55, 0.79, 1.0]
-nsx = 54
-secs = []
-for k in range(nsx + 1):
-    u = k / nsx; x = X0 + (X1 - X0) * u
-    rive = min(1.0, min(u, 1 - u) * nsx / 2.2)
-    rond = math.sqrt(max(0.0, 1 - (1 - rive) ** 2))
-    rows = []
-    for e in range(4):
-        a, b = lim[e], lim[e + 1]
-        ond = lambda bb: bb + (0.03 * sn(x * 0.9, bb * 9.0, 0, 3) + 0.016 * math.sin(x * 3.6 + bb * 14)) * (1 if 0.1 < bb < 0.95 else 0)
-        a_, b_ = ond(a) - (0.0 if e == 0 else 0.004), ond(b)
-        for (q, hh) in ((0.0 if e else 0.06, -0.02), (0.5, 0.09), (0.9, 0.19), (1.0, 0.15)):
-            rows.append((a_ + (b_ - a_) * q, hh if e else hh + 0.05))
-    def ligne(sy):
-        out = []
-        for (v, hh) in rows:
-            dy = sy * v * demi
-            paq = 0.05 * math.sin(x * 5.2 + 3 * sn(x, v * 2, 0, 7)) * min(1, v * 2)
-            ep = (0.3 + 0.34 * rond) * (1.0 - 0.06 * v) + hh * (0.4 + 0.6 * rond) + paq * 0.6 + 0.05 * sn(x * 0.6, dy * 0.6, 1, 4)
-            z0 = dessous(x, dy)
-            out.append(V(x + 0.08 * sn(dy * 0.8, x, 3, 9), D / 2 + dy * (1 + 0.012 * (hh > 0.12)), z0 + ep))
-        return out
-    s_, n_ = ligne(-1), ligne(1)
-    haut = list(reversed(s_)) + n_
-    bas = []
-    for v in (1.0, 0.97, 0.8, 0.5, 0.2, 0.0, -0.2, -0.5, -0.8, -0.97, -1.0):
-        dy = v * demi
-        paq = 0.06 * math.sin(x * 5.2 + v)
-        bas.append(V(x, D / 2 + dy * (0.985 if abs(v) == 1 else 1), dessous(x, dy) + (0.16 + 0.04 * (1 - rond) if abs(v) == 1 else 0.02 + paq * 0.3 * (abs(v) > 0.9))))
-    secs.append(haut + bas)
-i0 = len(m.f)
-m.loft(list(reversed(secs)), "chaume")
-for k in range(i0, len(m.f)):
-    m.lisse[k] = True
-# faîtière : selle épaisse à festons, liée par des croisillons
-secs = []
-nf = 72
-hz = lambda x, dy: dessous(x, dy) + 0.66 + 0.16 * min(1, abs(dy) / 0.9)
-for k in range(nf + 1):
-    u = k / nf; x = X0 - 0.06 + (X1 - X0 + 0.12) * u
-    fest = 1.12 + 0.2 * abs(math.sin(math.pi * (x - X0) / 0.95)) ** 0.7
-    q = 0.75 if k in (0, nf) else 1.0
-    pr = []
-    for a in (-1.0, -0.985, -0.75, -0.4, 0.0, 0.4, 0.75, 0.985, 1.0):
-        dy = a * fest
-        pr.append(V(x, D / 2 + dy * q, hz(x, dy) + (0.2 + 0.16 * (1 - abs(a)) ** 0.7 if abs(a) < 0.99 else 0.0) * q - 0.05 * (abs(a) > 0.97)))
-    secs.append(pr + [V(x, D / 2 + fest * 0.6 * q, hz(x, 0.6) - 0.3), V(x, D / 2 - fest * 0.6 * q, hz(x, 0.6) - 0.3)])
-i0 = len(m.f)
-m.loft(list(reversed(secs)), "chaume_sec")
-for k in range(i0, len(m.f)):
-    m.lisse[k] = True
-for sy in (-1, 1):
-    for dy in (0.42, 0.98):
-        m.tube([V(x, D / 2 + sy * dy, hz(x, dy) + (0.2 + 0.16 * (1 - dy / 1.22) ** 0.7) + 0.03) for x in [X0 + 0.1 + (X1 - X0 - 0.2) * k / 16 for k in range(17)]], 0.05, 6, "bois")
-    n_c = 15
-    for k in range(n_c):
-        xa, xb = X0 + 0.3 + (X1 - X0 - 0.6) * k / n_c, X0 + 0.3 + (X1 - X0 - 0.6) * (k + 1) / n_c
-        for (p, q) in (((xa, 0.42), (xb, 0.98)), ((xb, 0.42), (xa, 0.98))):
-            f = lambda c: V(c[0], D / 2 + sy * c[1], hz(c[0], c[1]) + 0.24 + 0.16 * max(0, 1 - c[1] / 1.22) ** 0.7)
-            m.tube([f(p), (f(p) + f(q)) / 2 + V(0, 0, 0.02), f(q)], 0.028, 5, "cordage")
-# triangles des pignons : murs qui montent dans le chaume
-for xg0, xg1, xe in ((-EPM, 0.0, -EPM - 0.02), (W, W + EPM, W + EPM + 0.02)):
-    def prof(x):
-        pts = [V(x, D / 2 + dy, dessous(x, dy) + 0.1) for dy in [(D / 2 + EPM - 0.02) * q / 6 for q in range(-6, 7)]]
-        return [V(x, -EPM + 0.02, HM - 0.06), V(x, D + EPM - 0.02, HM - 0.06)] + list(reversed(pts))
-    a, b = (prof(xe), prof(xg1)) if xg0 < 0 else (prof(xg0), prof(xe))
-    m.loft([list(reversed(b)), list(reversed(a))] if False else [a, b][::-1] if False else [a, b], "chaux")
-    CP.append([[V(x, -EPM, HM), V(x, D + EPM, HM), V(x, D / 2, HM + MO)] for x in (xg0, xg1)])
-    # poutre de rive apparente sous le chaume : deux arbalétriers épais
-    s_ = -1 if xg0 < 0 else 1
-    xb_ = (xg0 if s_ < 0 else xg1) + s_ * 0.42
+    lim = [0.0, 0.3, 0.55, 0.79, 1.0]
+    nsx = 46
+    secs = []
+    for k in range(nsx + 1):
+        u = k / nsx; x = X0 + (X1 - X0) * u
+        rive = min(1.0, min(u, 1 - u) * nsx / 2.2)
+        rond = math.sqrt(max(0.0, 1 - (1 - rive) ** 2))
+        rows = []
+        for e in range(4):
+            a, b = lim[e], lim[e + 1]
+            ond = lambda bb: bb + (0.03 * sn(x * 0.9, bb * 9.0, 0, 3) + 0.016 * math.sin(x * 3.6 + bb * 14)) * (1 if 0.1 < bb < 0.95 else 0)
+            a_, b_ = ond(a) - (0.0 if e == 0 else 0.004), ond(b)
+            for (q, hh) in ((0.0 if e else 0.06, -0.02), (0.5, 0.09), (0.9, 0.19), (1.0, 0.15)):
+                rows.append((a_ + (b_ - a_) * q, hh if e else hh + 0.05))
+        def ligne(sy):
+            out = []
+            for (v, hh) in rows:
+                dy = sy * v * demi
+                paq = 0.05 * math.sin(x * 5.2 + 3 * sn(x, v * 2, 0, 7)) * min(1, v * 2)
+                ep = (0.3 + 0.34 * rond) * (1.0 - 0.06 * v) + hh * (0.4 + 0.6 * rond) + paq * 0.6 + 0.05 * sn(x * 0.6, dy * 0.6, 1, 4)
+                z0 = dessous(x, dy)
+                out.append(V(x + 0.08 * sn(dy * 0.8, x, 3, 9), D / 2 + dy * (1 + 0.012 * (hh > 0.12)), z0 + ep))
+            return out
+        s_, n_ = ligne(-1), ligne(1)
+        haut = list(reversed(s_)) + n_
+        bas = []
+        for v in (1.0, 0.97, 0.8, 0.5, 0.2, 0.0, -0.2, -0.5, -0.8, -0.97, -1.0):
+            dy = v * demi
+            paq = 0.06 * math.sin(x * 5.2 + v)
+            bas.append(V(x, D / 2 + dy * (0.985 if abs(v) == 1 else 1), dessous(x, dy) + (0.16 + 0.04 * (1 - rond) if abs(v) == 1 else 0.02 + paq * 0.3 * (abs(v) > 0.9))))
+        secs.append(haut + bas)
+    i0 = len(m.f)
+    m.loft(list(reversed(secs)), "chaume")
+    for k in range(i0, len(m.f)):
+        m.lisse[k] = True
+    # faîtière : selle épaisse à festons, liée par des croisillons
+    secs = []
+    nf = 58
+    hz = lambda x, dy: dessous(x, dy) + 0.66 + 0.16 * min(1, abs(dy) / 0.9)
+    for k in range(nf + 1):
+        u = k / nf; x = X0 - 0.06 + (X1 - X0 + 0.12) * u
+        fest = 1.12 + 0.2 * abs(math.sin(math.pi * (x - X0) / 0.95)) ** 0.7
+        q = 0.75 if k in (0, nf) else 1.0
+        pr = []
+        for a in (-1.0, -0.985, -0.75, -0.4, 0.0, 0.4, 0.75, 0.985, 1.0):
+            dy = a * fest
+            pr.append(V(x, D / 2 + dy * q, hz(x, dy) + (0.2 + 0.16 * (1 - abs(a)) ** 0.7 if abs(a) < 0.99 else 0.0) * q - 0.05 * (abs(a) > 0.97)))
+        secs.append(pr + [V(x, D / 2 + fest * 0.6 * q, hz(x, 0.6) - 0.3), V(x, D / 2 - fest * 0.6 * q, hz(x, 0.6) - 0.3)])
+    i0 = len(m.f)
+    m.loft(list(reversed(secs)), "chaume_sec")
+    for k in range(i0, len(m.f)):
+        m.lisse[k] = True
     for sy in (-1, 1):
-        poutre(m, [V(xb_, D / 2 + sy * dy, dessous(xb_, dy) - 0.1) for dy in [0.05 + (demi - 0.5) * q / 6 for q in range(7)]], 0.26, 0.3, 0.06, "bois", (1, 0, 0))
-    poutre(m, [V(xb_ + s_ * 0.02, D / 2 - 1.35, dessous(xb_, 1.1) - 0.5), V(xb_, D / 2, dessous(xb_, 1.1) - 0.42), V(xb_, D / 2 + 1.35, dessous(xb_, 1.1) - 0.5)], 0.2, 0.26, 0.05, "bois", (1, 0, 0))
-    for sy in (-1, 1):      # corbeaux
-        poutre(m, [V(xb_, D / 2 + sy * (D / 2 + EPM - 0.1), HM - 0.95), V(xb_, D / 2 + sy * (D / 2 + EPM + 0.05), HM - 0.4), V(xb_, D / 2 + sy * (D / 2 + EPM - 0.2), dessous(xb_, D / 2 + EPM - 0.2) - 0.2)], 0.24, 0.24, 0.05, "bois", (1, 0, 0))
-        boite_r(m, tuple(min(p, q) for p, q in zip((xb_ - s_ * 0.5, D / 2 + sy * (D / 2 + EPM - 0.25), HM - 0.5), (xb_ + s_ * 0.2, D / 2 + sy * (D / 2 + EPM + 0.0), HM - 0.24))), tuple(max(p, q) for p, q in zip((xb_ - s_ * 0.5, D / 2 + sy * (D / 2 + EPM - 0.25), HM - 0.5), (xb_ + s_ * 0.2, D / 2 + sy * (D / 2 + EPM), HM - 0.24))), 0.05, "bois", 0.01)
-zt_ = HM + MO + 0.9
-for sy in (-1, 1):
-    q = [V(X0, D / 2 + sy * demi, dessous(6.5, demi)), V(X1, D / 2 + sy * demi, dessous(6.5, demi)), V(X1, D / 2, zt_ - 0.3), V(X0, D / 2, zt_ - 0.3)]
-    q2 = [p + V(0, 0, 0.5) for p in q]
-    CP.append([q, q2] if sy < 0 else [list(reversed(q)), list(reversed(q2))])
+        for dy in (0.42, 0.98):
+            m.tube([V(x, D / 2 + sy * dy, hz(x, dy) + (0.2 + 0.16 * (1 - dy / 1.22) ** 0.7) + 0.03) for x in [X0 + 0.1 + (X1 - X0 - 0.2) * k / 16 for k in range(17)]], 0.05, 6, "bois")
+        n_c = 15
+        for k in range(n_c):
+            xa, xb = X0 + 0.3 + (X1 - X0 - 0.6) * k / n_c, X0 + 0.3 + (X1 - X0 - 0.6) * (k + 1) / n_c
+            for (p, q) in (((xa, 0.42), (xb, 0.98)), ((xb, 0.42), (xa, 0.98))):
+                f = lambda c: V(c[0], D / 2 + sy * c[1], hz(c[0], c[1]) + 0.24 + 0.16 * max(0, 1 - c[1] / 1.22) ** 0.7)
+                m.tube([f(p), (f(p) + f(q)) / 2 + V(0, 0, 0.02), f(q)], 0.03, 4, "cordage")
+    # triangles des pignons : murs qui montent dans le chaume
+    for xg0, xg1, xe in ((-EPM, 0.0, -EPM - 0.02), (W, W + EPM, W + EPM + 0.02)):
+        def prof(x):
+            pts = [V(x, D / 2 + dy, dessous(x, dy) + 0.1) for dy in [(D / 2 + EPM - 0.02) * q / 6 for q in range(-6, 7)]]
+            return [V(x, -EPM + 0.02, HM), V(x, D + EPM - 0.02, HM)] + list(reversed(pts))
+        a, b = (prof(xe), prof(xg1)) if xg0 < 0 else (prof(xg0), prof(xe))
+        m.loft([list(reversed(b)), list(reversed(a))] if False else [a, b][::-1] if False else [a, b], "chaux")
+        CP.append([[V(x, -EPM, HM), V(x, D + EPM, HM), V(x, D / 2, HM + MO)] for x in (xg0, xg1)])
+        # poutre de rive apparente sous le chaume : deux arbalétriers épais
+        s_ = -1 if xg0 < 0 else 1
+        xb_ = (xg0 if s_ < 0 else xg1) + s_ * 0.42
+        for sy in (-1, 1):
+            poutre(m, [V(xb_, D / 2 + sy * dy, dessous(xb_, dy) - 0.1) for dy in [0.05 + (demi - 0.5) * q / 6 for q in range(7)]], 0.26, 0.3, 0.06, "bois", (1, 0, 0))
+        poutre(m, [V(xb_ + s_ * 0.02, D / 2 - 1.35, dessous(xb_, 1.1) - 0.5), V(xb_, D / 2, dessous(xb_, 1.1) - 0.42), V(xb_, D / 2 + 1.35, dessous(xb_, 1.1) - 0.5)], 0.2, 0.26, 0.05, "bois", (1, 0, 0))
+        for sy in (-1, 1):      # corbeaux
+            poutre(m, [V(xb_, D / 2 + sy * (D / 2 + EPM - 0.1), HM - 0.95), V(xb_, D / 2 + sy * (D / 2 + EPM + 0.05), HM - 0.4), V(xb_, D / 2 + sy * (D / 2 + EPM - 0.2), dessous(xb_, D / 2 + EPM - 0.2) - 0.2)], 0.24, 0.24, 0.05, "bois", (1, 0, 0))
+            boite_r(m, tuple(min(p, q) for p, q in zip((xb_ - s_ * 0.5, D / 2 + sy * (D / 2 + EPM - 0.25), HM - 0.5), (xb_ + s_ * 0.2, D / 2 + sy * (D / 2 + EPM + 0.0), HM - 0.24))), tuple(max(p, q) for p, q in zip((xb_ - s_ * 0.5, D / 2 + sy * (D / 2 + EPM - 0.25), HM - 0.5), (xb_ + s_ * 0.2, D / 2 + sy * (D / 2 + EPM), HM - 0.24))), 0.05, "bois", 0.01)
+    zt_ = HM + MO + 0.9
+    for sy in (-1, 1):
+        q = [V(X0, D / 2 + sy * demi, dessous(6.5, demi)), V(X1, D / 2 + sy * demi, dessous(6.5, demi)), V(X1, D / 2, zt_ - 0.3), V(X0, D / 2, zt_ - 0.3)]
+        q2 = [p + V(0, 0, 0.5) for p in q]
+        CP.append([q, q2] if sy < 0 else [list(reversed(q)), list(reversed(q2))])
+    ZCH, TCH = HM + MO + 1.75, Tr((-EPM, 3, 0))
+else:
+    # ---- toit à quatre pans en chapeau : creusé, égouts qui se relèvent, pointe penchée, gros bardeaux
+    cx, cy, E_ = W / 2, D / 2, W / 2 + EPM + 1.0
+    zb, zh = HM - 0.52, HM + MO
+    fq = lambda q: 0.5 * q + 0.5 * q ** 2.0
+    cen = lambda q: V(cx + 0.5 * q ** 2.5, cy - 0.2 * q ** 2.5, 0)
+    coin = lambda k, q, r=0.0: cen(q) + V((E_ * (1 - q) + r) * (1 if k in (1, 2) else -1), (E_ * (1 - q) + r) * (1 if k in (2, 3) else -1), zb + (zh - zb) * fq(q) + 0.14 * max(0, 1 - q * 4) * 1.0)
+    ring = [0.0, 0.12, 0.28, 0.45, 0.62, 0.8, 0.985]
+    for k in range(4):      # sous-face et dessus de la charpente : quatre coques épaisses
+        secs = []
+        for q in ring:
+            a, b = coin(k, q), coin((k + 1) % 4, q)
+            secs.append([a, b, b + V(0, 0, 0.16), a + V(0, 0, 0.16)])
+        c0 = sum(secs[0], Vector()) / 4
+        n0 = (secs[0][1] - secs[0][0]).cross(secs[1][0] - secs[0][0])
+        m.loft([list(reversed(x_)) for x_ in secs] if n0.z > 0 else secs, "sol")
+    rangs = 8
+    for k in range(4):
+        for g in range(rangs):
+            q0, q1 = g / rangs * 0.97, min(0.985, (g + 1) / rangs * 0.97 + 0.045)
+            a0, b0_, a1, b1_ = coin(k, q0), coin((k + 1) % 4, q0), coin(k, q1), coin((k + 1) % 4, q1)
+            nrm = (b0_ - a0).cross(a1 - a0).normalized()
+            nrm = nrm if nrm.z > 0 else -nrm
+            larg = (b0_ - a0).length
+            x = -R.uniform(0.0, 0.2)
+            while x < larg - 0.05:
+                l = R.uniform(0.55, 0.95); xb = larg if larg - (x + l) < 0.38 else x + l
+                u0, u1 = max(0, x) / larg, xb / larg
+                d_ = (a0 - a1).normalized()
+                long_ = R.uniform(-0.02, 0.09) + (0.12 if g == 0 else 0)
+                leve = 0.17 + R.uniform(0.0, 0.05)
+                pa, pb = a0.lerp(b0_, u0) + d_ * long_, a0.lerp(b0_, u1) + d_ * (long_ + R.uniform(-0.05, 0.05))
+                pc, pd = a1.lerp(b1_, u0), a1.lerp(b1_, u1)
+                jx = (b0_ - a0).normalized() * 0.013
+                pts = []
+                for i_ in range(8):
+                    bas_, haut_ = (pb - jx if i_ & 1 else pa + jx), (pd - jx if i_ & 1 else pc + jx)
+                    pts.append((haut_ if i_ & 2 else bas_) + nrm * ((leve + 0.2 if not i_ & 2 else 0.27) if i_ & 4 else (0.2 if not i_ & 2 else 0.13)))
+                bloc(m, pts, 0.05, "bardeau", 0.012)
+                x = xb
+        poutre(m, [coin(k, q) + V(0, 0, 0.26) for q in (0.0, 0.12, 0.28, 0.45, 0.62, 0.8, 0.95)], 0.42, 0.34, 0.08, "bois", tuple((coin(k, 0.5) - coin(k, 0.0)).cross(V(0, 0, 1)).normalized()))
+        for g in range(11):      # arêtiers : chapeaux en dos d'âne
+            q0, q1 = g / 11 * 0.95, (g + 1) / 11 * 0.95 + 0.05
+            p0, p1 = coin(k, q0) + V(0, 0, 0.5), coin(k, min(0.99, q1)) + V(0, 0, 0.44)
+            dd = (p1 - p0).normalized(); lat = dd.cross(V(0, 0, 1)).normalized(); up = lat.cross(dd); up = up if up.z > 0 else -up
+            w0 = 0.3 - 0.12 * q0
+            p0 = p0 - dd * (0.15 if g == 0 else 0.04) + up * 0.05
+            m_ = C.Maillage("t")
+            secs = [[p - lat * w0 - up * 0.2, p - lat * w0 - up * 0.1, p - lat * 0.09 + up * 0.06, p + lat * 0.09 + up * 0.06, p + lat * w0 - up * 0.1, p + lat * w0 - up * 0.2, p - up * 0.1] for p in (p0, p1)]
+            n0 = (secs[0][1] - secs[0][0]).cross(secs[1][0] - secs[0][0]).dot(-lat)
+            m_.loft(secs if n0 > 0 else [list(reversed(x_)) for x_ in secs], "bardeau"); ajouter(m_, Matrix.Identity(4))
+        a, b = coin(k, 0.03), coin((k + 1) % 4, 0.03)
+        poutre(m, [a.lerp(b, q / 6) + V(0, 0, -0.08) for q in range(7)], 0.2, 0.26, 0.05, "bois", tuple((b - a).normalized().cross(V(0, 0, 1))))
+        a, b, S_ = coin(k, 0), coin((k + 1) % 4, 0), coin(0, 0.98)
+        CP.append([[a, b, S_], [a + V(0, 0, 0.3), b + V(0, 0, 0.3), S_ + V(0, 0, 0.3)]])
+    S_ = cen(1) + V(0, 0, zh)
+    m.tube([S_ + V(0, 0, -0.25), S_ + V(0, 0, 0.15), S_ + V(0.01, 0, 0.3), S_ + V(0.02, 0, 0.55), S_ + V(0.03, 0, 0.75), S_ + V(0.05, 0, 1.05)], [0.34, 0.3, 0.13, 0.22, 0.15, 0.02], 10, "bois")
+    for k, (xa, ya) in enumerate(((0.9, -EPM), (W - 0.9, -EPM), (W + EPM, 0.9), (W + EPM, D - 0.9), (-EPM, 0.9), (-EPM, D - 0.9))):      # jambes de force sous l'égout
+        o_ = V(0, -1, 0) if ya == -EPM else V(1, 0, 0) if xa > W else V(-1, 0, 0)
+        p = V(xa, ya, 0)
+        poutre(m, [p + o_ * 0.08 + V(0, 0, HM - 1.1), p + o_ * 0.2 + V(0, 0, HM - 0.7), p + o_ * 0.72 + V(0, 0, HM - 0.36)], 0.24, 0.24, 0.05, "bois", tuple(o_.cross(V(0, 0, 1))))
+    ZCH, TCH = HM + 3.2, Tr((3.2, D + EPM, 0)) @ Rz(-90)
 # ---- cheminée : un gros fût de pignon, évasé, deux épaules, penché vers le large
 def fut(z):
     if z < 3.0:
@@ -334,13 +476,13 @@ def fut(z):
         q = (z - 3.0) / 1.2
         return 1.23 - 0.37 * q, 1.05 - 0.1 * q
     return 0.86 - 0.06 * min(1, (z - 4.2) / 4), 0.95 - 0.05 * min(1, (z - 4.2) / 4)
-ZC = HM + MO + 1.75
+ZC = ZCH
 pen = lambda z: V(-0.045 * max(0, z - 2), 0.03 * max(0, z - 2), 0)
 t = C.Maillage("t")
 cor = []
 for z in [-0.1, 1.0, 2.0, 3.0, 3.6, 4.2, 6.0, ZC - 0.1]:
     a, d = fut(z); a -= 0.07; d -= 0.07
-    o = pen(z); cor.append([V(-EPM - d, 3 - a, z) + o, V(-EPM + 0.1, 3 - a, z) + o, V(-EPM + 0.1, 3 + a, z) + o, V(-EPM - d, 3 + a, z) + o])
+    o = pen(z); cor.append([V(-d, -a, z) + o, V(0.1, -a, z) + o, V(0.1, a, z) + o, V(-d, a, z) + o])
 t.loft(cor, "joint")
 z, k = -0.12, 0
 while z < ZC - 0.1:
@@ -356,37 +498,148 @@ while z < ZC - 0.1:
         for i in range(8):
             a, d = (a1, d1) if i & 4 else (a0, d0)
             u_ = ub if i & 2 else ua
-            pts.append(V((-EPM + 0.12) if i & 1 else (-EPM - d - sail), 3 - a + 2 * a * u_ + (-g if i & 2 else g), z + (q - 0.022 if i & 4 else 0)) + pen(z + (q if i & 4 else 0)))
+            pts.append(V((0.12) if i & 1 else (-d - sail), -a + 2 * a * u_ + (-g if i & 2 else g), z + (q - 0.022 if i & 4 else 0)) + pen(z + (q if i & 4 else 0)))
         bloc(t, pts, 0.09, "pierre" if R.random() < 0.72 else "claire", 0.025)
     z += q; k += 1
 o = pen(ZC)
 for (zz, e, hh, mt_) in ((ZC, 0.2, 0.24, "claire"), (ZC + 0.22, 0.08, 0.2, "pierre")):
     a, d = fut(ZC)
-    bloc(t, [V((-EPM + 0.12 + e) if i & 1 else (-EPM - d - e), (3 + a + e) if i & 2 else (3 - a - e), zz + (hh if i & 4 else 0)) + o for i in range(8)], 0.08, mt_, 0.03)
-c = V(-EPM - 0.34, 2.75, ZC + 0.4) + o
+    bloc(t, [V((0.12 + e) if i & 1 else (-d - e), (a + e) if i & 2 else (-a - e), zz + (hh if i & 4 else 0)) + o for i in range(8)], 0.08, mt_, 0.03)
+c = V(-0.34, -0.25, ZC + 0.4) + o
 t.tube([c, c + V(0, 0, 0.12), c + V(-0.02, 0, 0.5), c + V(-0.03, 0.01, 0.62), c + V(-0.03, 0.01, 0.74)], [0.25, 0.27, 0.19, 0.27, 0.25], 10, "brique")
 c = c + V(0.02, 0.55, 0)
 t.tube([c, c + V(0, 0, 0.1), c + V(0.02, 0, 0.3), c + V(0.02, 0, 0.42)], [0.2, 0.22, 0.16, 0.21], 10, "brique")
-ajouter(t, Matrix.Identity(4))
-BC.append(((-EPM - 1.15, 1.7, 0), (-EPM, 4.3, 4.0)))
-# ---- dedans : comme avant, poutres plus grosses
-atre(Tr((0.0, 3.0, 0.06)) @ Rz(90), HM + 1.6)
+ajouter(t, TCH)
+boite_col(TCH, (-1.15, -1.3, 0), (0, 1.3, 4.0))
+if QUI == "longue":
+    MEUB = [("meuble_table", 3.4, 3.4, 0), ("meuble_banc", 4.5, 3.5, 0), ("meuble_lit_clos", 10.6, 4.75, 0), ("meuble_coffre", 11.6, 0.3, 0), ("meuble_etagere", 7.2, 5.6, 0)]
+    PARCOURS = [(px + 0.3, -3.6, 0), (px + 0.3, 1.2, 0.06), (px + 0.3, 3.2, 0.06), (9.6, 3.0, 0.06), (px + 0.3, 2.6, 0.06), (2.6, 2.3, 0.06)]
+    INT = [(0, W, 0, D, HM + 2.2)]; HAUT = HM + MO
+    FOYER, AXP, HF = Tr((0.0, 3.0, 0.06)) @ Rz(90), "x", HM + 1.6
+else:
+    MEUB = [("meuble_table", 4.6, 2.2, 0), ("meuble_lit_clos", 0.15, 3.6, 0), ("meuble_coffre", 0.2, 0.2, 0), ("meuble_etagere", 4.9, 0.2, 0)]
+    PARCOURS = [(px + 0.3, -3.6, 0), (px + 0.3, 1.2, 0.06), (3.2, 2.6, 0.06), (3.2, 4.4, 0.06)]
+    INT = [(0, W, 0, D, HM + 2.4)]; HAUT = HM + MO
+    FOYER, AXP, HF = Tr((3.2, D, 0.06)), "y", HM + 0.9
+# ---- dedans : foyer, poutres courbes, meubles gonflés (mêmes cotes utiles que le kit : les objets posés dessus ne bougent pas)
+def atre_s(T, h):
+    t = C.Maillage("t")
+    for sx in (-1, 1):
+        z = 0.06
+        while z < 1.15:
+            q = min(R.uniform(0.34, 0.42), 1.18 - z); q = 1.18 - z if 1.18 - (z + q) < 0.2 else q
+            e = R.uniform(0.0, 0.04)
+            boite_r(t, (min(sx * 0.55, sx * (0.93 + e)), -0.87, z), (max(sx * 0.55, sx * (0.93 + e)), 0.02, z + q - 0.016), 0.055, "pierre", 0.012); z += q
+    t.boite((-0.56, -0.08, 0.06), (0.56, 0.0, 1.5), "suie")
+    for rg in range(5):
+        x = -0.53 - (0.18 if rg % 2 else 0)
+        while x < 0.53:
+            a, b = max(x, -0.53), min(x + 0.36, 0.53)
+            if b - a > 0.06:
+                boite_r(t, (a + 0.008, -0.13, 0.1 + 0.2 * rg), (b - 0.008, -0.06, 0.1 + 0.2 * rg + 0.185), 0.025, "brique")
+            x += 0.36
+    boite_r(t, (-1.02, -1.25, -0.02), (1.02, 0.0, 0.1), 0.05, "claire", 0.015)
+    poutre(t, [V(x, -0.83, 1.3 + 0.03 * math.cos(x * 1.4)) for x in (-1.08, -0.5, 0.0, 0.5, 1.08)], 0.32, 0.27, 0.05, "bois")
+    boite_r(t, (-1.1, -1.02, 1.425), (1.1, -0.6, 1.48), 0.018, "meuble")
+    n = 4
+    for k in range(n):
+        f_, g_ = k / n, (k + 1) / n
+        co = lambda f, z, i_: (((0.92 - 0.42 * f) * (1 if i_ & 1 else -1)), (0.02 if i_ & 2 else -(0.83 - 0.28 * f)), z)
+        bloc(t, [co(g_ if i_ & 4 else f_, 1.48 + (h - 1.48) * (g_ if i_ & 4 else f_) - (0.02 if i_ & 4 else 0), i_) for i_ in range(8)], 0.07, "pierre", 0.012)
+    for (x, z, a) in ((-0.1, 0.2, 0.1), (0.14, 0.21, -0.1), (0.0, 0.36, 0.04)):
+        t.tube([V(x - 0.34, -0.42 + a, z), V(x + 0.34, -0.38 - a, z)], 0.095, 9, "bois")
+    ajouter(t, T)
+    boite_col(T, (-0.9, -0.85, 0), (-0.55, 0, 1.2)); boite_col(T, (0.55, -0.85, 0), (0.9, 0, 1.2)); boite_col(T, (-0.9, -0.95, 1.18), (0.9, 0, h)); boite_col(T, (-0.55, -0.2, 0), (0.55, 0, 1.2))
+
+
+def poutres_s(axe, a0, a1, b0, b1, z, pas=2.2):
+    n = max(1, round((a1 - a0) / pas))
+    P_ = (lambda c, y, zz: V(c, y, zz)) if axe == "x" else (lambda c, y, zz: V(y, c, zz))
+    cote = (1, 0, 0) if axe == "x" else (0, 1, 0)
+    for k in range(1, n):
+        c = a0 + (a1 - a0) * k / n
+        poutre(m, [P_(c + 0.03 * math.sin(q * 1.3 + k), b0 + (b1 - b0) * q / 6, z - 0.22 - 0.1 * math.sin(math.pi * q / 6)) for q in range(7)], 0.44, 0.46, 0.08, "bois", cote)
+        for (bb, s_, mur_) in ((b0 + 0.1, 1, 0 if axe == "x" else 3), (b1 - 0.1, -1, 2 if axe == "x" else 1)):      # corbeaux courbes, sauf au-dessus d'une baie
+            pos = {0: lambda u: u - EPM, 1: lambda u: u, 2: lambda u: W + EPM - u, 3: lambda u: D - u}[mur_]
+            if any(min(pos(tt[0]), pos(tt[1])) - 0.6 < c < max(pos(tt[0]), pos(tt[1])) + 0.6 for tt in TR[mur_]):
+                continue
+            poutre(m, [P_(c, bb - s_ * 0.06, z - 0.95), P_(c, bb + s_ * 0.1, z - 0.72), P_(c, bb + s_ * 0.4, z - 0.48)], 0.26, 0.26, 0.05, "bois", cote)
+
+
+def meuble(nom, x0, y0, z0=0.066):
+    t = C.Maillage("t")
+    if nom == "meuble_table":
+        for k in range(3):
+            boite_r(t, (-0.02 + k * 0.305, -0.05 + R.uniform(-0.03, 0.03), 0.675), (0.275 + k * 0.305, 2.05 + R.uniform(-0.03, 0.03), 0.776), 0.035, "meuble", 0.004)
+        for (x, y) in ((0.16, 0.28), (0.74, 0.28), (0.16, 1.72), (0.74, 1.72)):      # pieds tournés
+            e = 0.05 * (1 if x > 0.4 else -1)
+            t.tube([V(x + e, y, 0.0), V(x + e, y, 0.07), V(x + e * 0.8, y, 0.12), V(x, y, 0.38), V(x, y, 0.52), V(x, y, 0.69)], [0.075, 0.085, 0.06, 0.1, 0.065, 0.085], 10, "meuble")
+        boite_r(t, (0.06, 0.2, 0.55), (0.84, 0.34, 0.68), 0.03, "meuble"); boite_r(t, (0.06, 1.66, 0.55), (0.84, 1.8, 0.68), 0.03, "meuble")
+        poutre(t, [V(0.45, 0.28, 0.2), V(0.45, 1.0, 0.24), V(0.45, 1.72, 0.2)], 0.13, 0.12, 0.03, "meuble", (1, 0, 0))
+        BC.append(((x0, y0, 0), (x0 + 0.9, y0 + 2, 0.8)))
+    elif nom == "meuble_banc":
+        boite_r(t, (-0.02, -0.03, 0.385), (0.37, 1.83, 0.47), 0.035, "meuble", 0.006)
+        for y in (0.22, 1.44):
+            bloc(t, [((0.33 if i_ & 1 else 0.02) + (0.0 if i_ & 4 else (0.04 if i_ & 1 else -0.04)), y + (0.15 if i_ & 2 else 0), 0.39 if i_ & 4 else 0.0) for i_ in range(8)], 0.03, "meuble")
+        BC.append(((x0, y0, 0), (x0 + 0.34, y0 + 1.8, 0.47)))
+    elif nom == "meuble_coffre":
+        boite_r(t, (0.02, 0.02, 0.03), (0.98, 0.53, 0.4), 0.04, "meuble", 0.006)
+        secs = [[V(x, 0.275 + 0.32 * math.cos(a) * e, 0.41 + 0.19 * math.sin(a) * e) for a in [math.pi * q / 7 for q in range(8)]] for (x, e) in ((-0.03, 0.9), (-0.01, 1.0), (0.5, 1.02), (1.01, 1.0), (1.03, 0.9))]
+        i0 = len(t.f); t.loft([list(reversed(q)) for q in secs] if False else secs, "boiserie")
+        for k in range(i0, len(t.f)):
+            t.lisse[k] = True
+        for x in (0.13, 0.74):
+            boite_r(t, (x, -0.02, 0.02), (x + 0.12, 0.03, 0.42), 0.015, "metal")
+            poutre(t, [V(x + 0.06, 0.275 + 0.335 * math.cos(a), 0.41 + 0.205 * math.sin(a)) for a in [math.pi * q / 6 for q in range(7)]], 0.12, 0.02, 0.005, "metal", (1, 0, 0))
+        boite_r(t, (0.43, -0.03, 0.3), (0.57, 0.03, 0.46), 0.02, "metal")
+        BC.append(((x0, y0, 0), (x0 + 1.0, y0 + 0.55, 0.6)))
+    elif nom == "meuble_etagere":
+        for x in (-0.03, 1.33):
+            bloc(t, [((x + 0.1 if i_ & 1 else x), (0.37 if i_ & 2 else -0.02), (2.02 + 0.05 * (x > 0) if i_ & 4 else 0)) for i_ in range(8)], 0.03, "meuble", 0.006)
+        for z in (0.1, 0.65, 1.2, 1.75):
+            boite_r(t, (0.06, 0.0, z - 0.03), (1.34, 0.35, z + 0.04), 0.02, "meuble")
+        poutre(t, [V(-0.1 + 1.6 * q / 4, 0.17, 2.1 + 0.07 * math.sin(math.pi * q / 4)) for q in range(5)], 0.42, 0.13, 0.04, "boiserie")
+        t.boite((0.06, 0.33, 0.1), (1.34, 0.35, 2.0), "meuble")
+        BC.append(((x0, y0, 0), (x0 + 1.4, y0 + 0.35, 2.0)))
+    else:      # lit clos
+        boite_r(t, (-0.02, -0.02, 0.0), (2.22, 1.1, 0.5), 0.05, "meuble", 0.006)
+        boite_r(t, (0.06, 0.03, 0.49), (2.14, 1.03, 0.66), 0.06, "toile", 0.004)
+        for x in (-0.04, 2.06):
+            t.tube([V(x + 0.04 + (0.1 if x > 1 else 0), 0.07, z) for z in (0.48, 0.62, 0.68, 0.95, 1.2, 1.3, 1.45, 1.9, 2.02, 2.1)], [0.11, 0.11, 0.07, 0.095, 0.075, 0.1, 0.07, 0.075, 0.11, 0.11], 10, "boiserie")
+        for k in range(4):
+            boite_r(t, (0.0 + 0.55 * k, 1.03, 0.5), (0.54 + 0.55 * k, 1.1, 2.1), 0.02, "meuble")
+        for k in range(2):
+            boite_r(t, (0.12 + 0.31 * k, 0.03, 0.5), (0.42 + 0.31 * k, 0.1, 2.08), 0.025, "meuble")
+        boite_r(t, (-0.08, -0.08, 2.22), (2.28, 1.12, 2.3), 0.03, "boiserie")
+        poutre(t, [V(-0.08 + 2.36 * q / 6, 0.02, 2.13 + 0.08 * abs(math.sin(math.pi * q / 3))) for q in range(7)], 0.13, 0.2, 0.04, "boiserie")
+        boite_r(t, (-0.06, 1.0, 2.04), (2.26, 1.1, 2.24), 0.03, "boiserie"); boite_r(t, (-0.06, 0.08, 2.06), (0.04, 1.02, 2.24), 0.03, "boiserie"); boite_r(t, (2.16, 0.08, 2.06), (2.26, 1.02, 2.24), 0.03, "boiserie")
+        BC.append(((x0, y0, 0), (x0 + 2.2, y0 + 1.1, 0.66))); BC.append(((x0, y0 + 1.0, 0), (x0 + 2.2, y0 + 1.1, 2.2)))
+        for x in (x0, x0 + 2.08):
+            BC.append(((x, y0, 0), (x + 0.12, y0 + 0.12, 2.2)))
+        BC.append(((x0 + 0.12, y0, 0), (x0 + 0.75, y0 + 0.1, 2.1)))
+    ajouter(t, Tr((x0, y0, z0)))
+
+
+for (n_, x_, y_, _) in MEUB:
+    meuble(n_, x_, y_)
+MEUB = []
 sol_bois(0, W, 0, D, 0.06)
-poutres("x", 0, W, -0.1, D + 0.1, HM, 2.2, 0.19)
-MEUB = [("meuble_table", 3.4, 3.4, 0), ("meuble_banc", 4.5, 3.5, 0), ("meuble_lit_clos", 10.6, 4.75, 0), ("meuble_coffre", 11.6, 0.3, 0), ("meuble_etagere", 7.2, 5.6, 0)]
-PARCOURS = [(px + 0.3, -3.6, 0), (px + 0.3, 1.2, 0.06), (px + 0.3, 3.2, 0.06), (9.6, 3.0, 0.06), (px + 0.3, 2.6, 0.06), (2.6, 2.3, 0.06)]
-INT = [(0, W, 0, D, HM + 2.2)]; HAUT = HM + MO
+
+atre_s(FOYER, HF)
+poutres_s(AXP, 0, W if AXP == "x" else D, -0.1, (D if AXP == "x" else W) + 0.1, HM)
 
 # ------------------------------------------------------------------------------------------- peinture couleur cuite
 if PEINT:
-    peindre_kit.TUILES.update({"pierre": "style_pierre", "claire": "style_pierre_claire", "chaux": "style_chaux", "chaume": "style_chaume", "chaume_sec": "style_chaume_sec", "bois": "style_bois", "boiserie": "style_boiserie", "meuble": "style_meuble", "sol": "style_sol"})
-    peindre_kit.taille_lumiere = lambda n, g: 4096 if n > 5000 else 1024 if n > 300 else 512
+    peindre_kit.TUILES.update({"pierre": "style_pierre", "claire": "style_pierre_claire", "chaux": "style_chaux", "chaume": "style_chaume", "chaume_sec": "style_chaume_sec", "bois": "style_bois", "boiserie": "style_boiserie", "meuble": "style_meuble", "sol": "style_sol", "bardeau": "style_bardeau", "brique": "style_brique"})
+    if QUI == "trapue":
+        peindre_kit.TUILES["boiserie"] = "style_boiserie_ocre"
+    peindre_kit.taille_lumiere = lambda n, g: 2048 if n > 5000 else 512
     _prep0 = peindre_kit.preparer
     PAL = {"pierre": [(1.02, 0.95, 0.86), (0.92, 0.9, 1.0), (0.8, 0.8, 0.86), (1.0, 0.88, 0.78), (0.86, 0.9, 0.84), (0.72, 0.7, 0.8)],
            "claire": [(1, 0.97, 0.9), (0.95, 0.9, 0.85), (0.92, 0.93, 0.95)],
            "bois": [(1, 0.92, 0.85), (0.85, 0.8, 0.8), (0.95, 0.82, 0.7), (0.78, 0.74, 0.76)],
            "boiserie": [(1, 1, 1), (0.86, 0.95, 0.95), (0.9, 0.92, 1.0), (0.82, 0.86, 0.9)],
-           "chaux": [(1, 0.98, 0.95)], "chaume": [(1, 1, 1)], "chaume_sec": [(1, 1, 1)]}
+           "chaux": [(1, 0.98, 0.95)], "bardeau": [(1, 0.95, 0.88), (0.84, 0.82, 0.88), (1.0, 0.82, 0.68), (0.76, 0.72, 0.78), (0.9, 0.96, 0.8)], "meuble": [(1, 0.95, 0.9), (0.88, 0.84, 0.82), (1.0, 0.88, 0.76)], "chaume": [(1, 1, 1)], "chaume_sec": [(1, 1, 1)]}
 
     def preparer_s(ob, rnd):
         _prep0(ob, rnd)
@@ -418,7 +671,7 @@ if PEINT:
                     v = l.vert.co
                     if teinte:
                         att[l.index].color = (*[max(0, min(1, q * va * 0.92)) for q in teinte], 1.0)
-                    if nm in ("bois", "boiserie", "meuble"):      # le fil suit la pièce
+                    if nm in ("bois", "boiserie", "meuble", "bardeau"):      # le fil suit la pièce
                         ax = max(range(3), key=lambda k: abs(n[k]))
                         aut = [k for k in range(3) if k != lg and k != ax] or [k for k in range(3) if k != lg]
                         car[l.index].uv = (v[lg] + dec_[0], v[aut[0]] + dec_[1])
@@ -430,6 +683,7 @@ if PEINT:
     peindre_kit.preparer = preparer_s
 
     def cuire_s(ob, taille, dossier):
+        fin_, taille = taille, taille * 2      # cuit deux fois plus fin, puis réduit : bords doux
         sc_ = bpy.context.scene
         img = bpy.data.images.new("lum_" + ob.name, taille, taille); img.colorspace_settings.name = "Non-Color"
         anciens = list(ob.data.materials)
@@ -476,7 +730,7 @@ if PEINT:
             col = mi(0.0, (1, 1, 1), (1, 1, 1))
             if maison_:      # 1. grand dégradé : violet sombre au pied, crème chaud en haut
                 z = op("ADD", sep.outputs["Z"], mr(bruit(0.7, 1, 1, 1), 0.3, 0.7, -0.35, 0.35))
-                if nm in ("chaume", "chaume_sec"):
+                if nm in ("chaume", "chaume_sec") or nm == "bardeau" and QUI == "trapue":
                     g = mr(z, 2.6, 7.6, 0, 1, True)
                     col = mi(g, (0.62, 0.5, 0.52), (1.2, 1.1, 0.92))
                 else:
@@ -492,7 +746,7 @@ if PEINT:
             for ech, dec_, f_, c_ in ((2.2, 1.0, 0.55, (0.84, 0.82, 0.9)), (3.4, 5.0, 0.6, (1.13, 1.08, 0.98)), (6.5, 9.0, 0.62, (1.1, 1.06, 1.0))):
                 masque = mr(bruit(ech, *s_, 0.6, dec_), f_, f_ + 0.025, 0, 0.8)
                 col = mi(1.0, col, mi(masque, (1, 1, 1), c_), "MULTIPLY")
-            if nm in ("chaume", "chaume_sec") and maison_:      # mousse au nord et en plaques, franges sombres sous chaque étage
+            if (nm in ("chaume", "chaume_sec") or nm == "bardeau" and QUI == "trapue") and maison_:      # mousse au nord et en plaques, franges sombres sous chaque étage
                 mo = op("MULTIPLY", mr(bruit(0.42, 1, 1, 1, 2, 2), 0.5, 0.6, 0, 1, True), mr(sep.outputs["Y"], -3, 8, 0.35, 0.95))
                 col = mi(mo, col, (0.58, 0.76, 0.34))
             # 3. orientation : dessus au soleil, dessous violet
@@ -512,19 +766,22 @@ if PEINT:
             tex.image = img; uv.uv_map = "lumiere"; L(uv.outputs[0], tex.inputs[0]); nt.nodes.active = tex
             ob.data.materials[k] = b
         # les normales de cuisson sont celles du jeu : lisses et pondérées
-        sc_.render.bake.use_selected_to_active = False; sc_.render.bake.margin = 3
+        sc_.render.bake.use_selected_to_active = False; sc_.render.bake.margin = 8
         bpy.ops.object.bake(type="EMIT")
         a = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
         moy = float(a[:, 0].mean())
         ch = os.path.join(dossier, "kit_%s_lumiere.png" % ob.name)
-        img.filepath_raw = ch; img.file_format = "PNG"; img.save()
+        B_ = a.reshape(taille // 2, 2, taille // 2, 2, 4).mean(axis=(1, 3))
+        im2 = bpy.data.images.new("lr_" + ob.name, fin_, fin_); im2.colorspace_settings.name = "Non-Color"
+        im2.pixels[:] = B_.ravel().tolist(); im2.filepath_raw = ch; im2.file_format = "PNG"; im2.save()
         for k, x in enumerate(anciens):
             ob.data.materials[k] = x
         uvl = ob.data.uv_layers["lumiere"].data; A = a.reshape(taille, taille, 4); n_ = 0
-        for p in ob.data.polygons:
-            u = sum(uvl[li].uv[0] for li in p.loop_indices) / len(p.loop_indices); v = sum(uvl[li].uv[1] for li in p.loop_indices) / len(p.loop_indices)
+        ob.data.calc_loop_triangles()
+        for p in ob.data.loop_triangles:
+            u, v = (sum(uvl[li].uv[k_] for li in p.loops) / 3 for k_ in (0, 1))
             if p.area > 0.002 and A[min(taille - 1, max(0, int(v * taille))), min(taille - 1, max(0, int(u * taille))), :3].max() < 0.04:
-                n_ += 1
+                n_ += 1; print("NOIRE", ob.data.materials[p.material_index].name, [round(q, 2) for q in p.center], round(p.area, 4))
         print("FACES NOIRES", ob.name, n_, "sur", len(ob.data.polygons))
         peindre_kit.NOIRES[ob.name] = [n_, len(ob.data.polygons)]
         return ch, moy
@@ -550,6 +807,35 @@ def adoucir(ob):
 _e = open(os.path.join(_ICI, "phare_chapelle.py"), encoding="utf-8").read()
 _e = _e[_e.index("def exporter("):_e.index("bph.matrix_world = bph_base; dl")]
 _e = _e.replace("    for p in lod.data.polygons:\n        p.use_smooth = False\n", "").replace("    bpy.ops.export_scene.gltf(", "    for o_ in exp:\n        if o_.type == \"MESH\" and not o_.name.endswith(\"_collision\"):\n            adoucir(o_)\n    for x in sc.objects:\n        x.select_set(False)\n    for o in exp:\n        o.hide_viewport = False; o.select_set(True)\n    bpy.ops.export_scene.gltf(")
+_a = _e.index("    noms_p = sorted("); _b = _e.index("    par = {}\n")
+_e = _e[:_a] + '''    NA = 2048
+    noms_p = sorted({o["piece"] for o in objs})
+    rect = {n: (0.0, 0.125, 1.0, 0.875) if n == NOM else (0.0, 0.0, 0.25, 0.125) for n in noms_p}      # x, y, largeur, hauteur
+    assert len(noms_p) == 2, noms_p
+    atlas = np.ones((NA, NA, 4), dtype=np.float32) * 0.5
+    for n in noms_p:
+        x_, y_, w_, h_ = (int(round(q * NA)) for q in rect[n])
+        im = bpy.data.images.load(os.path.join(TEX, "kit", "kit_%s_lumiere.png" % n)); im.colorspace_settings.name = "Non-Color"
+        im.scale(w_, h_)
+        atlas[y_:y_ + h_, x_:x_ + w_] = np.array(im.pixels[:], dtype=np.float32).reshape(h_, w_, 4)
+''' + _e[_b:]
+_a = _e.index("            cx, cy = case[o["); _b = _e.index("            for k, mt in enumerate(t.materials):")
+_e = _e[:_a] + '''            x_, y_, w_, h_ = rect[o["piece"]]
+            for l in t.uv_layers["lumiere"].data:
+                l.uv = (x_ + w_ * min(0.998, max(0.002, l.uv[0])), y_ + h_ * min(0.998, max(0.002, l.uv[1])))
+''' + _e[_b:]
+_e = _e.replace("vus = [v.co.copy() for v in lod.data.vertices]", "vus = [lod.data.vertices[i_].co.copy() for i_ in {i_ for p_ in lod.data.polygons for i_ in p_.vertices}]")
+_a = _e.index("    md = lod.modifiers.new("); _b = _e.index("    tl = BVHTree.FromPolygons([v.co for v in lod")
+_e = _e[:_a] + '''    plein = lod.data.copy()
+    for ratio in (0.5, 0.58, 0.66, 0.75, 0.85, 1.0):      # la plus légère qui ne s'écarte nulle part de plus de 10 cm
+        lod.data = plein.copy()
+        md = lod.modifiers.new("d", "DECIMATE"); md.ratio = ratio; bpy.ops.object.modifier_apply(modifier="d")
+        tl = BVHTree.FromPolygons([v.co for v in lod.data.vertices], [tuple(p.vertices) for p in lod.data.polygons])
+        pire = max(((tl.find_nearest(v)[3], v) for v in vus), key=lambda q: q[0])
+        print("LOIN", ratio, len(lod.data.polygons), round(pire[0], 3), [round(q, 2) for q in pire[1]])
+        if pire[0] < 0.1:
+            break
+''' + _e[_b:]
 exec(compile(_e, "exporter adouci", "exec"))
 _f = _src[_j:]
 _d = _f.index("    att = maison.data.color_attributes[\"teinte\"].data"); _g = _f.index("pieces[NOM].name = NOM + \"_piece\"")

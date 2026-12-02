@@ -87,3 +87,5 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
   lieu de tout réduire à 1024.
 
 - **2 déc. 2026, pourquoi ça faisait maquette** : boîtes à arêtes vives, tout parallèle, une lumière cuite grise. Ce qui change tout, pour le même nombre de triangles : chanfrein sur chaque bloc + normales pondérées par l'aire, peinture cuite en couleur (dégradé, creux violets, arêtes crème), et un décor pour juger.
+
+- **2 déc. 2026** : une nappe ouverte se fait retourner par le recalcul des normales (murs gris au lieu de crème) : toujours la fermer par un dos. L'écart de 83 cm de la version lointaine était un sommet isolé, sans face : le mesurer seulement sur les sommets qui portent une face.
