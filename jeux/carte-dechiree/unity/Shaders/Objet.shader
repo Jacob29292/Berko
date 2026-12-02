@@ -16,6 +16,8 @@ Shader "Ile/Objet" { Properties { _Tuile("Tuile",2D)="white"{} _Cuite("Peinture 
   #pragma multi_compile _ _SHADOWS_SOFT
   #pragma multi_compile _ _SCREEN_SPACE_OCCLUSION
   #pragma multi_compile_fog
+  #pragma multi_compile _ _ADDITIONAL_LIGHTS
+  #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
   struct A{float4 p:POSITION;float3 n:NORMAL;float4 t:TANGENT;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float4 c:COLOR;};
   struct V{float4 pos:SV_POSITION;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float3 w:TEXCOORD2;float3 n:TEXCOORD3;float4 t:TEXCOORD4;float4 c:COLOR;float f:TEXCOORD5;};
   V vert(A i){V o;o.w=TransformObjectToWorld(i.p.xyz);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.t=float4(TransformObjectToWorldDir(i.t.xyz),i.t.w);o.a=i.a;o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}

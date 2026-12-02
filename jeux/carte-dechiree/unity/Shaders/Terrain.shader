@@ -8,6 +8,8 @@ Shader "Ile/Terrain" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Re
   #pragma multi_compile _ _SHADOWS_SOFT
   #pragma multi_compile _ _SCREEN_SPACE_OCCLUSION
   #pragma multi_compile_fog
+  #pragma multi_compile _ _ADDITIONAL_LIGHTS
+  #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
   #include "Base.hlsl"
   struct A{float4 p:POSITION;float3 n:NORMAL;float4 c:COLOR;};
   struct V{float4 pos:SV_POSITION;float3 w:TEXCOORD0;float3 n:TEXCOORD1;float4 c:COLOR;float f:TEXCOORD2;};
@@ -18,7 +20,7 @@ Shader "Ile/Terrain" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Re
    float t=Touche(uv+ib*7,float2(.55,.9)); float g=Fbm(uv*.11+ib);
    float3 c=lerp(float3(.235,.205,.225),float3(.50,.415,.33),saturate(g*.7+Alea(float2(ib,3))*.45));
    c=lerp(c,float3(.60,.50,.38),step(.78,t)*.5); c=lerp(c,float3(.20,.185,.235),step(t,.16)*.5);
-   c*=lerp(.72,1.12,smoothstep(.05,.9,fb)); c*=1-.35*(1-smoothstep(.0,.06,fb));
+   float pr=Pinceau(uv+ib*3,.75,.15); c=lerp(c,c*float3(1.30,1.16,.96),smoothstep(.6,.9,pr)*.8); c=lerp(c,c*float3(.62,.62,.82),smoothstep(.4,.1,pr)*.8); c*=lerp(.72,1.12,smoothstep(.05,.9,fb)); c*=1-.35*(1-smoothstep(.0,.06,fb));
    c=lerp(c,float3(.42,.40,.20),smoothstep(.60,.66,Fbm(uv*.6+31))*.35);
    c=lerp(c,float3(.10,.125,.075),(1-smoothstep(.2,2.2,w.y+1.2*Fbm(uv*.4)))*.8);
    return c; }
@@ -26,8 +28,8 @@ Shader "Ile/Terrain" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Re
    float3 c=Herbe(p);
    float pente=1-n.y; float ro=saturate(max(i.c.b,smoothstep(.16,.30,pente+(fin-.5)*.12))); ro=smoothstep(.35,.60,ro+(fin-.5)*.35);
    c=lerp(c,float3(.23,.165,.095)*lerp(.85,1.15,Touche(p,float2(.8,1.1))),smoothstep(.08,.20,pente+(fin-.5)*.1)*.55*(1-ro));
-   float ch=chm; float3 terre=lerp(float3(.30,.205,.12),float3(.50,.375,.235),smoothstep(.35,.65,Fbm(p*.55+4))); terre*=lerp(.82,1.14,Touche(p,float2(1.1,1.5)));
-   float orn=abs(mq.r*8-.75); terre*=1-.24*(1-smoothstep(.08,.35,orn)); terre*=lerp(.74,1,smoothstep(1.85,1.2,dch)); float gr=Touche(p,float2(3.2,3.2)); terre=lerp(terre,float3(.50,.46,.42),step(.955,gr)*.8);
+   float ch=chm; float3 terre=lerp(float3(.30,.205,.12),float3(.50,.375,.235),smoothstep(.35,.65,Fbm(p*.55+4))); float pt=Pinceau(p,1.3,.3); terre=lerp(terre,terre*float3(1.28,1.18,1.02),smoothstep(.6,.9,pt)*.7); terre=lerp(terre,terre*float3(.66,.64,.74),smoothstep(.4,.1,pt)*.7); terre*=lerp(.9,1.1,Vag(p*5));
+   float orn=abs(mq.r*8-.75); terre*=1-.24*(1-smoothstep(.08,.35,orn)); terre*=lerp(.74,1,smoothstep(1.85,1.2,dch)); float2 gq=p*2.3; float2 gi=floor(gq); float2 gd=frac(gq)-float2(.3+.4*Alea(gi),.3+.4*Alea(gi+7)); float gray=.10+.20*Alea(gi+13); float gl=length(gd*float2(1,1.35)); if(Alea(gi+21)>.80){ terre*=1-.45*(1-smoothstep(gray,gray+.10,length((gd+float2(-.03,.06))*float2(1,1.35)))); float3 gc=lerp(float3(.34,.32,.34),float3(.62,.56,.48),Alea(gi+2)); gc*=.75+.5*saturate(.5+gd.y/gray*.5); terre=lerp(terre,gc,1-smoothstep(gray-.04,gray,gl)); }
    c=lerp(c*lerp(1,.80,1-smoothstep(1.8,3.2,dch)),terre,ch);
    c=lerp(c,Roche(i.w,n),ro*(1-ch));
    float sa=smoothstep(.35,.60,i.c.r+(fin-.5)*.35); float3 s=lerp(float3(.66,.49,.29),float3(.89,.745,.50),smoothstep(.35,.65,Fbm(p*.07)));

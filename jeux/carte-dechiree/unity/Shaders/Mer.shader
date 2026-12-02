@@ -17,7 +17,7 @@ Shader "Ile/Mer" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Queue"
    float z=SampleSceneDepth(uv); float3 fond=ComputeWorldSpacePosition(uv,z,UNITY_MATRIX_I_VP); float ep=max(0,i.w.y-fond.y); if(z<=0.000001)ep=40;
    float2 r=float2(Vag(p*.7+t*.5)-Vag(p*.7+float2(.3,0)+t*.5),Vag(p*.7-t*.4)-Vag(p*.7+float2(0,.3)-t*.4))+.5*float2(Vag(p*2.1+t)-Vag(p*2.1+float2(.3,0)+t),Vag(p*2.1-t)-Vag(p*2.1+float2(0,.3)-t));
    float3 n=normalize(i.n+float3(r.x,0,r.y)*.55*(1-smoothstep(40,220,dist)));
-   float large=(.5-Masque(p).g)*120; float e=min(ep,max(0,large)*.26)+1.6*(Fbm(p*.11)-.5); e=abs(p.x)>395||abs(p.y)>395?20:e;
+   float large=(.5-Masque(p).g)*120; float e=min(ep<1.2?ep:99,max(0,large)*.20)+1.6*(Fbm(p*.11)-.5); e=abs(p.x)>395||abs(p.y)>395?20:e;
    float3 c=lerp(float3(.015,.15,.36),float3(.02,.25,.48),smoothstep(.35,.65,Fbm(p*.012+t*.004)));
    c=lerp(float3(.03,.46,.62),c,smoothstep(5.5,9,e)); c=lerp(float3(.07,.64,.67),c,smoothstep(2.6,3.8,e)); c=lerp(float3(.38,.86,.78),c,smoothstep(.7,1.7,e));
    c=lerp(c,float3(.05,.55,.64),smoothstep(.12,.55,i.h)*.45*(1-smoothstep(60,260,dist)));
