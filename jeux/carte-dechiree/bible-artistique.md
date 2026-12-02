@@ -5,7 +5,7 @@ contre cette page avant d'entrer dans le jeu. En cas de doute : plus simple, plu
 
 ## 1. Le jeu en une phrase
 
-Une navigatrice solitaire reconstitue une carte marine déchirée en sept morceaux, en naviguant de petite île en petite
+Une navigatrice solitaire reconstitue une carte marine déchirée en quatre morceaux, en naviguant de petite île en petite
 île sur un voilier qu'elle mène seule. Chaque morceau trouvé révèle sur la carte la prochaine île — et un peu de
 l'histoire de celui qui l'a déchirée.
 
@@ -18,7 +18,8 @@ silhouette, aucun écran, aucun personnage, aucune musique repris d'un autre jeu
 - **Le bateau :** le *Penn-Ar-Bed*, petit voilier de travail d'une personne (voir voilier-fiche.md).
 - **L'archipel :** les Sept Écueils — îles basses de granit rose et de lande, phares éteints, cabanes de goémoniers,
   chapelles en ruine, épaves. Climat atlantique froid et lumineux, pas tropical.
-- **L'antagoniste discret :** le temps — brume, courants, marées. Pas de monstres ; des dangers de mer.
+- **L'antagoniste discret :** le temps — brume, courants, nuit — et les requins (des animaux, pas des monstres :
+  voir requin-fiche.md). Plans des îles : iles-plans.md ; déroulement d'une partie : deroulement.md.
 
 ## 2. Principes retenus (le « pourquoi » de notre look)
 

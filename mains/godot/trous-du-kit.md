@@ -194,3 +194,14 @@ les pattes des crabes touchent encore le sol de quelques cm sur les pentes raide
   battant de porte du phare, crabes qui frôlent les rochers (évitement à faire), pattes de 3-7 cm dans le sol en pente.
 - Testeur bloqué au point 39 (escalier du phare) : le gardien reste sur une marche à y = 12,63 m, la cible suivante est
   0,37 m plus haut (marche trop haute pour le pas du gardien, ou un obstacle au-dessus : à vérifier).
+
+## La mer et les objets qui flottent (bassin d'essai de « La carte déchirée », 2026-12-02)
+
+- `NavigxOcean.hauteur_a()` ne prend que la 1re des 6 vagues et l'horloge murale (`Time.get_ticks_msec`), alors
+  que le shader avance avec `TIME` (au rythme des images : décalé dès qu'on lance avec `--fixed-fps`). Écart mesuré
+  jusqu'à 0,25 m. Le bassin a sa propre `hauteur_eau(x, z)` exacte : les 6 vagues de Gerstner, déplacement horizontal
+  inversé en 4 itérations, temps accumulé image par image. À reporter dans le kit au moment du voilier.
+- L'épaisseur d'eau du shader est mesurée **le long du regard** : sur la face immergée d'un objet qui flotte, elle
+  reste petite et toute la partie sous l'eau devient de l'écume blanche. Le bassin utilise `eau_large.gdshader`
+  (copie, épaisseur **verticale**, liseré d'écume de quelques cm). À reporter dans le kit après l'essai du voilier,
+  en vérifiant que les rivages des îles restent identiques.
