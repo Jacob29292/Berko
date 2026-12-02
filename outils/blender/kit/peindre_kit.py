@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
+TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "ciel": "ciel",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 
@@ -82,7 +82,7 @@ def preparer(ob, rnd):
     lum = me.uv_layers.new(name="lumiere")
     me.uv_layers.active = lum
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.008)
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.008 if len(me.polygons) < 400 else 0.0008)
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -135,10 +135,23 @@ def cuire(ob, taille, dossier):
     img.filepath_raw = ch; img.file_format = "PNG"; img.save()
     for k, a in enumerate(anciens):
         ob.data.materials[k] = a
+    # Faces noires : la valeur cuite au centre de chaque face (0,5 = neutre ; sous 0,08, la face est noire à l'écran)
+    uvl = ob.data.uv_layers["lumiere"].data
+    noires = 0
+    for p in ob.data.polygons:
+        u = sum(uvl[li].uv[0] for li in p.loop_indices) / len(p.loop_indices)
+        v = sum(uvl[li].uv[1] for li in p.loop_indices) / len(p.loop_indices)
+        x, y = min(taille - 1, max(0, int(u * taille))), min(taille - 1, max(0, int(v * taille)))
+        if px[(y * taille + x) * 4] < 0.08 and p.area > 0.002:
+            noires += 1
+    if noires:
+        print("FACES NOIRES", ob.name, noires, "sur", len(ob.data.polygons))
+    NOIRES[ob.name] = [noires, len(ob.data.polygons)]
     return ch, moy
 
 
 MATS = {}
+NOIRES = {}
 
 
 def materiau(tuile, piece, lum, tuiles):
@@ -181,7 +194,7 @@ def peindre(pieces, racine_tex):
         o.hide_render = True
     for nom, ob in pieces.items():
         preparer(ob, rnd)
-        ch, moy = cuire(ob, 1024 if ob.dimensions.length > 6 else 512, dossier)
+        ch, moy = cuire(ob, 2048 if len(ob.data.polygons) > 1500 else 1024 if ob.dimensions.length > 6 else 512, dossier)
         if moy < 0.02:
             vides.append(nom)
         for k in range(len(ob.data.materials)):

@@ -165,3 +165,7 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   matériaux, c'est trop), essai de marche, collision du toit à 16 cm en rive nord.
 - 2 déc. 2026 : B8, cinquième partie : âtre en briques, atlas (50 → 13 matériaux), LOD1 (à partir de 45 m), angles et lattes
   corrigés, copies de tuiles nettoyées. Case laissée décochée : LOD et atlas du phare, essai de marche. B9 commence par le phare.
+- 2 déc. 2026 : B9, première partie (case non cochée). Phare (26 469 triangles) et chapelle avec crypte (41 598) bâtis avec le
+  kit, morceaux de carte 1 et 2 posés comme objets, tests Godot headless (corps de 1,80 m au sol de la galerie et de la crypte,
+  porte et dalle fermées bloquantes). Cabane : murs chaulés, bois foncé, vitres claires. Reste : pose dans Enez Hir (B10, il faut
+  un trou de terrain pour la crypte), code de bascule LOD, essai avec le vrai personnage, textures des morceaux de carte.

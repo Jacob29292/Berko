@@ -71,7 +71,8 @@ def pierres(m, x0, x1, z0, z1, rnd, y0=0.0, y1=EP):
 def planches(m, x0, x1, z0, z1, rnd):
     """Bardage vertical de planches inégales (dehors et dedans), sur une âme pleine."""
     m.boite((x0, 0.14, z0), (x1, EP - 0.06, z1), "bois")
-    for (ya, yb) in ((0.08, 0.15), (EP - 0.07, EP - 0.02)):
+    m.boite((x0, EP - 0.07, z0), (x1, EP - 0.02 - rnd.uniform(0, 0.006), z1), "chaux")
+    for (ya, yb) in ((0.08, 0.15),):
         x = x0
         while x < x1 - 0.02:
             l = min(rnd.uniform(0.15, 0.42), x1 - x)
@@ -163,7 +164,7 @@ def mur_fenetre():
     planches(m, a - c, b + c, z1 + c, H - 0.25, r)
     m.boite((a - c, -0.05, z0), (a, EP, z1), "boiserie"); m.boite((b, -0.05, z0), (b + c, EP, z1), "boiserie")
     m.boite((a - c, -0.05, z1), (b + c, EP, z1 + c), "boiserie")
-    m.boite((a, 0.3, z0), (b, 0.33, z1), "verre")
+    m.boite((a, 0.3, z0), (b, 0.33, z1), "ciel")
     m.boite((0.97, 0.26, z0), (1.03, 0.37, z1), "boiserie"); m.boite((a, 0.26, 1.77), (b, 0.37, 1.83), "boiserie")
     m.boite((J, 0.02, H - 0.25), (L - J, EP, H), "bois")
     return fini(m, [((J, 0, 0), (L - J, EP, H))])
@@ -205,7 +206,7 @@ def toit_pan(nom, graine, rive=0, tremie=False):
     zz = lambda d: MONTEE - d * PENTE
     voliges = [(J, L - J, d0, d1)] if not tremie else [(J, L - J, d0, TREMIE[2]), (J, L - J, TREMIE[3], d1), (J, TREMIE[0], TREMIE[2], TREMIE[3]), (TREMIE[1], L - J, TREMIE[2], TREMIE[3])]
     for (xa_, xb_, da_, db_) in voliges:
-        m.loft([[V(x, da_, zz(da_) + 0.03), V(x, db_, zz(db_) + 0.03), V(x, db_, zz(db_) + 0.13), V(x, da_, zz(da_) + 0.13)] for x in (xa_, xb_)], "bois")
+        m.loft([[V(x, da_, zz(da_) + 0.03), V(x, db_, zz(db_) + 0.03), V(x, db_, zz(db_) + 0.13), V(x, da_, zz(da_) + 0.13)] for x in (xa_, xb_)], "sol")
     for k in range(n_rangs):
         a, b = d0 + (d1 - d0) * k / n_rangs, d0 + (d1 - d0) * (k + 1) / n_rangs
         x = J
@@ -312,7 +313,7 @@ def poutre():
         x = J + (8.0 - 2 * J) * u
         g = 0.01 * math.sin(k * 2.1)
         secs.append([V(x, 0.0 - g, 0.04 - f), V(x, 0.3 + g, 0.04 - f), V(x, 0.28, 0.39 - f), V(x, 0.02, 0.39 - f)])
-    m.loft(secs, "bois")
+    m.loft(secs, "sol")
     return fini(m, [((J, 0, 0), (8 - J, 0.3, 0.39))])
 
 
@@ -355,7 +356,8 @@ def ruine_mur(nom, h, graine):
         z = 0.0
         while z < sommet - 0.1:
             hh = min(r.uniform(0.3, 0.5), sommet - z)
-            m.boite((x, -r.uniform(0, 0.05), z), (x + l - 0.012, ep + r.uniform(0, 0.05), z + hh - 0.012), "pierre")
+            bt = 0.0 if x <= J + 1e-6 or x + l >= L - J - 1e-6 else 1.0
+            m.boite((x, -r.uniform(0, 0.05), z), (x + l - 0.012, ep + bt * r.uniform(0, 0.05), z + hh - 0.012), "pierre")
             z += hh
         boites.append(((x, 0, 0), (x + l, ep, sommet)))
         x += l
@@ -433,7 +435,7 @@ def phare_module(nom, porte_=False):
         for (b0, b1, r0, r1) in baies:
             am, zc_, hz = math.tau * (b0 + 0.5) / n, (r0 + r1) / 2 * H / nr, (r1 - r0) / 2 * H / nr - 0.01
             u_, t_ = V(math.cos(am), math.sin(am), 0), V(-math.sin(am), math.cos(am), 0)
-            m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.015, t_ * 0.29, V(0, 0, hz), "verre")
+            m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.015, t_ * 0.29, V(0, 0, hz), "ciel")
             m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.04, t_ * 0.025, V(0, 0, hz), "boiserie")
             m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.04, t_ * 0.29, V(0, 0, 0.025), "boiserie")
     m.tube([V(0, 0, 0), V(0, 0, H - J)], 0.75, 16, "pierre")
@@ -442,7 +444,28 @@ def phare_module(nom, porte_=False):
         z = (k + 1) * H / 26 - (J if k == 25 else 0)
         q = [V(rr * math.cos(a), rr * math.sin(a), 0) for (rr, a) in ((0.74, a0), (2.61, a0), (2.61, a1), (0.74, a1))]
         m.loft([[p + V(0, 0, max(0.0, z - 0.14)) for p in q], [p + V(0, 0, z) for p in q]], "pierre")
-    return fini_copie(m)
+    ob = fini_copie(m)
+    # dedans, les murs sont chaulés (valeurs séparées : murs clairs, marches de pierre, bois foncé)
+    ob.data.materials.append(mats["chaux"]); ic = len(ob.data.materials) - 1
+    for p in ob.data.polygons:
+        rc = math.hypot(p.center.x, p.center.y)
+        if 2.5 < rc < 2.64 and p.normal.x * p.center.x + p.normal.y * p.center.y < -0.5 * rc:
+            p.material_index = ic
+    c = C.Maillage("c")
+    for k in range(n):
+        a0, a1 = math.tau * k / n, math.tau * (k + 1) / n
+        q = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0), (R, a0), (R, a1), (R - ep, a1))]
+        z_ = 3.0 if porte_ and k >= 28 else 0.0
+        c.loft([q(z_), q(H)], "pierre")
+    c.tube([V(0, 0, 0), V(0, 0, H)], 0.75, 12, "pierre")
+    for k in range(26):
+        a0, a1 = math.tau * k / 26, math.tau * (k + 1) / 26
+        z = (k + 1) * H / 26
+        q = [V(rr * math.cos(a), rr * math.sin(a), 0) for (rr, a) in ((0.74, a0), (2.61, a0), (2.61, a1), (0.74, a1))]
+        c.loft([[p + V(0, 0, max(0.0, z - 0.14)) for p in q], [p + V(0, 0, z) for p in q]], "pierre")
+    bpy.data.objects.remove(cols[nom], do_unlink=True)
+    cols[nom] = c.objet(materiaux=mats); cols[nom].name = nom + "_col"; cols[nom].hide_render = True
+    return ob
 
 
 def phare_entree():
@@ -483,20 +506,19 @@ def lanterne():
     for k in range(12):
         a = math.tau * k / 12
         p = V(2.72 * math.cos(a), 2.72 * math.sin(a), 0.25)
-        if k != 11:
-            m.tube([p, p + V(0, 0, 3.2)], 0.07, 6, "metal")
+        m.tube([p, p + V(0, 0, 3.2)], 0.07, 6, "metal")
         a2 = math.tau * (k + 1) / 12
-        if k not in (10, 11):                                                        # un pan ouvert : la sortie sur la galerie
-            q = [V(2.70 * math.cos(b), 2.70 * math.sin(b), z) for (b, z) in ((a + 0.03, 0.95), (a2 - 0.03, 0.95), (a2 - 0.03, 3.3), (a + 0.03, 3.3))]
+        if k != 1:                                                        # un pan ouvert : la sortie sur la galerie
+            q = [V(2.70 * math.cos(b), 2.70 * math.sin(b), z) for (b, z) in ((a + 0.018, 0.935), (a2 - 0.018, 0.935), (a2 - 0.018, 3.455), (a + 0.018, 3.455))]
             nrm = V(math.cos((a + a2) / 2), math.sin((a + a2) / 2), 0) * 0.02
-            m.loft([[v - nrm for v in q], [v + nrm for v in q]], "verre")
-            q = [V(2.70 * math.cos(b), 2.70 * math.sin(b), z) for (b, z) in ((a + 0.03, 0.25), (a2 - 0.03, 0.25), (a2 - 0.03, 0.93), (a + 0.03, 0.93))]
+            m.loft([[v - nrm for v in q], [v + nrm for v in q]], "ciel")
+            q = [V(2.70 * math.cos(b), 2.70 * math.sin(b), z) for (b, z) in ((a + 0.018, 0.25), (a2 - 0.018, 0.25), (a2 - 0.018, 0.935), (a + 0.018, 0.935))]
             m.loft([[v - nrm * 2 for v in q], [v + nrm * 2 for v in q]], "pierre")
     prof = lambda rr, z: [V(rr * math.cos(math.tau * k / 24), rr * math.sin(math.tau * k / 24), z) for k in range(24)]
     m.loft([prof(3.0, 3.46), prof(3.0, 3.62), prof(2.5, 4.2), prof(1.5, 4.75), prof(0.25, 5.0)], "metal")
     m.tube([V(0, 0, 5.0), V(0, 0, 5.9)], [0.12, 0.02], 8, "metal")
     m.tube([V(0, 0, 0), V(0, 0, 1.1)], 0.75, 16, "pierre")                             # socle du feu, dans l'axe du noyau
-    m.tube([V(0, 0, 1.1), V(0, 0, 1.3), V(0, 0, 2.1), V(0, 0, 2.3)], [0.4, 0.6, 0.6, 0.4], 12, "verre")
+    m.tube([V(0, 0, 1.1), V(0, 0, 1.3), V(0, 0, 2.1), V(0, 0, 2.3)], [0.4, 0.6, 0.6, 0.4], 12, "ciel")
     return fini_copie(m)
 
 
@@ -605,8 +627,8 @@ def couvre_joint(nom="cabane_couvre_joint", dedans=True):
         m.boite((a_, -0.135, z0_), (b_, -0.076, z1_), "pierre")
     m.boite((-0.085, -0.07, 1.345), (0.09, 0.027, 4.245), "bois")
     if dedans:
-        m.boite((-0.06, EP + 0.003, 0.066), (0.06, EP + 0.04, 4.0), "bois")
-    return fini(m, [((-0.13, -0.135, 0.0), (0.15, -0.076, 0.985)), ((-0.085, -0.07, 1.345), (0.09, 0.027, 4.245))] + ([((-0.06, EP + 0.003, 0.066), (0.06, EP + 0.04, 4.0))] if dedans else []))
+        m.boite((-0.06, EP + 0.003, 0.066), (0.06, EP + 0.04, 4.24), "bois")
+    return fini(m, [((-0.13, -0.135, 0.0), (0.15, -0.076, 0.985)), ((-0.085, -0.07, 1.345), (0.09, 0.027, 4.245))] + ([((-0.06, EP + 0.003, 0.066), (0.06, EP + 0.04, 4.24))] if dedans else []))
 
 
 def couvre_angle():
@@ -643,7 +665,7 @@ def eboulis():
         t = r.uniform(0.16, 0.36)
         z = 0.75 * (1 - d / 1.5) * r.uniform(0.5, 1.0)
         ax = Matrix.Rotation(r.uniform(0, 3), 3, "Z") @ Matrix.Rotation(r.uniform(-0.4, 0.4), 3, "X")
-        m.boite_orientee((d * math.cos(a), d * math.sin(a), z + t * 0.35), ax @ V(t, 0, 0), ax @ V(0, t * 0.7, 0), ax @ V(0, 0, t * 0.5), "pierre")
+        m.boite_orientee((d * math.cos(a), d * math.sin(a), z + t * 0.76), ax @ V(t, 0, 0), ax @ V(0, t * 0.7, 0), ax @ V(0, 0, t * 0.5), "pierre")
     ob = fini(m, [])
     c = C.Maillage("c")
     an = lambda rr, z: [V(rr * math.cos(math.tau * k / 12), rr * math.sin(math.tau * k / 12), z) for k in range(12)]
@@ -671,33 +693,33 @@ def meubles():
     r = random.Random(61)
     m = C.Maillage("meuble_table")
     for k in range(4):
-        m.boite((0.005 + k * 0.22, r.uniform(-0.03, 0.02), 0.72), (0.215 + k * 0.22, 2.0 + r.uniform(-0.02, 0.04), 0.77 + r.uniform(0, 0.008)), "bois")
+        m.boite((0.005 + k * 0.22, r.uniform(-0.03, 0.02), 0.72), (0.215 + k * 0.22, 2.0 + r.uniform(-0.02, 0.04), 0.77 + r.uniform(0, 0.008)), "meuble")
     for (x, y) in ((0.08, 0.2), (0.72, 0.2), (0.08, 1.7), (0.72, 1.7)):
-        m.boite((x, y, 0), (x + 0.09, y + 0.09, 0.72), "bois")
-    m.boite((0.12, 0.23, 0.55), (0.76, 0.27, 0.65), "bois"); m.boite((0.12, 1.73, 0.55), (0.76, 1.77, 0.65), "bois")
+        m.boite((x, y, 0), (x + 0.09, y + 0.09, 0.72), "meuble")
+    m.boite((0.12, 0.23, 0.55), (0.76, 0.27, 0.65), "meuble"); m.boite((0.12, 1.73, 0.55), (0.76, 1.77, 0.65), "meuble")
     fini_copie(m)
     m = C.Maillage("meuble_banc")
-    m.boite((0, 0, 0.41), (0.34, 1.8, 0.47), "usure")
+    m.boite((0, 0, 0.41), (0.34, 1.8, 0.47), "meuble")
     for y in (0.2, 1.5):
-        m.boite((0.04, y, 0), (0.3, y + 0.08, 0.41), "bois")
+        m.boite((0.04, y, 0), (0.3, y + 0.08, 0.41), "meuble")
     fini_copie(m)
     m = C.Maillage("meuble_coffre")
-    m.boite((0, 0, 0.04), (1.0, 0.55, 0.45), "bois"); m.boite((-0.02, -0.02, 0.45), (1.02, 0.57, 0.6), "boiserie")
+    m.boite((0, 0, 0.04), (1.0, 0.55, 0.45), "meuble"); m.boite((-0.02, -0.02, 0.45), (1.02, 0.57, 0.6), "boiserie")
     for x in (0.15, 0.78):
         m.boite((x, -0.03, 0.04), (x + 0.07, -0.005, 0.6), "metal")
     fini_copie(m)
     m = C.Maillage("meuble_etagere")
     for x in (0, 1.35):
-        m.boite((x, 0, 0), (x + 0.05, 0.35, 2.0), "bois")
+        m.boite((x, 0, 0), (x + 0.05, 0.35, 2.0), "meuble")
     for z in (0.1, 0.65, 1.2, 1.75):
-        m.boite((0.05, 0, z), (1.35, 0.35, z + 0.04), "bois")
+        m.boite((0.05, 0, z), (1.35, 0.35, z + 0.04), "meuble")
     fini_copie(m)
     m = C.Maillage("meuble_lit_clos")
-    m.boite((0, 0, 0), (2.2, 1.1, 0.5), "bois"); m.boite((0.08, 0.1, 0.5), (2.12, 1.0, 0.66), "toile")
+    m.boite((0, 0, 0), (2.2, 1.1, 0.5), "meuble"); m.boite((0.08, 0.1, 0.5), (2.12, 1.0, 0.66), "toile")
     for x in (0, 2.08):
         m.boite((x, 0, 0.5), (x + 0.12, 0.12, 2.1), "boiserie")
-    m.boite((0, 1.02, 0.5), (2.2, 1.1, 2.1), "bois"); m.boite((-0.03, -0.03, 2.1), (2.23, 1.1, 2.25), "boiserie")
-    m.boite((0.12, 0.03, 0.5), (0.75, 0.08, 2.1), "bois")
+    m.boite((0, 1.02, 0.5), (2.2, 1.1, 2.1), "meuble"); m.boite((-0.03, -0.03, 2.1), (2.23, 1.1, 2.25), "boiserie")
+    m.boite((0.12, 0.03, 0.5), (0.75, 0.08, 2.1), "meuble")
     fini_copie(m)
 
 
@@ -1216,7 +1238,8 @@ def perso(pos, rot, nom):
 
 perso((2.0, -2.6, 0.0), 0.0, "mannequin_dehors")
 perso((3.0, 5.0, 0.06), math.pi, "mannequin_dedans")
-lp = bpy.data.lights.new("dedans", "POINT"); lp.energy = 400; lo = bpy.data.objects.new("dedans", lp); lo.location = (4, 5, 3.4); sc.collection.objects.link(lo)
+for (p_, e_, c_) in (((7.3, 5.0, 2.2), 130, (0.85, 0.93, 1.0)), ((0.7, 5.0, 2.2), 130, (0.85, 0.93, 1.0)), ((7.0, 0.7, 2.2), 110, (0.85, 0.93, 1.0)), ((2.8, 8.7, 0.6), 60, (1.0, 0.6, 0.28)), ((4, 5, 3.6), 60, (1, 0.95, 0.85))):
+    lp = bpy.data.lights.new("dedans", "POINT"); lp.energy = e_; lp.color = c_; lp.shadow_soft_size = 0.4; lo = bpy.data.objects.new("dedans", lp); lo.location = p_; sc.collection.objects.link(lo)
 for nom, p, c, f in (("cabane_facade", (14, -15, 6), (4, 2, 3), 32), ("cabane_porte", (6.5, -8.0, 2.2), (3, 0, 1.9), 30), ("cabane_interieur", (0.6, 0.6, 2.0), (6.5, 9, 2.2), 18), ("cabane_foyer", (2.0, 3.4, 1.7), (2.8, 9.5, 1.5), 24), ("cabane_toit", (18, 16, 13), (4, 5, 5), 35), ("cabane_loin", (30, -26, 7), (4, 4, 4), 40), ("cabane_profil", (26, 5, 4.0), (4, 5, 4.2), 35)):
     sc.camera = rendu.camera("c_" + nom, p, c, f)
     sc.render.filepath = os.path.join(D_REN, nom + ".png"); bpy.ops.render.render(write_still=True)

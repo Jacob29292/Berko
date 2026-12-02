@@ -23,7 +23,10 @@ TONS = {
     "pierre": (0.56, 0.5, 0.48),       # granit rose (bible : #C99A8A / #8E6C66)
     "ardoise": (0.3, 0.33, 0.37),
     "verre": (0.15, 0.18, 0.2),
+    "ciel": (0.55, 0.68, 0.74),        # vitre de jour
     "joint": (0.2, 0.19, 0.18),        # mortier en creux
+    "chaux": (0.78, 0.75, 0.68),       # murs hauts chaulés
+    "meuble": (0.4, 0.3, 0.2),
     "brique": (0.2, 0.15, 0.12),
     "cendre": (0.45, 0.43, 0.41),
     "suie": (0.08, 0.075, 0.07),

@@ -98,7 +98,10 @@ peindre("boiserie_usee", "#96604F", "#A97463", "#7F4E40", 0.0, 0.06, 160, (5, 12
 peindre("ardoise", "#55606C", "#616C78", "#48525D", 0.0, 0.1, 120, (4, 9), 15, taches=0.06)
 peindre("brique", "#5A443A", "#684F43", "#49372F", 0.0, 0.5, 120, (3, 7), 22, taches=0.12)
 peindre("cendre", "#8F8A82", "#A39E95", "#7A756E", 0.0, 1.5, 160, (2, 5), 23, taches=0.2)
+peindre("chaux", "#DDD3BE", "#E8DFCC", "#CFC4AE", 0.3, 0.9, 130, (6, 14), 24, taches=0.1)
+peindre("meuble", "#8C5F3A", "#A3734A", "#734B2C", 0.0, 0.05, 220, (8, 16), 25, veines=6, taches=0.1)
 peindre("suie", "#2A2622", "#332E29", "#1F1C19", 0.0, 0.6, 60, (4, 9), 21, taches=0.15)
 peindre("verre", "#2B3A44", "#33434E", "#25323B", 0.8, 0.2, 0, (6, 12), 16, taches=0.3)      # vitre : sans touches
+peindre("ciel", "#9DBAC4", "#B4CCD3", "#86A6B3", 0.8, 0.2, 0, (6, 12), 26, taches=0.3)      # vitre où le ciel se reflète
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
 peindre("bois_mat", "#9C7148", "#BC8F60", "#77522F", math.pi / 2, 0.04, 260, (8, 16), 12, veines=5)   # mâts : fil en long

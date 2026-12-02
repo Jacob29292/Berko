@@ -1,9 +1,9 @@
 {
   "triangles": {
-    "cabane_mur_plein": 504,
-    "cabane_mur_porte": 824,
+    "cabane_mur_plein": 432,
+    "cabane_mur_porte": 668,
     "cabane_porte": 168,
-    "cabane_mur_fenetre": 588,
+    "cabane_mur_fenetre": 516,
     "cabane_angle": 120,
     "cabane_toit_pan_a": 684,
     "cabane_toit_pan_b": 684,
@@ -24,7 +24,7 @@
     "phare_tour_porte": 5726,
     "phare_chambranle": 36,
     "phare_porte": 108,
-    "phare_lanterne": 2156,
+    "phare_lanterne": 2200,
     "cabane_couvre_joint": 60,
     "cabane_couvre_joint_ext": 48,
     "cabane_couvre_angle": 12,
@@ -184,7 +184,7 @@
   },
   "longueur": [
     [
-      6.056,
+      6.058,
       "essai_07_cabane_mur_plein",
       [
         -0.0,
@@ -235,13 +235,13 @@
     "p95": 0.04,
     "max": 0.16
   },
-  "cabane_triangles": 38005,
+  "cabane_triangles": 34731,
   "export_fuites_deja_dans_les_pieces": 1,
   "export_fuites": 1,
   "passage_collision": [],
   "lod1": {
-    "triangles": 15106,
-    "ecart_p95_m": 0.02,
+    "triangles": 13806,
+    "ecart_p95_m": 0.022,
     "ecart_max_m": 0.082
   }
 }

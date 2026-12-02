@@ -71,3 +71,6 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **Pour évaluer :** juger sous une lumière neutre. Le coucher de soleil rose du style cachait les couleurs.
 - **Goéland :** un motif en cosinus répété fait une balle de golf. Le bois taillé, c'est une dent de scie par rangée de
   plumes, avec des bords nets, un corps lisse et quelques entailles de ciseau. Aucun bruit.
+- **Valeurs d'un intérieur :** mur haut clair, charpente et sol foncés, meubles moyens plus roux, vitres claires. La silhouette du
+  personnage ressort aussitôt. Une vitre sombre lit « nuit ».
+- **LOD d'un bâtiment :** retirer d'abord ce qui ne se voit pas du dehors. Le phare tombe de 26 469 à 11 488 triangles, sans écart.

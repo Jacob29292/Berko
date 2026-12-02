@@ -63,3 +63,7 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   vers l'est comme écrit. Corrigé.
 - **Noms de collision :** Godot transforme lui-même les maillages finissant par `_col`. La cabane utilise `_collision`.
 - **LOD1 de la cabane à partir de 45 m**, et non 25 m comme dans kit-modulaire.md : à 25 m, les pierres du socle paraissent ébréchées.
+- **B9, dalle de la crypte :** 5,1 × 2,2 m, glisse de 2,6 m sur le côté. Crypte à −4,4 m, 25 marches de 17,6 cm, plafond 3,5 m.
+- **Vitres peintes en bleu clair opaque** (ciel reflété) : lisibles dedans, mais on ne voit pas au travers, même depuis la lanterne.
+- **LOD1 du phare et de la chapelle :** les faces jamais visibles du dehors sont retirées. Par une porte ouverte vue à plus de 45 m,
+  certains angles peuvent montrer un vide.
