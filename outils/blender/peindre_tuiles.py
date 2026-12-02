@@ -89,3 +89,5 @@ peindre("toile", "#EDE4CF", "#F7F1E2", "#D6CAB0", math.pi / 2, 0.1, 180, (6, 14)
 peindre("metal", "#3A3D40", "#565A5E", "#26282A", 0.6, 0.5, 160, (3, 7), 8)
 peindre("ocre", "#E2A23B", "#F0BC5E", "#C0822A", 0.0, 0.3, 180, (4, 9), 9)
 peindre("goeland", "#F1EEE6", "#FFFFFF", "#C9C3B8", 0.4, 0.4, 180, (3, 7), 10)
+peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
+peindre("bois_mat", "#9C7148", "#BC8F60", "#77522F", math.pi / 2, 0.04, 260, (8, 16), 12, veines=5)   # mâts : fil en long

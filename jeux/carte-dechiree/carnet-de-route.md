@@ -104,3 +104,7 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - A4 : 10 tuiles peintes, couleurs cuites, `navire_peint.glb`, vidéo du bassin.
   - À reprendre : la carte de normales de la coque (taches non résolues, voir le journal) et la peinture des petites
     pièces, encore en aplats.
+- 2 déc. 2026 : A4 refait en v2.
+  - Tuiles à 512 px/m, teinte par planche, lumière peinte sur une 2e couche d'UV.
+  - Goéland taillé, shader peint dans Godot.
+  - Vidéos de jour et du soir. Suite : A5.

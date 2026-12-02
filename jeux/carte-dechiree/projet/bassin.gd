@@ -84,6 +84,10 @@ func _ready() -> void:
 	env.environment = e; add_child(env)
 	var soleil := DirectionalLight3D.new(); soleil.light_color = Color("FFF1D6")
 	soleil.rotation_degrees = Vector3(-28, -35, 0); soleil.shadow_enabled = true
+	if "--lumiere=jour" in OS.get_cmdline_user_args():   # lumière de jour neutre, pour juger les couleurs
+		soleil.light_color = Color(1, 1, 1); soleil.rotation_degrees = Vector3(-55, -35, 0); soleil.light_energy = 1.2
+		mat_ciel.sky_top_color = Color("6FA3D8"); mat_ciel.sky_horizon_color = Color("DCE8F0")
+		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	add_child(soleil)
 	mer = NavigxOcean.creer(self, 0.0, ambiance)
 	# Au large, l'eau autour d'un objet qui flotte n'est pas un « rivage » : avec l'épaisseur mesurée le long du regard,
@@ -128,6 +132,8 @@ func _ready() -> void:
 			if p: vergues.append(p); _base_vergues.append(p.transform)
 		if VOILIER.ends_with("navire_asset.glb") or VOILIER.ends_with("navire_peint.glb"):
 			preload("res://navire/cordages.gd").installer(modele)
+		if VOILIER.ends_with("navire_peint.glb"):
+			preload("res://navire/peinture.gd").appliquer(modele)
 		if _orbite:
 			voilier.position = Vector3(0.0, hauteur_eau(0.0, 0.0), 0.0)
 			voilier.rotation.y = deg_to_rad(20.0)
@@ -154,8 +160,33 @@ func flotter(n: Node3D, lx: float, lz: float, delta: float, k_haut: float, k_inc
 	n.rotation.z = lerp_angle(n.rotation.z, -roulis, 1.0 - exp(-delta * k_incl))
 
 
+var _jour_fait := false
+
+
+## Lumière de jour neutre (--lumiere=jour), posée après le style du projet (qui impose le soir) : pour juger les couleurs.
+func _lumiere_jour() -> void:
+	_jour_fait = true
+	for n in find_children("*", "DirectionalLight3D", true, false):
+		var l := n as DirectionalLight3D
+		l.light_color = Color(1, 1, 1); l.light_energy = 1.25; l.rotation_degrees = Vector3(-52, 145, 0)
+	for n in find_children("*", "WorldEnvironment", true, false):
+		var e := (n as WorldEnvironment).environment
+		var ciel := Sky.new(); var m := ProceduralSkyMaterial.new()
+		m.sky_top_color = Color("5E97D2"); m.sky_horizon_color = Color("D5E4EE")
+		m.ground_horizon_color = Color("D5E4EE"); m.ground_bottom_color = Color("2A5468")
+		ciel.sky_material = m
+		e.background_mode = Environment.BG_SKY; e.sky = ciel
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 1.0
+		e.fog_enabled = false; e.volumetric_fog_enabled = false
+		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		e.adjustment_enabled = false
+	print("LUMIÈRE : jour neutre")
+
+
 func _process(delta: float) -> void:
 	_temps += delta
+	if not _jour_fait and _temps > 0.7 and "--lumiere=jour" in OS.get_cmdline_user_args():
+		_lumiere_jour()
 	if voilier != null:
 		flotter(voilier, 3.0, 11.0, delta, 2.5, 1.2)
 	# Vent qui forcit et mollit : les voiles se gonflent, faseyent par risées, les vergues jouent un peu sur leurs écoutes.

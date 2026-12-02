@@ -78,8 +78,25 @@ def copie_hd(nom):
     return hd
 
 
+CISEAU = []
+Y_TETE = 0.0
+
+
 def sculpter(hd, nom):
+    global Y_TETE
     fil, coups = PIECES[nom][3:5]
+    if nom.endswith("figure"):
+        import random as _r
+        _r.seed(5)
+        ys = [hd.matrix_world @ v.co for v in hd.data.vertices]
+        Y_TETE = max(q.y for q in ys)
+        lo = Vector((min(q.x for q in ys), min(q.y for q in ys), min(q.z for q in ys)))
+        hi = Vector((max(q.x for q in ys), max(q.y for q in ys), max(q.z for q in ys)))
+        CISEAU.clear()
+        for _ in range(7):   # entailles de ciseau : courts traits obliques sur les ailes
+            cx = _r.choice((lo.x, hi.x))
+            a0 = Vector((cx, _r.uniform(lo.y, Y_TETE - 0.7), _r.uniform(lo.z, hi.z)))
+            CISEAU.append((a0, a0 + Vector((0, -0.25, 0.12))))
     bm = bmesh.new(); bm.from_mesh(hd.data); bm.verts.ensure_lookup_table(); bm.normal_update()
     M = hd.matrix_world
     mats = {}
@@ -92,14 +109,23 @@ def sculpter(hd, nom):
         p, n, m = M @ v.co, v.normal, mats.get(v.index, "")
         d = 0.0
         if nom.endswith("figure"):
-            # Plumes en creux, en rangées décalées comme des tuiles ; plus profondes sur les ailes ; traces de gouge.
-            rang = p.y * 6.0 - abs(p.x) * 2.0
-            dec = 0.5 * (int(math.floor(rang)) % 2)
-            u = (p.z * 7.0 + dec) % 1.0
-            vv = rang % 1.0
-            plume = (1.0 - vv) * (0.5 + 0.5 * math.cos(math.tau * u))
-            d -= (0.012 + 0.02 * min(1.0, abs(p.x) / 0.6)) * plume
-            d += 0.004 * noise.noise(p * 25.0)
+            # Goéland sculpté comme dans le bois : corps lisse ; sur les ailes repliées (faces tournées vers les côtés) et la
+            # queue, de grandes plumes en rangées, chacune taillée en biseau avec un bord net (dent de scie, pas de bosses
+            # régulières) ; quelques entailles de ciseau. Aucun bruit.
+            aile = abs(n.x) > 0.6 and p.y < Y_TETE - 1.15
+            queue = p.y < Y_TETE - 1.55
+            if aile or queue:
+                rang = (Y_TETE - p.y) * 2.4 + 0.35 * p.z
+                t = rang % 1.0
+                k_ = math.floor(p.z * 2.6 + 0.5 * (math.floor(rang) % 2))
+                t2 = (p.z * 2.6 + 0.5 * (math.floor(rang) % 2)) % 1.0
+                bord = 1.0 if 0.06 < t2 < 0.94 else 0.35   # rainure entre deux plumes voisines
+                d -= 0.022 * t * bord + (0.006 if t2 < 0.06 or t2 > 0.94 else 0.0)
+                for (a0, a1) in CISEAU:
+                    ab = a1 - a0
+                    tt = max(0.0, min(1.0, (p - a0).dot(ab) / ab.length_squared))
+                    if (a0 + ab * tt - p).length < 0.012:
+                        d -= 0.007
         else:
             d += fil * noise.noise(Vector((p.x * 40, p.y * 2, p.z * 40))) * (0.35 if "reparation" in m else 1.0)
             if "usure" in m:

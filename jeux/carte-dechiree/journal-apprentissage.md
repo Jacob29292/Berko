@@ -57,3 +57,17 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
   - le .glb n'exporte que les points d'attache (vides `corde_*`) et la liste des cordes, dans les extras ;
   - le jeu redessine à chaque image une chaînette entre ces points (`projet/navire/cordages.gd`) ;
   - les cordes suivent les vergues et le roulis sans aucune animation précalculée.
+
+## 2 déc. 2026 — peinture de studio : tuiles, deux couches d'UV, couleurs de sommets
+
+- **Ce qui n'allait pas :** une texture cuite par pièce donne 40 px/m sur une coque de 26 m. Tout était flou et boueux.
+- **Ce qui marche :**
+  - les grandes surfaces prennent des tuiles peintes qui se répètent (1 m = 512 px), sur des UV en mètres projetés
+    face par face : le fil du bois suit la longueur du navire ;
+  - la variation vient d'ailleurs : une teinte par planche (couleurs de sommets) et une 2e couche d'UV pour la lumière
+    peinte (occlusion, arêtes, dessus), à basse résolution, car elle varie lentement ;
+  - les zones de couleur se choisissent par planche entière (hauteur moyenne de l'îlot) et non par face : les bords
+    restent nets.
+- **Pour évaluer :** juger sous une lumière neutre. Le coucher de soleil rose du style cachait les couleurs.
+- **Goéland :** un motif en cosinus répété fait une balle de golf. Le bois taillé, c'est une dent de scie par rangée de
+  plumes, avec des bords nets, un corps lisse et quelques entailles de ciseau. Aucun bruit.
