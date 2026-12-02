@@ -1,11 +1,13 @@
 // Navire : bois peint par le code (fil, aretes usees, creux), peinture ecaillee, or, fer, corde, voile translucide.
-Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D)="black"{} _Force("force embleme",Float)=0 _Voile("teinte voile",Color)=(.80,.70,.50,1) _Encre("encre",Color)=(.02,.16,.17,1) _Bande("bande",Float)=0 }
+Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D)="black"{} _Force("force embleme",Float)=0 _Voile("teinte voile",Color)=(.80,.70,.50,1) _Encre("encre",Color)=(.02,.16,.17,1) _Bande("bande",Float)=0 _Pli("pli",Float)=0 }
  SubShader { Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
  HLSLINCLUDE
  #include "Base.hlsl"
  CBUFFER_START(UnityPerMaterial)
- float _Genre,_Force,_Bande; float4 _Voile,_Encre;
+ float _Genre,_Force,_Bande,_Pli; float4 _Voile,_Encre;
  CBUFFER_END
+ float4 _NavVoile,_NavDir; // x = part de toile dehors, y = gonflement
+ float3 Plier(float3 w,float2 b){ if(_Pli<.5)return w; float k=lerp(.07,1,_NavVoile.x),g=min(k,_NavVoile.y); float3 f=normalize(float3(_NavDir.x,0,_NavDir.z)+float3(0,0,1e-5)); w.y+=b.x*(1-k); w-=f*b.y*(1-g); w+=f*(sin(b.x*7+w.x*.3)*.16+.12)*(1-k)*saturate(b.x); return w; }
  TEXTURE2D(_Embleme);SAMPLER(sampler_Embleme);
  ENDHLSL
  Pass { Tags{"LightMode"="UniversalForward"} Cull Off
@@ -20,10 +22,10 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
   #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
   struct A{float4 p:POSITION;float3 n:NORMAL;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float4 c:COLOR;};
   struct V{float4 pos:SV_POSITION;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float3 w:TEXCOORD2;float3 n:TEXCOORD3;float4 c:COLOR;float f:TEXCOORD5;};
-  float3 Vent(float3 w,float3 n,float2 u){ float t=_Time.y; if(_Genre>6.5&&_Genre<7.5){ float b=sin(3.1416*saturate(u.x))*sin(3.1416*saturate(u.y)); float o=sin(t*1.1+w.x*.12+w.z*.12)*.16+sin(t*3.1+u.x*9+u.y*5)*.045+sin(t*4.7-u.x*14+u.y*8)*.022; w+=n*o*b; } else if(_Genre>7.5&&_Genre<8.5){ float k=saturate(u.x/4); w+=n*(sin(t*5-u.x*3.2)*.28+sin(t*8.3-u.x*5)*.10)*k; w.y+=sin(t*3.7-u.x*2.4)*.12*k; } return w; }
-  V vert(A i){V o;o.n=TransformObjectToWorldNormal(i.n);o.w=Vent(TransformObjectToWorld(i.p.xyz),o.n,i.a);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.a=i.a;o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}
+  float3 Vent(float3 w,float3 n,float2 u){ float t=_Time.y; if(_Genre>6.5&&_Genre<7.5){ float b=lerp(.15,1,_NavVoile.x)*sin(3.1416*saturate(u.x))*sin(3.1416*saturate(u.y)); float o=sin(t*1.1+w.x*.12+w.z*.12)*.16+sin(t*3.1+u.x*9+u.y*5)*.045+sin(t*4.7-u.x*14+u.y*8)*.022; w+=n*o*b; } else if(_Genre>7.5&&_Genre<8.5){ float k=saturate(u.x/4); w+=n*(sin(t*5-u.x*3.2)*.28+sin(t*8.3-u.x*5)*.10)*k; w.y+=sin(t*3.7-u.x*2.4)*.12*k; } return w; }
+  V vert(A i){V o;o.n=TransformObjectToWorldNormal(i.n);o.w=Plier(Vent(TransformObjectToWorld(i.p.xyz),o.n,i.a),i.b);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.a=i.a;o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}
   float2 Fil(float2 u,float h){ float2 q=u+h*13; float on=Vag(q*float2(.9,3))*.22; float2 g=float2(q.x*.55,(q.y+on)*9); float a=Vag(g),b=Vag(g*float2(2.1,2.7)+5); return float2(a*.6+b*.4,Vag(q*float2(.35,2.2)+9)); }
-  half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float3 n=normalize(i.n); if(!IS_FRONT_VFACE(ff,true,false))n=-n; float3 c=i.c.rgb; float us=saturate(i.c.a),ao=saturate(i.b.x),h=i.b.y; float G=_Genre; float3 v=normalize(GetWorldSpaceViewDir(i.w)); float spec=0,pui=20; float loin=1-smoothstep(18,70,distance(i.w,_WorldSpaceCameraPos));
+  half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float3 n=normalize(i.n); if(!IS_FRONT_VFACE(ff,true,false))n=-n; float3 c=i.c.rgb; float us=saturate(i.c.a),ao=_Pli>.5?1:saturate(i.b.x),h=_Pli>.5?.37:i.b.y; float G=_Genre; float3 v=normalize(GetWorldSpaceViewDir(i.w)); float spec=0,pui=20; float loin=1-smoothstep(18,70,distance(i.w,_WorldSpaceCameraPos));
    Light l=GetMainLight(TransformWorldToShadowCoord(i.w));
    if(G<1.5){ float2 f=Fil(i.a,h); float gr=Vag(i.a*3+h*40);
      float3 bo=c; float3 fonce=bo*float3(.50,.44,.46),clair=bo*float3(1.38,1.30,1.10)+float3(.015,.01,0);
@@ -36,7 +38,9 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
    else if(G<3.5){ float t=Vag(i.a*6+h*9); c=lerp(c*.6,c*1.35,smoothstep(.3,.7,t)); c=lerp(c,float3(.10,.04,.018),smoothstep(.62,.8,Vag(i.a*3+h*20))*.55); c=lerp(c,float3(.13,.125,.12),us*.6); spec=.16;pui=22; }
    else if(G<4.5){ float tw=abs(frac(i.a.x*7+i.a.y*2)-.5)*2; c*=lerp(1,lerp(.50,1.25,smoothstep(.1,.8,tw)),loin); }
    else if(G<5.5){ c*=.9+.2*Vag(i.a*9); }
-   else if(G<6.5){ float fr=pow(1-saturate(dot(n,v)),3); c=float3(1.0,.55,.16)*lerp(1.0,1.7,Vag(i.w.xz*2+i.w.y)); return half4(MixFog(lerp(c,float3(.45,.65,.85),fr*.5),i.f),1); }
+   else if(G>9.5&&G<10.5){ return half4(MixFog(float3(1.0,.55,.16)*lerp(1.0,1.7,Vag(i.w.xz*2+i.w.y)),i.f),1); }
+   else if(G>10.5){ return half4(lerp(float3(.55,.74,.86),float3(.95,.98,1),Vag(i.w.zy*1.6+i.w.x))*1.05,1); }
+   else if(G<6.5){ float fr=.15+.85*pow(1-saturate(dot(n,v)),3); c=lerp(float3(.03,.07,.08),float3(.10,.13,.11),Vag(i.w.xz*2+i.w.y)); return half4(MixFog(lerp(c,float3(.42,.64,.86),fr*.75),i.f),1); }
    else if(G<7.5){ float2 u=i.a; float3 s=_Voile.rgb; float pn=floor(u.x*9); float vr=Alea(float2(pn,h*97)); s*=.90+.16*vr; float se=abs(frac(u.x*9)-.5); s*=1-.28*smoothstep(.465,.495,se); float lz=abs(frac(u.y*3+vr*.6)-.5); s*=1-.16*smoothstep(.485,.497,lz);
      float ta=Fbm(u*float2(7,5)+h*30); s=lerp(s,s*float3(.80,.70,.52),smoothstep(.50,.72,ta)*.75); s=lerp(s,s*float3(.66,.60,.52),smoothstep(.16,0,u.y+.12*(Fbm(u*9)-.5))*.65); s*=.93+.14*Vag(u*float2(160,24)); s=lerp(s,s*1.10,Vag(u*float2(4,60)+3)*.5);
      float ba=max(step(.93,u.y),smoothstep(.012,0,abs(u.y-.895)-.006)); float us2=smoothstep(.22,.50,Fbm(u*float2(16,11)+4)+.14); s=lerp(s,_Encre.rgb*(.75+.5*ta),max(ba*_Bande,SAMPLE_TEXTURE2D(_Embleme,sampler_Embleme,u).r*_Force)*us2*.92);
@@ -54,14 +58,14 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
   #pragma fragment frag
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
   float3 _LightDirection;
-  float4 vert(float4 p:POSITION,float3 n:NORMAL):SV_POSITION{return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(p.xyz),TransformObjectToWorldNormal(n),_LightDirection)));}
+  float4 vert(float4 p:POSITION,float3 n:NORMAL,float2 b:TEXCOORD1):SV_POSITION{return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(Plier(TransformObjectToWorld(p.xyz),b),TransformObjectToWorldNormal(n),_LightDirection)));}
   half4 frag():SV_Target{return 0;}
   ENDHLSL }
  Pass { Name "DepthOnly" Tags{"LightMode"="DepthOnly"} ColorMask R Cull Off
   HLSLPROGRAM
   #pragma vertex vert
   #pragma fragment frag
-  float4 vert(float4 p:POSITION):SV_POSITION{ return TransformObjectToHClip(p.xyz); }
+  float4 vert(float4 p:POSITION,float2 b:TEXCOORD1):SV_POSITION{ return TransformWorldToHClip(Plier(TransformObjectToWorld(p.xyz),b)); }
   half4 frag(float4 p:SV_POSITION):SV_Target{return p.z;}
   ENDHLSL }
  } }
