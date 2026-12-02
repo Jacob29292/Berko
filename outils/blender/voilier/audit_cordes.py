@@ -9,7 +9,7 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-CORDES = ("haubans_", "cordages_fixes", "dyn_")
+CORDES = ("haubans_", "cordages_fixes", "dyn_", "etais_")
 SEUIL_BOUT = 0.08   # un bout à plus de 8 cm de toute autre pièce flotte
 
 

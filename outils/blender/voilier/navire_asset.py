@@ -1098,6 +1098,125 @@ def construire_voile(nom):
 for nom in MATS:
     construire_voile(nom)
 
+# ------------------------------------------------------------------ étais, drailles et voiles d'avant (foc, trinquette)
+# Une goélette porte ses voiles d'avant sur des drailles : la trinquette sur l'étai de misaine (tête de mât → étrave), le
+# foc sur la draille de foc (haut du mât de misaine → bout du beaupré). Chaque voile pivote autour de sa draille
+# (pivot_foc_*) : son point d'écoute passe d'un bord à l'autre ; elle se hisse le long de la draille (forme « affalee »),
+# et deux écoutes, une par bord, vont du point d'écoute aux poulies posées sur la lisse.
+FOCS = {}
+if GREEMENT == "corne":
+    Sm = SAIL["misaine"]
+    rmis = Sm["rayon"]
+    avant_mat = lambda h: Sm["pied"] + Sm["d"] * h + Vector((0, rmis(h) + 0.08, 0))
+    pied_etai = Vector((0, K.y_avant + 1.0, PONT + 1.45 + 0.3))
+    fx.tube([pied_etai - Vector((0, 0.08, 0.32)), pied_etai - Vector((0, -0.08, 0.32))], 0.33, 10, "metal")   # collier d'étai
+    DRAILLES = {"trinquette": (avant_mat(Sm["hm"] * 0.78), pied_etai, 0.10, 0.70, 3.4, 0.9),
+                "foc": (avant_mat(Sm["hm"] * 0.9), tete_beaupre + Vector((0, -0.25, 0.14)), 0.06, 0.74, 8.2, 5.6)}   # foc à bordure relevée : il passe au-dessus de la trinquette
+    mp_f = C.Maillage("mat_misaine_poulies_focs")
+    et_m = C.Maillage("etais_misaine")
+    for nom_f, (haut_d, bas_d, f_amure, f_tete, bordure, monte) in DRAILLES.items():
+        cordage_fixe(et_m, "etais_misaine", [haut_d, bas_d], 0.025)         # la draille (étai)
+        axe = (haut_d - bas_d).normalized()
+        L = (haut_d - bas_d).length
+        perp = axe.cross(Vector((1, 0, 0))).normalized()
+        if perp.y > 0:
+            perp = -perp
+        # Le guindant court 7 cm derrière la draille (l'épaisseur des mousquetons) : la toile ne touche pas l'étai.
+        amure = bas_d + axe * (L * f_amure) + perp * 0.07
+        tete = bas_d + axe * (L * f_tete) + perp * 0.07
+        ecoute = amure + Vector((0, -bordure, monte))
+        p_f = pivot("foc_" + nom_f, amure, axe)
+        b_f = bpy.data.objects.new("bord_foc_" + nom_f, None)
+        sc.collection.objects.link(b_f)
+        b_f.parent = p_f
+        b_f.matrix_basis = Matrix.Identity(4)
+        PIVOTS["bord_foc_" + nom_f] = b_f
+        vu()
+        # Toile triangulaire : u le long du guindant (amure → tête), w du guindant vers la chute.
+        nv = Vector((-1, 0, 0))
+        UF, WF = [k / 10 for k in range(11)], [k / 6 for k in range(7)]
+        etats_f = ["base", "affalee", "faseye", "vent_fort"]
+        sommets = {e: [] for e in etats_f}
+
+        def pt_f(u, w, face, etat):
+            lu = amure.lerp(tete, u)
+            p = lu.lerp(ecoute.lerp(tete, u), w)
+            creux = 0.06 * (ecoute - amure).length * math.sin(math.pi * w) * (1 - u) * (0.6 + 0.4 * math.sin(math.pi * u))
+            if etat == "vent_fort":
+                creux *= 1.6
+            if etat == "faseye":
+                creux = 0.15 * creux + 0.1 * math.sin(math.pi * w * 5 + u * 4) * (1 - u) * math.sin(math.pi * w)
+            if etat == "affalee":
+                # Amenée : la toile glisse en bas de la draille, en tas sur l'amure.
+                q = amure + axe * (0.15 + 0.5 * u) + Vector((0, -0.3 * w, -0.05 * w))
+                return q + nv * (0.08 * math.sin(math.pi * u * 5) + face * 0.012)
+            return p + nv * (creux + face * 0.012)
+        for face in (1, -1):
+            for u in UF:
+                for w in WF:
+                    for e in etats_f:
+                        sommets[e].append(pt_f(u, w, face, e))
+        nu_, nw_ = len(UF), len(WF)
+        ix = lambda f, i, j: (0 if f > 0 else nu_ * nw_) + i * nw_ + j
+        faces_f = []
+        for f in (1, -1):
+            for i in range(nu_ - 1):
+                for j in range(nw_ - 1):
+                    q = [ix(f, i, j), ix(f, i, j + 1), ix(f, i + 1, j + 1), ix(f, i + 1, j)]
+                    faces_f.append(q if f > 0 else list(reversed(q)))
+        for i in range(nu_ - 1):
+            for j0, j1 in ((0, 0), (nw_ - 1, nw_ - 1)):
+                faces_f.append([ix(1, i, j0), ix(1, i + 1, j0), ix(-1, i + 1, j0), ix(-1, i, j0)])
+        me = bpy.data.meshes.new("voile_foc_" + nom_f)
+        me.from_pydata([tuple(p) for p in sommets["base"]], [], faces_f)
+        me.update()
+        me.materials.append(mats["toile"])
+        for poly in me.polygons:
+            poly.use_smooth = True
+        ob = bpy.data.objects.new("voile_foc_" + nom_f, me)
+        sc.collection.objects.link(ob)
+        inv = b_f.matrix_world.inverted()
+        me.transform(inv)
+        ob.parent = b_f
+        ob.matrix_basis = Matrix.Identity(4)
+        ob.shape_key_add(name="base")
+        for e in etats_f[1:]:
+            cle = ob.shape_key_add(name=e)
+            for k, p in enumerate(sommets[e]):
+                cle.data[k].co = inv @ p
+        objets[ob.name] = ob
+        PIECES[ob.name] = "voile"
+        # Mousquetons sur la draille (bagues autour de l'étai, le long du guindant) : partie de la toile, ils glissent avec.
+        # Poulies d'écoute sur la lisse, une par bord ; drisse de la tête à une poulie sur l'avant du mât.
+        # Poulies d'écoute : la trinquette juste derrière son point d'écoute ; le foc plus en arrière, pour que ses
+        # écoutes passent dehors de la chute de la trinquette (comme à bord).
+        y_p = ecoute.y - 0.5 if nom_f == "trinquette" else 9.45
+        for cote in (1, -1):
+            x_l = cote * (K.largeur_a(K.s_de(y_p), PONT + 1.0) - 0.15)
+            bp = Vector((x_l, y_p, PONT + 1.15))
+            fx.boite(bp - Vector((0.08, 0.1, 0.12)), bp + Vector((0.08, 0.1, 0.06)), "metal")
+            socket("ecoute_foc_%s_%s" % (nom_f, "tribord" if cote > 0 else "babord"), bp + Vector((0, 0, 0.06)))
+            # Écoute au vent larguée : lovée en glène sur le pont, sous sa poulie (visible quand le foc est bordé de
+            # l'autre bord ; l'écoute sous le vent, elle, est tendue).
+            gl_m = C.Maillage("glene_foc_%s_%s" % (nom_f, "tribord" if cote > 0 else "babord"))
+            c_g = Vector((x_l - cote * (0.45 if nom_f == "trinquette" else 1.0), y_p, PONT + 0.06))
+            for t_ in range(3):
+                gl_m.tube([c_g + (0.22 - 0.04 * t_) * Vector((math.cos(a * math.tau / 10), math.sin(a * math.tau / 10), 0)) + Vector((0, 0, 0.035 * t_)) for a in range(11)],
+                          0.025, 4, "cordage", fermer=False)
+            enfant(gl_m, gl_m.nom, categorie="etat")
+        b_drisse = haut_d + Vector((0, 0.05, 0.35))
+        mp_f.boite_orientee(b_drisse, Vector((0.05, 0, 0)), Vector((0, 0.07, 0)), Vector((0, 0, 0.12)), "bois")
+        mp_f.tube([b_drisse - Vector((0, 0.07, 0)), b_drisse - Vector((0, 0.16, 0))], 0.02, 4, "metal")
+        socket("drisse_foc_%s_a" % nom_f, b_drisse + Vector((0, 0, -0.14)), Sm["p_haut"])
+        socket("foc_%s_tete" % nom_f, tete, b_f)
+        socket("foc_%s_ecoute" % nom_f, ecoute, b_f)
+        FOCS[nom_f] = dict(pivot=p_f, bord=b_f, amure=amure, tete=tete, ecoute=ecoute, i_tete=None)
+        CORDES_DYN.append(("drisse_foc_" + nom_f, ["drisse_foc_%s_a" % nom_f, "foc_%s_tete" % nom_f]))
+        for cote in ("babord", "tribord"):
+            CORDES_DYN.append(("ecoute_foc_%s_%s" % (nom_f, cote), ["foc_%s_ecoute" % nom_f, "ecoute_foc_%s_%s" % (nom_f, cote)]))
+    enfant(mp_f, "mat_misaine_poulies_focs", Sm["p_haut"], "mat")
+    enfant(et_m, "etais_misaine", categorie="hauban")
+
 # ------------------------------------------------------------------ roue → drosses → safran
 pr_roue = pivot("roue", r0 + Vector((0, 0.38, 1.35)), Vector((0, 1, 0)))
 ro = C.Maillage("roue")
@@ -1260,12 +1379,17 @@ for nom in MATS:
                   frozenset(("eclats_" + nom, "mat_%s_bas" % nom)), frozenset(("eclats_" + nom, "mat_%s_haut" % nom)),
                   frozenset(("mat_%s_bas" % nom, "voilier_navire_ponts")), frozenset(("mat_%s_bas" % nom, "voilier_navire_cabine")),
                   frozenset(("mat_%s_bas" % nom, "greement_fixe")), frozenset(("mat_%s_poulies" % nom, "mat_%s_haut" % nom)),
+                  frozenset(("mat_%s_poulies_focs" % nom, "mat_%s_haut" % nom)),
                   frozenset(("voile_" + nom, "gui_" + nom))}
 for s in STRUCTURE:
     AUTORISES.add(frozenset(("greement_fixe", s)))
 for nom in MATS:
     for cote in ("tribord", "babord"):
         AUTORISES.add(frozenset(("haubans_%s_%s_largues" % (nom, cote), "greement_fixe")))   # glène posée sur le porte-hauban
+for nf in FOCS:
+    for cote in ("babord", "tribord"):
+        AUTORISES.add(frozenset(("glene_foc_%s_%s" % (nf, cote), "voilier_navire_ponts")))
+        AUTORISES.add(frozenset(("glene_foc_%s_%s" % (nf, cote), "greement_fixe")))
 for k in PANNEAUX:
     for e in ("intact", "troue", "repare"):
         for s in STRUCTURE | {"greement_fixe"}:
@@ -1273,7 +1397,7 @@ for k in PANNEAUX:
 
 
 def est_corde(n):
-    return n.startswith(("haubans_", "cordages_fixes", "dyn_"))
+    return n.startswith(("haubans_", "cordages_fixes", "dyn_", "etais_"))
 
 
 def rot_z(deg):
@@ -1287,7 +1411,8 @@ def rot_y(deg):
 ETAT_REPOS = {"vergue": {n: 0.0 for n in MATS}, "hisse": {n: 1.0 for n in MATS}, "ris": {n: 0 for n in MATS},
               "bord": {n: "babord" for n in MATS}, "vent": 0.0, "faseye": 0.0, "roue": 0.0, "cabestan": 0.0,
               "casse": {n: 0.0 for n in MATS}, "canot": 0.0, "porte": 0.0, "mantelets": 0.0,
-              "degats": {str(k): "intact" for k in PANNEAUX}}
+              "degats": {str(k): "intact" for k in PANNEAUX},
+              "focs": {n: {"angle": 0.0, "hisse": 1.0} for n in FOCS}}
 SIGNE_MANTELET = {}
 ETAT_COURANT = {}
 MANTELET_SEUL = None
@@ -1341,6 +1466,21 @@ def appliquer(E):
         objets["vergue_" + nom].hide_render = casse != 0.0
         if ("gui_" + nom) in objets:
             objets["gui_" + nom].hide_render = casse != 0.0
+    casse_mis = E["casse"]["misaine"] != 0.0
+    for nf, F in FOCS.items():
+        ef = E.get("focs", {}).get(nf, {"angle": 0.0, "hisse": 1.0})
+        PIVOTS["foc_" + nf].matrix_basis = BASE["foc_" + nf] @ rot_z(ef["angle"])
+        PIVOTS["bord_foc_" + nf].matrix_basis = Matrix.Diagonal((1.0 if ef["angle"] <= 0 else -1.0, 1.0, 1.0, 1.0))
+        cl = objets["voile_foc_" + nf].data.shape_keys.key_blocks
+        cl["affalee"].value = 1 - ef["hisse"]
+        cl["vent_fort"].value = E["vent"]
+        cl["faseye"].value = E["faseye"]
+        objets["voile_foc_" + nf].hide_render = casse_mis
+        for cote in ("babord", "tribord"):   # glène de l'écoute au vent (larguée) ; au milieu, les deux sont tendues
+            au_vent = (ef["angle"] < 0 and cote == "tribord") or (ef["angle"] > 0 and cote == "babord")
+            objets["glene_foc_%s_%s" % (nf, cote)].hide_render = not au_vent
+    if "etais_misaine" in objets:
+        objets["etais_misaine"].hide_render = casse_mis
     PIVOTS["roue"].matrix_basis = BASE["roue"] @ rot_z(E["roue"])
     PIVOTS["safran"].matrix_basis = BASE["safran"] @ rot_z(max(-35.0, min(35.0, E["roue"] / 540.0 * 35.0)))
     PIVOTS["cabestan"].matrix_basis = BASE["cabestan"] @ rot_z(E["cabestan"])
@@ -1352,6 +1492,15 @@ def appliquer(E):
         PIVOTS["mantelet_%d" % k].matrix_basis = BASE["mantelet_%d" % k] @ rot_z(a_m * SIGNE_MANTELET.get(k, 1.0))
     ETAT_COURANT.clear(); ETAT_COURANT.update(E)
     vu()
+    for nf in FOCS:   # foc : la tête et le point d'écoute suivent la toile (hissée, amenée)
+        ob = objets["voile_foc_" + nf]
+        ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        me = ev.to_mesh()
+        p_tete = ev.matrix_world @ me.vertices[70].co
+        p_ec = ev.matrix_world @ me.vertices[6].co
+        ev.to_mesh_clear()
+        SOCKETS["foc_%s_tete" % nf].matrix_world = Matrix.Translation(p_tete + Vector((0, 0, 0.06)))
+        SOCKETS["foc_%s_ecoute" % nf].matrix_world = Matrix.Translation(p_ec + Vector((0, 0, -0.06)))
     for nom in MATS:   # le point d'écoute suit la voile (formes ris / affalée) : la corde reste attachée
         if SAIL[nom].get("corne"):
             continue        # corne : l'écoute est frappée au bout du gui
@@ -1388,7 +1537,12 @@ def cordes_dynamiques():
     DYN.clear()
     for nom, socks in CORDES_DYN:
         ps = [SOCKETS[s].matrix_world.translation.copy() for s in socks]
-        if any(ETAT_COURANT.get("casse", {}).get(m_, 0.0) != 0.0 and m_ in nom for m_ in MATS):
+        if nom.startswith("ecoute_foc_"):   # écoute au vent : larguée (lovée sur le pont), pas tendue
+            nf_, cote_ = nom[len("ecoute_foc_"):].rsplit("_", 1)
+            a_f = ETAT_COURANT.get("focs", {}).get(nf_, {}).get("angle", 0.0)
+            if (a_f < 0 and cote_ == "tribord") or (a_f > 0 and cote_ == "babord"):
+                continue
+        if any(ETAT_COURANT.get("casse", {}).get(m_, 0.0) != 0.0 and (m_ in nom or (m_ == "misaine" and "foc" in nom)) for m_ in MATS):
             continue   # mât cassé : sa drisse et son écoute sont larguées avec la voile
         m = C.Maillage("dyn_" + nom)
         tous = []
@@ -1637,8 +1791,43 @@ for nom in MATS:
             dernier_ok = ang
         lim["min" if sens < 0 else "max"] = dernier_ok - 3 * sens if dernier_ok != 0 else 0.0
     RESULTATS["limites"]["vergue_" + nom] = lim
+# Butées des focs : les deux focs passent ensemble d'un bord à l'autre (on les borde du même côté), autour de leurs
+# drailles, jusqu'au premier contact de l'un ou de l'autre (toile, écoutes de l'autre foc, haubans).
+for nf in (["ensemble"] if FOCS else []):
+    lim = {}
+    for sens in (-1, 1):
+        ang, dernier_ok = 0.0, 0.0
+        while abs(ang) < 75:
+            ang += 3 * sens
+            contact = False
+            for h_ in (1.0, 0.5, 0.0):
+                E = copie(ETAT_REPOS)
+                for nf2 in FOCS:
+                    E["focs"][nf2] = {"angle": ang, "hisse": h_}
+                appliquer(E)
+                au_f = audit_cordes.auditer()
+                if au_f["total_traversees"]:
+                    print("AUDIT sonde focs %+.0f h%.1f" % (ang, h_), au_f["traversees"][:3])
+                if verifier("sonde focs %+.0f h%.1f" % (ang, h_), focus={"voile_foc_" + n2 for n2 in FOCS})[0] > 0 or                         au_f["total_traversees"] > 0:
+                    contact = True
+                    break
+            if contact:
+                break
+            dernier_ok = ang
+        lim["min" if sens < 0 else "max"] = dernier_ok - 3 * sens if dernier_ok != 0 else 0.0
+    for nf2 in FOCS:
+        RESULTATS["limites"]["foc_" + nf2] = dict(lim)
 RESULTATS["etats"].clear()
 tester("repos", ETAT_REPOS)
+for nf in FOCS:
+    lim = RESULTATS["limites"]["foc_" + nf]
+    for ang in (lim["min"], 0.0, lim["max"]):
+        for hisse in (1.0, 0.5, 0.0):
+            E = copie(ETAT_REPOS)
+            for nf2 in FOCS:   # l'autre foc bordé du même côté, hissé
+                E["focs"][nf2]["angle"] = ang
+            E["focs"][nf] = {"angle": ang, "hisse": hisse}
+            tester("foc %s %+.0f° hissé %.0f %%" % (nf, ang, hisse * 100), E)
 for nom in MATS:
     lim = RESULTATS["limites"]["vergue_" + nom]
     for ang in (lim["min"], lim["min"] / 2, 0.0, lim["max"]):
@@ -1703,7 +1892,7 @@ groupes = {
     "voiles": sum(v for n, v in tri.items() if n.startswith("voile_")), "figure": tri["voilier_navire_figure"], "canot": tri["canot"],
 }
 groupes["total"] = sum(groupes.values())
-BUDGET_A = {"coque": 21000, "ponts": 9000, "cabine_escaliers": 5000, "greement": 9000, "cordages": 13000, "voiles": 6000,
+BUDGET_A = {"coque": 21000, "ponts": 9000, "cabine_escaliers": 5000, "greement": 9000, "cordages": 13000, "voiles": 6500,
             "figure": 3000, "canot": 1500, "total": 60000}
 for k, v in groupes.items():
     print("TRIANGLES %-17s %6d / %d %s" % (k, v, BUDGET_A[k], "OK" if v <= BUDGET_A[k] else "DÉPASSE"))
@@ -1735,7 +1924,9 @@ PIVOTS["porte_cabine"]["rotation_max_deg"] = 90.0
 for k in range(len(SABORDS)):
     PIVOTS["mantelet_%d" % k]["rotation_max_deg"] = 60.0 * SIGNE_MANTELET.get(k, 1.0)
 for n, o in objets.items():   # état au repos (voiles à bâbord : haubans tribord raidis, bâbord largués), lu par le jeu
-    if n.startswith("eclats_") or (n.startswith("degat_") and not n.endswith("_intact")):
+    if n.startswith("glene_foc_"):
+        o["etat_initial"] = "cache"
+    elif n.startswith("eclats_") or (n.startswith("degat_") and not n.endswith("_intact")):
         o["etat_initial"] = "cache"
     elif n.startswith("degat_"):
         o["etat_initial"] = "visible"
@@ -1801,12 +1992,17 @@ for nom_f, ang, bord_ in (("1a_voiles_babord_butee", "min", "babord"), ("1b_voil
         lim = RESULTATS["limites"]["vergue_" + nom]
         E["vergue"][nom] = {"min": lim["min"], "max": lim["max"], "minm": -lim["min"]}.get(ang, 0.0) if isinstance(ang, str) else ang
         E["bord"][nom] = bord_
+    for nf in FOCS:   # les focs suivent : même bord que la voilure
+        lf = RESULTATS["limites"]["foc_" + nf]
+        E["focs"][nf]["angle"] = {"min": lf["min"], "max": lf["max"], "minm": -lf["min"]}.get(ang, 0.0) if isinstance(ang, str) else 0.0
     vue(nom_f, "dessus", E)
     vue(nom_f + "_34", "trois_quarts", E)
 for nom_f, h, ris in (("2a_voiles_hissees", 1.0, 0), ("2b_voiles_a_mi_hauteur", 0.5, 0), ("2c_voiles_affalees", 0.0, 0), ("2d_deux_ris", 1.0, 2)):
     E = copie(ETAT_REPOS)
     for nom in MATS:
         E["hisse"][nom] = h; E["ris"][nom] = ris
+    for nf in FOCS:
+        E["focs"][nf]["hisse"] = h
     vue(nom_f, "trois_quarts", E)
 for nom_f, a in (("3a_roue_babord", -540), ("3b_roue_droite", 0), ("3c_roue_tribord", 540)):
     E = copie(ETAT_REPOS); E["roue"] = a

@@ -49,12 +49,12 @@ func _initialize() -> void:
 			v.set_blend_shape_value(i, 0.0)
 		print("OK formes %s : %s" % [nom, formes])
 
-	# État au repos : panneaux troués et réparés, éclats des mâts, haubans du bord sous le vent cachés (21 pièces).
+	# État au repos : panneaux troués et réparés, éclats des mâts, haubans largués et glènes des écoutes de focs cachés (25 pièces).
 	var caches: int = preload("res://navire/cordages.gd").etat_initial(racine)
-	if caches != 21:
-		print("ECHEC état initial : %d pièces cachées au lieu de 21" % caches); erreurs += 1
+	if caches != 25:
+		print("ECHEC état initial : %d pièces cachées au lieu de 25" % caches); erreurs += 1
 	else:
-		print("OK état initial : 21 pièces cachées au repos")
+		print("OK état initial : 25 pièces cachées au repos (dont 4 glènes des écoutes de focs)")
 	# Extras (limites lues par le jeu) : vergue_grand doit porter ses butées.
 	var pv := racine.find_child("pivot_vergue_grand", true, false)
 	print("EXTRAS pivot_vergue_grand : %s" % [pv.get_meta("extras", {})])

@@ -54,12 +54,12 @@
       "coque": 19396,
       "ponts": 7912,
       "cabine_escaliers": 3676,
-      "greement": 5520,
+      "greement": 5652,
       "cordages": 12572,
-      "voiles": 5652,
+      "voiles": 6212,
       "figure": 2608,
       "canot": 508,
-      "total": 57844
+      "total": 58536
     },
     "budget": {
       "coque": 21000,
@@ -67,7 +67,7 @@
       "cabine_escaliers": 5000,
       "greement": 9000,
       "cordages": 13000,
-      "voiles": 6000,
+      "voiles": 6500,
       "figure": 3000,
       "canot": 1500,
       "total": 60000
@@ -85,17 +85,115 @@
         "min": -66.0,
         "max": 66.0
       },
+      "foc_trinquette": {
+        "min": -18.0,
+        "max": 18.0
+      },
+      "foc_foc": {
+        "min": -18.0,
+        "max": 18.0
+      },
       "chute_misaine": -65.0,
       "chute_grand": -85.0,
       "chute_tapecul": -90.0
     },
-    "nombre_etats": 87,
+    "nombre_etats": 105,
     "total_traversees": 0,
     "total_bouts_libres": 0,
     "avant_correction_voiles_x_greement": 238,
     "etats": [
       {
         "etat": "repos",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette -18° hissé 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette -18° hissé 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette -18° hissé 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette +0° hissé 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette +0° hissé 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette +0° hissé 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette +18° hissé 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette +18° hissé 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc trinquette +18° hissé 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc -18° hissé 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc -18° hissé 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc -18° hissé 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc +0° hissé 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc +0° hissé 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc +0° hissé 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc +18° hissé 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc +18° hissé 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "foc foc +18° hissé 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -556,6 +654,11 @@
       "eclats_grand",
       "eclats_misaine",
       "eclats_tapecul",
+      "etais_misaine",
+      "glene_foc_foc_babord",
+      "glene_foc_foc_tribord",
+      "glene_foc_trinquette_babord",
+      "glene_foc_trinquette_tribord",
       "greement_fixe",
       "gui_grand",
       "gui_misaine",
@@ -588,6 +691,7 @@
       "mat_misaine_bas",
       "mat_misaine_haut",
       "mat_misaine_poulies",
+      "mat_misaine_poulies_focs",
       "mat_tapecul_bas",
       "mat_tapecul_haut",
       "mat_tapecul_poulies",
@@ -597,6 +701,8 @@
       "vergue_grand",
       "vergue_misaine",
       "vergue_tapecul",
+      "voile_foc_foc",
+      "voile_foc_trinquette",
       "voile_grand",
       "voile_misaine",
       "voile_tapecul",
@@ -607,11 +713,15 @@
     ],
     "pivots": [
       "ancre",
+      "bord_foc_foc",
+      "bord_foc_trinquette",
       "bord_grand",
       "bord_misaine",
       "bord_tapecul",
       "cabestan",
       "canot",
+      "foc_foc",
+      "foc_trinquette",
       "mantelet_0",
       "mantelet_1",
       "mantelet_2",
@@ -642,6 +752,8 @@
       "chaine_e",
       "chaine_r1",
       "chaine_r2",
+      "drisse_foc_foc_a",
+      "drisse_foc_trinquette_a",
       "drisse_grand_a",
       "drisse_grand_b",
       "drisse_misaine_a",
@@ -662,6 +774,10 @@
       "drosse_1_4",
       "drosse_1_5",
       "drosse_1_fin",
+      "ecoute_foc_foc_babord",
+      "ecoute_foc_foc_tribord",
+      "ecoute_foc_trinquette_babord",
+      "ecoute_foc_trinquette_tribord",
       "ecoute_grand_a",
       "ecoute_grand_b",
       "ecoute_grand_c",
@@ -671,6 +787,10 @@
       "ecoute_tapecul_a",
       "ecoute_tapecul_b",
       "ecoute_tapecul_c",
+      "foc_foc_ecoute",
+      "foc_foc_tete",
+      "foc_trinquette_ecoute",
+      "foc_trinquette_tete",
       "palan_-1_a",
       "palan_-1_b",
       "palan_1_a",
@@ -747,6 +867,48 @@
           "ecoute_tapecul_a",
           "ecoute_tapecul_b",
           "ecoute_tapecul_c"
+        ]
+      ],
+      [
+        "drisse_foc_trinquette",
+        [
+          "drisse_foc_trinquette_a",
+          "foc_trinquette_tete"
+        ]
+      ],
+      [
+        "ecoute_foc_trinquette_babord",
+        [
+          "foc_trinquette_ecoute",
+          "ecoute_foc_trinquette_babord"
+        ]
+      ],
+      [
+        "ecoute_foc_trinquette_tribord",
+        [
+          "foc_trinquette_ecoute",
+          "ecoute_foc_trinquette_tribord"
+        ]
+      ],
+      [
+        "drisse_foc_foc",
+        [
+          "drisse_foc_foc_a",
+          "foc_foc_tete"
+        ]
+      ],
+      [
+        "ecoute_foc_foc_babord",
+        [
+          "foc_foc_ecoute",
+          "ecoute_foc_foc_babord"
+        ]
+      ],
+      [
+        "ecoute_foc_foc_tribord",
+        [
+          "foc_foc_ecoute",
+          "ecoute_foc_foc_tribord"
         ]
       ],
       [
