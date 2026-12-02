@@ -144,8 +144,64 @@ Ce sont les étapes du pipeline, reprises pour le navire :
    prêt à être adapté).
 3. UV et cuisson (normales, occlusion, courbure).
 4. Textures peintes à la main, couleurs vives.
-5. Rig : voiles, vergues, barre, cabestan, canot.
-6. Export glTF et essai dans le bassin de Godot.
+5. ~~Rig : voiles, vergues, barre, cabestan, canot.~~ Fait : voir §7.
+6. ~~Export glTF et essai dans Godot.~~ Fait : test sans fenêtre (§7). Il reste l'essai dans le bassin.
+
+## 7. Cahier des charges fonctionnel (asset jouable, 1er déc. 2026)
+
+- Script : `outils/blender/voilier/navire_asset.py`.
+- Export : `blender/navire_asset.glb`, copié dans `projet/modeles/`.
+- Recherches et choix : `navire-fonctionnement.md`.
+
+Chaque pièce mobile est un objet séparé, nommé. Elle est l'enfant d'un vide `pivot_*` placé sur son axe. En Godot, l'axe
+Z local du pivot dans Blender devient l'axe Y local.
+
+Les limites viennent du balayage. Il passe par 87 états, avec une vérification BVH à chaque état : 0 traversée et 0 bout
+de corde libre. Ces limites sont écrites dans les « extras » glTF des pivots, et le jeu les lit.
+
+| Pièce | Parent | Pivot / axe | Limites | États | Animation |
+|---|---|---|---|---|---|
+| `vergue_X` + `voile_X` (misaine, grand, tapecul) | `bord_X` < `pivot_vergue_X` < `mat_X_haut` | axe du mât, avec un racage décalé de 0,6 m | misaine −87°/+3°, grand −87°/+6°, tapecul −87°/+87° | bordée, choquée, vent arrière | rotation |
+| Changement de bord | `bord_X` | miroir en x (échelle −1) | bâbord / tribord | voile sous le vent du mât | bascule, puis les haubans volants changent de côté |
+| Hisser / affaler | `voile_X` | forme `affalee` ; course de la vergue `hisse_course_m` | 0 → 1 | hissée, à mi-hauteur, affalée | forme + translation de la vergue |
+| Ris | `voile_X` | formes `ris_1`, `ris_2` | 0, 1, 2 | | formes |
+| Voile gonflée / faseyante | `voile_X` | formes `vent_fort`, `faseye` | 0 → 1 | | formes, pilotées par le vent |
+| `roue` | `pivot_roue` | axe de l'arbre (Y du navire) | ±540° (1,5 tour de chaque bord) | | rotation |
+| `safran` | `pivot_safran` | mèche, le long de l'étambot | ±35° (roue ±540° → safran ±35°) | | rotation, relié à la roue par les drosses |
+| Drosses | sockets `drosse_±1_*` | tambour → réa du pont → sous le pont → tableau → secteur | | | caténaires redessinées à chaque image |
+| `cabestan` | `pivot_cabestan` | axe vertical | 0 → 720° (2 tours = ancre au fond) | | rotation |
+| `ancre` | `pivot_ancre` | translation −Z, sous le bossoir | 0 → 9 m | à poste, à mi-course, mouillée | translation, chaîne en sockets `chaine_*` |
+| `mat_X_haut` (mâts cassables) | `pivot_mat_X_haut` < `mat_X_bas` | cassure à 42 % de la hauteur | chute misaine −75°, grand −85°, tapecul −90° | entier, cassé (avec `eclats_X`) | glisse sur le chicot puis bascule vers bâbord ; voile, vergue et haubans du mât sont cachés |
+| `degat_k_*` (6 zones de bordé) | racine | sans pivot | | intact, troué, réparé | échange d'objets |
+| `canot` | `pivot_canot` | translation −Z sous les bossoirs | 0 → à l'eau | hissé, à l'eau | translation, palans en sockets `palan_±1_*` |
+| `porte_cabine` | `pivot_porte_cabine` | charnière verticale | 0 → 95° | fermée, ouverte | rotation |
+| `mantelet_0..9` (sabords) | `pivot_mantelet_k` | charnière le long du bordé, au-dessus du sabord | 0 → 60° (signe propre à chaque mantelet) | fermé, ouvert | rotation |
+| Lanternes | `lumiere_*` (vides) | point de lumière | | allumée, éteinte | lumière Godot posée sur le vide |
+
+### Haubans et côté de la voile
+
+La voile au tiers pend sous le vent du mât : à bâbord au repos, avec la vergue tenue par un racage. Les haubans
+fonctionnent par paires de haubans volants :
+- ceux du bord au vent sont raidis (`haubans_X_tribord_raidis`) ;
+- ceux de l'autre bord sont largués et lovés (`*_largues`).
+
+Au changement de bord, la voile passe de l'autre côté (miroir), et les deux jeux de haubans s'échangent. Grâce à ça, un
+hauban ne coupe jamais la voile, quelle que soit l'orientation de la vergue. Le balayage le vérifie de 3° en 3°.
+
+Avant cette refonte, l'ancien modèle avait 238 triangles de voile qui traversaient le gréement
+(`blender/traversees_avant.json`). Il y en a maintenant 0.
+
+### Preuves
+
+- Planches : `rendus/navire/amplitude_1_vergues_dessus.png`, `amplitude_1_vergues_34.png`,
+  `amplitude_2_hisser_affaler_ris.png`, `amplitude_3_roue_safran.png`, `amplitude_4_cabestan_ancre.png` et
+  `amplitude_5_6_degats_canot.png`. Les rendus séparés sont dans `rendus/navire/amplitude/`.
+- Godot sans fenêtre : `projet/outils/test_navire_asset.gd` → `blender/godot_test_navire_asset.txt`.
+  - 22 pivots et 67 maillages.
+  - Chaque pivot fait bouger ses pièces, et seulement elles.
+  - Les 5 formes de chaque voile se règlent.
+  - Les limites des pivots se lisent dans les extras.
+- Triangles : 55 888 sur un budget de 60 000.
 
 ## Archive : le petit voilier (6,6 m puis 9,4 m)
 

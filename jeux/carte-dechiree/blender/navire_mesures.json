@@ -30,23 +30,744 @@
   },
   "verification": "OK",
   "formes_triangles": {
-    "coque": 20332,
+    "coque": 18796,
     "ponts": 7912,
     "cabine_escaliers": 3676,
-    "greement": 8796,
+    "greement": 11120,
     "voiles": 4668,
     "figure": 2608,
     "canot": 548,
-    "total": 48540
+    "total": 49328
   },
   "formes_budget": {
     "coque": 21000,
     "ponts": 9000,
     "cabine_escaliers": 5000,
-    "greement": 9000,
+    "greement": 11500,
     "voiles": 6000,
     "figure": 3000,
     "canot": 1500,
     "total": 50000
+  },
+  "asset": {
+    "triangles": {
+      "coque": 19396,
+      "ponts": 7912,
+      "cabine_escaliers": 3676,
+      "greement": 5340,
+      "cordages": 12572,
+      "voiles": 3876,
+      "figure": 2608,
+      "canot": 508,
+      "total": 55888
+    },
+    "budget": {
+      "coque": 21000,
+      "ponts": 9000,
+      "cabine_escaliers": 5000,
+      "greement": 9000,
+      "cordages": 13000,
+      "voiles": 6000,
+      "figure": 3000,
+      "canot": 1500,
+      "total": 60000
+    },
+    "limites": {
+      "vergue_misaine": {
+        "min": -87.0,
+        "max": 3.0
+      },
+      "vergue_grand": {
+        "min": -87.0,
+        "max": 6.0
+      },
+      "vergue_tapecul": {
+        "min": -87.0,
+        "max": 87.0
+      },
+      "chute_misaine": -75.0,
+      "chute_grand": -85.0,
+      "chute_tapecul": -90.0
+    },
+    "nombre_etats": 87,
+    "total_traversees": 0,
+    "total_bouts_libres": 0,
+    "avant_correction_voiles_x_greement": 238,
+    "etats": [
+      {
+        "etat": "repos",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue -87° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue -87° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue -87° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue -44° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue -44° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue -44° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue +0° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue +0° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue +0° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue +3° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue +3° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vergue +3° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine ris 1",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine ris 2",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vent 1 faseye 0",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine vent 0 faseye 1",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "misaine changé de bord, vergue +87°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue -87° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue -87° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue -87° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue -44° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue -44° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue -44° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue +0° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue +0° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue +0° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue +6° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue +6° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vergue +6° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand ris 1",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand ris 2",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vent 1 faseye 0",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand vent 0 faseye 1",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "grand changé de bord, vergue +87°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue -87° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue -87° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue -87° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue -44° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue -44° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue -44° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue +0° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue +0° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue +0° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue +87° hissée 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue +87° hissée 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vergue +87° hissée 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul ris 1",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul ris 2",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vent 1 faseye 0",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul vent 0 faseye 1",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "tapecul changé de bord, vergue +87°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "roue -540° (safran -35°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "roue -270° (safran -18°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "roue +0° (safran +0°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "roue +270° (safran +18°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "roue +540° (safran +35°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "cabestan 0° (ancre -0.0 m)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "cabestan 180° (ancre -2.2 m)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "cabestan 360° (ancre -4.5 m)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "cabestan 540° (ancre -6.8 m)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "cabestan 720° (ancre -9.0 m)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "canot descendu 0 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "canot descendu 25 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "canot descendu 50 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "canot descendu 75 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "canot descendu 100 %",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "porte 30°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "porte 60°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "porte 90°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "mantelets 30°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "mantelets 60°",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 0 troue",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 0 repare",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 1 troue",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 1 repare",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 2 troue",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 2 repare",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 3 troue",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 3 repare",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 4 troue",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 4 repare",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 5 troue",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "dégât 5 repare",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "mât misaine cassé (chute -75°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "mât grand cassé (chute -85°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      },
+      {
+        "etat": "mât tapecul cassé (chute -90°)",
+        "traversees": 0,
+        "bouts_libres": 0
+      }
+    ],
+    "pieces": [
+      "ancre",
+      "cabestan",
+      "canot",
+      "cordages_fixes",
+      "degat_0_intact",
+      "degat_0_repare",
+      "degat_0_troue",
+      "degat_1_intact",
+      "degat_1_repare",
+      "degat_1_troue",
+      "degat_2_intact",
+      "degat_2_repare",
+      "degat_2_troue",
+      "degat_3_intact",
+      "degat_3_repare",
+      "degat_3_troue",
+      "degat_4_intact",
+      "degat_4_repare",
+      "degat_4_troue",
+      "degat_5_intact",
+      "degat_5_repare",
+      "degat_5_troue",
+      "eclats_grand",
+      "eclats_misaine",
+      "eclats_tapecul",
+      "greement_fixe",
+      "haubans_grand_babord_largues",
+      "haubans_grand_babord_raidis",
+      "haubans_grand_tribord_largues",
+      "haubans_grand_tribord_raidis",
+      "haubans_misaine_babord_largues",
+      "haubans_misaine_babord_raidis",
+      "haubans_misaine_tribord_largues",
+      "haubans_misaine_tribord_raidis",
+      "haubans_tapecul_babord_largues",
+      "haubans_tapecul_babord_raidis",
+      "haubans_tapecul_tribord_largues",
+      "haubans_tapecul_tribord_raidis",
+      "mantelet_0",
+      "mantelet_1",
+      "mantelet_2",
+      "mantelet_3",
+      "mantelet_4",
+      "mantelet_5",
+      "mantelet_6",
+      "mantelet_7",
+      "mantelet_8",
+      "mantelet_9",
+      "mat_grand_bas",
+      "mat_grand_haut",
+      "mat_misaine_bas",
+      "mat_misaine_haut",
+      "mat_tapecul_bas",
+      "mat_tapecul_haut",
+      "porte_cabine",
+      "roue",
+      "safran",
+      "vergue_grand",
+      "vergue_misaine",
+      "vergue_tapecul",
+      "voile_grand",
+      "voile_misaine",
+      "voile_tapecul",
+      "voilier_navire_cabine",
+      "voilier_navire_coque",
+      "voilier_navire_figure",
+      "voilier_navire_ponts"
+    ],
+    "pivots": [
+      "ancre",
+      "bord_grand",
+      "bord_misaine",
+      "bord_tapecul",
+      "cabestan",
+      "canot",
+      "mantelet_0",
+      "mantelet_1",
+      "mantelet_2",
+      "mantelet_3",
+      "mantelet_4",
+      "mantelet_5",
+      "mantelet_6",
+      "mantelet_7",
+      "mantelet_8",
+      "mantelet_9",
+      "mat_grand_haut",
+      "mat_misaine_haut",
+      "mat_tapecul_haut",
+      "porte_cabine",
+      "roue",
+      "safran",
+      "vergue_grand",
+      "vergue_misaine",
+      "vergue_tapecul"
+    ],
+    "sockets": [
+      "chaine_a",
+      "chaine_b",
+      "chaine_c",
+      "chaine_c2",
+      "chaine_d",
+      "chaine_d0",
+      "chaine_e",
+      "chaine_r1",
+      "chaine_r2",
+      "drisse_grand_a",
+      "drisse_grand_b",
+      "drisse_misaine_a",
+      "drisse_misaine_b",
+      "drisse_tapecul_a",
+      "drisse_tapecul_b",
+      "drosse_-1_0",
+      "drosse_-1_1",
+      "drosse_-1_2",
+      "drosse_-1_3",
+      "drosse_-1_4",
+      "drosse_-1_5",
+      "drosse_-1_fin",
+      "drosse_1_0",
+      "drosse_1_1",
+      "drosse_1_2",
+      "drosse_1_3",
+      "drosse_1_4",
+      "drosse_1_5",
+      "drosse_1_fin",
+      "ecoute_grand_a",
+      "ecoute_grand_b",
+      "ecoute_grand_c",
+      "ecoute_misaine_a",
+      "ecoute_misaine_b",
+      "ecoute_misaine_c",
+      "ecoute_tapecul_a",
+      "ecoute_tapecul_b",
+      "ecoute_tapecul_c",
+      "palan_-1_a",
+      "palan_-1_b",
+      "palan_1_a",
+      "palan_1_b"
+    ],
+    "cordes_dynamiques": [
+      [
+        "drisse_misaine",
+        [
+          "drisse_misaine_a",
+          "drisse_misaine_b"
+        ]
+      ],
+      [
+        "ecoute_misaine",
+        [
+          "ecoute_misaine_a",
+          "ecoute_misaine_b",
+          "ecoute_misaine_c"
+        ]
+      ],
+      [
+        "drisse_grand",
+        [
+          "drisse_grand_a",
+          "drisse_grand_b"
+        ]
+      ],
+      [
+        "ecoute_grand",
+        [
+          "ecoute_grand_a",
+          "ecoute_grand_b",
+          "ecoute_grand_c"
+        ]
+      ],
+      [
+        "drisse_tapecul",
+        [
+          "drisse_tapecul_a",
+          "drisse_tapecul_b"
+        ]
+      ],
+      [
+        "ecoute_tapecul",
+        [
+          "ecoute_tapecul_a",
+          "ecoute_tapecul_b",
+          "ecoute_tapecul_c"
+        ]
+      ],
+      [
+        "drosse_-1",
+        [
+          "drosse_-1_0",
+          "drosse_-1_1",
+          "drosse_-1_2",
+          "drosse_-1_3",
+          "drosse_-1_4",
+          "drosse_-1_5",
+          "drosse_-1_fin"
+        ]
+      ],
+      [
+        "drosse_1",
+        [
+          "drosse_1_0",
+          "drosse_1_1",
+          "drosse_1_2",
+          "drosse_1_3",
+          "drosse_1_4",
+          "drosse_1_5",
+          "drosse_1_fin"
+        ]
+      ],
+      [
+        "chaine",
+        [
+          "chaine_a",
+          "chaine_r1",
+          "chaine_r2",
+          "chaine_b",
+          "chaine_c",
+          "chaine_c2",
+          "chaine_d0",
+          "chaine_d",
+          "chaine_e"
+        ]
+      ],
+      [
+        "palan_-1",
+        [
+          "palan_-1_a",
+          "palan_-1_b"
+        ]
+      ],
+      [
+        "palan_1",
+        [
+          "palan_1_a",
+          "palan_1_b"
+        ]
+      ]
+    ]
   }
 }

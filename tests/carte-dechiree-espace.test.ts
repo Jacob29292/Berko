@@ -38,6 +38,26 @@ test("le navire à 2 ponts respecte la règle d'espace et les références (mesu
   }
 });
 
+test("navire jouable : chaque pièce mobile balayée sans traversée ni bout libre, sous budget, testé dans Godot", async () => {
+  const m = await lire("blender/navire_mesures.json");
+  const a = m.asset;
+  assert.ok(a, "navire_mesures.json n'a pas la section asset (lancer navire_asset.py)");
+  assert.ok(a.nombre_etats >= 80, `seulement ${a.nombre_etats} états balayés`);
+  assert.equal(a.total_traversees, 0);
+  assert.equal(a.total_bouts_libres, 0);
+  for (const [k, v] of Object.entries(a.triangles as Record<string, number>)) {
+    assert.ok(v <= a.budget[k], `triangles ${k} : ${v} > ${a.budget[k]}`);
+  }
+  for (const p of ["vergue_misaine", "vergue_grand", "vergue_tapecul", "roue", "safran", "cabestan", "ancre", "canot",
+                   "mat_grand_haut", "porte_cabine", "mantelet_0"]) {
+    assert.ok(a.pivots.includes(p), `pivot manquant : ${p}`);
+  }
+  const godot = await readFile(path.join(dossier, "blender", "godot_test_navire_asset.txt"), "utf8");
+  assert.match(godot, /RESULTAT : OK \(0 erreurs\)/);
+  const fiche = await readFile(path.join(dossier, "navire-fiche.md"), "utf8");
+  assert.match(fiche, /## 7\. Cahier des charges fonctionnel/);
+});
+
 test("references-echelle.md cite ses sources et la cible du navire", async () => {
   const ref = await readFile(path.join(dossier, "references-echelle.md"), "utf8");
   assert.match(ref, /https:\/\/seaofthieves\.wiki\.gg/);
