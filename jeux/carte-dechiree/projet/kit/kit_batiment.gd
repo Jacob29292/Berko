@@ -4,7 +4,7 @@
 class_name KitBatiment
 extends Node3D
 
-const DISTANCE_LOD := 110.0      # mesurée du bord du bâtiment (visibility_range part du centre : on ajoute le rayon)
+const DISTANCE_LOD := 160.0      # mesurée du bord du bâtiment (visibility_range part du centre : on ajoute le rayon)
 const DISTANCE_DEDANS := 22.0
 
 var nom_modele := ""

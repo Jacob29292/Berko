@@ -40,6 +40,8 @@ static func _materiau(nom: String) -> ShaderMaterial:
 	var piece := morceaux[1] if morceaux.size() > 1 else ""
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
+	m.set_shader_parameter("stylise", true)
+	m.set_shader_parameter("coque", tuile.begins_with("coque_"))
 	m.set_shader_parameter("tuile", load(DOSSIER + "tuile_%s.png" % tuile))
 	if piece != "":
 		var court := piece.replace("voilier_navire_", "")

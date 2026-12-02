@@ -14,13 +14,39 @@ uniform bool avec_normale = false;
 uniform bool vitre = false;        // carreaux : lueur du dedans de face, ciel de biais
 global uniform float lueur_fenetres;
 global uniform float ombre_jour;   // 1 le jour : l'ombre reçoit la lumière du ciel
+uniform bool coque = false;        // bordé du navire : virures inégales, joints, coulures, bas sali
+varying vec3 pl; varying vec3 nl;
 uniform float rugosite = 0.85;
 uniform float translucide = 0.0;   // voiles : la lumière passe à travers la toile
+
+float hb(vec2 p) { vec3 a = fract(vec3(p.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+float bb(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hb(i), hb(i + vec2(1, 0)), f.x), mix(hb(i + vec2(0, 1)), hb(i + vec2(1, 1)), f.x), f.y); }
+
+void vertex() { pl = VERTEX; nl = NORMAL; }
 
 void fragment() {
 	vec3 c = texture(tuile, UV).rgb * COLOR.rgb * 1.087;
 	if (avec_lumiere) {
 		c *= texture(lumiere, UV2).rgb * 2.0   /* gris (navire, kit) ou couleur cuite (maisons stylées) */;
+	}
+	if (coque && abs(nl.y) < 0.75) {
+		float l = abs(nl.x) > abs(nl.z) ? pl.z : pl.x;
+		float h = pl.y * 3.4 + 0.10 * sin(l * 0.9);      // virures de 30 cm, un peu ondulées
+		float n = floor(h), fh = fract(h);
+		float bout = fract(l * 0.24 + hb(vec2(n, 3.0)));      // abouts décalés tous les 4 m
+		float pid = floor(l * 0.24 + hb(vec2(n, 3.0)));
+		float t = hb(vec2(n, pid));
+		c *= mix(vec3(0.80, 0.83, 0.90), vec3(1.10, 1.06, 0.98), t);
+		c *= 0.90 + 0.18 * smoothstep(0.25, 0.95, fh);      // haut de planche clair, bas sombre
+		float joint = 1.0 - smoothstep(0.03, 0.09, min(fh, 1.0 - fh)); joint = max(joint, 1.0 - smoothstep(0.004, 0.012, min(bout, 1.0 - bout)));
+		c *= 1.0 - 0.45 * joint;
+		float clou = 1.0 - smoothstep(0.018, 0.03, distance(vec2(min(bout, 1.0 - bout) * 4.1, (abs(fh - 0.5) - 0.22) * 0.3), vec2(0.12, 0.0)));
+		c *= 1.0 - 0.55 * clou;
+		float coul = smoothstep(0.56, 0.72, bb(vec2(l * 2.2, pl.y * 0.28))) * 0.8;      // coulures de sel et de rouille
+		c = mix(c, c * vec3(0.72, 0.62, 0.52), coul * 0.55);
+		float use = smoothstep(0.80, 0.84, bb(vec2(l * 1.1, pl.y * 7.0) + 7.0) * 0.6 + bb(vec2(l * 6.0, pl.y * 9.0)) * 0.4);      // peinture écaillée sur le bois
+		c = mix(c, c * vec3(0.62, 0.5, 0.4), use * 0.8);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rugosite;
