@@ -26,11 +26,11 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
 
 ## A. Navire
 
-- [ ] 1. Corrections en cours :
+- [x] 1. Corrections en cours :
   - contrôle strict, butée du tapecul, vergues affalées, toile uniforme ;
   - vidéos roue + safran et cabestan + ancre ;
   - trou de coque lisible.
-- [ ] 2. Navire dans le bassin Godot :
+- [x] 2. Navire dans le bassin Godot :
   - flottaison sur les 6 vagues, tangage et roulis ;
   - voiles qui réagissent au vent par leurs formes ;
   - cordes recalculées entre leurs points d'attache ;
@@ -92,3 +92,9 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
 
 - 2 déc. 2026 : carnet créé. A1 en cours : audit strict des cordes, butée du tapecul ramenée de 87° à 78°, vergues
   affalées, toile translucide, nouveau trou de coque. Le navire flotte déjà dans le bassin, avec une vidéo de 25 s.
+- 2 déc. 2026 :
+  - A1 fini (commit 58d4af7) : audit strict, vidéos roue + safran et cabestan + ancre, trou de coque.
+  - Passage aux voiles à corne (commit 419b805) : 87 états balayés, 0 traversée, 0 bout libre.
+  - A2 fini : le navire flotte sur les 6 vagues, voiles et vergues bougent, 14 cordes recalculées, vidéo de 30 s (fenêtre
+    Godot hors écran).
+  - Suite : A3, sculpture et bake.
