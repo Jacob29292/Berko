@@ -31,6 +31,10 @@ from navire_plan import (BEAUPRE, CABESTAN, CABINE, DUNETTE, ENTREPONT, ESC, ESC
                          PONT, ROUE, TROU_ESC, K, largeur_cabine)
 
 args = sys.argv[sys.argv.index("--") + 1:]
+# Gréement : voiles à corne (par défaut depuis le 2 déc. 2026 : la toile est derrière le mât, tenue par des cercles,
+# entre une corne et un gui) ou voiles au tiers (lougre, option --tiers ; version gardée sous le tag git
+# navire-voile-au-tiers).
+GREEMENT = "tiers" if "--tiers" in args else "corne"
 dossier, blend, glb = args[0], args[1], args[2]
 ANCIEN = "--ancien-greement" in args   # reproduit le gréement d'avant la correction (pour compter ses défauts)
 rendu.scene_vide()
@@ -752,55 +756,131 @@ for nom, (y, hm) in MATS.items():
         h_e = 0.25 + 0.35 * ((k * 37) % 5) / 4
         ec.tube([base, base + d * h_e + Vector((math.cos(a) * 0.03, math.sin(a) * 0.03, 0))], [0.06, 0.005], 4, "bois")
     enfant(ec, "eclats_%s" % nom, categorie="etat")
-    # Vergue : pivote autour de l'axe du mât (pivot_vergue_*), se hisse le long de lui ; « bord_* » retourne la voile.
-    vh, vl, bo, hb = {"misaine": (16.5, 7.0, 6.5, 3.2), "grand": (18.5, 9.4, 8.5, 3.2), "tapecul": (10.0, 6.0, 5.0, 2.8)}[nom]   # la grand-voile s'arrête 1 m avant la dunette
-    xv = {"misaine": -1.3, "grand": -0.6, "tapecul": -0.5}[nom]   # misaine plus au large : sa chute passe dehors du guindant de la grand-voile
-    p_vergue = pivot("vergue_%s" % nom, pied + d * vh, d, p_haut)
-    bord = bpy.data.objects.new("bord_%s" % nom, None)
-    sc.collection.objects.link(bord)
-    bord.parent = p_vergue
-    bord.matrix_basis = Matrix.Identity(4)
-    PIVOTS["bord_%s" % nom] = bord
-    vu()
-    point_drisse = pied + d * vh
-    v_av = point_drisse + Vector((xv, 0.3 * vl, -0.4))
-    v_ar = point_drisse + Vector((xv, -0.7 * vl, 1.8))
-    vg = C.Maillage("vergue_%s" % nom)
-    vg.tube([v_av + Vector((0, 0.3, -0.1)), (v_av + v_ar) / 2, v_ar + Vector((0, -0.3, 0.1))], [0.08, 0.13, 0.07], 8, "bois")
-    # Racage : un anneau autour du mât (rayon plus grand que le mât à sa base : il glisse sur toute la hauteur), relié
-    # à la vergue par une estrope ; l'anneau tourne autour de l'axe du mât sans jamais le toucher.
-    anneau_c = point_drisse
-    ring = [anneau_c + (r_bas + 0.12) * Vector((math.cos(a * math.tau / 14), math.sin(a * math.tau / 14), 0)) for a in range(15)]
-    vg.tube(ring, 0.03, 4, "metal", fermer=False)
-    vg.tube([anneau_c + Vector((-(r_bas + 0.12), 0, 0)), point_drisse + Vector((xv + 0.04, 0, 0))], 0.035, 4, "metal")
-    p_dr = point_drisse + Vector((xv, 0, 0.3))
-    vg.boite_orientee(p_dr, Vector((0.07, 0, 0)), Vector((0, 0.1, 0)), Vector((0, 0, 0.16)), "bois")
-    enfant(vg, "vergue_%s" % nom, bord, "vergue")
-    base = pied + d * hb
-    amure = base + Vector((xv, 0.25 * bo, 0))
-    ecoute = base + Vector((xv, -0.75 * bo, 0))
-    SAIL[nom] = dict(amure=amure, ecoute=ecoute, v_av=v_av, v_ar=v_ar, d=d, pied=pied, bord=bord, p_vergue=p_vergue,
-                     chute=(v_av.z - 0.2) - (z0 + 2.1), hm=hm, f_casse=f_casse, p_haut=p_haut, haut=haut)
-    # Sockets des cordages courants : drisse (tête de mât → vergue), écoute (point d'écoute → poulie de pont → taquet).
-    socket("drisse_%s_a" % nom, bloc_haut + Vector((0, 0, -0.12)), p_haut)
-    socket("drisse_%s_b" % nom, p_dr + Vector((0, 0, 0.14)), objets["vergue_%s" % nom])
-    socket("ecoute_%s_a" % nom, ecoute + Vector((0, 0, -0.05)), bord)
-    if nom != "tapecul":
-        yt = ROUE[1] + 3.0 + (1.5 if nom == "grand" else 3.0)
-        taquet = Vector((-K.largeur_a(K.s_de(yt), PONT + 0.7) + 0.3, yt, PONT + 0.7))
-        fx.boite(taquet - Vector((0.08, 0.25, 0.05)), taquet + Vector((0.08, 0.25, 0.05)), "metal")
-        bloc_pont = Vector((ecoute.x - 1.2, ecoute.y, PONT + 0.2)) if nom == "misaine" else Vector((ecoute.x - 1.8, ecoute.y + 1.8, PONT + 0.2))   # en avant de la roue : l'écoute passe au-dessus
+    if GREEMENT == "tiers":
+        # Vergue : pivote autour de l'axe du mât (pivot_vergue_*), se hisse le long de lui ; « bord_* » retourne la voile.
+        vh, vl, bo, hb = {"misaine": (16.5, 7.0, 6.5, 3.2), "grand": (18.5, 9.4, 8.5, 3.2), "tapecul": (10.0, 6.0, 5.0, 2.8)}[nom]   # la grand-voile s'arrête 1 m avant la dunette
+        xv = {"misaine": -1.3, "grand": -0.6, "tapecul": -0.5}[nom]   # misaine plus au large : sa chute passe dehors du guindant de la grand-voile
+        p_vergue = pivot("vergue_%s" % nom, pied + d * vh, d, p_haut)
+        bord = bpy.data.objects.new("bord_%s" % nom, None)
+        sc.collection.objects.link(bord)
+        bord.parent = p_vergue
+        bord.matrix_basis = Matrix.Identity(4)
+        PIVOTS["bord_%s" % nom] = bord
+        vu()
+        point_drisse = pied + d * vh
+        v_av = point_drisse + Vector((xv, 0.3 * vl, -0.4))
+        v_ar = point_drisse + Vector((xv, -0.7 * vl, 1.8))
+        vg = C.Maillage("vergue_%s" % nom)
+        vg.tube([v_av + Vector((0, 0.3, -0.1)), (v_av + v_ar) / 2, v_ar + Vector((0, -0.3, 0.1))], [0.08, 0.13, 0.07], 8, "bois")
+        # Racage : un anneau autour du mât (rayon plus grand que le mât à sa base : il glisse sur toute la hauteur), relié
+        # à la vergue par une estrope ; l'anneau tourne autour de l'axe du mât sans jamais le toucher.
+        anneau_c = point_drisse
+        ring = [anneau_c + (r_bas + 0.12) * Vector((math.cos(a * math.tau / 14), math.sin(a * math.tau / 14), 0)) for a in range(15)]
+        vg.tube(ring, 0.03, 4, "metal", fermer=False)
+        vg.tube([anneau_c + Vector((-(r_bas + 0.12), 0, 0)), point_drisse + Vector((xv + 0.04, 0, 0))], 0.035, 4, "metal")
+        p_dr = point_drisse + Vector((xv, 0, 0.3))
+        vg.boite_orientee(p_dr, Vector((0.07, 0, 0)), Vector((0, 0.1, 0)), Vector((0, 0, 0.16)), "bois")
+        enfant(vg, "vergue_%s" % nom, bord, "vergue")
+        base = pied + d * hb
+        amure = base + Vector((xv, 0.25 * bo, 0))
+        ecoute = base + Vector((xv, -0.75 * bo, 0))
+        SAIL[nom] = dict(amure=amure, ecoute=ecoute, v_av=v_av, v_ar=v_ar, d=d, pied=pied, bord=bord, p_vergue=p_vergue,
+                         chute=(v_av.z - 0.2) - (z0 + 2.1), hm=hm, f_casse=f_casse, p_haut=p_haut, haut=haut)
+        # Sockets des cordages courants : drisse (tête de mât → vergue), écoute (point d'écoute → poulie de pont → taquet).
+        socket("drisse_%s_a" % nom, bloc_haut + Vector((0, 0, -0.12)), p_haut)
+        socket("drisse_%s_b" % nom, p_dr + Vector((0, 0, 0.14)), objets["vergue_%s" % nom])
+        socket("ecoute_%s_a" % nom, ecoute + Vector((0, 0, -0.05)), bord)
+        if nom != "tapecul":
+            yt = ROUE[1] + 3.0 + (1.5 if nom == "grand" else 3.0)
+            taquet = Vector((-K.largeur_a(K.s_de(yt), PONT + 0.7) + 0.3, yt, PONT + 0.7))
+            fx.boite(taquet - Vector((0.08, 0.25, 0.05)), taquet + Vector((0.08, 0.25, 0.05)), "metal")
+            bloc_pont = Vector((ecoute.x - 1.2, ecoute.y, PONT + 0.2)) if nom == "misaine" else Vector((ecoute.x - 1.8, ecoute.y + 1.8, PONT + 0.2))   # en avant de la roue : l'écoute passe au-dessus
+        else:
+            taquet = Vector((-w_av + 0.15, ya + 0.6, DUNETTE + 0.95))
+            fx.boite(taquet - Vector((0.08, 0.25, 0.05)), taquet + Vector((0.08, 0.25, 0.05)), "metal")
+            # Queue de malet : espar qui dépasse de l'arrière pour border le tapecul (le point d'écoute est hors du navire).
+            fx.tube([Vector((ecoute.x, ya + 0.6, DUNETTE + 0.12)), Vector((ecoute.x, ecoute.y - 0.2, DUNETTE + 0.45))], [0.12, 0.08], 8, "bois")
+            bloc_pont = Vector((ecoute.x, ecoute.y + 0.05, DUNETTE + 0.62))
+        fx.boite(bloc_pont - Vector((0.1, 0.1, 0.2)), bloc_pont + Vector((0.1, 0.1, 0.08)), "metal")
+        socket("ecoute_%s_b" % nom, bloc_pont + Vector((0, 0, 0.08)))
+        socket("ecoute_%s_c" % nom, taquet + Vector((0.09, 0, 0)))
+        CORDES_DYN.append(("drisse_%s" % nom, ["drisse_%s_a" % nom, "drisse_%s_b" % nom]))
+        CORDES_DYN.append(("ecoute_%s" % nom, ["ecoute_%s_a" % nom, "ecoute_%s_b" % nom, "ecoute_%s_c" % nom]))
     else:
-        taquet = Vector((-w_av + 0.15, ya + 0.6, DUNETTE + 0.95))
+        # Voile à corne : guindant le long du mât (côté arrière), tenu par des cercles en bois ; corne en haut (pivote
+        # autour du mât et se hisse par la drisse de mât et la drisse de pic) ; gui en bas (pivote, ne se hisse pas).
+        # Toute la voilure tourne autour de l'axe du mât (pivot_vergue_*) ; « bord_* » retourne le creux de la toile.
+        hb_c, gl, hg, cl, ang = {"misaine": (2.45, 5.6, 13.5, 5.0, 35.0), "grand": (3.0, 4.8, 15.0, 4.8, 38.0),
+                                 "tapecul": (2.3, 4.0, 8.6, 3.6, 32.0)}[nom]
+        p_vergue = pivot("vergue_%s" % nom, pied + d * hg, d, p_haut)
+        bord = bpy.data.objects.new("bord_%s" % nom, None)
+        sc.collection.objects.link(bord)
+        bord.parent = p_vergue
+        bord.matrix_basis = Matrix.Identity(4)
+        PIVOTS["bord_%s" % nom] = bord
+        vu()
+        arr = Vector((0, -1, 0))
+        r_g = rayon(hb_c) + 0.12          # mâchoires de corne : écartées du mât (assez pour passer en bas, où il est plus gros)
+        r_b = rayon(hb_c) + 0.12
+        gorge = pied + d * hg + arr * r_g                                   # point de drisse (mâchoires de la corne)
+        pic = gorge + Vector((0, -math.cos(math.radians(ang)) * cl, math.sin(math.radians(ang)) * cl))
+        vg = C.Maillage("vergue_%s" % nom)                                  # la corne
+        vg.tube([gorge, gorge.lerp(pic, 0.5), pic], [0.1, 0.09, 0.06], 8, "bois")
+        for sx in (1, -1):   # mâchoires : deux joues de part et d'autre du mât, sans le toucher
+            j0 = gorge + Vector((sx * (rayon(hb_c) + 0.07), 0, 0))
+            vg.boite_orientee(j0 + Vector((0, r_g * 0.55, 0)), Vector((0.025, 0, 0)), Vector((0, r_g * 0.55, 0)), Vector((0, 0, 0.09)), "bois")
+        p_pic = gorge.lerp(pic, 0.62) + Vector((0, 0, 0.1))
+        vg.boite_orientee(p_pic, Vector((0.05, 0, 0)), Vector((0, 0.08, 0)), Vector((0, 0, 0.05)), "metal")
+        enfant(vg, "vergue_%s" % nom, bord, "vergue")
+        amure = pied + d * hb_c + arr * r_b
+        bout_gui = amure + Vector((0, -gl, 0))
+        gu = C.Maillage("gui_%s" % nom)
+        gu.tube([amure, amure.lerp(bout_gui, 0.6), bout_gui], [0.11, 0.12, 0.08], 8, "bois")
+        for sx in (1, -1):
+            j0 = amure + Vector((sx * (rayon(hb_c) + 0.06), 0, 0))
+            gu.boite_orientee(j0 + Vector((0, r_b * 0.55, 0)), Vector((0.025, 0, 0)), Vector((0, r_b * 0.55, 0)), Vector((0, 0, 0.1)), "bois")
+        enfant(gu, "gui_%s" % nom, bord, "vergue")
+        # Collier de gui sur le mât, sous le gui (le gui y repose et tourne au-dessus).
+        fx.tube([pied + d * (hb_c - 0.32), pied + d * (hb_c - 0.2)], rayon(hb_c) + 0.08, 12, "bois")
+        ecoute = bout_gui
+        SAIL[nom] = dict(amure=amure + Vector((0, -0.05, 0.12)), ecoute=ecoute + Vector((0, 0.15, 0.12)),
+                         v_av=gorge + Vector((0, -0.05, -0.12)), v_ar=pic + Vector((0, 0.15, -0.1)),
+                         d=d, pied=pied, bord=bord, p_vergue=p_vergue, chute=(hg - hb_c) - 0.75, hm=hm, f_casse=f_casse,
+                         p_haut=p_haut, haut=haut, hb=hb_c, hg=hg, rayon=rayon, corne=True, guindant=hg - hb_c, R_cercle=rayon(hb_c) + 0.1,
+                         gorge_l=gorge.copy(), ang=ang)
+        # Poulies de drisse sur le mât (côté arrière) : drisse de mât sous le capelage, drisse de pic en tête de mât.
+        b_mat = capelage - d * 0.35 + arr * (rayon(hm * 0.8) + 0.12)
+        b_pic = haut - d * 0.45 + arr * (rayon(hm) + 0.12)
+        mp = C.Maillage("mat_%s_poulies" % nom)
+        for bp in (b_mat, b_pic):
+            mp.boite_orientee(bp, Vector((0.06, 0, 0)), Vector((0, 0.09, 0)), Vector((0, 0, 0.14)), "bois")
+            mp.tube([bp + Vector((0, 0.09, 0)), bp - arr * 0.12], 0.025, 4, "metal")
+        enfant(mp, "mat_%s_poulies" % nom, p_haut, "mat")
+        socket("drisse_%s_a" % nom, b_mat + Vector((0, 0, -0.16)), p_haut)
+        socket("drisse_%s_b" % nom, gorge + Vector((0, 0, 0.12)), objets["vergue_%s" % nom])
+        socket("pic_%s_a" % nom, b_pic + Vector((0, -0.02, -0.16)), p_haut)
+        socket("pic_%s_b" % nom, p_pic + Vector((0, 0, 0.06)), objets["vergue_%s" % nom])
+        socket("ecoute_%s_a" % nom, bout_gui + Vector((0, 0.25, -0.13)), objets["gui_%s" % nom])
+        if nom == "misaine":
+            bloc_pont = Vector((1.6, bout_gui.y + 0.2, PONT + 0.2))      # à côté du panneau de l'escalier
+            taquet = Vector((1.6, bout_gui.y + 1.0, PONT + 0.45))       # taquet sur une bitte, à côté de la poulie
+        elif nom == "grand":
+            # Gui haut (3 m) : il passe au-dessus de la rampe de l'escalier de dunette. Écoute bordée à bâbord (l'escalier
+            # est à tribord).
+            bloc_pont = Vector((-0.3, bout_gui.y + 0.5, PONT + 0.2))
+            taquet = Vector((-(K.largeur_a(K.s_de(bout_gui.y + 0.5), PONT + 0.7) - 0.3), bout_gui.y + 0.5, PONT + 0.7))
+        else:
+            # Queue de malet : espar qui dépasse de l'arrière ; l'écoute du tapecul y est bordée.
+            fx.tube([Vector((0, ya + 0.6, DUNETTE + 0.12)), Vector((0, bout_gui.y - 0.4, DUNETTE + 0.45))], [0.12, 0.08], 8, "bois")
+            bloc_pont = Vector((0, bout_gui.y + 0.05, DUNETTE + 0.62))
+            taquet = Vector((w_av - 0.15, ya + 0.6, DUNETTE + 0.95))
         fx.boite(taquet - Vector((0.08, 0.25, 0.05)), taquet + Vector((0.08, 0.25, 0.05)), "metal")
-        # Queue de malet : espar qui dépasse de l'arrière pour border le tapecul (le point d'écoute est hors du navire).
-        fx.tube([Vector((ecoute.x, ya + 0.6, DUNETTE + 0.12)), Vector((ecoute.x, ecoute.y - 0.2, DUNETTE + 0.45))], [0.12, 0.08], 8, "bois")
-        bloc_pont = Vector((ecoute.x, ecoute.y + 0.05, DUNETTE + 0.62))
-    fx.boite(bloc_pont - Vector((0.1, 0.1, 0.2)), bloc_pont + Vector((0.1, 0.1, 0.08)), "metal")
-    socket("ecoute_%s_b" % nom, bloc_pont + Vector((0, 0, 0.08)))
-    socket("ecoute_%s_c" % nom, taquet + Vector((0.09, 0, 0)))
-    CORDES_DYN.append(("drisse_%s" % nom, ["drisse_%s_a" % nom, "drisse_%s_b" % nom]))
-    CORDES_DYN.append(("ecoute_%s" % nom, ["ecoute_%s_a" % nom, "ecoute_%s_b" % nom, "ecoute_%s_c" % nom]))
+        fx.boite(bloc_pont - Vector((0.1, 0.1, 0.2)), bloc_pont + Vector((0.1, 0.1, 0.08)), "metal")
+        socket("ecoute_%s_b" % nom, bloc_pont + Vector((0, 0, 0.08)))
+        socket("ecoute_%s_c" % nom, taquet + Vector((-0.09 if taquet.x > 0 else 0.09, 0, 0)))
+        CORDES_DYN.append(("drisse_%s" % nom, ["drisse_%s_a" % nom, "drisse_%s_b" % nom]))
+        CORDES_DYN.append(("pic_%s" % nom, ["pic_%s_a" % nom, "pic_%s_b" % nom]))
+        CORDES_DYN.append(("ecoute_%s" % nom, ["ecoute_%s_a" % nom, "ecoute_%s_b" % nom, "ecoute_%s_c" % nom]))
     # Porte-haubans, cadènes et caps de mouton du bas (fixes, des deux bords) ; haubans raidis / largués (états).
     n_h = 3 if nom == "tapecul" else 5
     for cote in (1, -1):
@@ -809,8 +889,9 @@ for nom, (y, hm) in MATS.items():
             p_ = K.point(s_, 1.0, cote)
             z_ph = p_.z - 0.42
             x_in = max(K.largeur_a(K.s_de(yy_), zz_) for yy_ in (y - 1.9, y - 0.55, y + 0.8) for zz_ in (z_ph, z_ph + 0.6)) - 0.02
-            fx.boite((min(cote * x_in, cote * (x_in + 0.6)), y - 1.9, z_ph), (max(cote * x_in, cote * (x_in + 0.6)), y + 0.8, z_ph + 0.14), "bois")
-            for yy in (y - 1.6, y - 0.55, y + 0.5):
+            dy_ph = 0.0 if GREEMENT == "tiers" else (1.0 if nom != "misaine" else 0.0)
+            fx.boite((min(cote * x_in, cote * (x_in + 0.6)), y - 1.9 + dy_ph, z_ph), (max(cote * x_in, cote * (x_in + 0.6)), y + 0.8 + dy_ph, z_ph + 0.14), "bois")
+            for yy in (y - 1.6 + dy_ph, y - 0.55 + dy_ph, y + 0.5 + dy_ph):
                 xb = K.largeur_a(K.s_de(yy), z_ph - 0.6)
                 fx.boite((min(cote * xb, cote * (x_in + 0.45)), yy - 0.05, z_ph - 0.6), (max(cote * xb, cote * (x_in + 0.45)), yy + 0.05, z_ph), "bois")
             bord_ext = lambda yc, x_in=x_in, z_ph=z_ph, cote=cote: Vector((cote * (x_in + 0.5), yc, z_ph + 0.14))
@@ -818,7 +899,8 @@ for nom, (y, hm) in MATS.items():
         else:
             x_in = w_av + 0.07
             z_ph = DUNETTE + 0.5
-            fx.boite((min(cote * x_in, cote * (x_in + 0.45)), y - 1.4, z_ph), (max(cote * x_in, cote * (x_in + 0.45)), y + 0.7, z_ph + 0.12), "bois")
+            dy_ph = 0.0 if GREEMENT == "tiers" else 1.0
+            fx.boite((min(cote * x_in, cote * (x_in + 0.45)), y - 1.4 + dy_ph, z_ph), (max(cote * x_in, cote * (x_in + 0.45)), y + 0.7 + dy_ph, z_ph + 0.12), "bois")
             bord_ext = lambda yc, x_in=x_in, z_ph=z_ph, cote=cote: Vector((cote * (x_in + 0.38), yc, z_ph + 0.12))
             portee = 1.8
         raidis = C.Maillage("haubans_%s_%s_raidis" % (nom, "tribord" if cote > 0 else "babord"))
@@ -826,7 +908,9 @@ for nom, (y, hm) in MATS.items():
         nom_r = raidis.nom
         bas_list, haut_list = [], []
         for k in range(n_h):
-            yc = y + 0.6 - k * (portee / (n_h - 1))
+            # Corne : haubans en avant du mât (de +1,6 m à -0,2 m), pour laisser le gui et la toile tourner.
+            avance = 1.6 if nom != "misaine" else 0.5     # misaine : moins en avant (le bossoir d'ancre est juste devant)
+            yc = (y + 0.6 - k * (portee / (n_h - 1))) if GREEMENT == "tiers" else (y + avance - k * (1.8 / (n_h - 1)))
             pl = bord_ext(yc)
             if nom != "tapecul":
                 bas_cad = Vector((cote * (K.largeur_a(K.s_de(yc), pl.z - 1.2) + 0.04), yc, pl.z - 1.2))
@@ -892,6 +976,20 @@ def construire_voile(nom):
         if patch and 0.42 <= u <= 0.55 and 0.5 <= v <= 0.62:
             ep += 0.012
         pli = 0.0
+        if S.get("corne") and etat == "affalee":
+            # Corne amenée : la corne descend et se couche sur le gui ; la toile est roulée en boudin entre les deux.
+            haut = v_av.lerp(v_av + Vector((0, -(v_ar - v_av).length, 0)), u) + T
+            plis = 0.05 * math.sin(math.pi * v * 7) + 0.04 * math.sin(math.pi * u * 11)
+            p_f = haut - d * (0.12 + 0.2 * (1 - v)) + nv * (0.08 * math.sin(math.pi * v * 3) + plis)
+            return p_f + nv * face * ep
+        if S.get("corne") and etat in ("ris_1", "ris_2"):
+            # Ris : la corne descend de la hauteur de la bande ; la toile sous la bande est roulée sur le gui.
+            r = 0.12 if etat == "ris_1" else 0.24
+            haut_r = haut - d * (r * S["guindant"])
+            if v < r:
+                p_r = bas + d * (0.12 + 0.1 * (v / r)) + nv * (0.1 + 0.05 * math.sin(v * 80))
+                return p_r + nv * face * ep
+            return bas.lerp(haut_r, (v - r) / (1 - r)) + nv * (creux + face * ep)
         if etat == "affalee":
             # Ferlée : toute la toile est roulée en un boudin sous la vergue descendue (au-dessus des têtes).
             haut = haut + T
@@ -923,6 +1021,39 @@ def construire_voile(nom):
                     sommets[e].append(point(u, v, face, None if e == "base" else e))
     nu, nvv = len(US), len(VS)
     idx = lambda f, i, j: (0 if f > 0 else nu * nvv) + i * nu + j
+    faces_cercles = []
+    if S.get("corne"):
+        R = S["R_cercle"]
+        hs = []
+        h = S["hb"] + 0.45
+        while h < S["hg"] - 0.35:
+            hs.append(h)
+            h += 0.75
+        n_seg, sect = 8, [(0.0, 0.035), (0.035, -0.025), (-0.035, -0.025)]
+        for k, hk in enumerate(hs):
+            base_i = len(sommets["base"])
+            for e in etats:
+                if e == "affalee":
+                    hc = S["hb"] + 0.3 + k * 0.08
+                elif e in ("ris_1", "ris_2"):
+                    rr = 0.12 if e == "ris_1" else 0.24
+                    hc = hk - rr * S["guindant"] if hk - rr * S["guindant"] > S["hb"] + 0.3 + k * 0.08 else S["hb"] + 0.3 + k * 0.08
+                else:
+                    hc = hk
+                c = S["pied"] + d * hc
+                for a in range(n_seg):
+                    ang = a * math.tau / n_seg
+                    radial = Vector((math.cos(ang), math.sin(ang), 0))
+                    for (dr, dz) in sect:
+                        sommets[e].append(c + radial * (R + dr) + Vector((0, 0, dz)))
+            for a in range(n_seg):
+                ns = len(sect)
+                for q in range(ns):
+                    i0 = base_i + a * ns + q
+                    i1 = base_i + a * ns + (q + 1) % ns
+                    j0 = base_i + ((a + 1) % n_seg) * ns + q
+                    j1 = base_i + ((a + 1) % n_seg) * ns + (q + 1) % ns
+                    faces_cercles.append([i0, i1, j1, j0])
     faces, mat_faces = [], []
     iu = (US.index(0.42), US.index(0.55)); iv = (VS.index(0.5), VS.index(0.62))
     for f in (1, -1):
@@ -936,11 +1067,15 @@ def construire_voile(nom):
         a, b = bordure[k], bordure[(k + 1) % len(bordure)]
         faces.append([idx(1, *a), idx(-1, *a), idx(-1, *b), idx(1, *b)])
         mat_faces.append(0)
+    for fcz in faces_cercles:
+        faces.append(fcz)
+        mat_faces.append(2)
     me = bpy.data.meshes.new("voile_" + nom)
     me.from_pydata([tuple(p) for p in sommets["base"]], [], faces)
     me.update()
     me.materials.append(mats["toile"])
     me.materials.append(mats["reparation"])
+    me.materials.append(mats["bois"])
     for k, p in enumerate(me.polygons):
         p.material_index = mat_faces[k]
         p.use_smooth = True
@@ -1113,6 +1248,9 @@ vu()
 # =========================================================================================== états, cordages courants, vérification
 import json  # noqa: E402
 
+for nom in MATS:
+    if SAIL[nom].get("corne"):
+        SAIL[nom]["gorge_local"] = objets["vergue_" + nom].matrix_world.inverted() @ SAIL[nom]["gorge_l"]
 BASE = {n: e.matrix_basis.copy() for n, e in PIVOTS.items()}
 BASE_OBJ = {n: o.matrix_basis.copy() for n, o in objets.items()}
 STRUCTURE = {"voilier_navire_coque", "voilier_navire_ponts", "voilier_navire_cabine", "voilier_navire_figure"}
@@ -1121,7 +1259,8 @@ for nom in MATS:
     AUTORISES |= {frozenset(("voile_" + nom, "vergue_" + nom)), frozenset(("mat_%s_haut" % nom, "mat_%s_bas" % nom)),
                   frozenset(("eclats_" + nom, "mat_%s_bas" % nom)), frozenset(("eclats_" + nom, "mat_%s_haut" % nom)),
                   frozenset(("mat_%s_bas" % nom, "voilier_navire_ponts")), frozenset(("mat_%s_bas" % nom, "voilier_navire_cabine")),
-                  frozenset(("mat_%s_bas" % nom, "greement_fixe"))}
+                  frozenset(("mat_%s_bas" % nom, "greement_fixe")), frozenset(("mat_%s_poulies" % nom, "mat_%s_haut" % nom)),
+                  frozenset(("voile_" + nom, "gui_" + nom))}
 for s in STRUCTURE:
     AUTORISES.add(frozenset(("greement_fixe", s)))
 for nom in MATS:
@@ -1163,8 +1302,20 @@ def appliquer(E):
     for nom in MATS:
         S = SAIL[nom]
         PIVOTS["vergue_" + nom].matrix_basis = BASE["vergue_" + nom] @ rot_z(E["vergue"][nom])
-        PIVOTS["bord_" + nom].matrix_basis = Matrix.Diagonal((1.0 if E["bord"][nom] == "babord" else -1.0, 1.0, 1.0, 1.0))
-        objets["vergue_" + nom].matrix_basis = BASE_OBJ["vergue_" + nom] @ Matrix.Translation((0, 0, -(1 - E["hisse"][nom]) * S["chute"]))
+        cote_v = E["bord"][nom]
+        if S.get("corne") and E["vergue"][nom] != 0.0:   # corne : la toile se creuse toujours sous le vent (côté du gui)
+            cote_v = "babord" if E["vergue"][nom] < 0 else "tribord"
+        PIVOTS["bord_" + nom].matrix_basis = Matrix.Diagonal((1.0 if cote_v == "babord" else -1.0, 1.0, 1.0, 1.0))
+        if S.get("corne"):
+            # Corne : elle descend (amenée, ou ris pris) et se couche à plat en descendant jusqu'au gui.
+            amene = 1 - E["hisse"][nom]
+            ris_m = {0: 0.0, 1: 0.12, 2: 0.24}[E["ris"][nom]] * S["guindant"] * (1 - amene)
+            g_l = S["gorge_local"]
+            objets["vergue_" + nom].matrix_basis = (BASE_OBJ["vergue_" + nom] @ Matrix.Translation((0, 0, -amene * S["chute"] - ris_m))
+                                                   @ Matrix.Translation(g_l) @ Matrix.Rotation(math.radians(S["ang"] * amene), 4, "X")
+                                                   @ Matrix.Translation(-g_l))
+        else:
+            objets["vergue_" + nom].matrix_basis = BASE_OBJ["vergue_" + nom] @ Matrix.Translation((0, 0, -(1 - E["hisse"][nom]) * S["chute"]))
         cles = objets["voile_" + nom].data.shape_keys.key_blocks
         cles["affalee"].value = 1 - E["hisse"][nom]
         cles["ris_1"].value = 1.0 if E["ris"][nom] == 1 else 0.0
@@ -1172,16 +1323,24 @@ def appliquer(E):
         cles["vent_fort"].value = E["vent"]
         cles["faseye"].value = E["faseye"]
         casse = E["casse"][nom]
-        chute_z = min(1.0, abs(casse) / 30.0) * (S["f_casse"] - 1.3)   # le tronçon cassé glisse du chicot jusqu'au pont, puis bascule
-        PIVOTS["mat_%s_haut" % nom].matrix_basis = BASE["mat_%s_haut" % nom] @ Matrix.Translation((0, 0, -chute_z)) @ rot_y(casse)
+        # Le tronçon cassé s'écarte du chicot (du côté où il tombe), glisse jusqu'au pont, puis bascule sur le pavois.
+        chute_z = min(1.0, abs(casse) / 30.0) * (S["f_casse"] - 1.3)
+        ecart = -min(1.0, abs(casse) / 10.0) * (0.9 if S.get("corne") else 0.0)
+        PIVOTS["mat_%s_haut" % nom].matrix_basis = BASE["mat_%s_haut" % nom] @ Matrix.Translation((ecart, 0, -chute_z)) @ rot_y(casse)
         vb = E["bord"][nom]
         raidi = "tribord" if vb == "babord" else "babord"
         for cote in ("tribord", "babord"):
-            objets["haubans_%s_%s_raidis" % (nom, cote)].hide_render = (cote != raidi) or casse != 0.0
-            objets["haubans_%s_%s_largues" % (nom, cote)].hide_render = (cote == raidi) and casse == 0.0
+            if S.get("corne"):   # corne : haubans fixes, raidis des deux bords (en avant du mât)
+                objets["haubans_%s_%s_raidis" % (nom, cote)].hide_render = casse != 0.0
+                objets["haubans_%s_%s_largues" % (nom, cote)].hide_render = casse == 0.0
+            else:
+                objets["haubans_%s_%s_raidis" % (nom, cote)].hide_render = (cote != raidi) or casse != 0.0
+                objets["haubans_%s_%s_largues" % (nom, cote)].hide_render = (cote == raidi) and casse == 0.0
         objets["eclats_" + nom].hide_render = casse == 0.0
         objets["voile_" + nom].hide_render = casse != 0.0
         objets["vergue_" + nom].hide_render = casse != 0.0
+        if ("gui_" + nom) in objets:
+            objets["gui_" + nom].hide_render = casse != 0.0
     PIVOTS["roue"].matrix_basis = BASE["roue"] @ rot_z(E["roue"])
     PIVOTS["safran"].matrix_basis = BASE["safran"] @ rot_z(max(-35.0, min(35.0, E["roue"] / 540.0 * 35.0)))
     PIVOTS["cabestan"].matrix_basis = BASE["cabestan"] @ rot_z(E["cabestan"])
@@ -1194,6 +1353,8 @@ def appliquer(E):
     ETAT_COURANT.clear(); ETAT_COURANT.update(E)
     vu()
     for nom in MATS:   # le point d'écoute suit la voile (formes ris / affalée) : la corde reste attachée
+        if SAIL[nom].get("corne"):
+            continue        # corne : l'écoute est frappée au bout du gui
         ob = objets["voile_" + nom]
         ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
         me = ev.to_mesh()
@@ -1464,9 +1625,14 @@ for nom in MATS:
         ang, dernier_ok = 0.0, 0.0
         while abs(ang) < 90:
             ang += 3 * sens
-            E = copie(ETAT_REPOS); E["vergue"][nom] = ang
-            appliquer(E)
-            if verifier("sonde %s %+.0f" % (nom, ang), focus={"voile_" + nom, "vergue_" + nom})[0] > 0:
+            contact = False
+            for h_ in (1.0, 0.5, 0.0):   # hissée, à mi-hauteur et amenée : la butée vaut pour les trois
+                E = copie(ETAT_REPOS); E["vergue"][nom] = ang; E["hisse"][nom] = h_
+                appliquer(E)
+                if verifier("sonde %s %+.0f h%.1f" % (nom, ang, h_), focus={"voile_" + nom, "vergue_" + nom, "gui_" + nom})[0] > 0:
+                    contact = True
+                    break
+            if contact:
                 break
             dernier_ok = ang
         lim["min" if sens < 0 else "max"] = dernier_ok - 3 * sens if dernier_ok != 0 else 0.0
@@ -1513,7 +1679,7 @@ for nom in MATS:
         ang -= 5
         E = copie(ETAT_REPOS); E["casse"][nom] = ang
         appliquer(E)
-        if verifier("sonde chute %s %.0f" % (nom, ang), focus={"mat_%s_haut" % nom})[0] > 0:
+        if verifier("sonde chute %s %.0f" % (nom, ang), focus={"mat_%s_haut" % nom, "mat_%s_poulies" % nom})[0] > 0:
             break
         ok = ang
     RESULTATS["limites"]["chute_" + nom] = ok
@@ -1532,7 +1698,7 @@ tri = {n: C.triangles(o) for n, o in objets.items()}
 groupes = {
     "coque": tri["voilier_navire_coque"] + sum(v for n, v in tri.items() if n.startswith("degat_") and n.endswith("_intact")),
     "ponts": tri["voilier_navire_ponts"], "cabine_escaliers": tri["voilier_navire_cabine"],
-    "greement": sum(v for n, v in tri.items() if n.startswith(("mat_", "vergue_", "greement_fixe", "roue", "safran", "cabestan", "ancre", "porte", "mantelet"))),
+    "greement": sum(v for n, v in tri.items() if n.startswith(("mat_", "vergue_", "gui_", "greement_fixe", "roue", "safran", "cabestan", "ancre", "porte", "mantelet"))),
     "cordages": sum(v for n, v in tri.items() if n.startswith(("haubans_", "cordages_fixes")) and not n.endswith("_largues")),
     "voiles": sum(v for n, v in tri.items() if n.startswith("voile_")), "figure": tri["voilier_navire_figure"], "canot": tri["canot"],
 }
@@ -1574,9 +1740,9 @@ for n, o in objets.items():   # état au repos (voiles à bâbord : haubans trib
     elif n.startswith("degat_"):
         o["etat_initial"] = "visible"
     elif n.endswith("_largues"):
-        o["etat_initial"] = "visible" if "_babord_" in n else "cache"
+        o["etat_initial"] = "cache" if GREEMENT == "corne" else ("visible" if "_babord_" in n else "cache")
     elif n.endswith("_raidis"):
-        o["etat_initial"] = "visible" if "_tribord_" in n else "cache"
+        o["etat_initial"] = "visible" if (GREEMENT == "corne" or "_tribord_" in n) else "cache"
 for n, s in CORDES_DYN:
     racine["corde_dyn_" + n] = ",".join(s)
 

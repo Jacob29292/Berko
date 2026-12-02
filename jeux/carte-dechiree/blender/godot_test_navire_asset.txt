@@ -1,24 +1,25 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
-NAVIRE : 67 maillages, 22 pivots
-OK pivot_vergue_misaine (rot 60) : vergue_misaine, voile_misaine
-OK pivot_vergue_grand (rot -60) : vergue_grand, voile_grand
-OK pivot_vergue_tapecul (rot 45) : vergue_tapecul, voile_tapecul
-OK bord_grand (miroir 0) : vergue_grand, voile_grand
-OK bord_misaine (miroir 0) : vergue_misaine, voile_misaine
+NAVIRE : 73 maillages, 22 pivots
+OK pivot_vergue_misaine (rot 60) : gui_misaine, vergue_misaine, voile_misaine
+OK pivot_vergue_grand (rot -60) : gui_grand, vergue_grand, voile_grand
+OK pivot_vergue_tapecul (rot 45) : gui_tapecul, vergue_tapecul, voile_tapecul
+OK bord_grand (miroir 0) : gui_grand, vergue_grand, voile_grand
+OK bord_misaine (miroir 0) : gui_misaine, vergue_misaine, voile_misaine
 OK pivot_roue (rot 180) : roue
 OK pivot_safran (rot 30) : safran
 OK pivot_cabestan (rot 90) : cabestan
 OK pivot_ancre (trans -4) : ancre
 OK pivot_canot (trans -2) : canot
-OK pivot_mat_grand_haut (rot -80) : mat_grand_haut, vergue_grand, voile_grand
-OK pivot_mat_misaine_haut (rot -70) : mat_misaine_haut, vergue_misaine, voile_misaine
-OK pivot_mat_tapecul_haut (rot -85) : mat_tapecul_haut, vergue_tapecul, voile_tapecul
+OK pivot_mat_grand_haut (rot -80) : mat_grand_haut, mat_grand_poulies, gui_grand, vergue_grand, voile_grand
+OK pivot_mat_misaine_haut (rot -70) : mat_misaine_haut, mat_misaine_poulies, gui_misaine, vergue_misaine, voile_misaine
+OK pivot_mat_tapecul_haut (rot -85) : mat_tapecul_haut, mat_tapecul_poulies, gui_tapecul, vergue_tapecul, voile_tapecul
 OK pivot_porte_cabine (rot 90) : porte_cabine
 OK pivot_mantelet_0 (rot 60) : mantelet_0
 OK pivot_mantelet_5 (rot 60) : mantelet_5
 OK formes voile_misaine : [&"affalee", &"ris_1", &"ris_2", &"faseye", &"vent_fort"]
 OK formes voile_grand : [&"affalee", &"ris_1", &"ris_2", &"faseye", &"vent_fort"]
 OK formes voile_tapecul : [&"affalee", &"ris_1", &"ris_2", &"faseye", &"vent_fort"]
-EXTRAS pivot_vergue_grand : { "rotation_min_deg": -87.0, "rotation_max_deg": 6.0 }
+OK état initial : 21 pièces cachées au repos
+EXTRAS pivot_vergue_grand : { "rotation_min_deg": -69.0, "rotation_max_deg": 69.0 }
 RESULTAT : OK (0 erreurs)

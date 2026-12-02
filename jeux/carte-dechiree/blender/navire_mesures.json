@@ -54,12 +54,12 @@
       "coque": 19396,
       "ponts": 7912,
       "cabine_escaliers": 3676,
-      "greement": 5340,
+      "greement": 5520,
       "cordages": 12572,
-      "voiles": 3876,
+      "voiles": 5652,
       "figure": 2608,
       "canot": 508,
-      "total": 55888
+      "total": 57844
     },
     "budget": {
       "coque": 21000,
@@ -74,18 +74,18 @@
     },
     "limites": {
       "vergue_misaine": {
-        "min": -87.0,
-        "max": 3.0
+        "min": -51.0,
+        "max": 51.0
       },
       "vergue_grand": {
-        "min": -87.0,
-        "max": 6.0
+        "min": -69.0,
+        "max": 69.0
       },
       "vergue_tapecul": {
-        "min": -87.0,
-        "max": 78.0
+        "min": -66.0,
+        "max": 66.0
       },
-      "chute_misaine": -75.0,
+      "chute_misaine": -65.0,
       "chute_grand": -85.0,
       "chute_tapecul": -90.0
     },
@@ -100,32 +100,32 @@
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue -87° hissée 100 %",
+        "etat": "misaine vergue -51° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue -87° hissée 50 %",
+        "etat": "misaine vergue -51° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue -87° hissée 0 %",
+        "etat": "misaine vergue -51° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue -44° hissée 100 %",
+        "etat": "misaine vergue -26° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue -44° hissée 50 %",
+        "etat": "misaine vergue -26° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue -44° hissée 0 %",
+        "etat": "misaine vergue -26° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -145,17 +145,17 @@
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue +3° hissée 100 %",
+        "etat": "misaine vergue +51° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue +3° hissée 50 %",
+        "etat": "misaine vergue +51° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "misaine vergue +3° hissée 0 %",
+        "etat": "misaine vergue +51° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -180,37 +180,37 @@
         "bouts_libres": 0
       },
       {
-        "etat": "misaine changé de bord, vergue +87°",
+        "etat": "misaine changé de bord, vergue +51°",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue -87° hissée 100 %",
+        "etat": "grand vergue -69° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue -87° hissée 50 %",
+        "etat": "grand vergue -69° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue -87° hissée 0 %",
+        "etat": "grand vergue -69° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue -44° hissée 100 %",
+        "etat": "grand vergue -34° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue -44° hissée 50 %",
+        "etat": "grand vergue -34° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue -44° hissée 0 %",
+        "etat": "grand vergue -34° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -230,17 +230,17 @@
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue +6° hissée 100 %",
+        "etat": "grand vergue +69° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue +6° hissée 50 %",
+        "etat": "grand vergue +69° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "grand vergue +6° hissée 0 %",
+        "etat": "grand vergue +69° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -265,37 +265,37 @@
         "bouts_libres": 0
       },
       {
-        "etat": "grand changé de bord, vergue +87°",
+        "etat": "grand changé de bord, vergue +69°",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue -87° hissée 100 %",
+        "etat": "tapecul vergue -66° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue -87° hissée 50 %",
+        "etat": "tapecul vergue -66° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue -87° hissée 0 %",
+        "etat": "tapecul vergue -66° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue -44° hissée 100 %",
+        "etat": "tapecul vergue -33° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue -44° hissée 50 %",
+        "etat": "tapecul vergue -33° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue -44° hissée 0 %",
+        "etat": "tapecul vergue -33° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -315,17 +315,17 @@
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue +78° hissée 100 %",
+        "etat": "tapecul vergue +66° hissée 100 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue +78° hissée 50 %",
+        "etat": "tapecul vergue +66° hissée 50 %",
         "traversees": 0,
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul vergue +78° hissée 0 %",
+        "etat": "tapecul vergue +66° hissée 0 %",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -350,7 +350,7 @@
         "bouts_libres": 0
       },
       {
-        "etat": "tapecul changé de bord, vergue +87°",
+        "etat": "tapecul changé de bord, vergue +66°",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -515,7 +515,7 @@
         "bouts_libres": 0
       },
       {
-        "etat": "mât misaine cassé (chute -75°)",
+        "etat": "mât misaine cassé (chute -65°)",
         "traversees": 0,
         "bouts_libres": 0
       },
@@ -557,6 +557,9 @@
       "eclats_misaine",
       "eclats_tapecul",
       "greement_fixe",
+      "gui_grand",
+      "gui_misaine",
+      "gui_tapecul",
       "haubans_grand_babord_largues",
       "haubans_grand_babord_raidis",
       "haubans_grand_tribord_largues",
@@ -581,10 +584,13 @@
       "mantelet_9",
       "mat_grand_bas",
       "mat_grand_haut",
+      "mat_grand_poulies",
       "mat_misaine_bas",
       "mat_misaine_haut",
+      "mat_misaine_poulies",
       "mat_tapecul_bas",
       "mat_tapecul_haut",
+      "mat_tapecul_poulies",
       "porte_cabine",
       "roue",
       "safran",
@@ -668,7 +674,13 @@
       "palan_-1_a",
       "palan_-1_b",
       "palan_1_a",
-      "palan_1_b"
+      "palan_1_b",
+      "pic_grand_a",
+      "pic_grand_b",
+      "pic_misaine_a",
+      "pic_misaine_b",
+      "pic_tapecul_a",
+      "pic_tapecul_b"
     ],
     "cordes_dynamiques": [
       [
@@ -676,6 +688,13 @@
         [
           "drisse_misaine_a",
           "drisse_misaine_b"
+        ]
+      ],
+      [
+        "pic_misaine",
+        [
+          "pic_misaine_a",
+          "pic_misaine_b"
         ]
       ],
       [
@@ -694,6 +713,13 @@
         ]
       ],
       [
+        "pic_grand",
+        [
+          "pic_grand_a",
+          "pic_grand_b"
+        ]
+      ],
+      [
         "ecoute_grand",
         [
           "ecoute_grand_a",
@@ -706,6 +732,13 @@
         [
           "drisse_tapecul_a",
           "drisse_tapecul_b"
+        ]
+      ],
+      [
+        "pic_tapecul",
+        [
+          "pic_tapecul_a",
+          "pic_tapecul_b"
         ]
       ],
       [

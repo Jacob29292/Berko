@@ -147,7 +147,15 @@ Ce sont les étapes du pipeline, reprises pour le navire :
 5. ~~Rig : voiles, vergues, barre, cabestan, canot.~~ Fait : voir §7.
 6. ~~Export glTF et essai dans Godot.~~ Fait : test sans fenêtre (§7). Il reste l'essai dans le bassin.
 
-## 7. Cahier des charges fonctionnel (asset jouable, 1er déc. 2026)
+## 7. Cahier des charges fonctionnel (asset jouable, 1er déc. 2026 ; voiles à corne le 2 déc.)
+
+> **Gréement à corne depuis le 2 déc. 2026** (décision à revoir avec Jacob) : le navire est maintenant une goélette
+> bretonne à 3 mâts.
+> - La toile est derrière le mât, tenue par des cercles en bois, entre une corne et un gui.
+> - Elle se hisse par deux drisses : la drisse de mât et la drisse de pic.
+> - L'ancien lougre (voiles au tiers) reste disponible : option `--tiers` du script, ou tag git `navire-voile-au-tiers`.
+> - Haubans fixes, raidis des deux bords et placés en avant du mât, pour laisser le gui tourner.
+> - Gui de grand-voile à 3 m du pont : il passe au-dessus de la rampe de l'escalier de dunette (et des têtes).
 
 - Script : `outils/blender/voilier/navire_asset.py`.
 - Export : `blender/navire_asset.glb`, copié dans `projet/modeles/`.
@@ -161,10 +169,10 @@ de corde libre. Ces limites sont écrites dans les « extras » glTF des pivots,
 
 | Pièce | Parent | Pivot / axe | Limites | États | Animation |
 |---|---|---|---|---|---|
-| `vergue_X` + `voile_X` (misaine, grand, tapecul) | `bord_X` < `pivot_vergue_X` < `mat_X_haut` | axe du mât, avec un racage décalé de 0,6 m | misaine −87°/+3°, grand −87°/+6°, tapecul −87°/+87° | bordée, choquée, vent arrière | rotation |
-| Changement de bord | `bord_X` | miroir en x (échelle −1) | bâbord / tribord | voile sous le vent du mât | bascule, puis les haubans volants changent de côté |
-| Hisser / affaler | `voile_X` | forme `affalee` ; course de la vergue `hisse_course_m` | 0 → 1 | hissée, à mi-hauteur, affalée | forme + translation de la vergue |
-| Ris | `voile_X` | formes `ris_1`, `ris_2` | 0, 1, 2 | | formes |
+| `vergue_X` (la corne), `gui_X` et `voile_X` (avec ses cercles de mât), pour misaine, grand et tapecul | `bord_X` < `pivot_vergue_X` < `mat_X_haut` | axe du mât : corne et gui ont des mâchoires autour du mât | misaine ±51°, grand ±69°, tapecul ±66° (butée : la toile ou la corne touche les haubans, que la voile soit hissée, à mi-hauteur ou amenée) | bordée, choquée, largue | rotation |
+| Creux de la toile | `bord_X` | miroir en x (échelle −1) | suit le côté du gui | creux toujours sous le vent | automatique, selon le signe de l'angle |
+| Hisser / amener | `voile_X`, `vergue_X` | forme `affalee` ; la corne descend le long du mât (`hisse_course_m`) et se couche à plat sur le gui | 0 → 1 | hissée, à mi-hauteur, amenée | forme, translation et rotation de la corne |
+| Ris | `voile_X`, `vergue_X` | formes `ris_1`, `ris_2` ; la corne descend de la hauteur de la bande, la toile en trop est roulée sur le gui | 0, 1, 2 | | formes et translation |
 | Voile gonflée / faseyante | `voile_X` | formes `vent_fort`, `faseye` | 0 → 1 | | formes, pilotées par le vent |
 | `roue` | `pivot_roue` | axe de l'arbre (Y du navire) | ±540° (1,5 tour de chaque bord) | | rotation |
 | `safran` | `pivot_safran` | mèche, le long de l'étambot | ±35° (roue ±540° → safran ±35°) | | rotation, relié à la roue par les drosses |
