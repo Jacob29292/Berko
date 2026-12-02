@@ -6,7 +6,8 @@
 > original**. On ne reprend aucun nom, aucune silhouette, aucune couleur, aucune disposition ni aucune figure de proue
 > d'un autre jeu ou d'une autre œuvre.
 >
-> **État : blocage gris à valider par Jacob.** Les formes finales, l'usure, les UV et les textures n'ont pas commencé.
+> **État : blocage validé par Jacob le 2 déc. 2026** (« 1. a ; 2. le navire de 26 m est bien ») : idée A (lougre à 3 mâts,
+> goéland) et taille de 26 m retenues. Prochaine étape : formes finales en basse résolution.
 
 ## 1. Concept
 
