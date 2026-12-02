@@ -55,9 +55,15 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - réparation avec des planches ;
   - mât cassé puis remplacé.
 
+- [ ] 6 bis. Passe sur les dégâts (demandée par le coordinateur, plus tard) :
+  - remplacer les billes d'écume par un vrai jet d'eau qui entre (particules étirées, gerbe qui suit la vague) et une
+    tache d'écume peinte sur l'eau ;
+  - zones de dégâts : moitié juste au-dessus de la flottaison (requins), moitié à la flottaison (écueils) ;
+  - un plan intérieur de l'entrepont, pour voir l'eau monter.
+
 ## B. Îles (avec le kit modulaire)
 
-- [ ] 7. Enez Hir en blocage gris jouable à l'échelle :
+- [x] 7. Enez Hir en blocage gris jouable à l'échelle :
   - ponton, sentiers, phare, chapelle et crypte ;
   - captures et vue de dessus.
 - [ ] 8. Kit modulaire dans Blender :
@@ -132,3 +138,9 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - Démo `--demo=degats`.
   - Limite : les zones de dégâts sont à la flottaison, donc le trou est souvent couvert par la vague. À revoir avec
     Jacob : les monter un peu, ou garder ce réalisme.
+- 2 déc. 2026 : B7, Enez Hir en blocage gris dans Godot (`projet/iles/enez_hir.tscn`).
+  - Relief lu sur la carte des plans, côte lissée, Menez à 34 m.
+  - Chemins de 4 m d'après les plans ; quai de 70 × 4,5 m et ponton ; 4 cabanes autour d'une place de 25 m.
+  - Phare (Ø 7 m, 22,5 m) ; chapelle (nef de 12 × 24 m, clocher de 18 m, entrée de la crypte) ; cale du Nord ; récif.
+  - Navire amarré au quai. Captures et vue de dessus.
+  - Limite : la crypte n'est qu'une entrée (son intérieur viendra en B9).
