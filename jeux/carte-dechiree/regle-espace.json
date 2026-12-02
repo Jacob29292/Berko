@@ -1,0 +1,36 @@
+{
+  "regle": "Vaut mieux faire plus grand que plus petit (règle permanente de Jacob). Minimums mesurés à côté du mannequin de 1,77 m. Voir bible-artistique.md § 2 bis.",
+  "voilier": {
+    "min": {
+      "passavant_libre_au_mat_m": 1.0,
+      "bome_au_dessus_du_pont_m": 2.4,
+      "pavois_au_dessus_du_pont_m": 0.8,
+      "cockpit_places_assises": 3,
+      "barre_hauteur_au_dessus_du_plancher_m": 0.6
+    },
+    "max": {
+      "barre_hauteur_au_dessus_du_plancher_m": 1.1,
+      "barre_distance_au_banc_m": 0.7
+    }
+  },
+  "architecture": {
+    "min": {
+      "porte_largeur_m": 1.6,
+      "porte_hauteur_m": 2.6,
+      "plafond_m": 3.5,
+      "couloir_largeur_m": 2.4,
+      "escalier_largeur_m": 1.8,
+      "passage_entre_meubles_m": 2.0,
+      "piece_petit_cote_m": 6.0
+    }
+  },
+  "exterieur": {
+    "min": {
+      "chemin_largeur_m": 3.0,
+      "quai_largeur_m": 4.0,
+      "place_petit_cote_m": 15.0,
+      "passe_largeur_m": 12.0,
+      "ponton_largeur_m": 3.0
+    }
+  }
+}

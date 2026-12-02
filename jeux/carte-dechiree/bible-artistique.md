@@ -36,8 +36,44 @@ silhouette, aucun écran, aucun personnage, aucune musique repris d'un autre jeu
 4. **L'interface vit dans le monde.** Pas de minicarte ni de boussole à l'écran : la carte déchirée est un objet que
    Maëlle déplie (vue en 1re personne sur ses mains), la direction du vent se lit sur la girouette et la voile, la
    profondeur sur la couleur de l'eau et la sonde lestée qu'elle peut jeter. Le texte à l'écran est rare, court, peint.
-5. **Grand et spacieux** (règle permanente de Jacob) : échelle 1,4 à 1,6 fois le réel pour tout ce qu'on parcourt à
-   pied (portes 1,4 × 3 m, plafonds ≥ 3,5 m, quais de 3 m de large), la caméra n'entre jamais dans un mur.
+5. **Grand et spacieux** (règle permanente de Jacob, détaillée au § 2 bis) : *vaut mieux faire plus grand que plus
+   petit*. Tout ce qu'on parcourt est 1,4 à 1,6 fois le réel, et la caméra n'entre jamais dans un mur.
+
+## 2 bis. La règle d'espace : vaut mieux faire plus grand que plus petit
+
+> « L'IA fait toujours tout trop petit et trop serré ; mieux vaut un peu trop grand que trop petit. » — Jacob
+
+Le 2 déc. 2026, le premier voilier (6,6 m) a été refait à 9,4 m pour cette raison : on se cognait à la bôme et on ne
+pouvait pas se croiser sur le pont. Depuis, **tout se mesure à côté du mannequin de 1,77 m**, et en cas de doute on
+agrandit. Les épaisseurs (planches, cordages, murs) restent réelles : on agrandit les espaces, pas l'épaisseur des
+choses. Les objets qu'on tient en main (lanterne, carte, gaffe) restent à l'échelle réelle.
+
+**Minimums chiffrés** (ils sont aussi dans `regle-espace.json` ; le test `tests/carte-dechiree-espace.test.ts` les
+vérifie sur les mesures du voilier, prises dans Blender, et sur celles des plans, dans `mesures-plans.json`) :
+
+| Où | Mesure | Minimum | Ce qu'on a |
+|---|---|---|---|
+| Voilier | Passavant libre de chaque côté du mât | 1,0 m (deux personnages s'y croisent) | 1,14 m |
+| Voilier | Bôme au-dessus du pont | 2,4 m (on ne pense jamais à se pencher) | 2,5 m |
+| Voilier | Pavois + plat-bord au-dessus du pont | 0,8 m (à la hanche : on ne se sent pas tomber) | 0,91 m |
+| Voilier | Cockpit | 3 personnages ; barre atteignable assis (≤ 0,7 m du banc), poignée entre 0,6 et 1,1 m du plancher | 2,5 × 1,7 m, 6 places ; poignée à 0,86 m, à 0,38 m du banc |
+| Bâtiments | Porte | 1,6 m de large × 2,6 m de haut | 1,8 × 3,0 m |
+| Bâtiments | Plafond | 3,5 m | 4,0 m (étage de 4,5 m) |
+| Bâtiments | Couloir | 2,4 m de large | 3,0 m |
+| Bâtiments | Escalier | 1,8 m de large (marches ≤ 0,18 m de haut) | 2,0 m, marches de 0,17 m |
+| Bâtiments | Pièce (petit côté) | 8 m | cabane de 8 × 10 m |
+| Bâtiments | Passage entre deux meubles | 2,0 m | — |
+| Dehors | Chemin, sentier | 3,0 m de large | 4 m |
+| Dehors | Quai | 4,0 m de large | 4,5 m |
+| Dehors | Ponton | 3,0 m de large | 4 m |
+| Dehors | Place, placette | 15 m de petit côté | 25 m |
+| Dehors | Passe entre les récifs | 12 m (≈ 3,5 fois la largeur du voilier) | 16 m |
+| Caméra | — | ne passe jamais dans un mur ; 1re personne à 1,65 m des yeux ; la tête du joueur reste visible | — |
+
+**Comment l'appliquer.**
+- Le **blocage** de toute pièce se fait à côté du mannequin, avec une vue à la 1re personne à 1,65 m des yeux.
+- Une mesure sous le minimum est une faute qu'on corrige avant d'aller plus loin, pas un détail.
+- Si une forme « fait petit » à l'image alors que les mesures passent, on agrandit quand même.
 
 ## 3. Palettes par moment du jour
 
@@ -65,7 +101,8 @@ Valeurs indicatives (sRGB). Chaque moment a une couleur dominante, une couleur d
    10 % de petits détails, regroupés là où le regard doit aller (porte, poste de barre, quai).
 4. **Biseaux partout.** Aucune arête vive à 90° : un biseau qui attrape la lumière (2-5 cm sur le mobilier, 5-15 cm sur
    l'architecture). C'est ce qui donne le côté « fait main ».
-5. **Échelle 1,4-1,6x** pour l'architecture et les espaces parcourus ; l'échelle réelle pour ce qu'on tient en main.
+5. **Échelle 1,4-1,6x** pour l'architecture et les espaces parcourus (minimums du § 2 bis) ; l'échelle réelle pour
+   ce qu'on tient en main.
 6. **Épaisseur visible.** Murs de pierre 70-100 cm, cloisons de bois 25-35 cm, planches de 5-8 cm, voile avec ourlets.
    Jamais de « papier ».
 

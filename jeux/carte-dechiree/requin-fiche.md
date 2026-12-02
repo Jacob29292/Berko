@@ -17,18 +17,18 @@ voit), la queue en croissant qui balaie l'eau quand il accélère, et une ombre 
 
 | Élément | Valeur |
 |---|---|
-| Longueur | 4,5 m (le voilier fait 6,6 m : il fait peur sans écraser le bateau) |
-| Hauteur du corps | 0,9 m |
-| Aileron dorsal | 0,6 m de haut, dépasse de l'eau de 0,45 m en nage de surface |
-| Nageoires pectorales | 0,9 m d'envergure chacune |
-| Queue | 1,1 m de haut (lobe supérieur plus grand) |
+| Longueur | 6,4 m (mis à l'échelle du voilier agrandi, 9,4 m : même rapport qu'avant, il fait peur sans écraser le bateau ; règle « plus grand que plus petit ») |
+| Hauteur du corps | 1,3 m |
+| Aileron dorsal | 0,85 m de haut, dépasse de l'eau de 0,65 m en nage de surface (lisible à 100 m) |
+| Nageoires pectorales | 1,3 m d'envergure chacune |
+| Queue | 1,6 m de haut (lobe supérieur plus grand) |
 | Triangles | ≤ 6 000 (LOD0), ≤ 2 000 (LOD1, au-delà de 40 m) |
 | Texture | 1024² peinte à la main (dos, ventre, cicatrices), rugosité dans l'alpha |
 
 ## 3. Comportement
 
 **Les signes avant l'attaque, toujours dans le même ordre :**
-1. **L'aileron qui tourne :** il apparaît à 30-40 m et fait des cercles autour du bateau, de plus en plus serrés
+1. **L'aileron qui tourne :** il apparaît à 40-55 m et fait des cercles autour du bateau, de plus en plus serrés
    (2 tours le soir, 1 seul la nuit).
 2. **L'aileron qui plonge :** il disparaît. C'est le signal : 3 à 4 s avant le choc.
 3. **L'ombre sous l'eau :** une forme sombre qui grossit en venant vers la coque. Le jour, par contraste ; la nuit,

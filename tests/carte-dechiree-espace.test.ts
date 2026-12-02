@@ -1,0 +1,62 @@
+// Règle d'espace de « La carte déchirée » (« vaut mieux faire plus grand que plus petit ») : les mesures du voilier
+// (prises sur le modèle Blender par outils/blender/voilier/mesures.py) et celles des plans (mesures-plans.json) ne
+// descendent jamais sous les minimums de regle-espace.json.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+const dossier = path.join(import.meta.dirname, "..", "jeux", "carte-dechiree");
+const lire = async (f: string) => JSON.parse(await readFile(path.join(dossier, f), "utf8"));
+
+type Bornes = { min?: Record<string, number>; max?: Record<string, number> };
+
+function verifier(nom: string, mesures: Record<string, unknown>, bornes: Bornes): string[] {
+  const fautes: string[] = [];
+  for (const [cle, mini] of Object.entries(bornes.min ?? {})) {
+    const v = mesures[cle];
+    if (typeof v !== "number") fautes.push(`${nom}.${cle} : mesure absente`);
+    else if (v < mini) fautes.push(`${nom}.${cle} = ${v} < ${mini}`);
+  }
+  for (const [cle, maxi] of Object.entries(bornes.max ?? {})) {
+    const v = mesures[cle];
+    if (typeof v !== "number") fautes.push(`${nom}.${cle} : mesure absente`);
+    else if (v > maxi) fautes.push(`${nom}.${cle} = ${v} > ${maxi}`);
+  }
+  return fautes;
+}
+
+test("le voilier respecte la règle d'espace (mesures prises dans Blender)", async () => {
+  const regle = await lire("regle-espace.json");
+  const m = await lire("blender/voilier_mesures.json");
+  assert.deepEqual(verifier("voilier", m, regle.voilier), []);
+  assert.equal(m.barre_dans_le_cockpit, true, "la poignée de la barre doit être au-dessus du cockpit");
+  assert.equal(m.verification, "OK");
+  const tri = m.triangles as Record<string, number>;
+  const total = Object.values(tri).reduce((a, b) => a + b, 0);
+  assert.ok(total <= m.budget_triangles.total, `triangles ${total} > budget ${m.budget_triangles.total}`);
+});
+
+test("les plans (kit et îles) respectent la règle d'espace", async () => {
+  const regle = await lire("regle-espace.json");
+  const plans = await lire("mesures-plans.json");
+  const fautes = [
+    ...verifier("architecture", plans.architecture, regle.architecture),
+    ...verifier("exterieur", plans.exterieur, regle.exterieur),
+  ];
+  assert.deepEqual(fautes, []);
+});
+
+test("les documents annoncent les mêmes mesures que mesures-plans.json", async () => {
+  const plans = await lire("mesures-plans.json");
+  const kit = await readFile(path.join(dossier, "kit-modulaire.md"), "utf8");
+  const iles = await readFile(path.join(dossier, "iles-plans.md"), "utf8");
+  const fr = (n: number) => String(n).replace(".", ",");
+  const a = plans.architecture;
+  assert.ok(kit.includes(`${fr(a.porte_largeur_m)} × ${fr(a.porte_hauteur_m)}`), "porte du kit");
+  assert.ok(kit.includes(`plafond de ${fr(a.plafond_m)}`), "plafond du kit");
+  const e = plans.exterieur;
+  assert.ok(iles.includes(`chemins de ${fr(e.chemin_largeur_m)} m de large`), "chemins des îles");
+  assert.ok(iles.includes(`quais de ${fr(e.quai_largeur_m)} m`), "quais des îles");
+  assert.ok(iles.includes(`${fr(e.passe_largeur_m)} m de large`), "passe de l'Écueil");
+});

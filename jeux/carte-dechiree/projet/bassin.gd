@@ -5,8 +5,8 @@ extends Node3D
 #   godot --path . res://bassin.tscn -- --navigx-capture=C:/chemin/bassin.png --navigx-apres=6
 # À chaque seconde, la console affiche « BASSIN » : l'écart entre la bouée et l'eau, et son inclinaison.
 
-const COTE := 1.0          # la bouée : un cube de 1 m
-const ENFONCEMENT := 0.45  # partie sous l'eau (m)
+const COTE := 1.5          # la bouée de corps-mort : un cube de 1,5 m (à l'échelle du voilier agrandi)
+const ENFONCEMENT := 0.65  # partie sous l'eau (m)
 
 var mer: NavigxOcean
 var bouee: Node3D
@@ -89,12 +89,18 @@ func _ready() -> void:
 	_points = [Vector3(-h, 0, -h), Vector3(h, 0, -h), Vector3(h, 0, h), Vector3(-h, 0, h)]
 	bouee.position = Vector3(0, hauteur_eau(0, 0), 0)
 	# Repères d'échelle : deux perches de 4 m à 6 m de la bouée (comme les amers de la passe).
-	for x in [-6.0, 6.0]:
-		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.08; c.bottom_radius = 0.1; c.height = 5.0
-		p.mesh = c; p.position = Vector3(x, 1.5, -4.0)
+	# La passe de l'Écueil : 16 m de large (règle d'espace) ; et le gabarit du voilier (9,4 × 3,4 m) posé à côté.
+	for x in [-8.0, 8.0]:
+		var p := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.08; c.bottom_radius = 0.1; c.height = 7.0
+		p.mesh = c; p.position = Vector3(x, 2.5, -6.0)
 		var pm := StandardMaterial3D.new(); pm.albedo_color = Color("8A6A4A"); p.material_override = pm
 		add_child(p)
-	var cam := Camera3D.new(); cam.position = Vector3(3.6, 1.5, 5.2); cam.fov = 60.0
+	var gab := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(3.4, 0.06, 9.4); gab.mesh = gm
+	var gmat := StandardMaterial3D.new(); gmat.albedo_color = Color(0.92, 0.9, 0.84)   # opaque : la mer est transparente
+	gab.material_override = gmat
+	# Le gabarit est posé 0,7 m au-dessus de l'eau : toujours visible malgré la houle.
+	gab.position = Vector3(-7.0, 0.7, 2.0); gab.name = "GabaritVoilier"; add_child(gab)
+	var cam := Camera3D.new(); cam.position = Vector3(7.0, 4.0, 13.0); cam.fov = 60.0
 	add_child(cam); cam.look_at(Vector3(0, 0.2, 0))
 
 
