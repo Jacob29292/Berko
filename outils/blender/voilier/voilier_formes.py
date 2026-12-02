@@ -12,6 +12,7 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 import coque as C  # noqa: E402
+import mesures  # noqa: E402
 import rendu  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
@@ -42,14 +43,14 @@ def decaler(s, t, d, cote):
 
 
 # ---------------------------------------------------------------------------------------------- coque : bordé à clin
-N_VIRURES = 10
+N_VIRURES = 13   # recalculé pour la coque agrandie : des planches de largeur réelle (~0,2 m), pas des planches étirées
 T0 = 0.03
 RECOUV = 0.025     # le bord bas de chaque virure déborde de la précédente (le « clin »)
 EP = 0.024         # épaisseur des planches
 coque = C.Maillage("voilier_coque")
 ts = [T0 + (1.0 - T0) * k / N_VIRURES for k in range(N_VIRURES + 1)]
-S_REPAR = (C.s_de(0.4), C.s_de(1.7))   # la planche remplacée : virure 4, tribord, de y = 0,4 à 1,7
-REPAR_VIRURE = 4
+S_REPAR = (C.s_de(0.6), C.s_de(2.4))   # la planche remplacée : virure 5, tribord, de y = 0,6 à 2,4 (près de la flottaison)
+REPAR_VIRURE = 5
 
 
 def virure(i, cote, liste_s, materiau="bois", saillie=0.0):
@@ -65,7 +66,7 @@ def virure(i, cote, liste_s, materiau="bois", saillie=0.0):
     coque.loft(secs, materiau)
 
 
-S_LONG = stations(26)
+S_LONG = stations(34)
 for cote in (1, -1):
     for i in range(N_VIRURES):
         if cote == 1 and i == REPAR_VIRURE:
@@ -99,7 +100,7 @@ for k in range(15):
     zb = C.quille_bas(s) or C.fond(s)
     y = C.y_coque(s, 0.0)
     zh = C.fond(s) + 0.07
-    quille.append([Vector((-0.075, y, zh)), Vector((0.075, y, zh)), Vector((0.05, y, zb)), Vector((-0.05, y, zb))])
+    quille.append([Vector((-0.1, y, zh)), Vector((0.1, y, zh)), Vector((0.065, y, zb)), Vector((-0.065, y, zb))])
 coque.loft(quille, "bois")
 
 # Tableau arrière : 4 planches horizontales qui suivent la forme du couple, un peu inclinées avec la coque.
@@ -134,15 +135,15 @@ def plat_bord(cote, s_liste, materiau):
     coque.loft(secs, materiau)
 
 
-S_PB = stations(30, 0.0, 0.975)
-zones = [(0.0, C.s_de(-2.6), "usure"), (C.s_de(-2.6), C.s_de(C.MAT_Y - 0.7), "bois"),
+S_PB = stations(38, 0.0, 0.975)
+zones = [(0.0, C.s_de(-3.7), "usure"), (C.s_de(-3.7), C.s_de(C.MAT_Y - 0.9), "bois"),
          (C.s_de(C.MAT_Y - 0.7), C.s_de(C.MAT_Y + 0.1), "usure"), (C.s_de(C.MAT_Y + 0.1), 0.975, "bois")]
 for cote in (1, -1):
     for (a, b, m) in zones:
         plat_bord(cote, [a] + [s for s in S_PB if a < s < b] + [b], m)
 
 # Membrures (jambettes) visibles à l'intérieur du pavois, du pont au plat-bord, tous les ~0,5 m.
-for s in [0.06 + k * 0.075 for k in range(12)]:
+for s in [0.05 + k * 0.55 / C.LONGUEUR for k in range(int(0.88 * C.LONGUEUR / 0.55))]:   # une membrure tous les 0,55 m (réel)
     td = C.t_a_hauteur(s, C.pont_z(s))
     for cote in (1, -1):
         p0, p1 = decaler(s, td, -EP - 0.03, cote), decaler(s, 1.0, -EP - 0.03, cote)
@@ -155,7 +156,7 @@ finir(coque)
 pont = C.Maillage("voilier_pont")
 y0c, y1c, dxc = C.COCKPIT
 s_ck0, s_ck1 = C.s_de(y0c), C.s_de(y1c)
-S_PONT = stations(26, 0.015, 0.97)
+S_PONT = stations(34, 0.015, 0.97)
 
 
 def deck_pt(s, x_abs, dz=0.0):
@@ -181,19 +182,19 @@ def latte(s_liste, xa_f, xb_f, materiau, mode_cote=None):
     pont.loft(secs, materiau)
 
 
-N_LATTES = 9
+N_LATTES = 13   # lattes de ~0,22 m (largeur réelle)
 avant_ck = [s for s in S_PONT if s >= s_ck1]
 avant_ck = [s_ck1] + [s for s in avant_ck if s > s_ck1]
 arriere_ck = [s for s in S_PONT if s <= s_ck0] + [s_ck0]
 long_ck = [s_ck0] + [s for s in S_PONT if s_ck0 < s < s_ck1] + [s_ck1]
 s_mat_av = C.s_de(C.MAT_Y + 0.6)
-s_rep_a, s_rep_b = C.s_de(1.25), C.s_de(2.05)
+s_rep_a, s_rep_b = C.s_de(1.8), C.s_de(2.9)
 for k in range(N_LATTES):
     fa, fb = -1 + 2 * k / N_LATTES, -1 + 2 * (k + 1) / N_LATTES
     centre = abs((fa + fb) / 2) < 0.4
     # Devant le cockpit : on marche au milieu jusqu'au mât (lattes centrales usées) ; une latte remplacée à l'avant.
     morceaux = [(s_ck1, s_mat_av, "usure" if centre else "bois"), (s_mat_av, 0.97, "bois")]
-    if k == 6:
+    if k == 9:
         morceaux = [(s_ck1, s_mat_av, "bois"), (s_mat_av, s_rep_a, "bois"), (s_rep_a, s_rep_b, "reparation"), (s_rep_b, 0.97, "bois")]
     for (a, b, m) in morceaux:
         latte([a] + [s for s in avant_ck if a < s < b] + [b], fa, fb, m)
@@ -208,16 +209,16 @@ finir(pont)
 ck = C.Maillage("voilier_cockpit")
 zp = C.pont_z(C.s_de(y1c)) + 0.02
 zp_ar = C.pont_z(C.s_de(y0c)) + 0.02
-for k in range(6):   # caillebotis du plancher (usé)
-    xa = -dxc + 0.02 + k * (2 * dxc - 0.04) / 6
-    ck.boite((xa + 0.012, y0c + 0.02, C.SOLE_Z - 0.035), (xa + (2 * dxc - 0.04) / 6 - 0.012, y1c - 0.02, C.SOLE_Z), "usure")
+for k in range(8):   # caillebotis du plancher (usé)
+    xa = -dxc + 0.02 + k * (2 * dxc - 0.04) / 8
+    ck.boite((xa + 0.012, y0c + 0.02, C.SOLE_Z - 0.035), (xa + (2 * dxc - 0.04) / 8 - 0.012, y1c - 0.02, C.SOLE_Z), "usure")
 for cote in (1, -1):   # parois, bancs, hiloire
     x_mur = cote * dxc
     ck.boite((min(x_mur, x_mur + cote * 0.035), y0c, C.SOLE_Z - 0.04), (max(x_mur, x_mur + cote * 0.035), y1c, zp), "bois")
-    for j in range(3):   # lattes du banc
+    for j in range(4):   # lattes du banc (0,46 m de profondeur)
         xa, xb = cote * (dxc - 0.02 - j * 0.115), cote * (dxc - 0.02 - j * 0.115 - 0.1)
         ck.boite((min(xa, xb), y0c + 0.08, C.SOLE_Z + 0.39), (max(xa, xb), y1c - 0.25, C.SOLE_Z + 0.43), "usure" if j > 0 else "bois")
-    xf = cote * (dxc - 0.36)
+    xf = cote * (dxc - 0.47)
     ck.boite((min(xf, xf + cote * 0.03), y0c + 0.08, C.SOLE_Z), (max(xf, xf + cote * 0.03), y1c - 0.25, C.SOLE_Z + 0.39), "bois")
     for yb in (y0c + 0.15, y1c - 0.35):   # pieds du banc
         ck.boite((min(cote * dxc, xf), yb - 0.03, C.SOLE_Z), (max(cote * dxc, xf), yb + 0.03, C.SOLE_Z + 0.39), "bois")
@@ -240,40 +241,41 @@ def sur_mat(h):
 
 
 # Mât effilé, collier d'étambrai au pont, pomme en tête, girouette.
-hs = [0.0, 1.0, 2.5, 4.0, 5.5, 6.6, 7.5]
-gr.tube([sur_mat(h) for h in hs], [0.085 - 0.03 * h / 7.5 for h in hs], 12, "bois")
-gr.tube([sur_mat(-0.02), sur_mat(0.09)], 0.125, 12, "bois")
-gr.tube([sur_mat(7.5), sur_mat(7.6)], 0.07, 10, "bois")
-gr.boite_orientee(sur_mat(7.82), Vector((0.006, 0, 0)), Vector((0, 0.17, 0)), Vector((0, 0, 0.06)), "toile")
-gr.tube([sur_mat(7.6), sur_mat(7.9)], 0.008, 4, "metal")
+H = C.MAT_HAUT
+hs = [H * f for f in (0.0, 0.13, 0.33, 0.53, 0.73, 0.88, 1.0)]
+gr.tube([sur_mat(h) for h in hs], [0.11 - 0.04 * h / H for h in hs], 12, "bois")
+gr.tube([sur_mat(-0.02), sur_mat(0.1)], 0.16, 12, "bois")
+gr.tube([sur_mat(H), sur_mat(H + 0.1)], 0.09, 10, "bois")
+gr.boite_orientee(sur_mat(H + 0.32), Vector((0.006, 0, 0)), Vector((0, 0.2, 0)), Vector((0, 0, 0.07)), "toile")
+gr.tube([sur_mat(H + 0.1), sur_mat(H + 0.4)], 0.008, 4, "metal")
 # Bôme (écartée de 12° vers tribord : le vent vient de bâbord) et corne (vrillée à 18°).
 d_bome = Vector((math.sin(math.radians(12)), -math.cos(math.radians(12)), 0.035)).normalized()
 col = sur_mat(C.BOME_Z) + d_bome * 0.1
 bout_bome = col + d_bome * C.BOME_L
-gr.tube([col, col.lerp(bout_bome, 0.6), bout_bome], [0.05, 0.055, 0.045], 8, "bois")
+gr.tube([col, col.lerp(bout_bome, 0.6), bout_bome], [0.062, 0.068, 0.055], 8, "bois")
 a_c = math.radians(C.CORNE_ANGLE)
 d_corne = Vector((math.cos(a_c) * math.sin(math.radians(18)), -math.cos(a_c) * math.cos(math.radians(18)), math.sin(a_c))).normalized()
 machoires = sur_mat(C.BOME_Z + C.GUINDANT) + d_corne * 0.1
 pic = machoires + d_corne * C.CORNE_L
-gr.tube([machoires, pic], [0.045, 0.035], 8, "bois")
+gr.tube([machoires, pic], [0.055, 0.042], 8, "bois")
 for sx in (-1, 1):   # mâchoires de la corne, de part et d'autre du mât
     c = sur_mat(C.BOME_Z + C.GUINDANT) + Vector((sx * 0.1, 0.02, 0))
     gr.boite_orientee(c, Vector((0.015, 0, 0)), d_corne.cross(Vector((1, 0, 0))).normalized() * 0.04, d_corne * 0.13, "bois")
 # Bout-dehors et bittes.
-s_ap = C.s_de(1.9)
-talon = Vector((0, 1.9, C.pont_z(s_ap) + 0.1))
-tete = Vector((0, C.Y_AVANT + 1.8, C.livet(1.0) + 0.12))
-gr.tube([talon, Vector((0, C.Y_AVANT, C.livet(1.0) + 0.02)), tete], [0.065, 0.06, 0.04], 8, "bois")
+s_ap = C.s_de(2.7)
+talon = Vector((0, 2.7, C.pont_z(s_ap) + 0.1))
+tete = Vector((0, C.Y_AVANT + 2.5, C.livet(1.0) + 0.15))
+gr.tube([talon, Vector((0, C.Y_AVANT, C.livet(1.0) + 0.04)), tete], [0.08, 0.075, 0.05], 8, "bois")
 for sx in (-1, 1):
-    gr.boite((sx * 0.1 - 0.045, 2.2, C.pont_z(C.s_de(2.2)) - 0.02), (sx * 0.1 + 0.045, 2.29, C.pont_z(C.s_de(2.2)) + 0.32), "bois")
+    gr.boite((sx * 0.12 - 0.05, 3.1, C.pont_z(C.s_de(3.1)) - 0.02), (sx * 0.12 + 0.05, 3.2, C.pont_z(C.s_de(3.1)) + 0.45), "bois")
 # Haubans (2 par bord) avec caps de mouton, sur cadènes ; étai ; drisses ; écoute ; cercles de mât.
 for cote in (1, -1):
-    for yc in (C.MAT_Y + 0.05, C.MAT_Y - 0.45):
+    for yc in (C.MAT_Y + 0.05, C.MAT_Y - 0.6):
         s = C.s_de(yc)
         pl = C.point(s, 1.0, cote) + Vector((cote * 0.035, 0, 0))
         cadene_bas = pl + Vector((0, 0, -0.22))
         gr.boite(cadene_bas - Vector((0.008, 0.025, 0)), pl + Vector((0.008, 0.025, 0.08)), "metal")
-        haut = sur_mat(5.9) + Vector((cote * 0.06, 0, 0))
+        haut = sur_mat(0.79 * H) + Vector((cote * 0.07, 0, 0))
         cap_bas = pl + Vector((0, 0, 0.12))
         d = (haut - cap_bas).normalized()
         cap_haut = cap_bas + d * 0.32
@@ -281,20 +283,20 @@ for cote in (1, -1):
         gr.tube([cap_haut, cap_haut + d * 0.04], 0.055, 8, "bois")
         gr.tube([cap_bas + d * 0.04, cap_haut], 0.012, 4, "cordage", lisse=False)   # ridoir en cordage
         gr.tube([cap_haut + d * 0.04, haut], 0.009, 4, "cordage", lisse=False)
-gr.tube([sur_mat(6.4) + Vector((0, 0.07, 0)), tete], 0.01, 4, "cordage", lisse=False)
-gr.tube([sur_mat(7.25), machoires + Vector((0, 0, 0.05))], 0.008, 4, "cordage", lisse=False)
-gr.tube([sur_mat(7.4), machoires.lerp(pic, 0.6)], 0.008, 4, "cordage", lisse=False)
-gr.tube([sur_mat(7.4), machoires.lerp(pic, 0.95)], 0.008, 4, "cordage", lisse=False)
+gr.tube([sur_mat(0.86 * H) + Vector((0, 0.08, 0)), tete], 0.011, 4, "cordage", lisse=False)
+gr.tube([sur_mat(H - 0.25), machoires + Vector((0, 0, 0.05))], 0.008, 4, "cordage", lisse=False)
+gr.tube([sur_mat(H - 0.1), machoires.lerp(pic, 0.6)], 0.008, 4, "cordage", lisse=False)
+gr.tube([sur_mat(H - 0.1), machoires.lerp(pic, 0.95)], 0.008, 4, "cordage", lisse=False)
 barre_ecoute = Vector((0, C.Y_ARRIERE + 0.12, C.livet(0.0) + 0.06))
 gr.tube([bout_bome - d_bome * 0.15, barre_ecoute], 0.012, 4, "cordage", lisse=False)
-gr.tube([barre_ecoute + Vector((-0.45, 0, -0.04)), barre_ecoute + Vector((-0.4, 0, 0.03)),
-         barre_ecoute + Vector((0.4, 0, 0.03)), barre_ecoute + Vector((0.45, 0, -0.04))], 0.014, 6, "metal")
+gr.tube([barre_ecoute + Vector((-0.65, 0, -0.04)), barre_ecoute + Vector((-0.6, 0, 0.03)),
+         barre_ecoute + Vector((0.6, 0, 0.03)), barre_ecoute + Vector((0.65, 0, -0.04))], 0.016, 6, "metal")
 for k in range(5):
     h = C.BOME_Z + 0.45 + k * (C.GUINDANT - 0.75) / 4
     c = sur_mat(h)
     u = Vector((1, 0, 0))
     w = d_mat.cross(u).normalized()
-    pts = [c + 0.115 * (math.cos(math.tau * a / 10) * u + math.sin(math.tau * a / 10) * w) for a in range(11)]
+    pts = [c + 0.145 * (math.cos(math.tau * a / 10) * u + math.sin(math.tau * a / 10) * w) for a in range(11)]
     gr.tube(pts, 0.012, 4, "bois", fermer=False)
 finir(gr)
 
@@ -354,7 +356,7 @@ finir(vo)
 # ---------------------------------------------------------------------------------------------- gouvernail et barre
 gv = C.Maillage("voilier_gouvernail")
 haut_axe = Vector((0, C.Y_ARRIERE - 0.07, C.livet(0.0) + 0.13))
-bas_axe = Vector((0, C.y_coque(0.0, 0.0) - 0.07, -0.62))
+bas_axe = Vector((0, C.y_coque(0.0, 0.0) - 0.07, -0.9))
 axe = (haut_axe - bas_axe).normalized()
 arr = axe.cross(Vector((1, 0, 0))).normalized()
 if arr.y > 0:
@@ -363,7 +365,7 @@ secs = []
 for k in range(9):
     t = k / 8
     p = bas_axe.lerp(haut_axe, t)
-    corde = 0.44 if t < 0.5 else 0.44 - 0.3 * ((t - 0.5) / 0.5) ** 0.8
+    corde = 0.62 if t < 0.5 else 0.62 - 0.45 * ((t - 0.5) / 0.5) ** 0.8
     if t < 0.2:
         corde *= 0.7 + 0.3 * math.sin(math.pi / 2 * t / 0.2)   # le bas du safran arrondi
     e = 0.028 - 0.008 * t
@@ -371,25 +373,26 @@ for k in range(9):
 gv.loft(secs, "bois")
 for t in (0.25, 0.5, 0.72):   # ferrures (aiguillots)
     p = bas_axe.lerp(haut_axe, t)
-    if p.z > -0.35:
+    if p.z > -0.5:
         gv.boite(p - Vector((0.04, 0.09, 0.02)), p + Vector((0.04, 0.02, 0.02)), "metal")
-barre_pts = [haut_axe + Vector((0, 0.02, -0.05)), Vector((0, C.Y_ARRIERE + 0.35, haut_axe.z + 0.04)),
-             Vector((0, -2.55, haut_axe.z - 0.02)), Vector((0, -2.08, haut_axe.z - 0.1))]
+# La barre descend de la tête du safran vers le cockpit : poignée à ~0,86 m au-dessus du plancher (tenue assis ou debout).
+barre_pts = [haut_axe + Vector((0, 0.02, -0.05)), Vector((0, C.Y_ARRIERE + 0.35, haut_axe.z - 0.04)),
+             Vector((0, C.Y_ARRIERE + 1.15, C.SOLE_Z + 1.12)), Vector((0, C.Y_ARRIERE + 1.8, C.SOLE_Z + 0.86))]
 gv.tube(barre_pts, [0.034, 0.032, 0.026, 0.024], 8, "usure")   # la barre polie par les mains
 gv.tube([barre_pts[-1], barre_pts[-1] + Vector((0, 0.05, -0.008))], 0.03, 8, "usure")
 finir(gv)
 
 # ---------------------------------------------------------------------------------------------- bilan, rendus, export
-budgets = {"voilier_coque": 9000, "voilier_pont": 9000, "voilier_cockpit": 9000, "voilier_greement": 2500,
-           "voilier_voile": 1200, "voilier_gouvernail": 800}
+BUDGET = {"coque_pont": 15000, "greement": 3000, "voile": 1500, "gouvernail": 800, "total": 24000}
 tri = {n: C.triangles(o) for n, o in objets.items()}
 coque_pont = tri["voilier_coque"] + tri["voilier_pont"] + tri["voilier_cockpit"]
 for n, v in tri.items():
     print("TRIANGLES", n, v)
-print("TRIANGLES coque+pont+cockpit", coque_pont, "/ 9000")
-print("TRIANGLES gréement", tri["voilier_greement"], "/ 2500 ; voile", tri["voilier_voile"], "/ 1200 ; gouvernail",
-      tri["voilier_gouvernail"], "/ 800")
-print("TRIANGLES total", sum(tri.values()), "/ 17000 (sans ancre ni accessoires)")
+print("TRIANGLES coque+pont+cockpit", coque_pont, "/", BUDGET["coque_pont"])
+print("TRIANGLES gréement", tri["voilier_greement"], "/", BUDGET["greement"], "; voile", tri["voilier_voile"], "/",
+      BUDGET["voile"], "; gouvernail", tri["voilier_gouvernail"], "/", BUDGET["gouvernail"])
+print("TRIANGLES total", sum(tri.values()), "/", BUDGET["total"], "(sans ancre ni accessoires)")
+mesures.ecrire(objets, tri, BUDGET, barre_pts[-1], bout_bome, col, sur_mat)
 
 if glb:   # le modèle seul (sans eau ni mannequins), pour l'essai dans Godot plus tard
     for o in bpy.context.scene.objects:

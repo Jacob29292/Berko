@@ -1,0 +1,33 @@
+{
+  "longueur_coque_m": 9.4,
+  "longueur_hors_tout_m": 11.9,
+  "bau_m": 3.4,
+  "franc_bord_min_m": 1.3,
+  "passavant_libre_au_mat_m": 1.14,
+  "bome_au_dessus_du_pont_m": 2.5,
+  "bome_au_dessus_du_cockpit_m": 2.95,
+  "pavois_au_dessus_du_pont_m": 0.91,
+  "cockpit_longueur_m": 2.5,
+  "cockpit_largeur_m": 1.7,
+  "cockpit_places_assises": 6,
+  "barre_hauteur_au_dessus_du_plancher_m": 0.86,
+  "barre_distance_au_banc_m": 0.38,
+  "barre_dans_le_cockpit": true,
+  "mat_au_dessus_du_pont_m": 10.5,
+  "triangles": {
+    "voilier_coque": 8632,
+    "voilier_pont": 3574,
+    "voilier_cockpit": 360,
+    "voilier_greement": 1304,
+    "voilier_voile": 1184,
+    "voilier_gouvernail": 192
+  },
+  "budget_triangles": {
+    "coque_pont": 15000,
+    "greement": 3000,
+    "voile": 1500,
+    "gouvernail": 800,
+    "total": 24000
+  },
+  "verification": "OK"
+}

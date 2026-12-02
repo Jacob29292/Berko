@@ -80,7 +80,7 @@ def materiaux_argile():
 
 def eau():
     me = bpy.data.meshes.new("Eau")
-    r = 9.0
+    r = 14.0
     me.from_pydata([(-r, -r, 0), (r, -r, 0), (r, r, 0), (-r, r, 0)], [], [(0, 1, 2, 3)])
     ob = bpy.data.objects.new("Eau", me)
     bpy.context.scene.collection.objects.link(ob)
@@ -159,24 +159,29 @@ def camera(nom, loc, cible, lentille=50.0, ortho=None):
 
 
 def rendre_tout(dossier, prefixe):
-    """Les 5 vues + la silhouette, en PNG : <dossier>/<prefixe>_<vue>.png."""
+    """Les vues de contrôle + la silhouette, en PNG : <dossier>/<prefixe>_<vue>.png. Mêmes caméras pour l'ancien et
+    le nouveau voilier (cadrées pour le plus grand) ; les vues à la 1re personne sont prises à 1,65 m des yeux."""
     os.makedirs(dossier, exist_ok=True)
     sc = bpy.context.scene
-    pont_cockpit = coque.SOLE_Z
+    s_mat = coque.s_de(coque.MAT_Y)
+    y0c, y1c, dxc = coque.COCKPIT
+    s_pont = coque.s_de(coque.MAT_Y - 1.6)
+    x_pont = -(coque.largeur_pont(s_pont) - 0.45)
+    yeux_pont = (x_pont, coque.MAT_Y - 1.6, coque.pont_z(s_pont) + 0.035 + YEUX)
+    yeux_barre = (0.45, y0c + 0.55, coque.SOLE_Z + YEUX)
     vues = [
-        ("1_profil", camera("profil", (20, 0.0, 4.2), (0, 0.0, 4.2), ortho=17.5)),
-        ("2_trois_quarts_avant", camera("av", (9.5, 12.5, 5.0), (0, 0.2, 3.0), 35)),
-        ("3_trois_quarts_arriere", camera("ar", (-8.5, -12.5, 5.5), (0, -0.3, 2.8), 35)),
-        ("4_dessus", camera("dessus", (0, 0.6, 25), (0, 0.6, 0), ortho=11.5)),
-        ("5_joueur_sur_le_pont", camera("joueur", (0.42, -2.42, pont_cockpit + 1.62), (0.0, 3.2, 1.25), 20)),
+        ("1_profil", camera("profil", (30, 0.9, 5.4), (0, 0.9, 5.4), ortho=22.5)),
+        ("2_trois_quarts_avant", camera("av", (13.5, 17.5, 7.0), (0, 0.6, 4.2), 35)),
+        ("3_trois_quarts_arriere", camera("ar", (-12.0, -17.5, 7.5), (0, -0.4, 4.0), 35)),
+        ("4_dessus", camera("dessus", (0, 1.0, 40), (0, 1.0, 0), ortho=15.5)),
+        ("5_premiere_personne_sur_le_pont", camera("pont", yeux_pont, (0.3, coque.Y_AVANT + 1.5, yeux_pont[2] - 0.55), 20)),
+        ("6_premiere_personne_a_la_barre", camera("barre", yeux_barre, (-0.1, y0c + 2.6, coque.SOLE_Z + 0.55), 18)),
     ]
-    barre = [o for o in sc.objects if o.name.startswith("mannequin_barre")]
     vues[3][1].rotation_euler = (0.0, 0.0, math.radians(90))   # vue de dessus : le bateau couché, l'étrave à droite
-    vues[3][1].data.ortho_scale = 11.0
-    vues[3][1].location = (0, 0.25, 25)
+    barre = [d for o in sc.objects if o.name.startswith("mannequin_barre") for d in [o] + list(o.children_recursive)]
     for nom, cam in vues:
-        for o in barre:   # la vue « joueur » est prise par ses yeux
-            o.hide_render = nom.startswith("5_")
+        for o in barre:   # la vue « à la barre » est prise par ses yeux
+            o.hide_render = nom.startswith("6_")
         sc.camera = cam
         sc.render.filepath = os.path.join(dossier, "%s_%s.png" % (prefixe, nom))
         bpy.ops.render.render(write_still=True)
@@ -200,9 +205,8 @@ def rendre_tout(dossier, prefixe):
     vl.material_override = noir
     sc.world.node_tree.nodes.get("Background").inputs["Color"].default_value = (1, 1, 1, 1)
     sc.world.node_tree.nodes.get("Background").inputs["Strength"].default_value = 1.0
-    sc.view_settings.view_transform = "Standard"
     sc.camera = vues[0][1]
-    sc.render.filepath = os.path.join(dossier, "%s_6_silhouette.png" % prefixe)
+    sc.render.filepath = os.path.join(dossier, "%s_7_silhouette.png" % prefixe)
     bpy.ops.render.render(write_still=True)
     print("RENDU", sc.render.filepath)
     vl.material_override = None
@@ -210,11 +214,21 @@ def rendre_tout(dossier, prefixe):
         o.hide_render = False
 
 
+YEUX = 1.65
+
+
 def mise_en_scene(mats):
-    """Eau + deux mannequins : un sur le passavant tribord près du mât, un dans le cockpit à la barre."""
+    """Eau + 5 mannequins de 1,77 m : deux côte à côte sur le passavant tribord, au mât (ils doivent pouvoir s'y
+    croiser), un à la barre, deux autres assis-debout dans le cockpit (trois personnes y tiennent)."""
     eau()
-    s_mat = coque.s_de(coque.MAT_Y - 0.6)
-    x_passavant = coque.largeur_pont(s_mat) - 0.3
-    h1 = mannequin((x_passavant, coque.MAT_Y - 0.6, coque.pont_z(s_mat) + 0.03), math.radians(180), mats, "mannequin_pont")
-    h2 = mannequin((0.45, -2.45, coque.SOLE_Z), math.radians(180), mats, "mannequin_barre")
+    s_mat = coque.s_de(coque.MAT_Y - 0.15)
+    z_pont = coque.pont_z(s_mat) + 0.035
+    w = coque.largeur_pont(s_mat)
+    h1 = mannequin((0.11 + 0.32, coque.MAT_Y - 0.15, z_pont), math.radians(180), mats, "mannequin_pont_a")
+    mannequin((max(0.11 + 0.32 + 0.1, w - 0.084 - 0.3), coque.MAT_Y + 0.15, z_pont), 0.0, mats, "mannequin_pont_b")
+    y0c, y1c, dxc = coque.COCKPIT
+    h2 = mannequin((0.45, y0c + 0.55, coque.SOLE_Z), math.radians(180), mats, "mannequin_barre")
+    for k, sx in enumerate((-1, 1)):
+        mannequin((sx * max(0.25, dxc - 0.3), y1c - 0.45, coque.SOLE_Z), math.radians(180 if sx > 0 else 0) + sx * 1.2,
+                  mats, "mannequin_cockpit_%d" % k)
     return h1, h2

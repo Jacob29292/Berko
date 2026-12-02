@@ -6,22 +6,25 @@ import math
 import bpy
 from mathutils import Vector
 
-LONGUEUR = 6.6
+# Règle de Jacob : « vaut mieux faire plus grand que plus petit ». Le 1er voilier (6,6 × 2,3 m) était trop serré à côté
+# du mannequin de 1,77 m ; celui-ci est agrandi (+42 % de long, +48 % de large) sans mise à l'échelle uniforme : les
+# épaisseurs (planches, cordages, membrures) restent réelles, les virures et les lattes sont recalculées.
+LONGUEUR = 9.4
 Y_ARRIERE = -LONGUEUR / 2      # le tableau arrière
 Y_AVANT = LONGUEUR / 2         # l'étrave
-DEMI_BAU = 1.15                # largeur 2,3 m
-MAT_Y = Y_AVANT - 2.6          # le mât à 2,6 m de l'étrave
-HAUT_PAVOIS = 0.22             # le pont est 0,22 m sous le livet (rambarde basse : pavois + plat-bord ≈ 0,27 m)
-COCKPIT = (-2.95, -1.3, 0.62)  # cockpit : de y = -2,95 à -1,3, demi-largeur 0,62 (reste dans la coque au niveau du plancher)
-SOLE_Z = 0.14                  # plancher du cockpit (au-dessus de l'eau : il se vide tout seul)
+DEMI_BAU = 1.7                 # largeur 3,4 m
+MAT_Y = Y_AVANT - 3.7          # le mât à 3,7 m de l'étrave
+HAUT_PAVOIS = 0.85             # le pont est 0,85 m sous le livet : pavois + plat-bord à hauteur de hanche (≈ 0,9 m)
+COCKPIT = (-4.1, -1.6, 0.85)   # cockpit : 2,5 × 1,7 m (trois personnages y tiennent)
+SOLE_Z = 0.2                   # plancher du cockpit (au-dessus de l'eau : il se vide tout seul)
 
 # Gréement (corrigé après le 1er blocage : la voile haute et étroite se lisait comme une voile au tiers ; une corne
 # plus longue et plus basse et une bôme plus longue donnent la silhouette d'un cotre à corne).
-MAT_HAUT = 7.5        # au-dessus du pont
-BOME_Z = 1.9          # bôme au-dessus du pont (on passe dessous sans se baisser)
-BOME_L = 3.6
-GUINDANT = 4.6        # de la bôme aux mâchoires de la corne
-CORNE_L = 3.1
+MAT_HAUT = 10.5       # au-dessus du pont
+BOME_Z = 2.5          # bôme au-dessus du pont : on ne pense jamais à se pencher
+BOME_L = 5.0
+GUINDANT = 6.2        # de la bôme aux mâchoires de la corne
+CORNE_L = 4.3
 CORNE_ANGLE = 40.0    # degrés au-dessus de l'horizontale
 
 
@@ -30,15 +33,15 @@ def s_de(y):
 
 
 def livet(s):
-    """Hauteur du bord (franc-bord) : 0,85 m à l'arrière, 0,7 m au milieu, 1,05 m à l'étrave (tonture marquée,
+    """Hauteur du bord (franc-bord) : 1,5 m à l'arrière, 1,3 m au milieu, 1,85 m à l'étrave (tonture marquée,
     la ligne de pont qui remonte vers l'avant est ce qui fait lire « bateau de travail » de loin)."""
     if s >= 0.42:
-        return 0.70 + 0.35 * ((s - 0.42) / 0.58) ** 2
-    return 0.70 + 0.15 * ((0.42 - s) / 0.42) ** 2
+        return 1.30 + 0.55 * ((s - 0.42) / 0.58) ** 2
+    return 1.30 + 0.20 * ((0.42 - s) / 0.42) ** 2
 
 
 def demi_largeur(s):
-    """Demi-largeur au livet : 1,15 m au plus large, 0 à l'étrave, 0,75 m au tableau."""
+    """Demi-largeur au livet : 1,7 m au plus large, 0 à l'étrave, 1,1 m au tableau."""
     if s >= 0.45:
         return DEMI_BAU * max(0.0, 1.0 - ((s - 0.45) / 0.55) ** 2.1)
     return DEMI_BAU * (1.0 - 0.35 * ((0.45 - s) / 0.45) ** 2)
@@ -47,10 +50,10 @@ def demi_largeur(s):
 def fond(s):
     """Le bas de la coque (avant la quille) : -0,45 m au milieu, remonte vers l'étrave et un peu vers l'arrière."""
     if s > 0.6:
-        return -0.5 + 0.42 * ((s - 0.6) / 0.4) ** 1.6
+        return -0.75 + 0.63 * ((s - 0.6) / 0.4) ** 1.6
     if s < 0.25:
-        return -0.5 + 0.2 * ((0.25 - s) / 0.25) ** 1.5
-    return -0.5
+        return -0.75 + 0.3 * ((0.25 - s) / 0.25) ** 1.5
+    return -0.75
 
 
 def exposant(s):
@@ -68,12 +71,12 @@ def section(s, t):
 
 def y_coque(s, t):
     """Position en long d'un point de la coque : l'étrave est élancée (le bas recule sous l'eau) et le tableau arrière
-    incliné (le bas avance). Au livet (t = 1), la coque fait exactement 6,6 m."""
+    incliné (le bas avance). Au livet (t = 1), la coque fait exactement LONGUEUR."""
     y = Y_ARRIERE + s * LONGUEUR
     if s > 0.72:
-        y -= 0.55 * ((s - 0.72) / 0.28) ** 2 * (1.0 - t ** 1.4)
+        y -= 0.8 * ((s - 0.72) / 0.28) ** 2 * (1.0 - t ** 1.4)
     if s < 0.2:
-        y += 0.32 * (1.0 - s / 0.2) ** 2 * (1.0 - t)
+        y += 0.45 * (1.0 - s / 0.2) ** 2 * (1.0 - t)
     return y
 
 
@@ -83,14 +86,17 @@ def point(s, t, cote=1):
 
 
 def quille_bas(s):
-    """Le bas de la quille : 0,9 m sous l'eau au milieu, remonte en courbe vers l'avant et l'arrière."""
+    """Le bas de la quille : 1,25 m sous l'eau au milieu, remonte en courbe vers l'avant et l'arrière."""
     if s < 0.1 or s > 0.86:
         return None
     if s < 0.22:
-        return fond(s) + (-0.9 - fond(s)) * math.sin(math.pi / 2 * (s - 0.1) / 0.12)
+        return fond(s) + (TIRANT - fond(s)) * math.sin(math.pi / 2 * (s - 0.1) / 0.12)
     if s > 0.6:
-        return fond(s) + (-0.9 - fond(s)) * math.cos(math.pi / 2 * (s - 0.6) / 0.26)
-    return -0.9
+        return fond(s) + (TIRANT - fond(s)) * math.cos(math.pi / 2 * (s - 0.6) / 0.26)
+    return TIRANT
+
+
+TIRANT = -1.25
 
 
 def normale_section(s, t):
