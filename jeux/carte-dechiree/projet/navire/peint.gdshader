@@ -14,6 +14,8 @@ uniform bool avec_normale = false;
 uniform bool vitre = false;        // carreaux : lueur du dedans de face, ciel de biais
 global uniform float lueur_fenetres;
 global uniform float ombre_jour;   // 1 le jour : l'ombre reçoit la lumière du ciel
+uniform bool appareil = false;     // gros blocs de pierre taillée, un ton par bloc, joints creux, arêtes claires
+uniform bool cylindre = false;
 uniform bool coque = false;        // bordé du navire : virures inégales, joints, coulures, bas sali
 varying vec3 pl; varying vec3 nl;
 uniform float rugosite = 0.85;
@@ -29,6 +31,27 @@ void fragment() {
 	vec3 c = texture(tuile, UV).rgb * COLOR.rgb * 1.087;
 	if (avec_lumiere) {
 		c *= texture(lumiere, UV2, -2.5).rgb * 2.0   /* gris (navire, kit) ou couleur cuite (maisons stylées) */;
+	}
+	if (appareil && abs(nl.y) < 0.6) {
+		float l = cylindre && length(pl.xz) > 1.5 ? atan(pl.z, pl.x) * 4.2 : (abs(nl.x) > abs(nl.z) ? pl.z : pl.x);
+		float ht = pl.y * 1.75 + 0.05 * sin(l * 1.3);
+		float rg = floor(ht), v = fract(ht);
+		float lo = l * (0.85 + 0.35 * hb(vec2(rg, 9.0))) + hb(vec2(rg, 2.0)) * 5.0 + 0.10 * sin(pl.y * 2.0 + rg);
+		float bl = floor(lo), w = fract(lo);
+		float t = hb(vec2(bl, rg)), t2 = hb(vec2(bl + 31.0, rg + 7.0));
+		vec3 ton = mix(vec3(0.66, 0.64, 0.74), vec3(1.14, 1.04, 0.88), t);
+		ton = mix(ton, vec3(1.28, 1.06, 0.78), step(0.84, t2) * 0.8);
+		ton = mix(ton, vec3(0.74, 0.82, 0.66), step(t2, 0.10) * 0.7);
+		c *= ton * 1.12;
+		float bx = min(w, 1.0 - w) / 0.95, by = min(v, 1.0 - v) / 1.75;      // en mètres
+		float bord = min(bx, by) + 0.022 * (bb(vec2(l, pl.y) * 7.0) - 0.5);
+		c *= 0.86 + 0.16 * smoothstep(0.0, 0.16, bord);
+		c *= 1.0 + 0.28 * smoothstep(0.80, 0.93, v) * smoothstep(0.035, 0.05, bord);      // arête du haut au jour
+		c *= 1.0 - 0.26 * smoothstep(0.25, 0.05, v);
+		c *= 1.0 - 0.62 * (1.0 - smoothstep(0.016, 0.036, bord));
+		float ecl = smoothstep(0.66, 0.70, bb(vec2(l, pl.y) * 3.1 + bl));
+		c *= 1.0 - 0.16 * ecl;
+		c = mix(c, vec3(0.16, 0.22, 0.08), smoothstep(0.55, 0.75, bb(vec2(l * 0.8, pl.y * 0.6) + 5.0)) * (1.0 - smoothstep(0.5, 3.0, pl.y)) * 0.55);      // mousse au pied
 	}
 	if (coque && abs(nl.y) < 0.75) {
 		float l = abs(nl.x) > abs(nl.z) ? pl.z : pl.x;

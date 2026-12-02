@@ -4,6 +4,7 @@
 class_name KitPeinture
 extends RefCounted
 
+const REMPLACE := {"bois": "style_bois", "bois_mur": "style_bois", "bois_use": "style_meuble", "meuble": "style_meuble", "bois_sol": "style_sol", "ardoise": "style_ardoise", "chaux": "style_chaux", "brique": "style_brique"}
 const DOSSIER := "res://modeles/kit/textures/"
 
 
@@ -32,6 +33,7 @@ static func _parcourir(n: Node, cache: Dictionary, r: Dictionary) -> void:
 
 static func _materiau(nom: String, r: Dictionary) -> ShaderMaterial:
 	var mo := nom.split("__")
+	if REMPLACE.has(mo[0]): mo[0] = REMPLACE[mo[0]]      # phare, chapelle, port : mêmes matières peintes que le village
 	var m := ShaderMaterial.new(); m.shader = load("res://navire/peint_ajoure.gdshader" if mo[0] == "filet" else "res://navire/peint.gdshader")
 	var t := DOSSIER + "tuile_%s.png" % mo[0]
 	var l := DOSSIER + "kit_%s_lumiere.png" % mo[1].split(".")[0]
@@ -42,6 +44,9 @@ static func _materiau(nom: String, r: Dictionary) -> ShaderMaterial:
 	var rel := DOSSIER + "tuile_%s_n.png" % mo[0]
 	if ResourceLoader.exists(rel):
 		m.set_shader_parameter("relief", load(rel)); m.set_shader_parameter("avec_relief", true); m.set_shader_parameter("stylise", true)
+	if mo[0] == "pierre" or mo[0] == "pierre_claire":      # gros appareil peint (phare, chapelle, port)
+		m.set_shader_parameter("appareil", true); m.set_shader_parameter("stylise", true)
+		m.set_shader_parameter("cylindre", mo[1].begins_with("phare"))
 	if mo[0] == "style_vitre":
 		m.set_shader_parameter("vitre", true); m.set_shader_parameter("rugosite", 0.12); m.set_shader_parameter("stylise", true)
 	if ResourceLoader.exists(l):

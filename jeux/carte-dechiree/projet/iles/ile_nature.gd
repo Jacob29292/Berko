@@ -214,6 +214,15 @@ void fragment() { vec3 c = mix(teinte * 0.62, teinte * vec3(1.55, 1.38, 1.1), sm
 		if y < 4.6 or ile.pente_vite(p.x, p.y) > 0.75: continue
 		var e := r2.randf_range(0.6, 1.2) * lerpf(0.55, 1.0, smoothstep(3.0, 7.0, m)) * lerpf(0.6, 1.0, smoothstep(1.9, 4.0, dc))
 		ajouter.call("herbe", r2.randi() % 3, Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3(e, e * r2.randf_range(0.8, 1.2), e)), Vector3(p.x, y - 0.03, p.y)))
+	# reste de l'île : herbe en nappes, là où le bruit en voulait déjà
+	for k in 260000:
+		var p := Vector2(r2.randf_range(-320, 360), r2.randf_range(-215, 200))
+		if p.x > -50 and p.x < 100 and p.y > 30 and p.y < 150: continue
+		if bruit.get_noise_2d(p.x, p.y) + 0.15 < r2.randf_range(-0.3, 0.6): continue
+		var y: float = ile.sol_vite(p.x, p.y)
+		if y < 4.6 or ile.pente_vite(p.x, p.y) > 0.75 or ile._dist_chemin(p.x, p.y) < 1.9 or not libre.call(p, 0.4): continue
+		var e := r2.randf_range(0.6, 1.25)
+		ajouter.call("herbe", r2.randi() % 3, Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3(e, e * r2.randf_range(0.8, 1.2), e)), Vector3(p.x, y - 0.03, p.y)))
 	for k in 5200:
 		var p := Vector2(rng.randf_range(-320, 360), rng.randf_range(-215, 200))
 		if bruit.get_noise_2d(p.x * 1.4 + 300, p.y * 1.4) < 0.18: continue

@@ -84,11 +84,15 @@ void fragment() {
 	float hs = pm.y + u * penche + ecart + (br3(vec2(u * 0.12, pm.y * 0.2)) - 0.5) * 1.5;
 	float banc = hs * 0.62 + (br(vec2(hs * 0.25, cel)) - 0.5) * 1.1;      // épaisseurs inégales
 	float nb = floor(banc), fb = fract(banc);
-	vec3 r = mix(vec3(0.27, 0.235, 0.205), vec3(0.5, 0.43, 0.345), h1(vec2(nb, cel * 0.0 + 1.0)));
+	vec3 r = mix(vec3(0.25, 0.20, 0.22), vec3(0.62, 0.48, 0.34), h1(vec2(nb, cel * 0.0 + 1.0)));      // bancs chauds et froids bien distincts
+	r = mix(r, vec3(0.70, 0.60, 0.46), step(0.72, h1(vec2(nb, cel + 40.0))) * 0.55);
 	r = mix(r, r * vec3(1.08, 0.98, 0.9), h1(vec2(cel, 21.0)));
-	r *= 0.84 + 0.3 * smoothstep(0.1, 0.85, fb);      // chaque banc : arête haute claire, dessous sombre
+	r *= 0.70 + 0.52 * smoothstep(0.1, 0.9, fb);      // chaque banc : arête haute claire, dessous sombre
 	float creux = 1.0 - smoothstep(0.0, 0.09, fb);
-	r *= 1.0 - 0.38 * creux * smoothstep(0.35, 0.6, br(vec2(u * 0.35, nb * 3.0)));      // joint sombre, interrompu
+	float fente = 1.0 - smoothstep(0.02, 0.07, abs(fract(u * 0.22 + 0.35 * br(vec2(pm.y * 0.5, nb)) + h1(vec2(nb, 5.0))) - 0.5));      // fractures verticales, décalées d'un banc à l'autre
+	r *= 1.0 - 0.45 * fente;
+	r = mix(r, r * vec3(0.72, 0.74, 0.98), smoothstep(0.45, 0.65, br3(vec2(u * 0.05, pm.y * 0.06))) * 0.5);
+	r *= 1.0 - 0.6 * creux * smoothstep(0.35, 0.6, br(vec2(u * 0.35, nb * 3.0)));      // joint sombre, interrompu
 	r *= 0.86 + 0.28 * smoothstep(0.35, 0.65, br3(vec2(u * 0.16 + nb * 1.7, hs * 0.35)));
 	r *= 0.85 + 0.3 * smoothstep(-0.5, 0.45, nm.y);
 	r = mix(r, vec3(0.1, 0.13, 0.07), 1.0 - smoothstep(0.4, 1.7, pm.y + fin * 0.6));

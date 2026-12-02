@@ -112,6 +112,34 @@ func niveau_assise(c: Vector2) -> float:
 	return _niveaux[c]
 
 
+## Collines posées une à une (centre, rayon, hauteur) ; elles s'effacent près des chemins, des bâtiments et du bord.
+const COLLINES := [
+	[Vector2(-175, 62), 70.0, 15.0], [Vector2(-212, -112), 62.0, 16.0], [Vector2(-118, -112), 55.0, 13.0], [Vector2(-70, 70), 48.0, 9.0],
+	[Vector2(112, 66), 62.0, 13.0], [Vector2(175, 58), 50.0, 10.0], [Vector2(125, -95), 68.0, 18.0], [Vector2(205, -110), 52.0, 12.0],
+	[Vector2(-20, -128), 52.0, 13.0], [Vector2(290, 8), 46.0, 8.0], [Vector2(70, -10), 34.0, -2.5], [Vector2(-150, 20), 30.0, 4.5],
+]
+
+
+func _collines(x: float, z: float, d: float) -> float:
+	var m := smoothstep(8.0, 34.0, d)
+	if m <= 0.0: return 0.0
+	m *= smoothstep(5.0, 24.0, _dist_chemin(x, z))
+	if m <= 0.0: return 0.0
+	for a in ASSISES:
+		var q := (Vector2(x, z) - (a[0] as Vector2)).abs() - (a[1] as Vector2)
+		m *= smoothstep(7.0, 26.0, Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length())
+	for a in ARRETS: m *= smoothstep(6.0, 18.0, Vector2(x, z).distance_to(a[1]))
+	m *= smoothstep(20.0, 70.0, Vector2(x, z - 170.0).length() - 40.0)      # l'anse et sa plage restent basses
+	var h := 0.0
+	for c in COLLINES:
+		var t := clampf(1.0 - Vector2(x, z).distance_to(c[0]) / c[1], 0.0, 1.0)
+		var s := t * t * (3.0 - 2.0 * t)
+		var cran := smoothstep(0.42, 0.50, t + 0.05 * sin(x * 0.11 + z * 0.07))      # un ressaut rocheux à mi-pente
+		h += c[2] * (s * 0.68 + cran * 0.32)
+	h += 0.9 * sin(x * 0.052 + 1.3) * sin(z * 0.061) + 0.5 * sin(x * 0.11 - z * 0.09)      # ondulations
+	return h * m * 1.6
+
+
 func _relief(x: float, z: float) -> float:
 	var d := distance_cote(x, z)
 	if d < 0.0:
@@ -126,6 +154,7 @@ func _relief(x: float, z: float) -> float:
 	var r := Vector2(x, z).distance_to(MENEZ)
 	h += 16.0 * pow(maxf(0.0, 1.0 - r / 115.0), 1.4)         # le Menez : un cône franc...
 	h += 4.0 * smoothstep(31.0, 19.0, r)                     # ...et son plateau sommital de 30 m, en ressaut
+	h += _collines(x, z, d)
 	# Chemins : creusés de 15 cm (on les suit sans y penser).
 	h -= 0.15 * (1.0 - smoothstep(2.0, 3.0, _dist_chemin(x, z)))
 	return h
