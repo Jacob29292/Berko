@@ -154,3 +154,6 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
 - 2 déc. 2026 : B8, première partie (case non cochée). 17 pièces (`outils/blender/kit/kit_modulaire.py`), cabane d'essai,
   porte, `_col`, test Godot headless. Reste : quai, cheminée, lanterne, muret, éboulis, colonne, mobilier, LOD, UV et
   peinture, collision du phare, porte et fenêtres du phare, formes plus croches.
+- 2 déc. 2026 : B8, deuxième partie (case non cochée) : 33 pièces, bâtiment croche par champ continu, phare complet, peinture.
+  Reste : export de la cabane croche avec sa collision, shader du kit dans Godot, LOD, tuile « pierre » moins répétitive,
+  battant du phare, contrôle de marche dans Godot.

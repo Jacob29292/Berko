@@ -50,3 +50,7 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
 - Pan de toit plus long que prévu (6,5 m de rampant au lieu de 5,2 m) : il faut couvrir 8 m dedans, 0,7 m de mur et 0,6 m
   de débord. Même chose pour le pignon (9,4 m au lieu de 8,0 m).
 - Fenêtres fixes pour l'instant.
+- **Croche :** les pièces du kit restent droites ; chaque bâtiment assemblé passe dans un champ continu (`champ()` de
+  `kit_modulaire.py`). Penché de 2,0° vers l'est et 0,7° vers le nord (vent d'ouest), faîte fléchi de 24 cm, longs murs bombés
+  de 5 cm. Prix : un bâtiment croche n'est plus fait de pièces partagées. Pour revenir : option `--droit`.
+- **Façade :** porte à gauche, mur plein, puis fenêtre : le battant ouvert ne cache plus la fenêtre.
