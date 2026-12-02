@@ -37,6 +37,9 @@ var vitesse := 0.0
 var cap := 0.0                    # radians, rotation du navire autour de Y
 
 
+var serrees := {}
+
+
 func installer(n: Node3D, m: Node) -> void:
 	navire = n; modele = m
 	for nom in ["roue", "safran", "cabestan", "ancre", "canot"] + VOILES.map(func(v): return "vergue_" + v) \
@@ -55,6 +58,11 @@ func installer(n: Node3D, m: Node) -> void:
 		p["course_" + v] = float(ex.get("hisse_course_m", 10.0)) if typeof(ex) == TYPE_DICTIONARY else 10.0
 	for f in FOCS:
 		formes[f] = modele.find_child("voile_foc_" + f, true, false)
+	for v in VOILES:
+		var sr := modele.find_child("serree_" + v, true, false) as Node3D
+		var gui := modele.find_child("gui_" + v, true, false) as Node3D
+		if sr and gui:
+			sr.get_parent().remove_child(sr); sr.owner = null; gui.add_child(sr); sr.transform = Transform3D.IDENTITY; serrees[v] = sr
 	_hisse = hisse.duplicate()
 	cap = navire.rotation.y
 	print("NAVIRE JOUABLE : %d pivots, butées %s" % [p.size(), limites])
@@ -124,6 +132,8 @@ func _process(delta: float) -> void:
 			p["corne_" + v].transform = base["corne_" + v] * Transform3D(Basis(), Vector3(0, -am * float(p["course_" + v]), 0)) \
 				* Transform3D(Basis(), g) * rot * Transform3D(Basis(), -g)
 		_forme(formes[v], "affalee", am)
+		if serrees.has(v):      # voile basse : serrée en boudin sur son gui
+			serrees[v].visible = am > 0.9; (formes[v] as Node3D).visible = am <= 0.9
 	for f in FOCS:
 		var nom: String = "foc_" + f
 		if p.has(nom):

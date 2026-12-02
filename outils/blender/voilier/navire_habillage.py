@@ -20,6 +20,12 @@ for o in bpy.context.scene.objects:
     if o.type == "MESH" and o.name == "voilier_navire_coque":
         vs += [o.matrix_world @ v.co for v in o.data.vertices]; fs += [tuple(p.vertices) for p in o.data.polygons]
 BV = BVHTree.FromPolygons(vs, fs)
+GUIS = {}
+for n_ in ("grand", "misaine", "tapecul"):
+    o = bpy.data.objects["gui_" + n_]; l = [v.co.copy() for v in o.data.vertices]
+    a = min(l, key=lambda p: p.y).y; b = max(l, key=lambda p: p.y).y
+    moy = lambda y_: sum((p for p in l if abs(p.y - y_) < 0.25), Vector()) / max(1, len([p for p in l if abs(p.y - y_) < 0.25]))
+    GUIS[n_] = (moy(b), moy(a))
 
 
 def brut(y, z):
@@ -252,54 +258,101 @@ for (y, z0, pente, r) in ((1.45, 2.9, -0.095, 0.47), (9.0, 2.9, -0.09, 0.45), (-
     tube([m(a) for a, _ in n0], [b for _, b in n0], "bois_neuf", 14)
     for dz in (1.7, 3.1, 4.5):
         tube([m(z0 + dz - 0.12), m(z0 + dz - 0.1), m(z0 + dz + 0.1), m(z0 + dz + 0.12)], [r * 0.9, r + 0.035, r + 0.03, r * 0.9], "metal", 14)
+def serre(n_):
+    """Voile serrée sur le gui : gros boudin de toile à plis, pris dans des garcettes."""
+    g0, g1 = GUIS[n_]
+    secs = []
+    N_ = 34
+    for k in range(N_ + 1):
+        u = k / N_
+        c = g0.lerp(g1, 0.04 + 0.92 * u)
+        lie = abs(math.sin(math.pi * u * 7)) ** 0.5      # étranglé à chaque garcette
+        r = (0.2 + 0.2 * math.sin(math.pi * min(1, u * 1.25)) ** 0.6) * (0.78 + 0.3 * lie) * (0.45 if k in (0, N_) else 1)
+        ring = []
+        for j in range(14):
+            a = math.tau * j / 14
+            e = 1 + 0.10 * math.sin(a * 3 + u * 5) + 0.07 * math.sin(a * 5 - u * 17)
+            ring.append(c + V(math.cos(a) * r * 0.85 * e, 0, 0.16 + r * 0.8 + math.sin(a) * r * 1.05 * e))
+        secs.append(ring)
+    loft(secs, "toile")
+    for k in range(1, 7):
+        u = k / 7; c = g0.lerp(g1, 0.04 + 0.92 * u); r = 0.33 * (0.75 + 0.4 * math.sin(math.pi * u))
+        tube([c + V(math.cos(a) * r * 0.95, 0, 0.1 + r * 0.75 + math.sin(a) * r * 1.2) for a in [math.tau * q / 14 for q in range(15)]], 0.035, "cordage", 6)
+
+
+# ------------------------------------------------------------------ proue : guibre (courbe pleine sous le goéland), jottereaux
+for s_ in (0,):
+    pts = [V(0, 11.2, 1.2), V(0, 11.9, 1.75), V(0, 12.6, 2.25), V(0, 13.4, 2.75), V(0, 14.2, 3.25), V(0, 14.9, 3.75)]
+    secs = []
+    for k, p in enumerate(pts):
+        w = 0.24 - 0.025 * k; h = 0.75 - 0.09 * k
+        secs.append([p + V(x * w, 0, z_ * h) for (x, z_) in ((-1, -0.5), (-0.6, -1), (0.6, -1), (1, -0.5), (1, 0.3), (0.5, 0.5), (-0.5, 0.5), (-1, 0.3))])
+    loft(secs, "coque_verte")
+    tube([p + V(0, 0.12, -0.62 + 0.07 * k) for k, p in enumerate(pts)], [0.15, 0.15, 0.14, 0.13, 0.12, 0.1], "ocre", 8)
+PIECES = {"navire_habillage": (VE, FA)}
+for n_ in GUIS:
+    VE, FA = [], []
+    serre(n_)
+    PIECES["serree_" + n_] = (VE, FA)
+TOUT = []
+for NOM_P, (VE, FA) in PIECES.items():
+    TOUT.append((NOM_P, VE, FA))
 print("HABILLAGE", len(FA), "faces")
 
 # ------------------------------------------------------------------ maillage : biseaux par normales pondérées, UV en mètres, teinte par pièce
 for mt in list(bpy.data.materials):
     bpy.data.materials.remove(mt)
-noms = sorted({m for _, m in FA})
-me = bpy.data.meshes.new("navire_habillage"); me.from_pydata([tuple(p) for p in VE], [], [l for l, _ in FA])
-for n_ in noms:
-    me.materials.append(bpy.data.materials.new("peint_tuile_%s" % n_))
-for p, (_, m_) in zip(me.polygons, FA):
-    p.material_index = noms.index(m_)
-bm = bmesh.new(); bm.from_mesh(me)
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.triangulate(bm, faces=[f_ for f_ in bm.faces if len(f_.verts) > 4])
-for f_ in bm.faces:
-    f_.smooth = True
-for e in bm.edges:
-    e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(3) < math.radians(50)
-uv = bm.loops.layers.uv.new("UVMap"); col = bm.loops.layers.float_color.new("Color")
-vu = set()
-for f0 in list(bm.faces):
-    if f0 in vu:
-        continue
-    pile, il = [f0], []; vu.add(f0)
-    while pile:
-        g = pile.pop(); il.append(g)
-        for e in g.edges:
-            for h in e.link_faces:
-                if h not in vu:
-                    vu.add(h); pile.append(h)
-    co = [v.co for g in il for v in g.verts]
-    dim = [max(c[k] for c in co) - min(c[k] for c in co) for k in range(3)]; lg = max(range(3), key=lambda k: dim[k])
-    t = R.uniform(0.9, 1.05); ox, oy = R.random() * 3, R.random() * 3
-    zb = min(c.z for c in co)
-    for g in il:
-        ax = max(range(3), key=lambda k: abs(g.normal[k])); au = [k for k in range(3) if k != lg and k != ax] or [k for k in range(3) if k != lg]
-        for l in g.loops:
-            p = l.vert.co
-            l[uv].uv = (p[lg] + ox, p[au[0]] + oy) if noms[g.material_index] != "vitre" else (p.x * 0.8 + 1.0, (p.z - 3.8) * 0.9 + 0.2)
-            c = t * (0.86 + 0.2 * max(0, min(1, (p.z - 1.5) / 5))) * (0.82 if g.normal.z < -0.4 else 1.08 if g.normal.z > 0.5 else 1.0)
-            if noms[g.material_index] == "ocre":
-                l[col] = (c * 0.72, c * 0.56, c * 0.34, 1); continue
-            l[col] = (min(1, c), min(1, c * 0.97), min(1, c * 0.92), 1)
-bm.to_mesh(me); bm.free()
-ob = bpy.data.objects.new("navire_habillage", me)
+OBS = []
+for NOM_P, VE, FA in TOUT:
+    noms = sorted({m for _, m in FA})
+    me = bpy.data.meshes.new(NOM_P); me.from_pydata([tuple(p) for p in VE], [], [l for l, _ in FA])
+    for n_ in noms:
+        me.materials.append((bpy.data.materials.get("peint_tuile_%s" % n_) or bpy.data.materials.new("peint_tuile_%s" % n_)))
+    for p, (_, m_) in zip(me.polygons, FA):
+        p.material_index = noms.index(m_)
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.triangulate(bm, faces=[f_ for f_ in bm.faces if len(f_.verts) > 4])
+    for f_ in bm.faces:
+        f_.smooth = True
+    for e in bm.edges:
+        e.smooth = len(e.link_faces) == 2 and e.calc_face_angle(3) < math.radians(50)
+    uv = bm.loops.layers.uv.new("UVMap"); col = bm.loops.layers.float_color.new("Color")
+    vu = set()
+    for f0 in list(bm.faces):
+        if f0 in vu:
+            continue
+        pile, il = [f0], []; vu.add(f0)
+        while pile:
+            g = pile.pop(); il.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h not in vu:
+                        vu.add(h); pile.append(h)
+        co = [v.co for g in il for v in g.verts]
+        dim = [max(c[k] for c in co) - min(c[k] for c in co) for k in range(3)]; lg = max(range(3), key=lambda k: dim[k])
+        t = R.uniform(0.9, 1.05); ox, oy = R.random() * 3, R.random() * 3
+        zb = min(c.z for c in co)
+        for g in il:
+            ax = max(range(3), key=lambda k: abs(g.normal[k])); au = [k for k in range(3) if k != lg and k != ax] or [k for k in range(3) if k != lg]
+            for l in g.loops:
+                p = l.vert.co
+                l[uv].uv = (p[lg] + ox, p[au[0]] + oy) if noms[g.material_index] != "vitre" else (p.x * 0.8 + 1.0, (p.z - 3.8) * 0.9 + 0.2)
+                if noms[g.material_index] == "vitre":
+                    l[col] = (0.34, 0.5, 0.62, 1); continue
+                c = t * (0.86 + 0.2 * max(0, min(1, (p.z - 1.5) / 5))) * (0.82 if g.normal.z < -0.4 else 1.08 if g.normal.z > 0.5 else 1.0)
+                if noms[g.material_index] == "ocre":
+                    l[col] = (c * 0.80, c * 0.62, c * 0.42, 1); continue
+                l[col] = (min(1, c), min(1, c * 0.97), min(1, c * 0.92), 1)
+    bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(NOM_P, me); OBS.append(ob)
 for o in list(bpy.data.objects):
-    bpy.data.objects.remove(o) if o != ob else None
-bpy.context.scene.collection.objects.link(ob)
-ob.select_set(True); bpy.context.view_layer.objects.active = ob
-md = ob.modifiers.new("w", "WEIGHTED_NORMAL"); md.weight = 60; md.keep_sharp = True
+    if o not in OBS:
+        bpy.data.objects.remove(o)
+tt = 0
+for ob in OBS:
+    bpy.context.scene.collection.objects.link(ob); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    md = ob.modifiers.new("w", "WEIGHTED_NORMAL"); md.weight = 60; md.keep_sharp = True
+    ob.data.color_attributes.active_color_index = 0; ob.data.color_attributes.render_color_index = 0
+    ob.data.calc_loop_triangles(); tt += len(ob.data.loop_triangles)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", use_selection=True, export_apply=True, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
-me.calc_loop_triangles(); print("HABILLAGE triangles", len(me.loop_triangles))
+print("HABILLAGE triangles", tt)
