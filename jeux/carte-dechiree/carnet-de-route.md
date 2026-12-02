@@ -45,7 +45,7 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - barre, voiles orientées et hissées ;
   - ancre levée au cabestan, canot descendu ;
   - vidéo.
-- [ ] 5 bis. Passe de finition du navire (demandée par le coordinateur, juste après A5) :
+- [x] 5 bis. Passe de finition du navire (demandée par le coordinateur, juste après A5) :
   - shader de la mer qui tienne en plein jour (bande blanc rosé qui grésille au loin) : couleur du large, reflets,
     brouillard ; vérifié de jour, au soir et la nuit ;
   - cabine arrière lisible : planches ou panneaux, poteaux d'angle, encadrements de fenêtres colorés, corniche ;
@@ -119,3 +119,9 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   - `essai_navire.tscn` : postes au clavier, et une démo automatique de 60 s.
   - Limites : Maëlle est le mannequin du kit ; elle ne prend pas encore les vrais escaliers (montée simplifiée) ; la
     marche n'a pas de collisions.
+- 2 déc. 2026 : 5 bis.
+  - Mer : les rides, l'écume et les reflets s'effacent au loin le jour, avec une brume du large ; vérifiée de jour,
+    au soir et la nuit.
+  - Cabine : couvre-joints, poteaux d'angle, corniche, encadrements rouge brique.
+  - Usure des arêtes plus franche ; voiles sans répétition visible de la tuile.
+  - 105 états : 0 traversée.

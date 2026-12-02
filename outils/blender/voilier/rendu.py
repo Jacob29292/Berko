@@ -19,6 +19,7 @@ TONS = {
     "toile": (0.56, 0.55, 0.52),
     "cordage": (0.26, 0.245, 0.22),
     "metal": (0.2, 0.21, 0.22),
+    "boiserie": (0.55, 0.3, 0.22),     # encadrements, corniches, poteaux d'angle : peints (rouge brique en jeu)
     "mannequin": (0.42, 0.52, 0.62),
 }
 

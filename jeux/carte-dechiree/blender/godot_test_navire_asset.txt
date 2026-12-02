@@ -1,5 +1,6 @@
 Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
 
+MODÈLE : res://modeles/navire_asset.glb
 NAVIRE : 81 maillages, 24 pivots
 OK pivot_vergue_misaine (rot 60) : gui_misaine, vergue_misaine, voile_misaine
 OK pivot_vergue_grand (rot -60) : gui_grand, vergue_grand, voile_grand

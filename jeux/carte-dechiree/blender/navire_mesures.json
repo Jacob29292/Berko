@@ -53,13 +53,13 @@
     "triangles": {
       "coque": 19396,
       "ponts": 7912,
-      "cabine_escaliers": 3676,
+      "cabine_escaliers": 3868,
       "greement": 5652,
       "cordages": 12572,
       "voiles": 6212,
       "figure": 2608,
       "canot": 508,
-      "total": 58536
+      "total": 58728
     },
     "budget": {
       "coque": 21000,

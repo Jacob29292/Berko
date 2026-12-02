@@ -20,6 +20,8 @@ uniform float transparence_rivage = 0.45;   // 0 = opaque, 1 = on voit bien le f
 uniform float eclat_fond = 1.6;
 uniform float clair_rivage = 1.0;   // force du turquoise de l'eau peu profonde (la nuit : faible, sinon « piscine éclairée »)
 uniform float rugosite_min = 0.0;
+uniform float rides_loin = 0.0;   // 1 la nuit : les rides lointaines dessinent la traînée de la lune ; 0 le jour : elles
+                                  // s'effacent au loin (sinon, sous le soleil, elles grésillent en bande claire à l'horizon)
 uniform vec4 teinte_fond : source_color = vec4(0.75, 0.95, 0.92, 1.0);   // teinte du fond vu à travers l'eau mince (la nuit : plus sombre)           // > 0 : reflets plus larges et regroupés (soleil bas : une traînée, pas des paillettes)             // luminosité du fond vu à travers l'eau (1 = sa vraie couleur teintée)
 uniform sampler2D profondeur : hint_depth_texture, filter_linear;
 uniform sampler2D ecran : hint_screen_texture, filter_linear;
@@ -108,14 +110,21 @@ void fragment() {
 	// Plus loin, les rides comptent davantage : la lune y dessine une traînée de paillettes au lieu d'un aplat.
 	float dist_vue = length(VERTEX);
 	float force_ride = mix(0.07, 0.22, smoothstep(15.0, 120.0, dist_vue));
+	// Au loin, plus petites que le pixel : on les efface (sauf la nuit, pour la traînée de lune).
+	force_ride *= mix(1.0 - smoothstep(45.0, 160.0, dist_vue), 1.0, rides_loin);
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(ride * force_ride, 0.0)).xyz);
 	vec3 vue = normalize(-VERTEX);
 	float fresnel = pow(1.0 - clamp(dot(NORMAL, vue), 0.0, 1.0), 4.0);
+	// Rasant et loin, le reflet du ciel faisait de grandes taches blanches sur la houle : on l'adoucit (la brume prend
+	// le relais, plus bas).
+	fresnel *= mix(1.0 - 0.75 * smoothstep(100.0, 500.0, dist_vue), 1.0, rides_loin);
 
 	// Couleur peinte : profond -> turquoise sur les crêtes et près du bord.
-	float clair = clamp(crete * 0.8 + rivage * 0.55 * clair_rivage, 0.0, 1.0);
+	float clair = clamp(crete * 0.8 * (1.0 - 0.6 * smoothstep(60.0, 300.0, length(VERTEX))) + rivage * 0.55 * clair_rivage, 0.0, 1.0);
 	vec3 c = mix(couleur_profonde.rgb, couleur_claire.rgb, clair);
 	c = mix(c, couleur_ciel.rgb, fresnel * 0.55 * (1.0 - smoothstep(300.0, 2500.0, length(VERTEX)) * 0.8));
+	// Brume du large : vers l'horizon, l'eau prend doucement la couleur du ciel (pas de bande nette).
+	c = mix(c, couleur_ciel.rgb, smoothstep(150.0, 1400.0, dist_vue) * 0.65 * (1.0 - rides_loin * 0.5));
 
 	// Écume : sur les crêtes et le long du rivage, en lignes irrégulières.
 	vec2 q = pos_monde.xz * 0.35 + vec2(TIME * 0.05, TIME * 0.03);
@@ -123,6 +132,7 @@ void fragment() {
 	// Sur les crêtes : de fines traînées étirées dans le sens des vagues (pas des taches).
 	float trainee = bruit(vec2(pos_monde.x * 0.9 + pos_monde.z * 0.3, pos_monde.z * 0.12) + TIME * 0.05);
 	float e_crete = smoothstep(0.9, 0.99, crete + trainee * 0.12) * smoothstep(0.35, 0.7, trainee);
+	e_crete *= 1.0 - smoothstep(70.0, 260.0, length(VERTEX));   // au loin, les traînées d'écume grésillaient en blanc
 	float bande = sin((epaisseur - TIME * 0.6) * 4.0) * 0.5 + 0.5;
 	float e_rivage = rivage * smoothstep(0.6, 0.9, n + bande * 0.3 + rivage * 0.2) * 0.35 * clair_rivage;
 	// La ligne d'écume du bord : là où l'eau touche le sable, les rochers ou les pilotis ; elle monte et redescend
@@ -160,6 +170,7 @@ void fragment() {
 	// Très loin, presque plus de reflet : la mer se fond dans le ciel à l'horizon (sinon une bande claire nette).
 	float tres_loin = smoothstep(300.0, 2500.0, length(VERTEX));
 	SPECULAR = mix(0.75, 0.15, tres_loin);
+	SPECULAR *= mix(1.0 - 0.85 * smoothstep(60.0, 300.0, length(VERTEX)), 1.0, rides_loin);
 	// Près du bord (eau peu profonde), les reflets de la lune sur les petites vagues faisaient un filet blanc
 	// « piscine éclairée » (critique du tour) : reflets plus doux et plus faibles là où l'eau est mince.
 	float mince = rivage * (1.0 - profond);

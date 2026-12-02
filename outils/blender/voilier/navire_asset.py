@@ -408,15 +408,30 @@ for (a, b) in fen:
     ca.boite((a, yb - E, z0), (b, yb, z0 + 1.1), "bois")
     ca.boite((a, yb - E, z0 + 2.0), (b, yb, z0 + H), "bois")
     for (xa_, xb_, za, zb) in ((a, b, 1.05, 1.15), (a, b, 1.95, 2.05), (a - 0.05, a + 0.05, 1.05, 2.05), (b - 0.05, b + 0.05, 1.05, 2.05), ((a + b) / 2 - 0.03, (a + b) / 2 + 0.03, 1.1, 2.0)):
-        ca.boite((xa_, yb - 0.02, z0 + za), (xb_, yb + 0.06, z0 + zb), "usure")   # encadrement + meneau
+        ca.boite((xa_, yb - 0.02, z0 + za), (xb_, yb + 0.06, z0 + zb), "boiserie")   # encadrement + meneau, peints
     ca.boite((a, yb - E / 2 - 0.01, z0 + 1.1), (b, yb - E / 2 + 0.01, z0 + 2.0), "metal")   # vitre sombre
 for (xa_, xb_, za, zb) in ((-1.0, 1.0, 2.6, 2.75), (-1.0, -0.85, 0, 2.75), (0.85, 1.0, 0, 2.75)):
-    ca.boite((xa_, yb - 0.02, z0 + za), (xb_, yb + 0.08, z0 + zb), "bois")   # encadrement de la porte
+    ca.boite((xa_, yb - 0.02, z0 + za), (xb_, yb + 0.08, z0 + zb), "boiserie")   # encadrement de la porte
+# Lecture de la façade (vue de loin, elle se lisait comme une boîte lisse) : couvre-joints verticaux tous les 35 cm
+# (planches), poteaux d'angle, corniche sous la dunette, plinthe.
+xs_ = -w_av + 0.3
+while xs_ < w_av - 0.25:
+    if not any(a - 0.1 < xs_ < b + 0.1 for (a, b) in fen + [(-1.0, 1.0)]):
+        ca.boite((xs_ - 0.035, yb - 0.01, z0 + 0.2), (xs_ + 0.035, yb + 0.035, z0 + H - 0.2), "bois")
+    xs_ += 0.35
+for sx in (-1, 1):
+    ca.boite((min(sx * w_av, sx * (w_av - 0.22)), yb - 0.05, z0), (max(sx * w_av, sx * (w_av - 0.22)), yb + 0.12, z0 + H), "boiserie")
+ca.boite((-w_av, yb - 0.02, z0 + H - 0.2), (w_av, yb + 0.16, z0 + H + 0.05), "boiserie")      # corniche
+ca.boite((-w_av, yb - 0.02, z0 + H + 0.05), (w_av, yb + 0.1, z0 + H + 0.22), "bois")        # bandeau sous la dunette
+ca.boite((-w_av, yb - 0.02, z0), (-1.0, yb + 0.07, z0 + 0.2), "boiserie")                   # plinthe
+ca.boite((1.0, yb - 0.02, z0), (w_av, yb + 0.07, z0 + 0.2), "boiserie")
 # Côtés et fond : murs épais (doublant le pavois), deux fenêtres de poupe au fond.
 for sx in (-1, 1):
     ca.boite((min(sx * w_av, sx * (w_av - E)), ya, z0), (max(sx * w_av, sx * (w_av - E)), yb, z0 + H), "bois")
 for (a, b) in ((-2.0, -0.6), (0.6, 2.0)):
     ca.boite((a, ya, z0 + 1.0), (b, ya + 0.06, z0 + 2.0), "metal")
+    for (xa_, xb_, za, zb) in ((a - 0.08, b + 0.08, 0.92, 1.0), (a - 0.08, b + 0.08, 2.0, 2.08), (a - 0.08, a, 0.92, 2.08), (b, b + 0.08, 0.92, 2.08)):
+        ca.boite((xa_, ya - 0.06, z0 + za), (xb_, ya + 0.01, z0 + zb), "boiserie")   # encadrements des fenêtres de poupe
 ca.boite((-w_ar, ya, z0), (w_ar, ya + E, z0 + 1.0), "bois")
 ca.boite((-w_ar, ya, z0 + 2.0), (w_ar, ya + E, z0 + H), "bois")
 for (a, b) in ((-w_ar, -2.0), (-0.6, 0.6), (2.0, w_ar)):

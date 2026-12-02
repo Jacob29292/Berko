@@ -85,9 +85,10 @@ peindre("bois_neuf", "#C89B68", "#DDB683", "#A57C4F", 0.0, 0.05, 240, (6, 14), 3
 peindre("coque_verte", "#2F5D4A", "#3E7560", "#22463A", 0.0, 0.08, 220, (5, 12), 4, veines=2)
 peindre("coque_blanche", "#E8E2D2", "#F4F0E4", "#CFC6B2", 0.0, 0.08, 200, (5, 12), 5, veines=2)
 peindre("fond_rouge", "#B8503A", "#D0654A", "#8E3A2C", 0.0, 0.12, 200, (4, 10), 6)
-peindre("toile", "#EDE4CF", "#F7F1E2", "#D6CAB0", math.pi / 2, 0.1, 180, (6, 14), 7)
+peindre("toile", "#EDE4CF", "#F4ECDA", "#DDD2BB", math.pi / 2, 0.1, 120, (8, 18), 7)   # toile : valeurs proches (répétition invisible)
 peindre("metal", "#3A3D40", "#565A5E", "#26282A", 0.6, 0.5, 160, (3, 7), 8)
 peindre("ocre", "#E2A23B", "#F0BC5E", "#C0822A", 0.0, 0.3, 180, (4, 9), 9)
 peindre("goeland", "#F1EEE6", "#FFFFFF", "#C9C3B8", 0.4, 0.4, 180, (3, 7), 10)
+peindre("boiserie", "#C8553D", "#DE6E52", "#9E3E2C", 0.0, 0.08, 200, (4, 10), 13, veines=2)   # encadrements peints rouge brique
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
 peindre("bois_mat", "#9C7148", "#BC8F60", "#77522F", math.pi / 2, 0.04, 260, (8, 16), 12, veines=5)   # mâts : fil en long

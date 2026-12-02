@@ -73,6 +73,8 @@ func _ready() -> void:
 		elif a == "--navire=peint": VOILIER = "res://modeles/navire_peint.glb"; _orbite = true
 		elif a.begins_with("--duree="): _duree = float(a.substr(8))
 		elif a.begins_with("--houle="): houle = float(a.substr(8))
+		elif a == "--lumiere=jour": ambiance = "jour"
+		elif a == "--lumiere=nuit": ambiance = "nuit"
 	# Ciel, soleil bas et chaud (bible § 3, « jour »).
 	var env := WorldEnvironment.new(); var e := Environment.new()
 	var ciel := Sky.new(); var mat_ciel := ProceduralSkyMaterial.new()
@@ -101,6 +103,7 @@ func _ready() -> void:
 	mo.set_shader_parameter("teinte_fond", Color(0.3, 0.45, 0.5))
 	if houle > 0.0:
 		mo.set_shader_parameter("hauteur_vagues", houle)
+	mo.set_shader_parameter("rides_loin", 1.0 if ambiance == "nuit" else 0.0)
 	# La bouée : un cube ocre (couleur d'accent), arêtes biseautées par la lumière peinte plus tard dans Blender.
 	bouee = Node3D.new(); bouee.name = "Bouee"; add_child(bouee)
 	var mi := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3.ONE * COTE; mi.mesh = b
@@ -184,10 +187,31 @@ func _lumiere_jour() -> void:
 	print("LUMIÈRE : jour neutre")
 
 
+## Nuit claire (--lumiere=nuit) : lune bleutée, ciel bleu nuit (bible § 3), pour vérifier la mer la nuit.
+func _lumiere_nuit() -> void:
+	_jour_fait = true
+	for n in find_children("*", "DirectionalLight3D", true, false):
+		var l := n as DirectionalLight3D
+		l.light_color = Color("AFC4E8"); l.light_energy = 0.45; l.rotation_degrees = Vector3(-35, 200, 0)
+	for n in find_children("*", "WorldEnvironment", true, false):
+		var e := (n as WorldEnvironment).environment
+		var ciel := Sky.new(); var m := ProceduralSkyMaterial.new()
+		m.sky_top_color = Color("0E1A33"); m.sky_horizon_color = Color("253A5E")
+		m.ground_horizon_color = Color("253A5E"); m.ground_bottom_color = Color("0B1F2E")
+		m.sun_angle_max = 8.0
+		ciel.sky_material = m
+		e.background_mode = Environment.BG_SKY; e.sky = ciel
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 0.6
+		e.fog_enabled = false; e.adjustment_enabled = false
+	print("LUMIÈRE : nuit")
+
+
 func _process(delta: float) -> void:
 	_temps += delta
 	if not _jour_fait and _temps > 0.7 and "--lumiere=jour" in OS.get_cmdline_user_args():
 		_lumiere_jour()
+	if not _jour_fait and _temps > 0.7 and "--lumiere=nuit" in OS.get_cmdline_user_args():
+		_lumiere_nuit()
 	if voilier != null:
 		flotter(voilier, 3.0, 11.0, delta, 2.5, 1.2)
 	# Vent qui forcit et mollit : les voiles se gonflent, faseyent par risées, les vergues jouent un peu sur leurs écoutes.

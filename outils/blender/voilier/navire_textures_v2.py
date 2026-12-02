@@ -181,7 +181,7 @@ def mat_peint(tuile, ob_lumiere=None, normal=None):
 
 def matiere(slot_mat):
     n = slot_mat.name if slot_mat else ""
-    for k in ("metal", "reparation", "usure", "toile", "cordage", "mannequin"):
+    for k in ("boiserie", "metal", "reparation", "usure", "toile", "cordage", "mannequin"):
         if k in n:
             return k
     return "bois"
@@ -212,12 +212,12 @@ def cuire_lumiere(ob, taille):
     haut.inputs["From Min"].default_value = -1; haut.inputs["To Min"].default_value = 0.9; haut.inputs["To Max"].default_value = 1.08
     nt.links.new(sep.outputs["Z"], haut.inputs["Value"])
     # arêtes : écart entre la normale arrondie (Bevel) et la vraie normale → éclaircir (usure peinte)
-    bev = nt.nodes.new("ShaderNodeBevel"); bev.inputs["Radius"].default_value = 0.03; bev.samples = 8
+    bev = nt.nodes.new("ShaderNodeBevel"); bev.inputs["Radius"].default_value = 0.05; bev.samples = 8
     dp = nt.nodes.new("ShaderNodeVectorMath"); dp.operation = "DOT_PRODUCT"
     nt.links.new(bev.outputs["Normal"], dp.inputs[0]); nt.links.new(geo.outputs["Normal"], dp.inputs[1])
     ar = nt.nodes.new("ShaderNodeMapRange")
-    ar.inputs["From Min"].default_value = 0.995; ar.inputs["From Max"].default_value = 0.85
-    ar.inputs["To Min"].default_value = 0.0; ar.inputs["To Max"].default_value = 0.35
+    ar.inputs["From Min"].default_value = 0.998; ar.inputs["From Max"].default_value = 0.9
+    ar.inputs["To Min"].default_value = 0.0; ar.inputs["To Max"].default_value = 0.6   # usure des arêtes franche
     nt.links.new(dp.outputs["Value"], ar.inputs["Value"])
     m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = "MULTIPLY"
     nt.links.new(occ.outputs["Result"], m1.inputs[0]); nt.links.new(haut.outputs["Result"], m1.inputs[1])
@@ -293,7 +293,7 @@ def peindre_objet(ob, ob_lumiere=None, normal=None, regle=None):
         poly.material_index = noms.index(nm)
 
 
-TUILE_MAT = {"metal": "metal", "reparation": "bois_neuf", "usure": "bois_use", "toile": "toile", "cordage": "cordage"}
+TUILE_MAT = {"boiserie": "boiserie", "metal": "metal", "reparation": "bois_neuf", "usure": "bois_use", "toile": "toile", "cordage": "cordage"}
 
 
 ILOT_Z = {}
@@ -388,6 +388,9 @@ for o in list(sc.objects):
         uv_long(o)
     else:
         uv_carreaux(o)
+    if o.name.startswith("voile_"):   # voiles : tuile étirée sur 3,5 m, pour que la répétition ne se voie pas
+        for l in o.data.uv_layers["carreaux"].data:
+            l.uv = (l.uv[0] * 0.28, l.uv[1] * 0.28)
     teinte_par_planche(o, 0.06)
     if o.name.startswith(("degat_", "mantelet_")):
         peindre_objet(o, None, None, regle_mobile_coque)
