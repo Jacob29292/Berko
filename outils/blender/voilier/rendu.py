@@ -24,6 +24,7 @@ TONS = {
     "ardoise": (0.3, 0.33, 0.37),
     "verre": (0.15, 0.18, 0.2),
     "joint": (0.2, 0.19, 0.18),        # mortier en creux
+    "suie": (0.08, 0.075, 0.07),
     "sol": (0.3, 0.27, 0.24),          # planchers     # encadrements, corniches, poteaux d'angle : peints (rouge brique en jeu)
     "mannequin": (0.42, 0.52, 0.62),
 }

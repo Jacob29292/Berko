@@ -160,3 +160,6 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
 - 2 déc. 2026 : B8, troisième partie (case non cochée) : pierre gris-beige, boiserie usée, plancher en longues planches,
   lambris, faîte fléchi de 38 cm, cheminée à foyer, phare avec porte et fenêtres, cabane croche exportée avec collision.
   Reste : shader du kit dans Godot, LOD, appareil du phare à joints croisés, marche dans Godot.
+- 2 déc. 2026 : B8, quatrième partie (case non cochée) : foyer contre le pignon, couvre-joints, ardoises et vitres, joints croisés
+  du phare, cabane à 35 607 triangles, shader du kit et collisions testés dans Godot headless. Reste : LOD, atlas (50
+  matériaux, c'est trop), essai de marche, collision du toit à 16 cm en rive nord.

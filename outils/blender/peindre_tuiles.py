@@ -95,7 +95,8 @@ peindre("joint", "#5E564C", "#6A6156", "#4E473F", 0.0, 0.5, 80, (3, 6), 17, tach
 peindre("bois_sol", "#5C4632", "#6E563E", "#4A3827", 0.0, 0.04, 200, (8, 18), 18, veines=8, taches=0.1)
 peindre("bois_mur", "#94795A", "#A88C6B", "#7E6549", 0.0, 0.04, 220, (8, 16), 19, veines=7, taches=0.12)
 peindre("boiserie_usee", "#96604F", "#A97463", "#7F4E40", 0.0, 0.06, 160, (5, 12), 20, veines=4, taches=0.12)
-peindre("ardoise", "#55606C", "#6C7884", "#3E4752", 0.0, 0.1, 200, (4, 9), 15)
-peindre("verre", "#2B3A44", "#4A6270", "#1C262E", 0.8, 0.2, 80, (6, 12), 16)
+peindre("ardoise", "#55606C", "#616C78", "#48525D", 0.0, 0.1, 120, (4, 9), 15, taches=0.06)
+peindre("suie", "#2A2622", "#332E29", "#1F1C19", 0.0, 0.6, 60, (4, 9), 21, taches=0.15)
+peindre("verre", "#2B3A44", "#33434E", "#25323B", 0.8, 0.2, 0, (6, 12), 16, taches=0.3)      # vitre : sans touches
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
 peindre("bois_mat", "#9C7148", "#BC8F60", "#77522F", math.pi / 2, 0.04, 260, (8, 16), 12, veines=5)   # mâts : fil en long

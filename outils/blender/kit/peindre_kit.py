@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
+TUILES = {"suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 
@@ -59,6 +59,8 @@ def preparer(ob, rnd):
     for p in me.polygons:
         for li in p.loop_indices:
             att.data[li].color = (*[max(0, min(1, c)) for c in vu[p.index]], 1.0)
+    me.color_attributes.active_color = att
+    me.color_attributes.render_color_index = me.color_attributes.find("teinte")
     for o in bpy.context.scene.objects:
         o.select_set(False)
     ob.hide_viewport = False; ob.hide_set(False); ob.hide_render = False

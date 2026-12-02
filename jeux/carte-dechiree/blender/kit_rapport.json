@@ -7,7 +7,7 @@
     "cabane_angle": 120,
     "cabane_toit_pan_a": 684,
     "cabane_toit_pan_b": 684,
-    "cabane_toit_tremie": 648,
+    "cabane_toit_tremie": 660,
     "cabane_toit_rive_g": 672,
     "cabane_toit_rive_d": 672,
     "cabane_pignon": 560,
@@ -20,15 +20,16 @@
     "ruine_mur_b": 756,
     "ruine_mur_c": 1284,
     "ruine_arche": 588,
-    "phare_tour": 4396,
-    "phare_tour_porte": 4206,
+    "phare_tour": 6132,
+    "phare_tour_porte": 5726,
     "phare_chambranle": 36,
     "phare_porte": 108,
     "phare_lanterne": 2156,
+    "cabane_couvre_joint": 60,
     "quai_planche_a": 132,
     "quai_planche_b": 144,
     "quai_pieu": 436,
-    "cabane_cheminee": 1464,
+    "cabane_cheminee": 882,
     "muret_pierre_seche": 324,
     "ruine_eboulis": 552,
     "ruine_colonne_cassee": 312,
@@ -215,18 +216,25 @@
   "passage_cabane": [],
   "passage_escalier": [],
   "phare_porte": {},
+  "phare_fuites": [
+    3,
+    20000
+  ],
   "passage_phare": [],
   "phare_chevauchements": {},
   "temoins": {
-    "corps dans le mur": 19,
+    "corps dans le mur": 22,
     "corps trop haut sous la porte": 14,
     "corps dans le noyau du phare": 15,
-    "mur décalé de 5 cm": 1
+    "mur décalé de 5 cm": 2
   },
   "collision_ecart_m": {
     "mediane": 0.0,
-    "p95": 0.045,
+    "p95": 0.044,
     "max": 0.16
   },
+  "cabane_triangles": 35607,
+  "export_fuites_deja_dans_les_pieces": 1,
+  "export_fuites": 1,
   "passage_collision": []
 }

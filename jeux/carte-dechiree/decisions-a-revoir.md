@@ -58,3 +58,7 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   changer la bible ou la tuile `pierre` de `peindre_tuiles.py`.
 - **Battant de cabane :** recouvre son cadre de 4 cm (plus de jour autour) ; butée à 90° au lieu de 95°.
 - **Cheminée :** traverse le pan ouest par une trémie ; foyer dans la pièce, souche penchée vers l'est.
+- **Pierre beige gardée pour l'instant** (le coordinateur demandera à Jacob : beige ou granit rose de la bible).
+- **Correction :** dans 4e157a2, la cheminée était tournée de 180° : foyer contre le mur nord, souche penchée vers l'ouest et non
+  vers l'est comme écrit. Corrigé.
+- **Noms de collision :** Godot transforme lui-même les maillages finissant par `_col`. La cabane utilise `_collision`.

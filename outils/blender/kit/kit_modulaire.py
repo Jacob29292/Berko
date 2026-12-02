@@ -192,7 +192,7 @@ def z_toit(d):
     return H + MONTEE - d * PENTE
 
 
-TREMIE = (0.76, 1.94, 0.58, 1.82)      # x0, x1, d0, d1 : le passage de la cheminée (souche de 1,0 m, 8 cm de jeu)
+TREMIE = (0.06, 1.02, 0.62, 1.78)      # x0, x1, d0, d1 : le passage de la cheminée (souche de 1,0 × 0,8 m, 8 cm de jeu)
 
 
 def toit_pan(nom, graine, rive=0, tremie=False):
@@ -392,32 +392,50 @@ def phare_module(nom, porte_=False):
     Avec porte : trois secteurs ouverts (2,0 × 3,0 m) là où l'escalier passe déjà au-dessus."""
     m = C.Maillage(nom)
     R, ep, n = 3.5, 0.9, 32
-    for k in range(n):
-        a0, a1 = math.tau * k / n, math.tau * (k + 1) / n
-        bas = 3.0 if porte_ and k >= n - 4 else 0.0
-        q = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0), (R, a0), (R, a1), (R - ep, a1))]
-        if not porte_ and k in (8, 24):              # fenêtres d'étage, au-dessus des marches
-            zf = 2.0 if k == 8 else 1.0              # k = 24 : la marche y est à 3,4 m ; la baie éclaire le dessous
-            m.loft([q(0), q(zf)], "pierre"); m.loft([q(zf + 1.2), q(H - J)], "pierre")
-            am = (a0 + a1) / 2
-            u_, t_ = V(math.cos(am), math.sin(am), 0), V(-math.sin(am), math.cos(am), 0)
-            m.boite_orientee(u_ * 3.1 + V(0, 0, zf + 0.6), u_ * 0.015, t_ * 0.29, V(0, 0, 0.6), "verre")
-            m.boite_orientee(u_ * 3.1 + V(0, 0, zf + 0.6), u_ * 0.04, t_ * 0.025, V(0, 0, 0.6), "boiserie")
-            m.boite_orientee(u_ * 3.1 + V(0, 0, zf + 0.6), u_ * 0.04, t_ * 0.29, V(0, 0, 0.025), "boiserie")
-        else:
-            # assises : sept rangs, chaque pierre légèrement en retrait ou en saillie
-            nr = 10
-            for rg in range(nr):
-                z0_, z1_ = rg * H / nr, (rg + 1) * H / nr - (J if rg == nr - 1 else 0.0)
-                if z1_ <= bas + 1e-6:
+    nr = 10
+    # ouvertures : (secteur début, fin, rang début, fin)
+    baies = [(28, 32, 0, 3.0 / H * nr)] if porte_ else [(8, 9, 4, 7), (24, 25, 2, 5)]
+    for rg in range(nr):
+        z0_, z1_ = rg * H / nr, (rg + 1) * H / nr - (J if rg == nr - 1 else 0.0)
+        for k in range(n):
+            dec = 0.5 if rg % 2 else 0.0
+            morceaux = [(k + dec, k + 1 + dec, z0_)]
+            for (b0, b1, r0, r1) in baies:
+                if not (r0 <= rg < r1):
                     continue
-                z0_ = max(z0_, bas)
+                nv = []
+                for (u0, u1, zb) in morceaux:
+                    if rg + 1 > r1:                      # rang à cheval sur le linteau : la pierre commence au-dessus
+                        if u1 > b0 and u0 < b1:
+                            nv.append((u0, u1, r1 * H / nr))
+                        else:
+                            nv.append((u0, u1, zb))
+                        continue
+                    if u1 <= b0 or u0 >= b1:
+                        nv.append((u0, u1, zb))
+                    else:
+                        if u0 < b0:
+                            nv.append((u0, b0, zb))
+                        if u1 > b1:
+                            nv.append((b1, u1, zb))
+                morceaux = nv
+            for (u0, u1, zb) in morceaux:
+                a0, a1 = math.tau * u0 / n, math.tau * u1 / n
                 da = 0.012 * (((k * 7 + rg * 13) % 5) - 2) / 2
-                qq = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0), (R + da, a0 + 0.003), (R + da, a1 - 0.003), (R - ep, a1))]
-                m.loft([qq(z0_), qq(z1_ - (0.014 if rg < nr - 1 else 0))], "pierre")
-            if bas == 0:
+                qq = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep, a0 + 0.003), (R + da, a0 + 0.003), (R + da, a1 - 0.003), (R - ep, a1 - 0.003))]
+                m.loft([qq(zb), qq(z1_ - (0.014 if rg < nr - 1 else 0))], "pierre")
+            ferme = all(not (b0 <= k < b1 and r0 <= rg < r1) for (b0, b1, r0, r1) in baies)
+            if ferme:
+                a0, a1 = math.tau * k / n, math.tau * (k + 1) / n
                 qj = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep + 0.03, a0), (R - 0.05, a0), (R - 0.05, a1), (R - ep + 0.03, a1))]
-                m.loft([qj(0.0), qj(H - J)], "joint")
+                m.grille([qj(z0_), qj(z1_)], "joint", boucle_j=True)
+    if not porte_:
+        for (b0, b1, r0, r1) in baies:
+            am, zc_, hz = math.tau * (b0 + 0.5) / n, (r0 + r1) / 2 * H / nr, (r1 - r0) / 2 * H / nr - 0.01
+            u_, t_ = V(math.cos(am), math.sin(am), 0), V(-math.sin(am), math.cos(am), 0)
+            m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.015, t_ * 0.29, V(0, 0, hz), "verre")
+            m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.04, t_ * 0.025, V(0, 0, hz), "boiserie")
+            m.boite_orientee(u_ * 3.1 + V(0, 0, zc_), u_ * 0.04, t_ * 0.29, V(0, 0, 0.025), "boiserie")
     m.tube([V(0, 0, 0), V(0, 0, H - J)], 0.75, 16, "pierre")
     for k in range(26):
         a0, a1 = math.tau * k / 26, math.tau * (k + 1) / 26
@@ -506,39 +524,68 @@ def pieu():
 
 
 def cheminee():
-    """Cheminée de la cabane : foyer ouvert (côté -y), conduit d'1,0 m qui monte par la trémie, souche penchée d'environ 5°
-    vers l'est au-dessus du toit, solin d'ardoise posé 2 cm au-dessus du pan. Origine : axe du conduit, au sol."""
+    """Cheminée adossée au pignon (dos en +y, foyer ouvert vers la pièce en -y) : âtre au sol, ouverture de 1,1 × 1,0 m,
+    linteau de bois, hotte qui se resserre, conduit, trémie, souche penchée d'environ 5° vers l'est (+x), solin. Suie dans
+    le foyer et en traînée sous la hotte. Origine : axe du conduit, au sol ; +x vers le faîte."""
     r = random.Random(51)
     m = C.Maillage("cabane_cheminee")
-    e = 0.5
-    zt = H + MONTEE - 1.2 * PENTE            # toit à l'axe (1,2 m du faîte)
+    ex, ey, dos = 0.5, 0.4, 0.38
+    zt = H + MONTEE - 1.2 * PENTE
     haut = zt + 2.6
-
-    def assise(z, h, ox_, trou=False):
-        # 4 pierres d'angle + remplissage sombre ; « trou » : l'avant reste ouvert (foyer)
-        for (sx, sy) in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
-            x0_, x1_ = (min(0, sx * e), max(0, sx * e))
-            if trou and sy < 0:
-                x0_, x1_ = (-e, -0.32) if sx < 0 else (0.32, e)
-            m.boite((x0_ + ox_ + 0.006 * (sx > 0), min(0, sy * e) + 0.006 * (sy > 0), z), (x1_ + ox_ - 0.006 * (sx < 0), max(0, sy * e) - 0.006 * (sy < 0), z + h - 0.016), "pierre")
-    z = 0.07
+    # âtre et foyer
+    m.boite((-0.9, -1.1, 0.065), (0.9, -0.5, 0.12), "pierre")
+    m.boite((-0.9, -0.5, 0.065), (0.9, dos, 0.12), "suie")
+    m.boite((-0.55, dos - 0.1, 0.12), (0.55, dos, 1.5), "suie")
+    for sx in (-1, 1):
+        z = 0.12
+        while z < 1.1:
+            h = min(r.uniform(0.26, 0.36), 1.12 - z)
+            if 1.12 - (z + h) < 0.14:
+                h = 1.12 - z
+            m.boite((min(sx * 0.56, sx * 0.9), -0.5 - r.uniform(0, 0.03), z), (max(sx * 0.56, sx * 0.9), dos, z + h - 0.014), "pierre")
+            z += h
+        m.boite((min(sx * 0.53, sx * 0.56), -0.48, 0.12), (max(sx * 0.53, sx * 0.56), dos, 1.12), "suie")
+    m.boite((-1.0, -0.6, 1.12), (1.0, -0.36, 1.36), "bois")                     # linteau
+    m.boite((-1.05, -0.68, 1.36), (1.05, -0.3, 1.42), "bois")                    # tablette
+    # hotte : se resserre de 1,8 × 0,9 m à la section du conduit
+    sec = lambda x, y0, z: [V(-x, y0, z), V(x, y0, z), V(x, dos, z), V(-x, dos, z)]
+    m.loft([sec(0.9, -0.5, 1.42), sec(0.86, -0.5, 1.6), sec(ex, -ey, 2.9)], "pierre")
+    m.boite((-0.5, -0.36, 1.12), (0.5, dos, 1.42), "suie")
+    m.loft([[V(-0.3, -0.505, 1.43), V(0.3, -0.505, 1.43), V(0.3, -0.5, 1.43), V(-0.3, -0.5, 1.43)], [V(-0.16, -0.505, 1.6), V(0.16, -0.505, 1.6), V(0.16, -0.5, 1.6), V(-0.16, -0.5, 1.6)]], "suie")
+    # bûches et chenets
+    for (x, z, a) in ((-0.1, 0.2, 0.1), (0.12, 0.21, -0.12), (0.0, 0.34, 0.05)):
+        m.tube([V(x - 0.36, -0.05 + a, z), V(x + 0.34, 0.02 - a, z)], 0.08, 7, "bois")
+    for x in (-0.3, 0.3):
+        m.boite((x - 0.02, -0.3, 0.12), (x + 0.02, 0.2, 0.15), "metal"); m.boite((x - 0.02, -0.3, 0.12), (x + 0.02, -0.26, 0.42), "metal")
+    # conduit et souche
+    z = 2.9
     while z < haut - 0.05:
         h = min(r.uniform(0.28, 0.4), haut - z)
         if haut - (z + h) < 0.15:
             h = haut - z
-        ox_ = 0.09 * max(0.0, z - zt - 0.3)
-        assise(z, h, ox_, z < 0.9)
+        o = 0.09 * max(0.0, z - zt - 0.5)
+        c = r.uniform(-0.12, 0.12)
+        for (xa, xb) in ((-ex, c - 0.006), (c + 0.006, ex)):
+            m.boite((xa + o, -ey, z), (xb + o, dos, z + h - 0.016), "pierre")
         z += h
-    m.boite((-0.62, -0.75, 1.15), (0.62, -0.45, 1.33), "boiserie")           # linteau du foyer
-    m.boite((-0.31, -0.48, 0.07), (0.31, -0.02, 0.13), "joint")
-    oh = 0.09 * (haut - zt - 0.3)
-    m.boite((-0.64 + oh, -0.64, haut), (0.64 + oh, 0.64, haut + 0.14), "ardoise")
-    m.tube([V(oh, 0, haut + 0.14), V(oh + 0.05, 0, haut + 0.6)], [0.18, 0.14], 10, "pierre")
-    # solin : quatre bandes en pente, au-dessus des ardoises. x local = direction d'éloignement du faîte.
-    zs = lambda x: zt - x * PENTE + 0.28
-    for (xa, xb, yb0, yb1) in ((-0.80, -e, -0.80, 0.80), (e, 0.80, -0.80, 0.80), (-e, e, -0.80, -e), (-e, e, e, 0.80)):
-        m.loft([[V(xa, y, zs(xa)), V(xb, y, zs(xb)), V(xb, y, zs(xb) + 0.035), V(xa, y, zs(xa) + 0.035)] for y in (yb0, yb1)], "ardoise")
-    return fini(m, [((-e, -e, 0), (e, e, haut))])
+    o = 0.09 * (haut - zt - 0.5)
+    m.boite((-0.62 + o, -0.52, haut), (0.62 + o, 0.5, haut + 0.14), "ardoise")
+    m.tube([V(o, 0, haut + 0.14), V(o + 0.05, 0, haut + 0.6)], [0.18, 0.14], 10, "pierre")
+    zs = lambda x: zt + x * PENTE + 0.29
+    for (xa, xb, y0, y1) in ((-0.78, -ex, -0.6, 0.6), (ex, 0.78, -0.6, 0.6), (-ex, ex, -0.6, -ey), (-ex, ex, dos, 0.6)):
+        m.loft([[V(xa, y, zs(xa)), V(xb, y, zs(xb)), V(xb, y, zs(xb) + 0.035), V(xa, y, zs(xa) + 0.035)] for y in (y0, y1)], "ardoise")
+    return fini(m, [((-0.9, -0.5, 0.065), (-0.56, dos, 1.12)), ((0.56, -0.5, 0.065), (0.9, dos, 1.12)), ((-0.9, -0.6, 1.12), (0.9, dos, 1.6)), ((-ex, -ey, 1.6), (ex, dos, haut)), ((-0.55, 0.0, 0.065), (0.55, dos, 1.12))])
+
+
+def couvre_joint():
+    """Cache la couture entre deux modules de mur, comme un charpentier : poteau dehors, pilier de pierre au socle, latte
+    dedans. Origine : la couture, face extérieure du mur (même repère que les murs)."""
+    m = C.Maillage("cabane_couvre_joint")
+    for (z0_, z1_, a_, b_) in ((0.0, 0.36, -0.15, 0.16), (0.372, 0.66, -0.11, 0.13), (0.672, 0.985, -0.14, 0.12)):
+        m.boite((a_, -0.135, z0_), (b_, -0.076, z1_), "pierre")
+    m.boite((-0.085, -0.07, 1.345), (0.09, 0.027, 4.245), "bois")
+    m.boite((-0.06, EP + 0.003, 0.066), (0.06, EP + 0.04, 4.0), "bois")
+    return fini(m, [((-0.13, -0.135, 0.0), (0.15, -0.076, 0.985)), ((-0.085, -0.07, 1.345), (0.09, 0.027, 4.245)), ((-0.06, EP + 0.003, 0.066), (0.06, EP + 0.04, 4.0))])
 
 
 def muret():
@@ -628,9 +675,9 @@ def meubles():
 
 # ---- fabrication
 mur_plein("cabane_mur_plein", 2.0, 1); mur_porte(); porte(); mur_fenetre(); angle()
-toit_pan("cabane_toit_pan_a", 31); toit_pan("cabane_toit_pan_b", 32); toit_pan("cabane_toit_tremie", 35, 0, True); toit_pan("cabane_toit_rive_g", 33, -1); toit_pan("cabane_toit_rive_d", 34, 1); pignon(); faitage(); plancher(); plancher_long(); poutre(); escalier()
+toit_pan("cabane_toit_pan_a", 31); toit_pan("cabane_toit_pan_b", 32); toit_pan("cabane_toit_tremie", 35, 1, True); toit_pan("cabane_toit_rive_g", 33, -1); toit_pan("cabane_toit_rive_d", 34, 1); pignon(); faitage(); plancher(); plancher_long(); poutre(); escalier()
 ruine_mur("ruine_mur_a", 2.0, 41); ruine_mur("ruine_mur_b", 4.0, 42); ruine_mur("ruine_mur_c", 6.0, 43); arche(); phare_module("phare_tour"); phare_module("phare_tour_porte", True); phare_entree(); lanterne()
-quai("quai_planche_a", 71); quai("quai_planche_b", 72); pieu(); cheminee(); muret(); eboulis(); colonne(); meubles()
+couvre_joint(); quai("quai_planche_a", 71); quai("quai_planche_b", 72); pieu(); cheminee(); muret(); eboulis(); colonne(); meubles()
 bpy.context.view_layer.update()
 tri = {n: C.triangles(o) for n, o in pieces.items()}
 for n, t in sorted(tri.items()):
@@ -670,14 +717,20 @@ for k in range(3):
 for k in range(6):   # pans : le faîte court en y (x = 4) ; 6 tronçons de 2 m = 12 m (débord de 0,3 au-delà de chaque pignon)
     y = -1.0 + 2 * k
     v = "cabane_toit_pan_a" if k % 2 else "cabane_toit_pan_b"
-    vo = "cabane_toit_tremie" if k == 4 else v
+    vo = v
     # rotation -90 : x local va vers -y ; rotation 90 : x local va vers +y
     pose({0: "cabane_toit_rive_d", 5: "cabane_toit_rive_g"}.get(k, v), 4, y + 2, H, -90)
-    pose({0: "cabane_toit_rive_g", 5: "cabane_toit_rive_d"}.get(k, vo), 4, y, H, 90)
+    pose({0: "cabane_toit_rive_g", 5: "cabane_toit_tremie"}.get(k, vo), 4, y, H, 90)
     pose("cabane_faitage", 4, y, H, 90)
 pose("cabane_pignon", -EP, -EP, H); pose("cabane_pignon", 8 + EP, 10 + EP, H, 180)
 # mobilier (2 m de passage), cheminée contre le pignon nord, à l'extérieur
-pose("cabane_cheminee", 2.8, 8.35, 0, 180)
+pose("cabane_cheminee", 2.8, 9.54, 0, 0)
+for x in (4, 6):
+    pose("cabane_couvre_joint", x, -EP, 0)
+for x in (2, 4, 6):
+    pose("cabane_couvre_joint", x, 10 + EP, 0, 180)
+for y in (2, 4, 6, 8):
+    pose("cabane_couvre_joint", -EP, y, 0, -90); pose("cabane_couvre_joint", 8 + EP, y, 0, 90)
 pose("meuble_table", 4.6, 5.2, 0.062); pose("meuble_banc", 5.9, 5.3, 0.062); pose("meuble_coffre", 6.6, 0.4, 0.062)
 pose("meuble_etagere", 0.3, 9.5, 0.062); pose("meuble_lit_clos", 5.4, 8.7, 0.062)
 bpy.context.view_layer.update()
@@ -695,7 +748,7 @@ def champ(p):
     if p.z > H:
         q.z -= FLECHE * math.sin(math.pi * u) ** 2 * min(1.0, (p.z - H) / MONTEE)
     if 0 < p.z < H and 0 < p.y < 10:
-        q.x += BOMBE * math.sin(math.pi * p.y / 10) * math.sin(math.pi * p.z / H)
+        q.x += BOMBE * math.sin(math.pi * p.y / 10) * math.sin(math.pi * p.z / H) ** 2
     q.x += PENCHE_X * p.z
     q.y += PENCHE_Y * p.z
     return q
@@ -707,7 +760,13 @@ def deformer(o):
         pass
     bm = bmesh.new(); bm.from_mesh(o.data); bm.transform(M)
     if not o.name.endswith("cabane_porte"):
-        for axe, pas, lo, hi in ((2, 0.5, 0.0, H + MONTEE + 2.0), (1, 0.5, -1.0, 11.0)):
+        zs_ = [v.co.z for v in bm.verts]; ys_ = [v.co.y for v in bm.verts]
+        coupes = []
+        if min(ys_) < 9.99 and max(ys_) > 0.01 and max(zs_) > 0.3 and min(zs_) < H:      # murs courbes et ce qui est dedans
+            coupes += [(2, H / 6, 0.0, H), (1, 1.0, 0.0, 10.0)]
+        if max(zs_) > H + 0.01:                                                              # toit, pignons, souche
+            coupes += [(2, H, H, H), (1, 0.5, -1.0, 11.0)]
+        for axe, pas, lo, hi in coupes:
             k = lo
             while k <= hi:
                 n = Vector((0, 0, 0)); n[axe] = 1
@@ -894,6 +953,17 @@ for a in range(0, 91, 5):
         rap["phare_porte"][a] = c_
 inst[:] = inst_
 print("PHARE porte en contact", rap["phare_porte"])
+bph.matrix_world = mat_entree(0); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+nf = 0; nb = 0
+for n_ in range(20000):
+    a_ = rr.uniform(0, math.tau); z_ = rr.uniform(1, 21)
+    o_ = Vector((40 + 2.4 * math.cos(a_), 2.4 * math.sin(a_), z_)); d_ = Vector((math.cos(a_ + rr.uniform(-0.9, 0.9)), math.sin(a_ + rr.uniform(-0.9, 0.9)), rr.uniform(-0.3, 0.3))).normalized()
+    ok, p_, *_ = sc.ray_cast(dg, o_, d_)
+    nb += 1
+    if not ok or (Vector((p_.x - 40, p_.y, 0))).length > 3.7:
+        nf += 1
+rap["phare_fuites"] = [nf, nb]
+print("PHARE rayons qui sortent (portes fermées, vitres comptées pleines) :", nf, "sur", nb)
 bph.matrix_world = mat_entree(90); bpy.context.view_layer.update()
 rap["passage_phare"] = passage(helice, tours)
 inst_, inst[:] = list(inst), tours
@@ -926,7 +996,7 @@ if "--sans-export" not in args:
             x.select_set(False)
         o.hide_viewport = False; cols[n].hide_viewport = False
         o.select_set(True); cols[n].select_set(len(cols[n].data.polygons) > 0)
-        bpy.ops.export_scene.gltf(filepath=os.path.join(D_GLB, n + ".glb"), export_format="GLB", use_selection=True, export_animations=False)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(D_GLB, n + ".glb"), export_format="GLB", use_selection=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
         o.hide_viewport = True; cols[n].hide_viewport = True
     print("EXPORT", len(pieces), "pièces")
     # Bâtiment croche : un maillage (battant à part, origine sur la charnière) et sa collision déformée par le même champ.
@@ -949,6 +1019,33 @@ if "--sans-export" not in args:
     for mt in mts:
         me.materials.append(mt)
     cab = bpy.data.objects.new("cabane_croche_a", me); sc.collection.objects.link(cab)
+    # Allègement de l'export (les contrôles ci-dessus portent sur les pièces complètes) : une face dont tous les points
+    # d'essai sont bouchés à moins de 10 cm dans toutes les directions n'est jamais vue.
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=list(bm.faces)); bm.faces.ensure_lookup_table()
+    avant_ = len(bm.faces)
+    tb = BVHTree.FromBMesh(bm)
+    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.15, 0.6, 1.1) for a in [k * math.tau / 10 for k in range(10)]]
+    morts = []
+    for f in bm.faces:
+        n = f.normal
+        if n.length < 0.5:
+            morts.append(f); continue
+        tq = n.to_track_quat("Z", "Y").to_matrix()
+        c = f.calc_center_median()
+        vue_ = False
+        for pt in [c] + [c.lerp(v.co, 0.85) for v in f.verts]:
+            for d in dirs:
+                h_ = tb.ray_cast(pt + n * 0.0015, tq @ d, 0.10)
+                if h_[0] is None:
+                    vue_ = True
+                    break
+            if vue_:
+                break
+        if not vue_:
+            morts.append(f)
+    bmesh.ops.delete(bm, geom=morts, context="FACES")
+    bm.to_mesh(me); bm.free()
+    print("ALLEGEMENT", avant_, "->", len(me.polygons), "triangles")
     bm = bmesh.new()
     for o in inst:
         if o is battant:
@@ -957,21 +1054,61 @@ if "--sans-export" not in args:
         t_ = cols[nom_p].data.copy(); t_.transform(o.matrix_world); bm.from_mesh(t_)
     for v in bm.verts:
         v.co = champ(v.co) if not DROIT else v.co
-    mc = bpy.data.meshes.new("cabane_croche_a_col"); bm.to_mesh(mc); bm.free()
-    cabc = bpy.data.objects.new("cabane_croche_a_col", mc); sc.collection.objects.link(cabc)
+    mc = bpy.data.meshes.new("cabane_croche_a_collision"); bm.to_mesh(mc); bm.free()
+    cabc = bpy.data.objects.new("cabane_croche_a_collision", mc); sc.collection.objects.link(cabc)
     # écart entre la collision et la forme : chaque sommet de collision à sa distance de la forme
     tv = BVHTree.FromPolygons([v.co for v in me.vertices], [tuple(p_.vertices) for p_ in me.polygons])
     ec = sorted(tv.find_nearest(v.co)[3] for v in mc.vertices)
     rap["collision_ecart_m"] = {"mediane": round(ec[len(ec) // 2], 3), "p95": round(ec[int(len(ec) * 0.95)], 3), "max": round(ec[-1], 3)}
-    print("COLLISION cabane : écart", rap["collision_ecart_m"], "triangles", len(me.polygons))
+    pire = max(mc.vertices, key=lambda v: tv.find_nearest(v.co)[3])
+    print("COLLISION pire écart en", [round(x, 2) for x in pire.co])
+    print("COLLISION cabane : écart", rap["collision_ecart_m"], "triangles", sum(len(p_.vertices) - 2 for p_ in me.polygons))
+    rap["cabane_triangles"] = sum(len(p_.vertices) - 2 for p_ in me.polygons)
+    tbat = BVHTree.FromPolygons([base @ v.co for v in battant.data.vertices], [tuple(p_.vertices) for p_ in battant.data.polygons])
+    rr = random.Random(5)
+    ft = 0
+    for n_ in range(40000):
+        o_ = Vector(((1.5, 2, 1.2), (6, 3, 2), (4, 5, 3.2), (2, 8, 1.8), (4, 5, 6.0))[n_ % 5])
+        d_ = Vector((rr.gauss(0, 1), rr.gauss(0, 1), rr.gauss(0, 1))).normalized()
+        if tv.ray_cast(o_, d_)[0] is None and tbat.ray_cast(o_, d_)[0] is None:
+            ft += 1
+    sol_ = BVHTree.FromPolygons([(-30, -30, 0), (40, -30, 0), (40, 40, 0), (-30, 40, 0)], [(0, 1, 2, 3)])
+    tcomplet = [arbre(o) for o in inst if o is not battant]
+    rr = random.Random(5)
+    ft = fc = 0
+    for n_ in range(40000):
+        o_ = Vector(((1.5, 2, 1.2), (6, 3, 2), (4, 5, 3.2), (2, 8, 1.8), (4, 5, 6.0))[n_ % 5])
+        d_ = Vector((rr.gauss(0, 1), rr.gauss(0, 1), rr.gauss(0, 1))).normalized()
+        if tbat.ray_cast(o_, d_)[0] is not None or sol_.ray_cast(o_, d_)[0] is not None:
+            continue
+        if tv.ray_cast(o_, d_)[0] is None:
+            ft += 1
+            if all(t_.ray_cast(o_, d_)[0] is None for t_ in tcomplet):
+                fc += 1
+    rap["export_fuites_deja_dans_les_pieces"] = fc
+    print("dont déjà présents dans les pièces complètes :", fc)
+    rap["export_fuites"] = ft
+    print("TROUS dans le maillage exporté :", ft, "rayons sur 40000")
     tc = [type("O", (), {"name": "col", "data": mc, "matrix_world": Matrix.Identity(4)})()]
     rap["passage_collision"] = passage([(2.02, -4, 0), (2.02, 2, 0.06), (2.2, 4.2, 0.06), (2.6, 6.4, 0.06), (3.9, 7.6, 0.06), (4.3, 8.6, 0.06)], tc)
     print("PASSAGE collision", len(rap["passage_collision"]), rap["passage_collision"][:3])
     for x in sc.objects:
         x.select_set(False)
-    for o in (cab, cabc, battant):
+    bc = bpy.data.objects.new("battant_a_collision", cols["cabane_porte"].data.copy()); sc.collection.objects.link(bc)
+    for v in bc.data.vertices:
+        v.co = base.inverted() @ (champ(base @ v.co) if not DROIT else base @ v.co)
+    bc.hide_render = True
+    bc.parent = battant; bc.matrix_parent_inverse = Matrix.Identity(4); bc.matrix_basis = Matrix.Identity(4)
+    battant.name = "battant_a"
+    battant["charniere_axe"] = [AXE.x, AXE.z, -AXE.y]      # repère Godot (y en haut)
+    battant["butee_deg"] = 90.0
+    for o in (cab, battant):      # la teinte doit être la couleur active, sinon l'export écrit du blanc en COLOR_0
+        if "teinte" in o.data.color_attributes:
+            o.data.color_attributes.active_color = o.data.color_attributes["teinte"]
+            o.data.color_attributes.render_color_index = o.data.color_attributes.find("teinte")
+    for o in (cab, cabc, battant, bc):
         o.hide_viewport = False; o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.join(D_GLB, "cabane_croche_a.glb"), export_format="GLB", use_selection=True, export_animations=False)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(D_GLB, "cabane_croche_a.glb"), export_format="GLB", use_selection=True, export_extras=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=True)
     cab.hide_render = cabc.hide_render = True
     json.dump(rap, open(RAPPORT, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     battant.matrix_world = base @ Matrix.Rotation(math.radians(-75), 4, AXE)
@@ -988,7 +1125,7 @@ def perso(pos, rot, nom):
 perso((2.0, -2.6, 0.0), 0.0, "mannequin_dehors")
 perso((3.0, 5.0, 0.06), math.pi, "mannequin_dedans")
 lp = bpy.data.lights.new("dedans", "POINT"); lp.energy = 400; lo = bpy.data.objects.new("dedans", lp); lo.location = (4, 5, 3.4); sc.collection.objects.link(lo)
-for nom, p, c, f in (("cabane_facade", (14, -15, 6), (4, 2, 3), 32), ("cabane_porte", (6.5, -8.0, 2.2), (3, 0, 1.9), 30), ("cabane_interieur", (0.6, 0.6, 2.0), (6.5, 9, 2.2), 18), ("cabane_toit", (18, 16, 13), (4, 5, 5), 35), ("cabane_loin", (30, -26, 7), (4, 4, 4), 40), ("cabane_profil", (26, 5, 4.0), (4, 5, 4.2), 35)):
+for nom, p, c, f in (("cabane_facade", (14, -15, 6), (4, 2, 3), 32), ("cabane_porte", (6.5, -8.0, 2.2), (3, 0, 1.9), 30), ("cabane_interieur", (0.6, 0.6, 2.0), (6.5, 9, 2.2), 18), ("cabane_foyer", (2.0, 3.4, 1.7), (2.8, 9.5, 1.5), 24), ("cabane_toit", (18, 16, 13), (4, 5, 5), 35), ("cabane_loin", (30, -26, 7), (4, 4, 4), 40), ("cabane_profil", (26, 5, 4.0), (4, 5, 4.2), 35)):
     sc.camera = rendu.camera("c_" + nom, p, c, f)
     sc.render.filepath = os.path.join(D_REN, nom + ".png"); bpy.ops.render.render(write_still=True)
 for o in inst:
