@@ -74,6 +74,9 @@ void vertex() {
 	float dcam = length(p - CAMERA_POSITION_WORLD);
 	float loin_g = 1.0 - smoothstep(110.0, 380.0, dcam);
 	float loin_p = 1.0 - smoothstep(50.0, 200.0, dcam);
+	// Vu d'en haut, les deux grandes houles croisées dessinaient un damier : on les efface aussi avec la hauteur du regard.
+	float de_haut = smoothstep(18.0, 70.0, CAMERA_POSITION_WORLD.y - p.y);
+	loin_g *= 1.0 - 0.95 * de_haut; loin_p *= 1.0 - 0.7 * de_haut;
 	vec3 dep = vec3(0.0);
 	// 6 vagues aux directions et longueurs sans rapport simple entre elles : pas de motif en damier vu de haut.
 	dep += gerstner(p.xz, vec2(0.956, 0.292), longueur_vagues, r * 0.45 * loin_g, t, tan, bin);
@@ -83,7 +86,7 @@ void vertex() {
 	dep += gerstner(p.xz, vec2(0.515, 0.857), longueur_vagues * 0.193, r * 0.1 * loin_p, t, tan, bin);
 	dep += gerstner(p.xz, vec2(-0.921, 0.391), longueur_vagues * 0.131, r * 0.07 * loin_p, t, tan, bin);
 	p += dep;
-	crete = clamp(dep.y / max(hauteur_vagues, 0.01) * 0.5 + 0.5, 0.0, 1.0);
+	crete = clamp(dep.y / max(hauteur_vagues, 0.01) * 0.5 + 0.5 - 0.22 * de_haut, 0.0, 1.0);
 	pos_monde = p;
 	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
 	NORMAL = normalize(mat3(inverse(MODEL_MATRIX)) * normalize(cross(bin, tan)));
@@ -132,6 +135,9 @@ void fragment() {
 	// Couleur peinte : profond -> turquoise sur les crêtes et près du bord.
 	float clair = clamp(crete * 0.8 * (1.0 - 0.6 * smoothstep(60.0, 300.0, length(VERTEX))) + rivage * 0.55 * clair_rivage, 0.0, 1.0);
 	vec3 c = mix(couleur_profonde.rgb, couleur_claire.rgb, clair);
+	// Grandes plages peintes (courants, fonds) : de loin, la mer n'est plus un aplat.
+	float plages = bruit(pos_monde.xz * 0.011 + vec2(TIME * 0.006, 0.0)) * 0.65 + bruit(pos_monde.xz * vec2(0.031, 0.019)) * 0.35;
+	c *= mix(1.0, 0.72 + 0.56 * smoothstep(0.35, 0.65, plages), smoothstep(40.0, 160.0, dist_vue) * (1.0 - smoothstep(900.0, 2200.0, dist_vue)));
 	c = mix(c, couleur_ciel.rgb, fresnel * 0.55 * (1.0 - smoothstep(300.0, 2500.0, length(VERTEX)) * 0.8));
 	// Brume du large : vers l'horizon, l'eau prend doucement la couleur du ciel (pas de bande nette).
 	c = mix(c, couleur_ciel.rgb, smoothstep(150.0, 1400.0, dist_vue) * 0.65 * (1.0 - rides_loin * 0.5));

@@ -174,3 +174,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
 - 2 déc. 2026 : B9/B10, bâtiments posés dans Enez Hir (`projet/kit/kit_batiment.gd`) : 4 cabanes, phare, chapelle ; assises plates, sol
   ouvert sous la nef, bascule LOD, porte et dalle à la touche E. `test_marche.gd` fait marcher le vrai personnage, sans fenêtre.
   Reste : ramasser les morceaux, images dans Godot (fenêtre interdite), falaises en dents de scie, le reste de B10.
+- 2 déc. 2026 : premières vraies captures (rendus/jeu), puis corrections : fentes de maçonnerie, mer vue de haut, terrain peint au
+  pixel, herbe, ajoncs, rochers, murets (`ile_nature.gd`), place pavée, brume du soir. Cases B8 à B10 toujours décochées.

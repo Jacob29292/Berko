@@ -144,6 +144,7 @@ def mur_assises(m, x0, x1, y0, y1, z0, z1, r, trous=(), h0=0.42, ebreche=None):
         x = x0
         prem = True
         rang = []
+        coeur = []
         while x < x1 - 1e-6:
             l = r.uniform(0.55, 0.95) * (0.6 if prem and g % 2 else 1.0)
             prem = False
@@ -167,9 +168,19 @@ def mur_assises(m, x0, x1, y0, y1, z0, z1, r, trous=(), h0=0.42, ebreche=None):
                                 usee(m, u + (0.008 if u > x0 else 0), v_ - (0.008 if v_ < x1 - 1e-6 else 0), ya_, yb_, za, zb - 0.014 - r.uniform(0, 0.09), r)
                         continue
                 som = zb
+                coeur.append((u, v_))
                 if som - za > 0.08:
                     m.boite((u + (0.008 if u > x0 else 0), y0 - r.uniform(0, 0.03), za), (v_ - (0.008 if v_ < x1 - 1e-6 else 0), y1 + (0.0 if u <= x0 + 1e-6 or v_ >= x1 - 1e-6 else r.uniform(0, 0.03)), som - 0.014), "pierre")
             x = xb
+        suites = []
+        for (u, v_) in sorted(coeur):
+            if suites and abs(suites[-1][1] - u) < 1e-6:
+                suites[-1][1] = v_
+            else:
+                suites.append([u, v_])
+        for (u, v_) in suites:      # mortier plein, en retrait aux bouts cassés : aucun jour entre les pierres, rien ne dépasse
+            m.boite((u + (0.004 if abs(u - x0) < 1e-6 else 0.03), y0 + 0.08, za - (0.024 if g else 0)),
+                    (v_ - (0.004 if abs(v_ - x1) < 1e-6 else 0.03), y1 - 0.08, zb - (0.018 if ebreche is not None else -0.003 if g < nr - 1 else 0)), "joint")
         if ebreche is not None:
             dessous = rang + [(a, b) for (a, b, c, d) in trous if abs(zb - d) < h]      # le linteau porte aussi
 
@@ -265,6 +276,7 @@ def sol_nef():
         m.boite(a, b_, "dallage"); boites.append((a, b_))
     for b in (((0, 0, -0.3), (OUV[0], 12, 0)), ((OUV[1], 0, -0.3), (24, 12, 0)), ((OUV[0], 0, -0.3), (OUV[1], OUV[2], 0)), ((OUV[0], OUV[3], -0.3), (OUV[1], 12, 0))):
         boites.append(b)
+        m.boite((b[0][0] + 0.02, b[0][1] + 0.02, -0.28), (b[1][0] - 0.02, b[1][1] - 0.02, -0.035), "joint")
     return fini(m, boites)
 
 
@@ -289,7 +301,9 @@ def voute(m, x0, y0, zs, rise):
                     else:
                         paires = [(0, 1, 2, 3)]
                     for t in paires:
-                        m.poly([r_[k] for k in t], "pierre"); m.poly([f[k] for k in t], "joint")
+                        up = lambda vs, d: [v + V(0, 0, d) for v in vs]      # plaques fermées (une face seule peut se retourner)
+                        a_ = [r_[k] for k in t]; m.loft([up(a_, 0.02), a_] if False else [a_, up(a_, 0.02)], "pierre")
+                        g_ = [g + (f[k] - g) * 1.01 for k in t]; m.loft([g_, up(g_, 0.04)], "joint")
             for dg_ in (lambda k: (k, k), lambda k: (k, n - k)):                       # nervures diagonales
                 m.tube([p(*dg_(k), -0.02) for k in range(n + 1)], 0.075, 6, "claire")
             m.tube([p(n / 2, n / 2, 0.02), p(n / 2, n / 2, -0.12)], [0.2, 0.15], 10, "claire")      # clé
@@ -346,7 +360,8 @@ def crypte():
     for k in range(nv):
         ya, yb = sy0 + 2.2 + 3.6 * k / nv, sy0 + 2.2 + 3.6 * (k + 1) / nv
         za, zb = (ZC + 2.5 + 0.88 * math.sqrt(max(0, 1 - (2 * u - 1) ** 2)) for u in (k / nv, (k + 1) / nv))
-        m.poly([V(sx0 + 0.005, ya, za - 0.02), V(sx0 + 0.005, ya, zt), V(sx0 + 0.005, yb, zt), V(sx0 + 0.005, yb, zb - 0.02)], "pierre")
+        q_ = [(ya, za - 0.02), (yb, zb - 0.02), (yb, zt), (ya, zt)]
+        m.loft([[V(x_, y_, z_) for (y_, z_) in q_] for x_ in (sx0 - 0.01, sx0 + 0.01)], "pierre")
     m.boite((sx0 - 0.6, sy0 - 0.6, zt), (sx1 + 0.6, sy1 + 0.6, zt + 0.3), "joint")
     mur_assises(m, sx0 - 0.6, sx1 + 0.6, sy0 - 0.6, sy0 - 0.035, ZC - 0.2, zt, r)
     mur_assises(m, sx0 - 0.6, sx1 + 0.6, sy1 + 0.035, sy1 + 0.6, ZC - 0.2, zt, r)
@@ -609,14 +624,23 @@ def exporter(nom, objs, mobiles, col_objs):
     bmesh.ops.triangulate(bm, faces=list(bm.faces)); bm.faces.ensure_lookup_table()
     n0 = len(bm.faces)
     tb = BVHTree.FromBMesh(bm)
-    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.15, 0.6, 1.1) for a in [k * math.tau / 10 for k in range(10)]]
+    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.15, 0.6, 1.1, 1.4) for a in [k * math.tau / 10 for k in range(10)]] + [Vector((0, 0, 1))]
     morts = []
+    ijoint = {k for k, mt in enumerate(mts) if "joint" in mt.name}
+    bary = [(a / 14.0, b / 14.0) for a in range(1, 14) for b in range(1, 14 - a)]
+
+    def echantillon(f):
+        if f.material_index not in ijoint:
+            return [f.calc_center_median()] + [f.calc_center_median().lerp(v.co, 0.85) for v in f.verts]
+        A, B, C_ = (v.co for v in f.verts)
+        return [A + (B - A) * x + (C_ - A) * y for (x, y) in bary]
+
     for f in bm.faces:
         n = f.normal
         if n.length < 0.5:
             morts.append(f); continue
         tq = n.to_track_quat("Z", "Y").to_matrix(); c = f.calc_center_median()
-        if not any(tb.ray_cast(q + n * 0.0015, tq @ d, 0.10)[0] is None for q in [c] + [c.lerp(v.co, 0.85) for v in f.verts] for d in dirs):
+        if not any(tb.ray_cast(q + n * 0.0015, tq @ d, 0.10)[0] is None for q in echantillon(f) for d in dirs):
             morts.append(f)
     bmesh.ops.delete(bm, geom=morts, context="FACES")
     me = bpy.data.meshes.new(nom); bm.to_mesh(me); bm.free()
@@ -695,6 +719,38 @@ tcp, ph_o, ph_l = exporter("phare_complet", PHARE, {bph: ("phare_battant", {"cha
                            [o for o in PHARE if o not in (bph, carte1)])
 tcc, ch_o, ch_l = exporter("chapelle_complete", CHAP, {dl: ("chapelle_dalle", {"glisse_axe": [0.0, 0.0, -1.0], "course_m": 2.6}), carte2: ("carte_morceau_2", {"objet": "morceau_2"})},
                            [o for o in CHAP if o not in (dl, carte2)])
+def arrete(t, o_, d_):
+    p_ = o_
+    for _ in range(80):
+        h = t.ray_cast(p_ + d_ * 1e-5, d_)
+        if h[0] is None:
+            return False
+        if h[1].dot(d_) < 0:
+            return True
+        p_ = h[0]
+    return False
+
+
+def fuites(ob, extra, origines, permis, nom):
+    t = [BVHTree.FromPolygons([o.matrix_world @ v.co for v in o.data.vertices], [tuple(p.vertices) for p in o.data.polygons]) for o in [ob] + extra]
+    r_ = random.Random(11); n_ = 0; ex = []
+    for k in range(20000):
+        o_ = Vector(origines[k % len(origines)]); d_ = Vector((r_.gauss(0, 1), r_.gauss(0, 1), r_.gauss(0, 1))).normalized()
+        if all(not arrete(x, o_, d_) for x in t) and not permis(o_, d_):
+            n_ += 1; ex.append(([round(v, 1) for v in o_], [round(v, 2) for v in d_]))
+    rap["fuites_export_" + nom] = n_
+    print("B9 FUITES maillage exporté", nom, n_, "sur 20000", ex[:3])
+
+
+def sort_haut(o_, d_):      # sort par la lanterne (ou par le bas, où le sol de l'île ferme)
+    if d_.z < 0:
+        return (o_ + d_ * (o_.z / max(1e-6, -d_.z))).xy.length < 2.8
+    t_ = (2.6 - math.hypot(o_.x, o_.y)) / max(1e-6, math.hypot(d_.x, d_.y))
+    return o_.z + d_.z * t_ > 5 * H - 0.3
+
+
+bph.matrix_world = bph_base; bpy.context.view_layer.update()
+fuites(ph_o, [bph], [pt(1.7, a, z) for z in (2.2, 6.5, 10.8, 15.6, 19.5) for a in (0.4, 2.0, 3.6, 5.2)], sort_haut, "phare")
 for n_, (p_, o_) in PARC.items():
     t_ = passage(p_, tcp if o_ is PHARE else tcc)
     rap["passage_collision_" + n_] = t_

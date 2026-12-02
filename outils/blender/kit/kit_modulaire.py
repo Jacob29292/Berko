@@ -436,9 +436,11 @@ def phare_module(nom, porte_=False, etage=None):
             ferme = all(not (b0 <= k < b1 and r0 <= rg < r1) for (b0, b1, r0, r1) in baies)
             if ferme:
                 vide = lambda j: any(b0 <= j % n < b1 and r0 <= rg < r1 for (b0, b1, r0, r1) in baies)
-                a0, a1 = math.tau * k / n + (0.012 if vide(k - 1) else 0), math.tau * (k + 1) / n - (0.012 if vide(k + 1) else 0)      # le mortier ne dépasse pas dans l'embrasure
+                a0, a1 = math.tau * k / n + (0.012 if vide(k - 1) else -0.002), math.tau * (k + 1) / n - (0.012 if vide(k + 1) else -0.002)      # le mortier ne dépasse pas dans l'embrasure
                 qj = lambda z: [V(rr * math.cos(a), rr * math.sin(a), z) for (rr, a) in ((R - ep + 0.03, a0), (Rz(z) - 0.05, a0), (Rz(z) - 0.05, a1), (R - ep + 0.03, a1))]
-                m.grille([qj(z0_), qj(z1_)], "joint", boucle_j=True)
+                # volumes fermés qui se recouvrent de 2 mm : soudés bord à bord, leurs normales se retournaient (faces invisibles en jeu)
+                m.loft([qj(z0_ - (0.002 if rg and not any(b0 <= k < b1 and r0 <= rg - 1 < r1 for (b0, b1, r0, r1) in baies) else 0)),
+                        qj(z1_ + (0.002 if rg < nr - 1 and not any(b0 <= k < b1 and r0 <= rg + 1 < r1 for (b0, b1, r0, r1) in baies) else 0))], "joint")
     if not porte_:
         for (b0, b1, r0, r1) in baies:
             am, zc_, hz = math.tau * (b0 + 0.5) / n, (r0 + r1) / 2 * H / nr, (r1 - r0) / 2 * H / nr - 0.01
@@ -1151,7 +1153,7 @@ if "--sans-export" not in args:
     bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=list(bm.faces)); bm.faces.ensure_lookup_table()
     avant_ = len(bm.faces)
     tb = BVHTree.FromBMesh(bm)
-    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.15, 0.6, 1.1) for a in [k * math.tau / 10 for k in range(10)]]
+    dirs = [Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) for e in (0.15, 0.6, 1.1, 1.4) for a in [k * math.tau / 10 for k in range(10)]] + [Vector((0, 0, 1))]
     morts = []
     for f in bm.faces:
         n = f.normal

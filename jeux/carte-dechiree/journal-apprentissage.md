@@ -77,3 +77,6 @@ Ce que j'apprends en travaillant sur le jeu : techniques de studio, erreurs et c
 - **Ruine :** un sommet calculé au hasard pierre par pierre laisse des pierres en l'air. Règle : 60 % de la pierre doit porter sur le
   rang du dessous.
 - **Escalier :** 2,0 m sous plafond ne suffisent pas au vrai personnage, qui monte de 25 à 50 cm pour enjamber. Viser 2,3 m.
+- **Faces à l'envers :** `recalc_face_normals` retourne des faces quand des volumes soudés partagent une face. Invisible dans Blender
+  (deux côtés dessinés), troué dans Godot. Volumes fermés séparés, et contrôle par rayons qui traversent les dos de face.
+- **Terrain :** zones calculées au pixel (chemins en segments, strates, sable), jamais par sommet de grille.

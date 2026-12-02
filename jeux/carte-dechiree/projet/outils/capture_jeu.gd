@@ -31,17 +31,24 @@ func _lancer() -> void:
 	current_scene = ile      # le style du jeu (soleil, ciel, matériaux) s'applique à la scène courante
 	for c in get_root().find_children("*", "NavigxCamera", true, false): c.free()
 	ile.joueur.free()
-	var cam := Camera3D.new(); ile.add_child(cam); cam.make_current(); cam.far = 3000.0; cam.near = 0.1; cam.fov = 62.0
+	var cam := Camera3D.new(); ile.add_child(cam); cam.make_current(); cam.far = 8000.0; cam.near = 0.1; cam.fov = 62.0
 	var ch: Vector3 = ile.batiments[5].position; var cab: Vector3 = ile.batiments[0].position; var ph: Vector3 = ile.batiments[4].position
+	var seules := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vues="): seules = a.substr(7)
 	var vues := {
-		"1_quai": [Vector3(4, 4.2, 178), Vector3(0, 12, 60)], "2_ensemble": [Vector3(120, 90, 330), Vector3(-10, 5, 10)],
+		"1_quai": [Vector3(4, 3.6, 174), Vector3(0, 12, 60)], "2_ensemble": [Vector3(120, 90, 330), Vector3(-10, 5, 10)],
 		"3_cabane": [cab + Vector3(9, 3.2, 12), cab + Vector3(4, 2.6, -4)], "4_village": [Vector3(70, 22, 140), Vector3(27, 9, 85)],
 		"5_phare": [Vector3(-222, 22, -18), ph + Vector3(0, 12, 0)], "6_chapelle": [ch + Vector3(-18, 8, 16), ch + Vector3(10, 4, -6)],
 		"7_nef": [ch + Vector3(1.2, 1.7, -6), ch + Vector3(20, 1.4, -6)], "8_crypte": [ch + Vector3(23.4, -2.7, -6), ch + Vector3(29, -3.2, -6)],
 		"9_cabane_dedans": [cab + Vector3(0.6, 2.0, -0.6), cab + Vector3(6.5, 2.0, -9)],
 		"10_phare_dedans": [ph + Vector3(1.8, 1.8, 0.4), ph + Vector3(-0.5, 2.6, 2.4)],
+		"13_chemin": [Vector3(20, ile.sol_vite(20, 36) + 1.8, 36), Vector3(-30, 14, -10)], "14_falaise": [Vector3(-330, 9, 60), Vector3(-275, 6, 0)], "15_lande": [Vector3(-110, ile.sol_vite(-110, 10) + 2.2, 10), Vector3(-200, 18, -30)],
 		"11_lod_40m": [ch + Vector3(-25, 6, 40), ch + Vector3(12, 4, -6)], "12_lod_90m": [ch + Vector3(-55, 8, 62), ch + Vector3(12, 4, -6)],
 	}
+	if "--sans-mer" in OS.get_cmdline_user_args():
+		for n in ile.find_children("*", "MeshInstance3D", true, false):
+			if n is NavigxOcean: n.visible = false
 	await create_timer(3.0).timeout
 	for n in get_root().find_children("*", "WorldEnvironment", true, false): print("ENV ", n.get_path(), " fond ", n.environment.background_mode, " énergie ", n.environment.ambient_light_energy)
 	for n in get_root().find_children("*", "DirectionalLight3D", true, false): print("SOLEIL ", n.get_path(), " ", n.light_energy, " visible ", n.visible, " meta ", n.get_meta_list())
@@ -49,6 +56,7 @@ func _lancer() -> void:
 		ile._lumiere_jour()
 		for i in 5: await process_frame
 	for nom: String in vues:
+		if seules != "" and nom.split("_")[0] not in seules.split(","): continue
 		if not _sure(): quit(2); return
 		cam.global_position = vues[nom][0]; cam.look_at(vues[nom][1]); cam.make_current()
 		for i in 10: await process_frame
@@ -61,5 +69,26 @@ func _lancer() -> void:
 			for i in 120: await process_frame
 			fps = "%.1f images/s, %d appels, %d triangles" % [120e6 / (Time.get_ticks_usec() - t0), Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
 		print("CAPTURE ", nom, " ", fps)
+	if "--ligne" in OS.get_cmdline_user_args():      # d'où vient la ligne d'horizon vue à travers les murs ?
+		cam.global_position = vues["7_nef"][0]; cam.look_at(vues["7_nef"][1])
+		var env: Environment = (get_root().find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment).environment
+		var essais := {"a_sans_etalonnage": func() -> void:
+			for n in get_root().find_children("Etalonnage", "", true, false): n.visible = false,
+			"b_sans_ssao": func() -> void: env.ssao_enabled = false,
+			"c_sans_ssr_ssil_glow": func() -> void:
+				env.ssr_enabled = false; env.ssil_enabled = false; env.glow_enabled = false; env.sdfgi_enabled = false,
+			"d_sans_aa": func() -> void:
+				get_root().msaa_3d = Viewport.MSAA_DISABLED; get_root().screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED; get_root().use_taa = false,
+			"e_fond_uni": func() -> void: env.background_mode = Environment.BG_COLOR}
+		for k: String in essais:
+			essais[k].call()
+			for i in 10: await process_frame
+			var im := get_root().get_texture().get_image(); im.save_png(dossier.path_join("ligne_%s.png" % k))
+			var mx := 0.0; var ou := 0      # la ligne : l'écart le plus fort entre deux rangées, sur la colonne de gauche (mur)
+			for y in range(200, 420):
+				var e := 0.0
+				for x in range(300, 420, 4): e += absf(im.get_pixel(x, y).get_luminance() - im.get_pixel(x, y + 1).get_luminance())
+				if e > mx: mx = e; ou = y
+			print("CAPTURE ligne ", k, " écart ", mx, " rangée ", ou)
 	print("FIN")
 	quit()

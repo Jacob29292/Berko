@@ -235,12 +235,12 @@
     "p95": 0.04,
     "max": 0.16
   },
-  "cabane_triangles": 34731,
+  "cabane_triangles": 34765,
   "export_fuites_deja_dans_les_pieces": 1,
   "export_fuites": 1,
   "passage_collision": [],
   "lod1": {
-    "triangles": 13806,
+    "triangles": 13820,
     "ecart_p95_m": 0.022,
     "ecart_max_m": 0.082
   }

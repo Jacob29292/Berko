@@ -41,7 +41,9 @@ const ASSISES := [
 	[Vector2(247, -55.5), Vector2(18.5, 13), 7.0], [Vector2(-270, -55), Vector2(6.5, 6.5), 5.0],
 	[Vector2(10, 62), Vector2(6.5, 8.5), 3.5], [Vector2(42, 64), Vector2(6.5, 8.5), 3.5],
 	[Vector2(8, 108), Vector2(6.5, 8.5), 3.5], [Vector2(46, 104), Vector2(6.5, 8.5), 3.5],
+	[PLACE, Vector2(9, 8), 6.0],
 ]
+const PLACE := Vector2(27, 85)
 # Le sol s'ouvre sous la nef (son plancher le remplace) : l'escalier de la crypte y descend.
 const TROU := Rect2(232.0, -60.0, 25.0, 12.5)
 
@@ -101,11 +103,11 @@ func _relief(x: float, z: float) -> float:
 	var hf := haut_falaise(x, z)
 	var h := hf * smoothstep(0.0, 2.5, d)                    # falaise presque verticale (2,5 m de large)
 	h += (1.0 - hf / 13.0) * minf(d * 0.06, 3.0) * (1.0 if hf < 2.0 else 0.0)   # plage en pente douce dans l'anse
-	h += 3.0 * smoothstep(40.0, 43.5, d)                     # 1re terrasse
-	h += 3.5 * smoothstep(108.0, 111.5, d)                   # 2e terrasse
+	h += 3.0 * smoothstep(38.0, 49.0, d)                     # 1re terrasse
+	h += 3.5 * smoothstep(104.0, 117.0, d)                   # 2e terrasse
 	var r := Vector2(x, z).distance_to(MENEZ)
 	h += 16.0 * pow(maxf(0.0, 1.0 - r / 115.0), 1.4)         # le Menez : un cône franc...
-	h += 4.0 * smoothstep(28.0, 20.0, r)                     # ...et son plateau sommital de 30 m, en ressaut
+	h += 4.0 * smoothstep(31.0, 19.0, r)                     # ...et son plateau sommital de 30 m, en ressaut
 	# Chemins : creusés de 15 cm (on les suit sans y penser).
 	h -= 0.15 * (1.0 - smoothstep(2.0, 3.0, _dist_chemin(x, z)))
 	return h
@@ -156,20 +158,33 @@ func _terrain(taille: float, pas: float) -> void:
 	for k in N:
 		for i in N:
 			h[k * N + i] = hauteur(o + i * pas, o + k * pas)
+	var px := PackedVector2Array(); px.resize(N * N)
+	for k in N:
+		for i in N:
+			var p := Vector2(o + i * pas, o + k * pas)
+			px[k * N + i] = p
+			if TROU.grow(4.0).has_point(p): continue
+			var d := distance_cote(p.x, p.y)
+			if d > -1.3 and d < 3.8:
+				var e := 0.4
+				var g := Vector2(distance_cote(p.x + e, p.y) - distance_cote(p.x - e, p.y), distance_cote(p.x, p.y + e) - distance_cote(p.x, p.y - e))
+				if g.length() > 0.2:
+					var q := p + g.normalized() * ((0.0 if d < 1.25 else 2.5) - d)
+					q += Vector2(sin(q.y * 0.23 + q.x * 0.11), cos(q.x * 0.19)) * 0.0
+					px[k * N + i] = q
+					h[k * N + i] = hauteur(q.x, q.y) if d >= 1.25 else -1.2
+	_h = h; _N = N; _pas = pas; _o = o
 	# Sommets partagés, couleur par sommet : les zones se fondent sur un pas de grille (pas d'escaliers de cases).
 	var v := PackedVector3Array(); var nrm := PackedVector3Array(); var col := PackedColorArray(); var idx := PackedInt32Array()
 	v.resize(N * N); nrm.resize(N * N); col.resize(N * N)
 	for k in N:
 		for i in N:
-			var x := o + i * pas; var z := o + k * pas; var y := h[k * N + i]
+			var x := px[k * N + i].x; var z := px[k * N + i].y; var y := h[k * N + i]
 			var n := Vector3(h[k * N + maxi(i - 1, 0)] - h[k * N + mini(i + 1, N - 1)], 2.0 * pas,
 				h[maxi(k - 1, 0) * N + i] - h[mini(k + 1, N - 1) * N + i]).normalized()
-			var c := C_HERBE
-			c = c.lerp(C_CHEMIN, chemin(x, z))
-			c = c.lerp(C_SABLE, (1.0 - smoothstep(1.0, 2.2, y)) * smoothstep(0.7, 0.85, n.y))
-			c = c.lerp(C_ROCHE, 1.0 - smoothstep(0.62, 0.78, n.y))
-			c = c.lerp(C_FOND, 1.0 - smoothstep(-1.4, -0.6, y))
-			v[k * N + i] = Vector3(x, y, z); nrm[k * N + i] = n; col[k * N + i] = c.srgb_to_linear()   # le shader attend du linéaire
+			var dp := (Vector2(x, z) - PLACE).abs() - Vector2(12.0, 11.0)
+			var c := Color(1.0 - smoothstep(2.0, 4.2, y) if haut_falaise(x, z) < 3.0 else 0.0, 1.0 - smoothstep(-1.0, 1.5, maxf(dp.x, dp.y)), 0.0)
+			v[k * N + i] = Vector3(x, y, z); nrm[k * N + i] = n; col[k * N + i] = c
 	for k in N - 1:
 		for i in N - 1:
 			var a := k * N + i
@@ -180,12 +195,15 @@ func _terrain(taille: float, pas: float) -> void:
 	arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = nrm; arr[Mesh.ARRAY_COLOR] = col; arr[Mesh.ARRAY_INDEX] = idx
 	var am := ArrayMesh.new(); am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	var mi := MeshInstance3D.new(); mi.name = "Sol"; mi.mesh = am
-	# Shader maison (le style du projet convertit les StandardMaterial et y ajoute du grain : en blocage, aplats seulement).
-	var sm := ShaderMaterial.new(); var sh := Shader.new()
-	sh.code = "shader_type spatial;
-void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; SPECULAR = 0.2; }
-"
-	sm.shader = sh
+	# Peint par zones, au pixel (terrain_peint.gdshader).
+	var sm := ShaderMaterial.new(); sm.shader = load("res://iles/terrain_peint.gdshader")
+	var seg := PackedVector4Array()
+	for c in CHEMINS:
+		for q in c.size() - 1: seg.append(Vector4(c[q].x, c[q].y, c[q + 1].x, c[q + 1].y))
+	sm.set_shader_parameter("nb_segments", seg.size())
+	seg.resize(32)
+	sm.set_shader_parameter("segments", seg)
+	mi.set_meta("navigx_garder", true)
 	mi.material_override = sm
 	add_child(mi)
 	var sb := StaticBody3D.new(); sb.name = "SolCollision"
@@ -272,6 +290,23 @@ func _cylindre(nom: String, centre: Vector3, rayon: float, haut: float, couleur 
 	return sb
 
 
+var _h := PackedFloat32Array()
+var _N := 0
+var _pas := 1.0
+var _o := 0.0
+
+
+## Hauteur du sol lue dans la grille (rapide, pour semer).
+func sol_vite(x: float, z: float) -> float:
+	var fx := clampf((x - _o) / _pas, 0, _N - 2); var fz := clampf((z - _o) / _pas, 0, _N - 2)
+	var i := int(fx); var k := int(fz)
+	return lerpf(lerpf(_h[k * _N + i], _h[k * _N + i + 1], fx - i), lerpf(_h[(k + 1) * _N + i], _h[(k + 1) * _N + i + 1], fx - i), fz - k)
+
+
+func pente_vite(x: float, z: float) -> float:
+	return Vector2(sol_vite(x + 1.5, z) - sol_vite(x - 1.5, z), sol_vite(x, z + 1.5) - sol_vite(x, z - 1.5)).length() / 3.0
+
+
 func _sol(x: float, z: float) -> float:
 	return maxf(hauteur(x, z), 0.0)
 
@@ -285,7 +320,6 @@ func _batiments() -> void:
 		var p: Vector2 = c[0]
 		var o := Vector3(-4, 0, 5).rotated(Vector3.UP, c[1])
 		batiments.append(KitBatiment.poser(self, "cabane_croche_a", Vector3(p.x, niveau_assise(p) - 0.03, p.y) + o, c[1]))
-	_boite("Place", Vector3(27, _sol(27, 85) - 0.25, 85), Vector3(25, 0.5, 25), Color(0.7, 0.68, 0.62))
 	# Le phare éteint et la chapelle en ruine, du kit (le sol dépasse de 3 cm le bas des murs : aucun jour).
 	batiments.append(KitBatiment.poser(self, "phare_complet", Vector3(PHARE.x, niveau_assise(PHARE) - 0.03, PHARE.y)))
 	var ch := Vector3(CHAPELLE.x, niveau_assise(ASSISES[0][0]) - 0.03, CHAPELLE.z)
@@ -313,6 +347,7 @@ func _ready() -> void:
 	mo.set_shader_parameter("rides_loin", 0.0)
 	_batiments()
 	_arrets()
+	IleNature.poser(self)
 	var noms := ["port → village", "village → fourche", "fourche → phare", "fourche → Menez", "fourche → chapelle", "fourche → anse du Nord"]
 	for k in CHEMINS.size():
 		print("CHEMIN %-24s %4.0f m  ≈ %3.0f s à pied" % [noms[k], longueur_chemin(k), longueur_chemin(k) / 2.2])
@@ -328,6 +363,7 @@ func _ready() -> void:
 		if a.begins_with("--captures="): jour = true
 	if jour:
 		get_tree().create_timer(0.7).timeout.connect(_lumiere_jour)
+	get_tree().create_timer(0.8).timeout.connect(_adoucir_brume)
 	joueur = NavigxJoueur.new()
 	joueur.jeu = self
 	add_child(joueur)
@@ -349,12 +385,20 @@ func _agir() -> void:
 			return
 
 
+## La brume du style noyait le phare et le village à 100 m : ici on la garde pour le grand large.
+func _adoucir_brume() -> void:
+	for n in find_children("*", "WorldEnvironment", true, false):
+		var e := (n as WorldEnvironment).environment
+		e.fog_depth_begin = 120.0; e.fog_depth_curve = 1.1; e.fog_density = 0.75
+		e.volumetric_fog_density *= 0.35
+
+
 ## Lumière de jour neutre (le style du projet impose le soir) : pour juger le blocage.
 func _lumiere_jour() -> void:
 	for n in find_children("*", "DirectionalLight3D", true, false):
 		var l := n as DirectionalLight3D
 		if l.has_meta("navigx_pas_soleil"): continue
-		l.light_color = Color(1, 1, 1); l.light_energy = 1.2; l.rotation_degrees = Vector3(-50, 145, 0)
+		l.light_color = Color(1, 1, 1); l.light_energy = 1.2; l.rotation_degrees = Vector3(-46, 35, 0)      # du sud-ouest : façades et chemins éclairés
 	for n in find_children("*", "WorldEnvironment", true, false):
 		var e := (n as WorldEnvironment).environment
 		var ciel := Sky.new(); var m := ProceduralSkyMaterial.new()

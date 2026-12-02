@@ -1,13 +1,37 @@
 {
   "cuissons_vides": [],
   "faces_noires": {
+    "phare_fut_1": [
+      4,
+      3990
+    ],
+    "phare_fut_4": [
+      1,
+      4918
+    ],
+    "ruine_mur_b": [
+      1,
+      720
+    ],
+    "ruine_mur_c": [
+      1,
+      932
+    ],
+    "ruine_fenetre": [
+      3,
+      1000
+    ],
     "chapelle_clocher": [
-      13,
-      6456
+      50,
+      7644
     ],
     "chapelle_sol": [
-      23,
-      1542
+      26,
+      1566
+    ],
+    "chapelle_crypte": [
+      2653,
+      15163
     ]
   },
   "phare_chevauchements": {},
@@ -35,9 +59,9 @@
     "phare_tete_sous_plancher": 2.34
   },
   "phare_complet": {
-    "triangles_avant": 39031,
-    "triangles": 32090,
-    "lod1": 13963,
+    "triangles_avant": 48257,
+    "triangles": 37958,
+    "lod1": 14192,
     "lod1_ecart_p95": 0.0,
     "lod1_ecart_max": 0.0,
     "materiaux": 12,
@@ -45,15 +69,16 @@
     "collision_triangles": 10459
   },
   "chapelle_complete": {
-    "triangles_avant": 65822,
-    "triangles": 64374,
-    "lod1": 33337,
-    "lod1_ecart_p95": 0.015,
-    "lod1_ecart_max": 0.054,
+    "triangles_avant": 84580,
+    "triangles": 79350,
+    "lod1": 39674,
+    "lod1_ecart_p95": 0.006,
+    "lod1_ecart_max": 0.023,
     "materiaux": 8,
     "atlas_px": 4096,
     "collision_triangles": 4104
   },
+  "fuites_export_phare": 11,
   "passage_collision_phare_montee": [],
   "passage_collision_phare_galerie": [],
   "passage_collision_phare_pupitre": [],
