@@ -22,8 +22,8 @@ long bout-dehors en avant. Reconnaissable en ombre chinoise à 100 m.
 | Franc-bord (hauteur au-dessus de l'eau) | 0,7 m au milieu, 1,0 m à l'étrave |
 | Tirant d'eau | 0,9 m (quille) |
 | Mât | 7,5 m au-dessus du pont, à 2,6 m de l'étrave |
-| Grand-voile à corne | 5,5 m de guindant, 3,0 m de bordure, ≈ 14 m² |
-| Bôme | 3,2 m, à 1,9 m au-dessus du pont (on passe dessous sans se baisser) |
+| Grand-voile à corne | 4,6 m de guindant, 3,4 m de bordure, corne de 3,1 m à 40°, ≈ 17 m² (corrigé au blocage : la voile haute et étroite de 5,5 × 3,0 se lisait comme une voile au tiers) |
+| Bôme | 3,6 m, à 1,9 m au-dessus du pont (on passe dessous sans se baisser) |
 | Gouvernail | safran 1,4 m de haut, barre franche de 1,3 m |
 | Pont | 4,5 m × 1,8 m praticable ; hiloire (rebord) de 0,25 m ; cockpit arrière de 1,8 × 1,4 m |
 
