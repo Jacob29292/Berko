@@ -257,12 +257,6 @@ func _embarquement(quai: float) -> void:
 		_planche(Vector3(p[0], (haut + 0.95 + pont) / 2, p[1]), Vector3(0.1, haut + 0.95 - pont, 0.1), 0.7)
 	_planche(Vector3(1.8, haut + 0.9, EMB_Z), Vector3(0.07, 0.09, 1.8), 0.6)
 	_planche(Vector3(2.45, haut + 0.9, EMB_Z - 0.84), Vector3(1.1, 0.09, 0.07), 0.6)
-	# écoutille : le pont du modèle recouvre les deux dernières marches (64 cm à franchir) ; marches de raccord, à corriger dans Blender
-	var a := Vector3(0, 0.74, -5.05); var b := Vector3(0, 2.98, -2.68)
-	for k in 12:
-		var q := a.lerp(b, (k + 0.5) / 12.0)
-		_planche(q + Vector3(0, 0.02, 0), Vector3(2.15, 0.07, 0.22), 0.1 * (k % 5), false)
-	_pente(a, b, -1.08, 1.08)      # pente continue : on n'y bute pas
 	# poteaux, limons et garde-corps
 	for p in [[x0 + 0.06, EMB_Z - 0.84], [x1 - 0.06, EMB_Z - 0.84], [x0 + 0.06, EMB_Z + 0.84], [x1 - 0.06, EMB_Z + 0.84]]:
 		_planche(Vector3(p[0], (haut + 1.0 + quai) / 2, p[1]), Vector3(0.12, haut + 1.0 - quai, 0.12), 0.7)

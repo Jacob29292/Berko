@@ -77,7 +77,7 @@ Chaque choix fait pendant le travail en continu, avec sa raison et la façon de 
   fermée aussitôt. Depuis : bureau Windows séparé et invisible (`captures_jeu.ps1`), 0 fenêtre vue sur le bureau de Jacob.
 - **Quai :** il était séparé de la plage par 8 m d'eau ; chaussée en pente ajoutée (bloc gris, à habiller).
 - **LOD automatiques de Godot coupés pour les bâtiments :** ils effondraient les pierres séparées (phare troué de très loin).
-- **Navire, défauts du modèle trouvés en marchant :** le pont recouvre les deux dernières marches de l'écoutille (64 cm à franchir) ; les
+- **Navire, défauts du modèle trouvés en marchant (corrigés dans Blender le 2 déc.) :** le pont recouvre les deux dernières marches de l'écoutille (64 cm à franchir) ; les
   barres du cabestan ne laissent que 70 cm devant l'escalier de dunette. Contournés en jeu, à corriger dans Blender.
 - **Sortie de l'anse :** rayon de giration d'environ 136 m, l'anse est trop étroite : manoeuvre automatique de 16 s pour larguer et
   accoster. Vent de terre fixe. À confirmer avec Jacob.

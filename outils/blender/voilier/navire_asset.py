@@ -317,6 +317,21 @@ def lattes(m, z, s0, s1, n_st, largeur, trous=(), usees=None, neuves=None, ep=0.
     """Pont en lattes qui suivent la coque (fractions de la largeur) ; trous : rectangles (xa, xb, ya, yb) ;
     usees(x, y) / neuves(k, y) : matière de chaque morceau."""
     sts = [s0 + (s1 - s0) * k / n_st for k in range(n_st + 1)]
+    # stations calées sur les bords des trous : sans elles, le pont recouvrait les deux dernières marches de l'écoutille
+    for t in trous:
+        for yb_ in (t[2], t[3]):
+            for e_ in (-0.004, 0.004):
+                lo, hi = min(s0, s1), max(s0, s1)
+                f_ = lambda q: K.y_coque(q, t_de_z(q, z)) - (yb_ + e_)
+                if f_(lo) * f_(hi) < 0:
+                    for _ in range(50):
+                        mi_ = (lo + hi) / 2
+                        if f_(lo) * f_(mi_) <= 0:
+                            hi = mi_
+                        else:
+                            lo = mi_
+                    sts.append((lo + hi) / 2)
+    sts.sort(reverse=s1 < s0)
     w_max = max(K.largeur_a(s, z) for s in sts) - marge   # lattes de largeur réelle au plus large, qui se resserrent vers les bouts
     n = max(4, int(2 * w_max / largeur))
     for k in range(n):
@@ -1289,12 +1304,12 @@ for sx in (-1, 1):
 pr_cab = pivot("cabestan", c0, Vector((0, 0, 1)))
 cb = C.Maillage("cabestan")
 cb.tube([c0 + Vector((0, 0, 0.08)), c0 + Vector((0, 0, 0.18)), c0 + Vector((0, 0, 0.75)), c0 + Vector((0, 0, 0.95))], [0.6, 0.38, 0.42, 0.55], 12, "bois")
-for k in range(6):   # trous des barres + 2 barres en place (rayon 1,5 m : le pavois est à 1,8 m)
+for k in range(6):   # trous des barres + 2 barres en place (rayon 1,1 m : à 1,5 m, il restait 70 cm devant l'escalier de dunette)
     dk = Vector((math.cos(k * math.tau / 6), math.sin(k * math.tau / 6), 0))
     cb.boite_orientee(c0 + Vector((0, 0, 0.85)) + dk * 0.55, dk * 0.03, dk.cross(Vector((0, 0, 1))) * 0.07, Vector((0, 0, 0.07)), "metal")
 for k in (0, 3):
     dk = Vector((math.cos(k * math.tau / 6), math.sin(k * math.tau / 6), 0))
-    cb.tube([c0 + Vector((0, 0, 0.85)) + dk * 0.5, c0 + Vector((0, 0, 0.85)) + dk * 1.5], [0.06, 0.05], 6, "usure")
+    cb.tube([c0 + Vector((0, 0, 0.85)) + dk * 0.5, c0 + Vector((0, 0, 0.85)) + dk * 1.1], [0.06, 0.05], 6, "usure")
 enfant(cb, "cabestan", pr_cab, "mobile")
 ancre_rest = bout_bossoir - Vector((0, 0, 0.35))
 pr_anc = pivot("ancre", ancre_rest, Vector((0, 0, 1)))

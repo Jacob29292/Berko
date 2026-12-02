@@ -182,3 +182,5 @@ poussée. Les choix pris sans Jacob sont notés dans `decisions-a-revoir.md`.
   cabestan, barre, voiles, larguer et accoster. `test_navire_bord.gd` : tout le parcours par le vrai personnage, sans fenêtre.
 - 2 déc. 2026 : carte papier (`outils/carte_papier.py`, `projet/carte/`) : 4 morceaux déchirés, ramassés par E, dépliés par M, sans point
   « vous êtes ici ». `test_carte.gd` : ramassage, chute à l'eau, navire contre la côte.
+- 2 déc. 2026 : navire refait dans Blender (pont calé sur l'écoutille, barres du cabestan à 1,1 m), cuit, peint, exporté ; pente de
+  raccord retirée du jeu. Le tambour du cabestan reste la seule collision du cabestan (les barres tournent).
