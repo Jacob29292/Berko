@@ -26,7 +26,7 @@ using UnityEngine; using System.Collections; using System.Collections.Generic; u
  public void Remettre(Vector3 p){ cc.enabled=false; transform.position=p; vy=0; cc.enabled=true; }
  void OnGUI(){ if(essai)return; var s=new GUIStyle(GUI.skin.label){fontSize=20,alignment=TextAnchor.MiddleCenter}; s.normal.textColor=Color.white; float W=Screen.width,H=Screen.height; GUI.DrawTexture(new Rect(W/2-2,H/2-2,4,4),Texture2D.whiteTexture);
   if(mot!=""){ float lm=Mathf.Max(180,mot.Length*11+30); GUI.DrawTexture(new Rect(W/2-lm/2,H*.72f,lm,36),noir); GUI.Label(new Rect(W/2-lm/2,H*.72f,lm,36),mot,s); }
-  if(Time.timeSinceLevelLoad<14){ GUI.DrawTexture(new Rect(W/2-430,H-64,860,44),noir); GUI.Label(new Rect(W/2-430,H-64,860,44),"W A S D : marcher    Souris : regarder    Maj : courir    Espace : sauter    E : porte, barre    Échap : souris",s); }
+  if(Time.timeSinceLevelLoad<14){ GUI.DrawTexture(new Rect(W/2-520,H-64,1040,44),noir); GUI.Label(new Rect(W/2-520,H-64,1040,44),"W A S D : marcher    Souris : regarder    Maj : courir    Espace : sauter    E : porte, barre    O : autre eau    Échap : souris",s); }
   if(Cursor.visible){ GUI.DrawTexture(new Rect(W/2-230,H/2-50,460,64),noir); GUI.Label(new Rect(W/2-230,H/2-50,460,64),"Clique pour continuer. F pour quitter.",s); } }
  // ---- essai automatique : suit les chemins, entre dans les maisons, mesure
  public Vector3[] etapes; public string[] noms;

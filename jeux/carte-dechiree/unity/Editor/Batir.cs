@@ -55,7 +55,7 @@ public static class Batir {
   var co=new GameObject("Camera"); co.tag="MainCamera"; co.transform.SetParent(jo.transform); co.transform.localPosition=Vector3.up*1.65f; var ca=co.AddComponent<Camera>(); ca.fieldOfView=68; ca.nearClipPlane=.12f; ca.farClipPlane=6000; co.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing=true; co.AddComponent<AudioListener>();
   var ma=jo.AddComponent<Marcheur>(); ma.cam=ca; ma.depart=O(27,-92,.3f); jo.transform.position=ma.depart; jo.transform.rotation=Quaternion.Euler(0,160,0);
   Vector3 Q(float x,float y)=>O(x,y,.2f);
-  ma.navire=Navire2.Jouable(new Vector3(0,0,470),0,ma,T("masque_ile_lumiere"));
+  var ea=mer.AddComponent<Eau>(); ea.une=M("mer","Ile/Mer"); ea.deux=M("mer_mieux","Ile/MerMieux"); ea.embrun=M("embrun","Ile/Embrun"); ma.navire=ea.navire=Navire2.Jouable(new Vector3(0,0,470),0,ma,T("masque_ile_lumiere"));
   ma.noms=new[]{"plage_village","village_fourche","fourche_phare_1","vers_phare","fourche_sommet","sommet_flanc","chapelle_chemin","entre_longue","entre_etage","entre_ell","entre_trapue","entre_phare"};
   ma.etapes=new[]{Q(22,-118),Q(26,-100),Q(27,-80),Q(20,-40),Q(-15,-4),Q(-70,-18),Q(-205,22),Q(-262,52),Q(-15,-4),Q(-58,2),Q(-128,62),Q(-116,100),Q(140,14),Q(200,24),
    Haut(6.6f,-101,5.8f),Haut(6.6f,-109,5.8f),Haut(10.8f,-70,5.8f),Haut(10.8f,-61.5f,5.8f),Haut(44,-74,5.8f),Haut(44,-65,5.8f),Haut(46.5f,-96,5.8f),Haut(46.5f,-104,5.8f),Haut(-262,51,27.3f),Haut(-269,54.5f,27.3f)};
