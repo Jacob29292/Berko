@@ -6,7 +6,7 @@ contre cette page avant d'entrer dans le jeu. En cas de doute : plus simple, plu
 ## 1. Le jeu en une phrase
 
 Une navigatrice solitaire reconstitue une carte marine déchirée en quatre morceaux, en naviguant de petite île en petite
-île sur un voilier qu'elle mène seule. Chaque morceau trouvé révèle sur la carte la prochaine île — et un peu de
+île sur un navire à 2 ponts qu'elle mène seule. Chaque morceau trouvé révèle sur la carte la prochaine île — et un peu de
 l'histoire de celui qui l'a déchirée.
 
 **Jeu original.** Nos noms, nos lieux, nos personnages, notre look. On s'inspire de principes de métier (comment on peint
@@ -15,7 +15,8 @@ silhouette, aucun écran, aucun personnage, aucune musique repris d'un autre jeu
 
 - **Héroïne :** Maëlle Kervran, cartographe, la cinquantaine, solide, cheveux gris noués, ciré vert bouteille rapiécé,
   sacoche à cartes en cuir en bandoulière. Pas une aventurière : une artisane têtue.
-- **Le bateau :** le *Penn-Ar-Bed*, petit voilier de travail d'une personne (voir voilier-fiche.md).
+- **Le navire :** le *Penn-Ar-Bed*, lougre breton à 3 mâts et 2 ponts, mené par une seule personne, figure de proue
+  goéland (voir navire-fiche.md). Il a remplacé le petit voilier le 2 déc. 2026.
 - **L'archipel :** les Sept Écueils — îles basses de granit rose et de lande, phares éteints, cabanes de goémoniers,
   chapelles en ruine, épaves. Climat atlantique froid et lumineux, pas tropical.
 - **L'antagoniste discret :** le temps — brume, courants, nuit — et les requins (des animaux, pas des monstres :
@@ -30,7 +31,7 @@ silhouette, aucun écran, aucun personnage, aucune musique repris d'un autre jeu
 2. **La lumière raconte l'heure et l'humeur.** Trois moments forts (jour, soir, nuit) avec chacun sa palette (§ 3).
    La lumière est chaude et rasante le plus souvent ; les ombres ne sont jamais noires (bleu-violet la nuit, bleu-vert le
    jour). La brume est un outil de mise en scène : elle cache, puis révèle.
-3. **Le bateau vit.** Il tangue et roule avec la houle, gîte sous le vent, la voile se gonfle et faseye, les cordages
+3. **Le navire vit.** Il tangue et roule avec la houle, gîte sous le vent, la voile se gonfle et faseye, les cordages
    bougent, l'étrave fait de l'écume, le sillage reste un moment. Le joueur sent la mer par la caméra et le bateau,
    pas par des chiffres.
 4. **L'interface vit dans le monde.** Pas de minicarte ni de boussole à l'écran : la carte déchirée est un objet que
@@ -43,20 +44,24 @@ silhouette, aucun écran, aucun personnage, aucune musique repris d'un autre jeu
 
 > « L'IA fait toujours tout trop petit et trop serré ; mieux vaut un peu trop grand que trop petit. » — Jacob
 
-Le 2 déc. 2026, le premier voilier (6,6 m) a été refait à 9,4 m pour cette raison : on se cognait à la bôme et on ne
+Le 2 déc. 2026, le premier voilier (6,6 m) a été refait à 9,4 m, puis remplacé par un navire à 2 ponts de 26 m :
+**les tailles se tirent désormais de jeux publiés qui fonctionnent** (`references-echelle.md`, proportions seulement,
+jamais leur design). Avec le premier voilier, on se cognait à la bôme et on ne
 pouvait pas se croiser sur le pont. Depuis, **tout se mesure à côté du mannequin de 1,77 m**, et en cas de doute on
 agrandit. Les épaisseurs (planches, cordages, murs) restent réelles : on agrandit les espaces, pas l'épaisseur des
 choses. Les objets qu'on tient en main (lanterne, carte, gaffe) restent à l'échelle réelle.
 
 **Minimums chiffrés** (ils sont aussi dans `regle-espace.json` ; le test `tests/carte-dechiree-espace.test.ts` les
-vérifie sur les mesures du voilier, prises dans Blender, et sur celles des plans, dans `mesures-plans.json`) :
+vérifie sur les mesures du navire, prises dans Blender, et sur celles des plans, dans `mesures-plans.json`) :
 
 | Où | Mesure | Minimum | Ce qu'on a |
 |---|---|---|---|
-| Voilier | Passavant libre de chaque côté du mât | 1,0 m (deux personnages s'y croisent) | 1,14 m |
-| Voilier | Bôme au-dessus du pont | 2,4 m (on ne pense jamais à se pencher) | 2,5 m |
-| Voilier | Pavois + plat-bord au-dessus du pont | 0,8 m (à la hanche : on ne se sent pas tomber) | 0,91 m |
-| Voilier | Cockpit | 3 personnages ; barre atteignable assis (≤ 0,7 m du banc), poignée entre 0,6 et 1,1 m du plancher | 2,5 × 1,7 m, 6 places ; poignée à 0,86 m, à 0,38 m du banc |
+| Navire | Longueur de coque / hors tout | 14 h / 18 h (références : navire moyen à 2 ponts) | 26 m (14,7 h) / 33,5 m (18,9 h) |
+| Navire | Passage libre de chaque côté du grand mât | 1,5 m | 2,8 m |
+| Navire | Bas des voiles au-dessus du pont | 2,4 m (on ne pense jamais à se pencher) | 3,0 m |
+| Navire | Pavois au-dessus du pont | 0,9 m (à la hanche : on ne se sent pas tomber) | 1,0 m |
+| Navire | Entrepont et cabine : hauteur sous plafond | 3,0 m | 3,0 m |
+| Navire | Escaliers entre les ponts | 2,0 m de large | 2,2 m |
 | Bâtiments | Porte | 1,6 m de large × 2,6 m de haut | 1,8 × 3,0 m |
 | Bâtiments | Plafond | 3,5 m | 4,0 m (étage de 4,5 m) |
 | Bâtiments | Couloir | 2,4 m de large | 3,0 m |
@@ -67,7 +72,8 @@ vérifie sur les mesures du voilier, prises dans Blender, et sur celles des plan
 | Dehors | Quai | 4,0 m de large | 4,5 m |
 | Dehors | Ponton | 3,0 m de large | 4 m |
 | Dehors | Place, placette | 15 m de petit côté | 25 m |
-| Dehors | Passe entre les récifs | 12 m (≈ 3,5 fois la largeur du voilier) | 16 m |
+| Dehors | Passe entre les récifs | 28 m (4 fois la largeur du navire) | 30 m |
+| Dehors | Ponton où le navire accoste | 32 m de long (1,2 fois la coque) | 36 m |
 | Caméra | — | ne passe jamais dans un mur ; 1re personne à 1,65 m des yeux ; la tête du joueur reste visible | — |
 
 **Comment l'appliquer.**

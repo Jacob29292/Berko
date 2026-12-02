@@ -1,5 +1,5 @@
-// Règle d'espace de « La carte déchirée » (« vaut mieux faire plus grand que plus petit ») : les mesures du voilier
-// (prises sur le modèle Blender par outils/blender/voilier/mesures.py) et celles des plans (mesures-plans.json) ne
+// Règle d'espace de « La carte déchirée » (« vaut mieux faire plus grand que plus petit ») : les mesures du navire
+// (prises sur le modèle Blender par outils/blender/voilier/navire_blocage.py) et celles des plans (mesures-plans.json) ne
 // descendent jamais sous les minimums de regle-espace.json.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -26,15 +26,18 @@ function verifier(nom: string, mesures: Record<string, unknown>, bornes: Bornes)
   return fautes;
 }
 
-test("le voilier respecte la règle d'espace (mesures prises dans Blender)", async () => {
+test("le navire à 2 ponts respecte la règle d'espace et les références (mesures prises dans Blender)", async () => {
   const regle = await lire("regle-espace.json");
-  const m = await lire("blender/voilier_mesures.json");
-  assert.deepEqual(verifier("voilier", m, regle.voilier), []);
-  assert.equal(m.barre_dans_le_cockpit, true, "la poignée de la barre doit être au-dessus du cockpit");
+  const m = await lire("blender/navire_mesures.json");
+  assert.deepEqual(verifier("navire", m, regle.navire), []);
   assert.equal(m.verification, "OK");
-  const tri = m.triangles as Record<string, number>;
-  const total = Object.values(tri).reduce((a, b) => a + b, 0);
-  assert.ok(total <= m.budget_triangles.total, `triangles ${total} > budget ${m.budget_triangles.total}`);
+});
+
+test("references-echelle.md cite ses sources et la cible du navire", async () => {
+  const ref = await readFile(path.join(dossier, "references-echelle.md"), "utf8");
+  assert.match(ref, /https:\/\/seaofthieves\.wiki\.gg/);
+  assert.match(ref, /proportions seulement/);
+  assert.match(ref, /14 à 18 h/);
 });
 
 test("les plans (kit et îles) respectent la règle d'espace", async () => {
@@ -59,4 +62,5 @@ test("les documents annoncent les mêmes mesures que mesures-plans.json", async 
   assert.ok(iles.includes(`chemins de ${fr(e.chemin_largeur_m)} m de large`), "chemins des îles");
   assert.ok(iles.includes(`quais de ${fr(e.quai_largeur_m)} m`), "quais des îles");
   assert.ok(iles.includes(`${fr(e.passe_largeur_m)} m de large`), "passe de l'Écueil");
+  assert.ok(iles.includes(`${fr(e.ponton_largeur_m)} × ${fr(e.ponton_longueur_m)} m`), "ponton de Karreg Ruz");
 });

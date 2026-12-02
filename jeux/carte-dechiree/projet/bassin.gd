@@ -11,7 +11,7 @@ const ENFONCEMENT := 0.65  # partie sous l'eau (m)
 var mer: NavigxOcean
 var bouee: Node3D
 var voilier: Node3D
-const VOILIER := "res://modeles/voilier_formes.glb"
+const VOILIER := "res://modeles/navire_blocage.glb"   # le navire à 2 ponts (blocage gris)
 var _points: Array[Vector3] = []   # points de flottaison, dans le repère de la bouée
 var _t := 0.0
 var _mesures := 0
@@ -97,15 +97,15 @@ func _ready() -> void:
 		p.mesh = c; p.position = Vector3(x, 2.5, -6.0)
 		var pm := StandardMaterial3D.new(); pm.albedo_color = Color("8A6A4A"); p.material_override = pm
 		add_child(p)
-	# Le voilier (formes finales, sans texture, exporté de Blender) à sa vraie ligne de flottaison : son origine est à
-	# la flottaison, la quille 1,25 m dans l'eau, le franc-bord 1,3 m dehors. Il flotte comme la bouée, plus lourd.
+	# Le navire à 2 ponts (blocage exporté de Blender) à sa vraie ligne de flottaison : origine à la flottaison, quille
+	# 3 m dans l'eau, bastingage 3,95 m dehors. Il flotte comme la bouée, plus lourd.
 	if ResourceLoader.exists(VOILIER):
 		voilier = Node3D.new(); voilier.name = "Voilier"; add_child(voilier)
 		voilier.add_child((load(VOILIER) as PackedScene).instantiate())
-		voilier.position = Vector3(-9.0, hauteur_eau(-9.0, 4.0), 4.0)
+		voilier.position = Vector3(-22.0, hauteur_eau(-22.0, -4.0), -4.0)
 		voilier.rotation.y = deg_to_rad(-25.0)
-	var cam := Camera3D.new(); cam.position = Vector3(9.0, 4.5, 17.0); cam.fov = 60.0
-	add_child(cam); cam.look_at(Vector3(-3.0, 1.0, 0))
+	var cam := Camera3D.new(); cam.position = Vector3(16.0, 7.0, 30.0); cam.fov = 60.0
+	add_child(cam); cam.look_at(Vector3(-8.0, 4.0, 0))
 
 
 ## Fait flotter un objet sur 4 points (avant-gauche, avant-droit, arrière-droit, arrière-gauche ; demi-longueur
@@ -128,7 +128,7 @@ func flotter(n: Node3D, lx: float, lz: float, delta: float, k_haut: float, k_inc
 func _process(delta: float) -> void:
 	_temps += delta
 	if voilier != null:
-		flotter(voilier, 1.2, 3.6, delta, 4.0, 2.0)
+		flotter(voilier, 3.0, 11.0, delta, 2.5, 1.2)
 	# Hauteur de l'eau sous chaque point de flottaison : la bouée prend la hauteur moyenne et le plan des 4 points.
 	var hs: Array[float] = []
 	for p in _points:

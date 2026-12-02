@@ -11,7 +11,8 @@
     "max": {
       "barre_hauteur_au_dessus_du_plancher_m": 1.1,
       "barre_distance_au_banc_m": 0.7
-    }
+    },
+    "archive": "Petit voilier remplacé par le navire à 2 ponts le 2 déc. 2026 ; gardé pour mémoire, plus testé."
   },
   "architecture": {
     "min": {
@@ -29,8 +30,25 @@
       "chemin_largeur_m": 3.0,
       "quai_largeur_m": 4.0,
       "place_petit_cote_m": 15.0,
-      "passe_largeur_m": 12.0,
-      "ponton_largeur_m": 3.0
+      "passe_largeur_m": 28.0,
+      "ponton_largeur_m": 3.0,
+      "ponton_longueur_m": 32.0
+    }
+  },
+  "navire": {
+    "source": "references-echelle.md (brigantin de Sea of Thieves, proportions seulement ; 1 h = 1,77 m)",
+    "min": {
+      "longueur_coque_m": 24.8,
+      "longueur_hors_tout_m": 31.9,
+      "bau_m": 6.2,
+      "bastingage_au_dessus_eau_m": 3.1,
+      "pavois_au_dessus_du_pont_m": 0.9,
+      "passage_libre_au_mat_m": 1.5,
+      "plafond_entrepont_m": 3.0,
+      "plafond_cabine_m": 3.0,
+      "escalier_largeur_m": 2.0,
+      "voile_bas_au_dessus_du_pont_m": 2.4,
+      "grand_mat_au_dessus_du_pont_m": 19.5
     }
   }
 }

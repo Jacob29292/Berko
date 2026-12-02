@@ -1,0 +1,32 @@
+{
+  "longueur_coque_m": 26.0,
+  "longueur_hors_tout_m": 33.5,
+  "bau_m": 7.0,
+  "bastingage_au_dessus_eau_m": 3.95,
+  "pavois_au_dessus_du_pont_m": 0.99,
+  "passage_libre_au_mat_m": 2.77,
+  "plafond_entrepont_m": 3.0,
+  "plafond_cabine_m": 3.0,
+  "cabine_m": [
+    6.1,
+    5.83
+  ],
+  "escalier_largeur_m": 2.2,
+  "voile_bas_au_dessus_du_pont_m": 3.0,
+  "grand_mat_au_dessus_du_pont_m": 21.0,
+  "hauteur_personnage_m": 1.77,
+  "en_hauteurs_de_personnage": {
+    "longueur_coque_m": 14.7,
+    "longueur_hors_tout_m": 18.9,
+    "bau_m": 4.0,
+    "bastingage_au_dessus_eau_m": 2.2,
+    "pavois_au_dessus_du_pont_m": 0.6,
+    "passage_libre_au_mat_m": 1.6,
+    "plafond_entrepont_m": 1.7,
+    "plafond_cabine_m": 1.7,
+    "escalier_largeur_m": 1.2,
+    "voile_bas_au_dessus_du_pont_m": 1.7,
+    "grand_mat_au_dessus_du_pont_m": 11.9
+  },
+  "verification": "OK"
+}

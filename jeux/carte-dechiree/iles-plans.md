@@ -7,7 +7,7 @@ endroits où l'on accoste. Vue d'ensemble dessinée en SVG : `iles-plans.svg`.
 - Le nord est en haut. Coordonnées en mètres : X vers l'est, Z vers le sud ; l'origine est au centre de la grande
   île. Dans Godot, c'est le même repère (Y vers le haut).
 - **Règle d'espace** (bible § 2 bis : *vaut mieux faire plus grand que plus petit*) : chemins de 4 m de large
-  (minimum 3 m), quais de 4,5 m, places de 25 m, portes de 1,8 × 3 m, plafonds de 4 m. Aucun passage praticable n'a
+  (minimum 3 m), quais de 4,5 m, pontons de 36 m de long (le navire de 26 m, voir references-echelle.md), places de 25 m, portes de 1,8 × 3 m, plafonds de 4 m. Aucun passage praticable n'a
   moins de 3 m de large. Les îles ont été agrandies d'environ 35 % le 2 déc. 2026 (le voilier passe de 6,6 à 9,4 m) ;
   les mesures clés sont dans `mesures-plans.json`, vérifiées par le test `tests/carte-dechiree-espace.test.ts`.
 - Légende ASCII : `~` mer, `.` lande ou herbe, `^` rochers ou falaise, `=` chemin (4 m), `#` quai ou ponton,
@@ -75,7 +75,7 @@ Une case ASCII ≈ 13,6 m.
 
 | Lieu | Position | Taille | Ce qu'on y fait |
 |---|---|---|---|
-| **Le port** (accostage principal, A) | (0, +175) | quai de 70 × 4,5 m + ponton flottant de 4 × 6 m, échelle de 1,2 m | départ ; le *Penn-Ar-Bed* est amarré ; retour pour réparer la coque |
+| **Le port** (accostage principal, A) | (0, +175) | quai de 70 × 4,5 m (le navire de 26 m s'y amarre le long) + ponton flottant de 4 × 6 m pour le canot, échelle de 1,2 m | départ ; le *Penn-Ar-Bed* est amarré ; retour pour réparer la coque |
 | **Le village des goémoniers** | (0 à +55, +55 à +120) | 4 cabanes (intérieurs de 8 × 10 m, plafond de 4 m), placette de 25 m | cabane de Maëlle (la carte au mur, la lettre), voisins absents, filets, casiers |
 | **Le chemin du phare** | du village vers l'ouest | 310 m, 4 m de large, le long de la falaise | découverte, vue sur la mer à gauche, premières vagues sur les rochers |
 | **Le phare éteint** (P) | (−270, −55) | tour de Ø 7 m sur 5 modules (22,5 m) + lanterne ; escalier intérieur de 1,8 m de large | **morceau 1** dans la lanterne, en haut ; on rallume le feu (sert la nuit) ; point de vue |
@@ -109,7 +109,7 @@ Une case ASCII ≈ 6,9 m.
 
 | Lieu | Position | Taille | Ce qu'on y fait |
 |---|---|---|---|
-| **La crique** (accostage, A) | (+620, −190) | ponton de bois de 4 × 18 m (le voilier de 9,4 m s'y amarre de toute sa longueur), plage de galets | on amarre ; à marée basse, un passage vers une mare |
+| **La crique** (accostage, A) | (+620, −190) | ponton de bois de 4,5 × 36 m (le navire de 26 m s'y amarre de toute sa longueur), plage de galets | on amarre ; à marée basse, un passage vers une mare |
 | **La cabane du gardien de feu** (R) | (+705, −250) | ruine de 8 × 10 m, toit effondré | indice : un carnet (la déchirure de la carte racontée) |
 | **Le sentier de l'Arche** | de la crique au sommet | 165 m, 4 m de large, en lacets dans les blocs | escalade douce, éboulis praticables (pentes ≤ 35°) |
 | **L'Arche rouge** | (+695, −300) | arche de granit rose de 16 m de haut, 11 m d'ouverture | repère vu de toute la mer ; **morceau 3** dans une niche sous la voûte ; **point de vue** vers l'ouest (fumée d'Enez ar Vrumenn le soir) |
@@ -137,7 +137,7 @@ feu.
 
 | Lieu | Position | Taille | Ce qu'on y fait |
 |---|---|---|---|
-| **La cale** (accostage, A) | (−650, −275) | cale de pierre de 8 × 20 m | on remonte la cale dans la brume |
+| **La cale** (accostage, A) | (−650, −275) | cale de pierre de 8 × 20 m (pour le canot ; le navire mouille à 60 m) | on y arrive en canot, dans la brume |
 | **L'alignement** | (−715 à −665, −390 à −310) | 9 menhirs de 3 à 5 m, alignés vers le feu, à 6 m les uns des autres | dans la brume, on suit les pierres (le chemin s'efface) |
 | **Le feu de brume** (F) | (−595, −350) | bûcher de 3 m dans un cercle de pierres de 12 m | Maëlle l'allume : sa fumée et sa lueur se voient de toute la mer le soir ; la brume se lève autour |
 | **La maison du passeur** (C) | (−605, −395) | maison de pierre de 12 × 16 m, 2 pièces de 8 m de petit côté, cheminée | **morceau 4** dans un coffre, sous le lit clos ; le dernier morceau complète la carte |
@@ -161,12 +161,12 @@ perches (des amers : on s'aligne dessus pour entrer).
         ~~~**~~~~~^^^..=......^^^^~~~~~~~**~~
         ~~~~~~~~~~~~~A..~~~~~~~~~~~~~~~~~~~~~
  Z:−830 ~~~**~~~~~~~~|~|~~~~~~~~~~~~**~~~~~~~
-                    perches de la passe (16 m de large)
+                    perches de la passe (30 m de large)
 ```
 
 | Lieu | Position | Taille | Ce qu'on y fait |
 |---|---|---|---|
-| **La passe** | (+45, −830) | 16 m de large entre les récifs (près de 5 fois la largeur du voilier), 2 perches à 20 m l'une de l'autre | on s'aligne sur les perches ; hors de la passe, la coque touche |
+| **La passe** | (+45, −830) | 30 m de large entre les récifs (plus de 4 fois la largeur du navire), 2 perches à 30 m l'une de l'autre ; le navire mouille dans l'anse au bout de la passe et l'on gagne la plage en canot | on s'aligne sur les perches ; hors de la passe, la coque touche |
 | **La plage de galets** (accostage, A) | (+45, −845) | 30 m de plage | on échoue le bateau, on marche |
 | **Le sentier de la grotte** | de la plage à la grotte | 85 m, 4 m de large | montée courte dans les rochers |
 | **La grotte marine** (G) | (+50, −915) | entrée de 5 × 6 m, salle de 14 × 20 m, plafond de 7 m, l'eau au fond | le coffre de la carte (fin) ; reflets de l'eau au plafond, lanterne de Maëlle |

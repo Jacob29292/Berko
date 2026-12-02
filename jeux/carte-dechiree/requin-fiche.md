@@ -17,39 +17,43 @@ voit), la queue en croissant qui balaie l'eau quand il accélère, et une ombre 
 
 | Élément | Valeur |
 |---|---|
-| Longueur | 6,4 m (mis à l'échelle du voilier agrandi, 9,4 m : même rapport qu'avant, il fait peur sans écraser le bateau ; règle « plus grand que plus petit ») |
-| Hauteur du corps | 1,3 m |
-| Aileron dorsal | 0,85 m de haut, dépasse de l'eau de 0,65 m en nage de surface (lisible à 100 m) |
-| Nageoires pectorales | 1,3 m d'envergure chacune |
-| Queue | 1,6 m de haut (lobe supérieur plus grand) |
+| Longueur | 9 m (≈ un tiers du navire de 26 m, voir references-echelle.md : plus grand que nature, comme les créatures marines des jeux de navires qui marchent, mais pas un monstre) |
+| Hauteur du corps | 1,8 m |
+| Aileron dorsal | 1,2 m de haut, dépasse de l'eau de 0,9 m (lisible depuis un pont à 3 m au-dessus de l'eau et à 150 m) |
+| Nageoires pectorales | 1,8 m d'envergure chacune |
+| Queue | 2,3 m de haut (lobe supérieur plus grand) |
 | Triangles | ≤ 6 000 (LOD0), ≤ 2 000 (LOD1, au-delà de 40 m) |
 | Texture | 1024² peinte à la main (dos, ventre, cicatrices), rugosité dans l'alpha |
 
 ## 3. Comportement
 
 **Les signes avant l'attaque, toujours dans le même ordre :**
-1. **L'aileron qui tourne :** il apparaît à 40-55 m et fait des cercles autour du bateau, de plus en plus serrés
+1. **L'aileron qui tourne :** il apparaît à 60-80 m et fait des cercles autour du bateau, de plus en plus serrés
    (2 tours le soir, 1 seul la nuit).
 2. **L'aileron qui plonge :** il disparaît. C'est le signal : 3 à 4 s avant le choc.
 3. **L'ombre sous l'eau :** une forme sombre qui grossit en venant vers la coque. Le jour, par contraste ; la nuit,
    par le sillage phosphorescent.
-4. **Le choc :** il cogne la coque par le flanc, sous la ligne de flottaison. Le bateau fait une embardée, gîte, de
-   l'eau entre dans le cockpit, la caméra secoue. La coque est abîmée d'un niveau.
+4. **Le choc :** il cogne la coque par le flanc, sous la ligne de flottaison. Le navire tremble et gîte un peu, de
+   l'eau entre par un sabord ouvert, la caméra secoue. La coque est abîmée d'un niveau.
 5. **Il remonte le long du bord** une seconde, la gueule à la surface : c'est le moment de le repousser.
 
 **Comment on le repousse :**
-- **La gaffe** (la perche à crochet du bord) : au moment où il remonte le long du flanc, un coup sur le museau
-  (fenêtre de 1,2 s, montrée par la tête hors de l'eau). Touché : il fuit et ne revient pas avant au moins 60 s.
-  Raté : il replonge et recommence plus vite.
+- **La longue gaffe, par un sabord de l'entrepont** (le pont principal est à 3 m au-dessus de l'eau) : on descend,
+  on ouvre le sabord le plus proche et on frappe le museau quand il remonte le long du bordé (fenêtre de 1,2 s).
+  Touché : il fuit et ne revient pas avant au moins 60 s. Raté : il replonge et recommence plus vite. Pendant ce
+  temps, personne n'est à la barre : c'est le choix du joueur seul.
 - **L'eau claire :** dans moins de 4 m d'eau (turquoise), il fait demi-tour. Fuir vers une côte est toujours une
   solution.
-- **La lumière** (la nuit) : la lanterne accrochée à l'étrave l'empêche d'attaquer par l'avant. Il vient alors par
+- **La lumière** (la nuit) : la lanterne accrochée au beaupré l'empêche d'attaquer par l'avant. Il vient alors par
   le côté, ce qui laisse plus de temps.
 - **La vitesse :** au-dessus de 5 m/s, il ne peut que suivre, il n'attaque pas. La bonne allure au vent est donc
   aussi une défense.
 
 **La fuite :** touché, il fait un virage serré en se cabrant à moitié hors de l'eau, donne un grand coup de queue qui
 éclabousse, puis plonge et s'en va. Son aileron s'éloigne en ligne droite.
+
+Le requin s'en prend aussi au **canot**, quand Maëlle rame vers une petite île : c'est le moment le plus
+dangereux, car le canot est tout près de l'eau.
 
 ## 4. Étapes du pipeline studio
 

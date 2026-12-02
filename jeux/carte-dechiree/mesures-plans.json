@@ -13,7 +13,8 @@
     "chemin_largeur_m": 4.0,
     "quai_largeur_m": 4.5,
     "place_petit_cote_m": 25.0,
-    "passe_largeur_m": 16.0,
-    "ponton_largeur_m": 4.0
+    "passe_largeur_m": 30.0,
+    "ponton_largeur_m": 4.5,
+    "ponton_longueur_m": 36.0
   }
 }

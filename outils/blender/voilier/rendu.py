@@ -78,9 +78,8 @@ def materiaux_argile():
     return mats
 
 
-def eau():
+def eau(r=14.0):
     me = bpy.data.meshes.new("Eau")
-    r = 14.0
     me.from_pydata([(-r, -r, 0), (r, -r, 0), (r, r, 0), (-r, r, 0)], [], [(0, 1, 2, 3)])
     ob = bpy.data.objects.new("Eau", me)
     bpy.context.scene.collection.objects.link(ob)

@@ -36,20 +36,26 @@ les vérifie contre les minimums de `regle-espace.json` ; changer une mesure ici
   environ 40 % des triangles).
 - **Textures :**
   - atlas peints à la main, un par famille de pièces : couleur de base, plus une carte de rugosité si besoin ;
-  - pas de carte de normales, sauf pour le voilier ;
-  - densité : 512 px/m (voilier, accessoires), 256 px/m (architecture), 128 px/m (décor lointain).
+  - pas de carte de normales, sauf pour le navire ;
+  - densité : 512 px/m (navire de près, accessoires), 256 px/m (architecture), 128 px/m (décor lointain).
 - **Nommage :** `famille_piece_variante` (ex. `quai_planche_a`, `cabane_mur_porte`, `acc_tonneau_b`).
 
-## 1. Voilier (une pièce articulée, voir voilier-fiche.md)
+## 1. Navire (une pièce articulée, voir navire-fiche.md ; blocage en attente de validation)
 
-| Pièce | Dimensions (m) | Triangles (LOD0) | Texture |
+Navire à 2 ponts de 26 m (33,5 m hors tout) × 7,0 m, tailles tirées de `references-echelle.md`. Budget à fixer aux
+formes finales, environ 40 000 triangles en tout (contre 24 000 pour l'ancien voilier) : il est toujours à l'écran et
+trois fois plus long.
+
+| Pièce | Dimensions (m) | Triangles (LOD0, prévision) | Texture |
 |---|---|---|---|
-| Coque, pont et cockpit | 9,4 de long × 3,4 de large × 1,85 de haut (pavois de 0,9 m) | 15 000 | 2048² (coque, pont) |
-| Mât, bôme et gréement | mât de 10,5 m de haut, bôme de 5,0 m | 3 000 | 1024² (bois, métal, cordages) |
-| Grand-voile (déformable, 2 os par bande) | 6,2 m de guindant × 4,8 m de bordure | 1 500 | 1024² (toile, ralingue, numéro peint) |
-| Gouvernail et barre | safran de 2,5 m de haut, barre de 1,9 m | 800 | dans l'atlas « bois » |
-| Ancre, chaîne et guindeau | ancre de 1,1 m | 1 000 | dans l'atlas « métal » |
-| Accessoires de bord (caisson, lanterne, seau, défenses ×4, cordages lovés) | 0,3 à 0,9 | 2 700 en tout | atlas « accessoires » |
+| Coque, pont principal, entrepont | 26 × 7,0 × 7 (de la quille au pavois) | 20 000 | 2 atlas 2048² (coque, ponts) |
+| Cabine et dunette (plafond de 3,0 m) | 6,1 × 5,8 × 3,3 | 4 000 | atlas « bois » |
+| 3 mâts, vergues, haubans | 21 / 19 / 12 m | 5 000 | 1024² (bois, métal, cordages) |
+| 3 voiles au tiers (déformables) | ≈ 130 m² en tout | 3 000 | 2048² (toile, rapiéçages) |
+| Barre, cabestan, guindeau, taquets | — | 2 500 | atlas « métal » |
+| Figure de proue (le goéland) | 3,3 m de long | 2 500 | 1024² dédiée |
+| Canot et bossoirs | 4,4 × 1,7 | 1 500 | atlas « bois » |
+| Accessoires de bord | — | 2 500 | atlas « accessoires » |
 
 ## 2. Quai (4,5 m de large : deux personnages et un chariot s'y croisent)
 
@@ -60,6 +66,7 @@ les vérifie contre les minimums de `regle-espace.json` ; changer une mesure ici
 | `quai_bout` (extrémité avec bitte d'amarrage) | 4,5 × 4,5 | 900 | idem |
 | `quai_echelle` (descente à l'eau, praticable) | 1,2 × 3,5 | 400 | idem |
 | `quai_ponton_flottant` | 4,0 × 6,0 | 900 | idem |
+| `ponton_long` (tronçon de 6 m, on en aligne 6 pour un ponton de 36 m où le navire accoste) | 4,5 × 6,0 | 700 | idem |
 
 ## 3. Cabanes (de goémoniers, de pêcheurs)
 
@@ -107,5 +114,5 @@ Une cabane fait 8 × 10 m à l'intérieur, sous un plafond de 4 m ; meubles espa
 ## 6. Budget par île (à vérifier dans Godot : en qualité Bas, au moins 270 images par seconde)
 
 - **Une petite île :** au plus 150 pièces visibles, 400 000 triangles affichés et 6 atlas 2048².
-- **Le voilier, toujours visible :** au plus 24 000 triangles et 4 textures.
+- **Le navire, toujours visible :** environ 40 000 triangles et 6 textures (à confirmer aux formes finales).
 - **Pièces répétées** (planches, pierres de muret, éboulis) : en MultiMesh dès 10 exemplaires.

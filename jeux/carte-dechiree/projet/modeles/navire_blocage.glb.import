@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ph71s45jq7b3"
-path="res://.godot/imported/voilier_formes.glb-d6a83466176accc31a7355473265a7cf.scn"
+uid="uid://y7hhxek3lybn"
+path="res://.godot/imported/navire_blocage.glb-5867bd1b53c4685dd80d88b33e1f7ff1.scn"
 
 [deps]
 
-source_file="res://modeles/voilier_formes.glb"
-dest_files=["res://.godot/imported/voilier_formes.glb-d6a83466176accc31a7355473265a7cf.scn"]
+source_file="res://modeles/navire_blocage.glb"
+dest_files=["res://.godot/imported/navire_blocage.glb-5867bd1b53c4685dd80d88b33e1f7ff1.scn"]
 
 [params]
 
