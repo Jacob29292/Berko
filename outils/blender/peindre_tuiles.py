@@ -111,6 +111,7 @@ peindre("pierre_claire", "#CFC6B2", "#DED6C4", "#BBB19C", 0.3, 0.9, 130, (6, 14)
 peindre("chaume", "#8E7A52", "#A8945F", "#6E5C3C", math.pi / 2, 0.06, 520, (2, 4), 31, veines=14, taches=0.25)
 peindre("chaume_sec", "#A89156", "#C2AC70", "#82703F", math.pi / 2, 0.08, 420, (2, 4), 32, veines=10, taches=0.2)
 peindre("bardeau", "#7A6A58", "#93826D", "#5C4F42", 0.0, 0.05, 220, (6, 14), 33, veines=6, taches=0.2)
+peindre("flamme", "#FFC860", "#FFE3A0", "#F2A23A", 0.8, 0.3, 20, (10, 20), 34, taches=0.2)
 peindre("mousse", "#5F6E3A", "#78864A", "#49562C", 0.4, 1.5, 200, (2, 5), 29, taches=0.3)
 peindre("laiton", "#A8823A", "#C79E50", "#7E5F28", 0.6, 0.5, 160, (3, 7), 30)
 peindre("cordage", "#7A6248", "#9A7E5E", "#56442F", 0.7, 0.08, 420, (2, 4), 11)       # torons en biais
@@ -130,3 +131,18 @@ im_ = fonce + (moyen - fonce) * np.clip(val * 1.7, 0, 1)[..., None]
 im_ = im_ + (clair - im_) * (np.clip((val - 0.62) / 0.3, 0, 1) * (0.45 + 0.4 * fib))[..., None]
 im_ = im_ * (0.93 + 0.07 * fib)[..., None]
 Image.fromarray(np.clip(im_, 0, 255).astype("u1")).save(os.path.join(sortie, "tuile_corde_torsadee.png"))
+
+
+# filet : mailles en losange (6 cm), fils clairs sur fond d'ombre  ; en tas, les vides se lisent comme de l'ombre
+yy, xx = np.mgrid[0:T, 0:T] / T
+n_ = 16
+d1 = np.abs(((xx + yy) * n_ / 2 + 0.06 * np.sin(2 * np.pi * yy * 3)) % 1.0 - 0.5); d2 = np.abs(((xx - yy) * n_ / 2 + 0.06 * np.sin(2 * np.pi * xx * 3)) % 1.0 - 0.5)
+fil = np.clip((0.13 - np.minimum(d1, d2)) / 0.05, 0, 1)
+noeud = np.clip((0.2 - np.hypot(d1, d2)) / 0.06, 0, 1)
+a_, b_, c_ = (np.array(hexa(c), "f4") for c in ("#2E2C22", "#7D7350", "#A89A6C"))
+im_ = a_ + (b_ - a_) * fil[..., None]; im_ = im_ + (c_ - im_) * noeud[..., None]
+Image.fromarray(np.clip(im_, 0, 255).astype("u1")).save(os.path.join(sortie, "tuile_filet_tas.png"))
+# le filet pendu est ajouré : mailles transparentes, couleur du fil partout (pas de liseré sombre)
+co_ = b_ + (c_ - b_) * noeud[..., None]
+im_ = np.concatenate([co_, (np.maximum(fil, noeud) * 255)[..., None]], axis=2)
+Image.fromarray(np.clip(im_, 0, 255).astype("u1"), "RGBA").save(os.path.join(sortie, "tuile_filet.png"))

@@ -2,7 +2,19 @@
 extends SceneTree
 
 
+## Toute erreur de script, de ressource ou de moteur pendant le lancement fait échouer le test.
+class Ecoute extends Logger:
+	var liste: Array[String] = []
+	func _log_error(_f: String, fichier: String, ligne: int, code: String, raison: String, _n: bool, type: int, _bt: Array[ScriptBacktrace]) -> void:
+		if type == ERROR_TYPE_WARNING: return
+		liste.append("%s:%d %s %s" % [fichier, ligne, code, raison])
+
+
+var ecoute := Ecoute.new()
+
+
 func _initialize() -> void:
+	OS.add_logger(ecoute)
 	_lancer.call_deferred()
 
 
@@ -28,8 +40,22 @@ func _lancer() -> void:
 	_touche(KEY_ESCAPE)
 	for i in 60: await process_frame
 	c["Échap encore : le jeu reprend"] = not paused
+	var pieces := {"maison_longue": 0, "maison_ell": 0, "maison_etage": 0, "maison_trapue": 0, "phare_complet": 0, "chapelle_complete": 0}
+	for b: KitBatiment in ile.batiments:
+		if b.find_child(b.nom_modele, true, false) != null and not b.mobiles.is_empty(): pieces.erase(b.nom_modele)
+	c["les six bâtiments sont construits, avec porte ou dalle %s" % [pieces.keys()]] = pieces.is_empty()
+	c["objets posés : %d" % ile.objets.poses.size()] = ile.objets.poses.size() > 75
+	if "--casser" in OS.get_cmdline_user_args():      # preuve que le test sait échouer
+		call_deferred("_erreur_voulue", null)
+		await process_frame
+	c["aucune erreur de script ou de ressource (%d)" % ecoute.liste.size()] = ecoute.liste.is_empty()
+	for e in ecoute.liste.slice(0, 8): print("ERREUR VUE  ", e)
 	for k: String in c:
 		verif.call(k, c[k])
 		if not c[k]: err += 1
 	print("RESULTAT %s (%d erreurs)" % ["OK" if err == 0 else "ECHEC", err])
 	quit(err)
+
+
+func _erreur_voulue(v: Variant) -> void:
+	v.n_existe_pas()

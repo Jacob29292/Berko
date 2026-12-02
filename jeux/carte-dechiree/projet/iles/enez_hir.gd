@@ -36,6 +36,7 @@ var batiments: Array[KitBatiment] = []
 var navire: NavireAmarre
 var port: KitBatiment
 var carte: CartePapier
+var objets: ObjetsPort
 
 # Assises : un sol plat sous chaque bâtiment (centre, demi-taille, raccord), à la hauteur naturelle de son centre.
 const CHAPELLE := Vector3(232.5, 0, -47.75)      # origine : angle sud-ouest de la nef ; les bords du trou tombent dans les murs
@@ -379,6 +380,7 @@ func _ready() -> void:
 	_batiments()
 	_arrets()
 	_lumieres_cabanes()
+	objets = ObjetsPort.poser(self)
 	IleNature.poser(self)
 	var noms := ["port → village", "village → fourche", "fourche → phare", "fourche → Menez", "fourche → chapelle", "fourche → anse du Nord"]
 	for k in CHEMINS.size():

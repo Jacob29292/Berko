@@ -23,6 +23,28 @@ n'ai pas sourcée.
 | **Vie** | Toujours quelque chose qui bouge à trois distances (métier) | Goélands, fumée des souches, linge, pavillon, lanternes | Rien ne bouge sauf l'herbe et l'eau |
 | **Habité** | Chaque objet raconte un usage (métier) | Casiers, filets, barriques, barque tirée au sec, bois empilé | Port vide |
 
+## 1 bis. Langage de formes (2 déc. 2026, retour de Jacob : « des maquettes de prototype »)
+
+Ce qui fait « jeu » et pas « maquette ». Principes seulement ; aucun dessin repris.
+
+| Principe | Source | Règle chiffrée pour nos maisons |
+|---|---|---|
+| Décider le sentiment d'abord, puis la forme : rond = accueillant, pointu = hostile. Silhouette testée de loin | Mellott, 80.lv [8] | Maison de pêcheur : ronde, lourde, affaissée. Doit se reconnaître en noir à 60 m |
+| Volumes trapus et angles cassés plutôt que bruit réaliste ; la maquette de formes doit se lire de près comme de loin | Fontaine, 80.lv [9] | Pierres de 0,55 à 1,15 m, pas de petite maçonnerie ; aucun côté parallèle à son vis-à-vis |
+| Objets légèrement surdimensionnés, avec un humain pour repère | Stolyarova, 80.lv [10] | Cadres, linteaux, rives : épaisseur ×1,5 à 2 ; mannequin 1,77 m dans chaque image |
+| Géométrie ajoutée seulement là où la silhouette change (base évasée des piliers) | McMeekin, 80.lv [11] | Murs évasés au pied (22 cm), cheminée évasée, chaume à gros étages |
+| Sculpter les grandes formes ; le détail fin ne se voit pas à distance de jeu | Koepp, 80.lv [12] | Gros biseaux (4 à 9 cm) sur toute arête vue, normales pondérées ; pas de rainure sous 3 cm |
+| Gros biseaux visibles de loin = arêtes douces et silhouette plus intéressante | Barrett (extrait de recherche, article non lu) | idem |
+| Éléments resserrés vers le haut pour se lire selon la caméra | artiste 80.lv (extrait de recherche) | Fruit des murs, souche qui s'affine |
+| Valeurs voulues : le clair attire, le foncé recule ; dégradé du bas foncé vers le haut clair | Mellott [8] ; guide Dota 2 de Valve (extrait de recherche, page non lisible) | Bas ×0,55 et violet, haut ×1,15 et chaud |
+| Peindre dans l'ordre : occlusion et arêtes cuites, aplats, grands détails, variation de teinte, lumières | McMeekin [11] | Ordre suivi par la cuisson couleur |
+| Lumières chaudes, ombres froides ; vérifier les valeurs en gris | Stolyarova [10] | Creux violet sombre, arêtes crème |
+| Jamais noir pur ni blanc pur | guide VFX de Riot (extrait de recherche) | Peinture bornée entre 0,08 et 0,92 |
+| Une teinte d'accent pour détacher l'architecture ; peu de couleurs | Koepp [12], McMeekin [11] | Bleu des boiseries contre chaume doré et chaux crème |
+| Un soleil fort, un ciel bleu, pas de brume qui aplatit | Koepp [12] | Décor du soir : soleil bas chaud, ciel bleu-violet |
+
+Pas trouvé : un guide public d'environnement de Riot ou de Blizzard. Rare 2018 [1] : parle d'eau, de nuages et de cordages, pas de maisons ; déjà lu plus haut.
+
 ## 2. Défauts connus, classés par ce qui se voit le plus en jouant au port
 
 Vu = constaté sur une image. Non vu = écrit sans image.
@@ -53,7 +75,7 @@ Sans images du jeu, on avance d'abord sur ce que Blender permet de juger.
 - [x] Méthodes et liste (ce fichier).
 - [x] P1 Cordages en torons, ponton, nez de marche, faces noires (jugé dans Blender).
 - [x] P2 Trois silhouettes de cabane en plus, dégradés et salissures sur les murs (jugé dans Blender).
-- [ ] P3 Port habité : casiers, filets, barriques, barque, bois, lanternes (jugé dans Blender).
+- [ ] P3 Port habité : 31 objets faits, 110 posés (quai, plage, village, dedans) ; **en pause** le temps de la passe « langage de formes » (§ 1 bis).
 - [ ] P4 Eau : masque de distance au quai et à la coque, clapot, éclaboussures (**captures**).
 - [ ] P5 Lumière du soir : équilibre chaud / froid, ciel, fenêtres (**captures**).
 - [ ] P6 Vie : goélands, fumée, pavillon, linge, vent en rafales (**captures**).
@@ -69,3 +91,8 @@ Sans images du jeu, on avance d'abord sur ce que Blender permet de juger.
 5. 80.lv, « Stylized Tiling Texture Workflow » (attribution non vérifiée) : <https://80.lv/articles/stylized-tiling-texture-workflow>
 6. Écume par profondeur d'écran et ses limites : <https://forums.unrealengine.com/t/stylised-shoreline-effect/57830/15> ; écume animée par carte de flux : <https://gamedev.net/shaderlab/53-foam-with-flow-mapping/>
 7. « Procedural Grass in Ghost of Tsushima », GDC 2021, lu par un résumé : <https://threadreaderapp.com/scrolly/1688939411575119872> ; vent en deux couches : <https://blog.playstation.com/?p=345372>
+8. Dylan Mellott, « Stylized 3D Art Philosophy » : <https://80.lv/articles/001agt-stylized-3d-art-philosophy-from-dylan-mellott>
+9. Stéphane Fontaine, « Stylized Meshes and Textures for Games » : <https://80.lv/articles/stylized-meshes-and-textures-for-games>
+10. Jane Stolyarova-DeSiena, « Herbalist's Cabin » : <https://80.lv/articles/herbalist-s-cabin-stylized-modeling-and-props-creation-tips>
+11. Angus McMeekin, « Creating a Hand-Painted Dwarven Feast Hall » : <https://80.lv/articles/creating-a-hand-painted-dwarwen-feast-hall>
+12. Tobias Koepp, « Simple Stylized Approach to Environments » : <https://80.lv/articles/simple-stylized-approach-to-environments/>

@@ -8,7 +8,7 @@ import random
 import bmesh
 import bpy
 
-TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "chaume": "chaume", "chaume_sec": "chaume_sec", "bardeau": "bardeau", "corde": "corde_torsadee", "mousse": "mousse", "laiton": "laiton", "ciel": "ciel", "dallage": "dallage", "claire": "pierre_claire",
+TUILES = {"chaux": "chaux", "meuble": "meuble", "brique": "brique", "cendre": "cendre", "suie": "suie", "joint": "joint", "sol": "bois_sol", "bois": "bois_mur", "usure": "bois_use", "boiserie": "boiserie_usee", "pierre": "pierre", "ardoise": "ardoise", "verre": "verre", "filet": "filet", "filet_tas": "filet_tas", "flamme": "flamme", "chaume": "chaume", "chaume_sec": "chaume_sec", "bardeau": "bardeau", "corde": "corde_torsadee", "mousse": "mousse", "laiton": "laiton", "ciel": "ciel", "dallage": "dallage", "claire": "pierre_claire",
           "metal": "metal", "cordage": "cordage", "toile": "toile", "reparation": "bois_neuf"}
 IM = {}
 

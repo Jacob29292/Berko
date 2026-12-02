@@ -433,9 +433,21 @@ if QUI == "longue":
         u = (k + 0.5) / n_
         x = xs + (W + 2 * EPM + 0.6) * u
         zf = HM + MO + 0.22 + 0.4 - 0.22 * math.sin(math.pi * u) ** 2
-        m.tube([V(x - 0.2, D / 2 - 0.62, zf - 0.3), V(x, D / 2, zf + 0.12), V(x + 0.2, D / 2 + 0.62, zf - 0.3)], [0.1, 0.14, 0.1], 7, "chaume_sec")
-    for y in (-0.5, 0.5):
-        m.tube([V(xs + (W + 2 * EPM + 0.6) * k / 10, D / 2 + y, HM + MO + 0.22 + 0.32 - 0.22 * math.sin(math.pi * k / 10) ** 2) for k in range(11)], 0.04, 5, "bois")
+        pass
+    nf = 30
+    rf = lambda k: 0.3 + 0.025 * math.sin(k * 1.9) + 0.015 * math.sin(k * 0.7)
+    zl = lambda u: HM + MO + 0.62 - 0.22 * math.sin(math.pi * u) ** 2
+    secs = []
+    for k in range(nf + 1):      # boudin de faîtage : un bourrelet aplati, resserré par les liens
+        u = k / nf; x = xs - 0.1 + (W + 2 * EPM + 0.8) * u
+        q = rf(k) * (0.86 if k % 5 == 0 else 1.0) * (0.7 if k in (0, nf) else 1.0)
+        secs.append([V(x, D / 2 + 1.75 * q * math.cos(math.tau * j / 12), zl(u) - 0.18 + 0.85 * q * math.sin(math.tau * j / 12) - 0.34 * (math.cos(math.tau * j / 12) ** 2)) for j in range(12)])
+    m.loft(secs, "chaume_sec")
+    for k in range(5, nf, 5):
+        u = k / nf; x = xs - 0.1 + (W + 2 * EPM + 0.8) * u; q = rf(k) * 0.9
+        m.tube([V(x, D / 2 + 1.75 * q * math.cos(math.pi * j / 8), zl(u) - 0.16 + 0.85 * q * math.sin(math.pi * j / 8) - 0.34 * (math.cos(math.pi * j / 8) ** 2)) for j in range(9)], 0.03, 5, "cordage")
+    for y in (-0.62, 0.62):
+        m.tube([V(xs + (W + 2 * EPM + 0.6) * k / 10, D / 2 + y, HM + MO + 0.22 + 0.22 - 0.22 * math.sin(math.pi * k / 10) ** 2) for k in range(11)], 0.04, 5, "bois")
     CP.append([[V(-1, -EPM - deb, HM - 0.15), V(W + 1, -EPM - deb, HM - 0.15), V(W + 1, D / 2, HM + MO + 0.5), V(-1, D / 2, HM + MO + 0.5)][::-1], [V(-1, -EPM - deb, HM - 0.45), V(W + 1, -EPM - deb, HM - 0.45), V(W + 1, D / 2, HM + MO + 0.2), V(-1, D / 2, HM + MO + 0.2)][::-1]])
     CP.append([[V(-1, D + EPM + deb, HM - 0.15), V(W + 1, D + EPM + deb, HM - 0.15), V(W + 1, D / 2, HM + MO + 0.5), V(-1, D / 2, HM + MO + 0.5)], [V(-1, D + EPM + deb, HM - 0.45), V(W + 1, D + EPM + deb, HM - 0.45), V(W + 1, D / 2, HM + MO + 0.2), V(-1, D / 2, HM + MO + 0.2)]])
     atre(Matrix.Translation((0.0, 3.0, 0.06)) @ Matrix.Rotation(math.radians(90), 4, "Z"), HM + 1.6)

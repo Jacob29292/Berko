@@ -32,6 +32,9 @@ TONS = {
     "chaume": (0.45, 0.38, 0.25),
     "chaume_sec": (0.55, 0.47, 0.3),
     "bardeau": (0.4, 0.34, 0.28),
+    "filet_tas": (0.3, 0.28, 0.2),
+    "filet": (0.3, 0.28, 0.2),
+    "flamme": (0.9, 0.7, 0.35),
     "joint": (0.2, 0.19, 0.18),        # mortier en creux
     "chaux": (0.78, 0.75, 0.68),       # murs hauts chaulés
     "meuble": (0.4, 0.3, 0.2),

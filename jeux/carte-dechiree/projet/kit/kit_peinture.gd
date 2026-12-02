@@ -32,7 +32,7 @@ static func _parcourir(n: Node, cache: Dictionary, r: Dictionary) -> void:
 
 static func _materiau(nom: String, r: Dictionary) -> ShaderMaterial:
 	var mo := nom.split("__")
-	var m := ShaderMaterial.new(); m.shader = load("res://navire/peint.gdshader")
+	var m := ShaderMaterial.new(); m.shader = load("res://navire/peint_ajoure.gdshader" if mo[0] == "filet" else "res://navire/peint.gdshader")
 	var t := DOSSIER + "tuile_%s.png" % mo[0]
 	var l := DOSSIER + "kit_%s_lumiere.png" % mo[1].split(".")[0]
 	for f in [t, l]:
