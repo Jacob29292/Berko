@@ -153,7 +153,7 @@ def decouper(a, b, trous):
     L_ = [(a, b)]
     for x, y in trous: L_ = [q for (m, n) in L_ for q in ((m, min(n, x)), (max(m, y), n)) if q[1] - q[0] > .006]
     return L_
-K = lot("coque")
+BRASL = []; K = lot("coque")
 def bordage(t0, t1, col, u0, u1, e=.15, dehors=0., couleur=None):
     tm = (t0 + t1) / 2
     for s in (-1, 1):
@@ -413,17 +413,19 @@ for k in range(4):
     q = k * math.pi / 2; d = np.array([math.sin(q), math.cos(q), 0]); e = np.array([d[1], -d[0], 0]); AI.piece([d * .26, e * .05, -e * .05], [(0, 1, 2)], [(*(ROUGE if k == 0 else NOIR), 0)] * 3, [(0, 0)] * 3, "toile")
 # cabestan
 cb = (0, -1.2, ZP)
-tour(A, cb, [(.70, 0), (.70, .12), (.46, .18), (.34, .5), (.40, .8), (.58, .86), (.60, 1.08), (.52, 1.14), (.20, 1.18)], BOIS, n=18)
-for k in range(8): q = k * math.pi / 4; tour(A, np.array(cb) + [0, 0, .97], [(.045, .5), (.055, .9), (.05, 1.25), (.07, 1.3), (.02, 1.36)], CLAIR, n=8, axe=(math.cos(q), math.sin(q), 0))
-for k in range(8): q = k * math.pi / 4; planche(A, [np.array(cb) + [.45 * math.cos(q), .45 * math.sin(q), .16], np.array(cb) + [.40 * math.cos(q), .40 * math.sin(q), .84]], [-math.sin(q), math.cos(q), 0], .12, .12, SOMBRE, c=.03)
+CB = lot("cabestan"); CB.pivot = cb
+tour(CB, cb, [(.70, 0), (.70, .12), (.46, .18), (.34, .5), (.40, .8), (.58, .86), (.60, 1.08), (.52, 1.14), (.20, 1.18)], BOIS, n=18)
+for k in range(8): q = k * math.pi / 4; tour(CB, np.array(cb) + [0, 0, .97], [(.045, .5), (.055, .9), (.05, 1.25), (.07, 1.3), (.02, 1.36)], CLAIR, n=8, axe=(math.cos(q), math.sin(q), 0))
+for k in range(8): q = k * math.pi / 4; planche(CB, [np.array(cb) + [.45 * math.cos(q), .45 * math.sin(q), .16], np.array(cb) + [.40 * math.cos(q), .40 * math.sin(q), .84]], [-math.sin(q), math.cos(q), 0], .12, .12, SOMBRE, c=.03)
 def canon(s, y):
     w = demi(y, ZP + .9)[0]; x0 = s * (w - 1.55); z = ZP + .72; ax = (s, 0, .03)
-    tour(A, (x0 - s * .62, y, z), [(.02, -.20), (.10, -.17), (.11, -.10), (.06, -.04), (.16, 0), (.27, .06), (.30, .12), (.30, .20), (.25, .24), (.245, .62), (.28, .64), (.28, .74), (.235, .76), (.21, 1.3), (.24, 1.32), (.24, 1.40), (.20, 1.42), (.18, 1.95), (.24, 2.02), (.26, 2.10), (.22, 2.18), (.13, 2.18), (.12, 1.9)], FER, "fer", 18, ax)
+    CA = lot("canon_%d" % len([n for n in LOTS if n.startswith("canon")])); CA.pivot = (x0 + s * .3, y, z)
+    tour(CA, (x0 - s * .62, y, z), [(.02, -.20), (.10, -.17), (.11, -.10), (.06, -.04), (.16, 0), (.27, .06), (.30, .12), (.30, .20), (.25, .24), (.245, .62), (.28, .64), (.28, .74), (.235, .76), (.21, 1.3), (.24, 1.32), (.24, 1.40), (.20, 1.42), (.18, 1.95), (.24, 2.02), (.26, 2.10), (.22, 2.18), (.13, 2.18), (.12, 1.9)], FER, "fer", 18, ax)
     for dy in (-.33, .33):
         planche(A, [[x0 - s * .75, y + dy, ZP + .34], [x0 - s * .1, y + dy, ZP + .46], [x0 + s * .62, y + dy, ZP + .55]], [0, 0, 1], .42, .15, BOIS, c=.04, pas=.3)
         for dx in (-.5, .45): tour(A, (x0 + s * dx, y + dy * 1.28 - .07, ZP + .20), [(.16, 0), (.20, .03), (.20, .11), (.16, .14)], SOMBRE, n=14, axe=(0, 1, 0))
     for dx in (-.5, .45): bloc(A, (x0 + s * dx, y, ZP + .22), (.16, .9, .14), SOMBRE, cc=.03)
-    bloc(A, (x0 - s * .2, y, ZP + .42), (.3, .52, .16), SOMBRE); tour(A, (x0 + s * .3, y - .42, z), [(.07, 0), (.07, .84)], FER, "fer", 10, (0, 1, 0))
+    bloc(A, (x0 - s * .2, y, ZP + .42), (.3, .52, .16), SOMBRE); tour(CA, (x0 + s * .3, y - .42, z), [(.07, 0), (.07, .84)], FER, "fer", 10, (0, 1, 0))
     # sabord : cadre qui traverse la muraille et mantelet releve
     W = w + .12
     for dy in (-.62, .62): bloc(A, (s * (w - .06), y + dy, ZP + .66), (.52, .18, 1.2), SOMBRE, cc=.04); bloc(A, (s * (W + .1), y + dy * .88, ZP + .67), (.10, .07, .95), OR, mat="or", cc=.02)
@@ -444,16 +446,17 @@ def caisse(x, y, z, l, rz):
 caisse(4.25, -1.5, ZP, .8, .2); caisse(-4.25, -1.6, ZP, .7, -.3); caisse(-3.9, -15.9, ZD, .75, .3); tonneau(3.9, -15.8, ZD); tonneau(3.1, -16.1, ZD, .8, .3)
 def glene(x, y, z, r=.36, n=4):
     t = np.linspace(0, 1, 26 * n); q = t * 2 * math.pi * n; rr = r * (1 - .10 * np.sin(q * .5)); corde(A, np.stack([x + rr * np.cos(q), y + rr * np.sin(q), z + .05 + .085 * n * t], 1), .05, n=6)
-for x, y, z in ((3.5, .0, ZP), (-3.5, .0, ZP), (1.4, 10.6, ZF), (-1.5, 10.4, ZF), (2.6, -13.6, ZD)): glene(x, y, z)
+for x, y, z in ((3.5, .0, ZP), (-3.5, .0, ZP), (1.4, 10.6, ZF), (-1.5, 10.4, ZF), (2.6, -13.6, ZD), (-2.6, -13.6, ZD)): glene(x, y, z)
 # ancres
 for s in (-1, 1):
     y = 10.5; w_, u_, t_ = demi(y, 4.4); zr = float(zs(u_)); xb = s * (w_ + 1.15); planche(A, [[s * (w_ - 1.0), y, zr + .38], [xb + s * .25, y, zr + .52]], [0, 1, 0], .34, .34, SOMBRE, c=.06); planche(A, [[s * (w_ + .02), y, zr - .9], [s * (w_ + .75), y, zr + .30]], [0, 1, 0], .22, .24, SOMBRE, c=.04)
-    zt_ = zr - .75; corde(A, [[xb, y, zr + .4], [xb, y, zt_]], .05); corde(A, [[xb, y, zr + .55], [s * (w_ - .4), y - .5, zr + .6], [s * (w_ - 1.2), y - .9, ZF + .2]], .05)
-    an = np.linspace(0, 2 * math.pi, 17); corde(A, np.stack([np.full(17, xb), y + .20 * np.sin(an), zt_ - .18 + .20 * np.cos(an)], 1), .045, FER, 6, 1, mat="fer")
-    z0_ = zt_ - 2.35; tour(A, (xb, y, z0_), [(.13, 0), (.11, 1.2), (.085, 2.05), (.04, 2.1)], FER, "fer", 10); bloc(A, (xb, y, zt_ - .55), (.20, 1.7, .22), SOMBRE, cc=.04)
-    an = np.linspace(-1.15, 1.15, 17); planche(A, np.stack([np.full(17, xb), y + .95 * np.sin(an), z0_ + .95 - .95 * np.cos(an)], 1), [1, 0, 0], .17, .20, FER, mat="fer", c=.03, reech=False)
+    AN = lot("ancre_" + ("t" if s > 0 else "b")); AN.pivot = (xb, y, zr - .75); BRASL.append(("ancre_" + ("t" if s > 0 else "b"), (0, 0, 0), (xb, y, zr + .4)))
+    zt_ = zr - .75; corde(A, [[xb, y, zr + .55], [s * (w_ - .4), y - .5, zr + .6], [s * (w_ - 1.2), y - .9, ZF + .2]], .05)
+    an = np.linspace(0, 2 * math.pi, 17); corde(AN, np.stack([np.full(17, xb), y + .20 * np.sin(an), zt_ - .18 + .20 * np.cos(an)], 1), .045, FER, 6, 1, mat="fer")
+    z0_ = zt_ - 2.35; tour(AN, (xb, y, z0_), [(.13, 0), (.11, 1.2), (.085, 2.05), (.04, 2.1)], FER, "fer", 10); bloc(AN, (xb, y, zt_ - .55), (.20, 1.7, .22), SOMBRE, cc=.04)
+    an = np.linspace(-1.15, 1.15, 17); planche(AN, np.stack([np.full(17, xb), y + .95 * np.sin(an), z0_ + .95 - .95 * np.cos(an)], 1), [1, 0, 0], .17, .20, FER, mat="fer", c=.03, reech=False)
     for q in (-1, 1):
-        an = q * 1.0; c0 = np.array([xb, y + .88 * math.sin(an), z0_ + .95 - .88 * math.cos(an)]); d_ = np.array([0, -q * .45, .55]); A.piece([c0 - d_ * .45 + [.26, 0, 0], c0 - d_ * .45 - [.26, 0, 0], c0 + d_ * .55, c0 + [0, -q * .10, -.06]], [(0, 1, 2), (0, 2, 3), (1, 3, 2), (0, 3, 1)], [(*FER, .6)] * 4, [(0, 0)] * 4, "fer")
+        an = q * 1.0; c0 = np.array([xb, y + .88 * math.sin(an), z0_ + .95 - .88 * math.cos(an)]); d_ = np.array([0, -q * .45, .55]); AN.piece([c0 - d_ * .45 + [.26, 0, 0], c0 - d_ * .45 - [.26, 0, 0], c0 + d_ * .55, c0 + [0, -q * .10, -.06]], [(0, 1, 2), (0, 2, 3), (1, 3, 2), (0, 3, 1)], [(*FER, .6)] * 4, [(0, 0)] * 4, "fer")
 # cloches d'ornement : gros clous des preceintes
 for t in (.445, .665, .885):
     for s in (-1, 1):
@@ -461,7 +464,7 @@ for t in (.445, .665, .885):
         for p, n_ in zip(P, N): tour(A, p, [(.075, 0), (.07, .035), (.03, .06)], FER, "fer", 8, n_)
 
 # ------------------------------------------------------------------ greement
-G = lot("greement"); VO = lot("voiles")
+G = lot("greement"); VO = lot("voiles_foc")
 def lisse(y):
     """Dessus de la lisse a la position y : (x, z)."""
     if y > -5.2: u = demi(y, 3.6)[1]; z = float(zs(u)); return demi(y, z - .02)[0] - .04, z + .20
@@ -492,17 +495,18 @@ def mat_(nom, y, z0, z1, r, vergues):
     for i, q in enumerate(t): l = 4.2 if nom == "grand" else 3.; x = .45 * math.sin(q * 7) * q ** .8; h = .42 * (1 - q) + .04; Vv += [(x, y + .1 + q * l, z1 + .3 + .25 * math.sin(q * 5) * q + h), (x, y + .1 + q * l, z1 + .3 + .25 * math.sin(q * 5) * q - h * .6)]; Cc += [(*ROUGE, 0)] * 2; U_ += [(q * 4, 0), (q * 4, .5)]
     for i in range(23): F_.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
     FL = lot("flamme_" + nom); FL.pivot = (0, y, z1 + .3); FL.piece([(v[0], v[1] - y, v[2] - z1 - .3) for v in Vv], F_, Cc, U_, "pavillon")
+    VG = lot("vergue_" + nom); VG.pivot = (0, y, 0)
     for k, (z, l, zb_) in enumerate(vergues):
         yv = y + r * 1.15 + .25; q = np.linspace(-1, 1, 25); rr = .24 * (1 - .55 * np.abs(q) ** 1.6) * (1 if k == 0 else .8)
-        tour(G, (-l / 2, yv, z), [(rr[i], (q[i] + 1) * l / 2) for i in range(25)], BOIS, n=12, axe=(1, 0, 0))
-        for x in (-l * .40, -l * .22, 0, l * .22, l * .40): tour(G, (x - .09, yv, z), [(.22 if abs(x) > 2 else .28, 0), (.26 if abs(x) > 2 else .31, .04), (.26 if abs(x) > 2 else .31, .14), (.22, .18)], FER, "fer", 12, (1, 0, 0))
+        tour(VG, (-l / 2, yv, z), [(rr[i], (q[i] + 1) * l / 2) for i in range(25)], BOIS, n=12, axe=(1, 0, 0))
+        for x in (-l * .40, -l * .22, 0, l * .22, l * .40): tour(VG, (x - .09, yv, z), [(.22 if abs(x) > 2 else .28, 0), (.26 if abs(x) > 2 else .31, .04), (.26 if abs(x) > 2 else .31, .14), (.22, .18)], FER, "fer", 12, (1, 0, 0))
         for s in (-1, 1): # balancines, bras, cargues
-            corde(G, [[s * l * .46, yv, z + .15], [0, y, z + (3.2 if k == 0 else 2.2)]], .04); poulie(G, (s * l * .45, yv - .2, z - .2))
-            by = BRAS[nom] - k * .7 if nom != "artimon" else BRAS[nom] + k * .7; hx_, zz = lisse(by); corde(G, [[s * l * .47, yv - .1, z - .1], [s * hx_, by, zz + .05]], .035, mou=.35); tour(G, (s * hx_, by, zz - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8)
+            corde(VG, [[s * l * .46, yv, z + .15], [0, y, z + (3.2 if k == 0 else 2.2)]], .04); poulie(VG, (s * l * .45, yv - .2, z - .2))
+            by = BRAS[nom] - k * .7 if nom != "artimon" else BRAS[nom] + k * .7; hx_, zz = lisse(by); BRASL.append((nom, (s * l * .47, yv - .1 - y, z - .1), (s * hx_, by, zz + .05))); tour(G, (s * hx_, by, zz - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8)
         voile(nom, k, y + r + .55, z - .34, zb_, l * (.90 if k == 0 else .88), l * (.96 if k == 0 else 1.06))
-        for x in np.linspace(-.42, .42, 13): an = np.linspace(0, 2 * math.pi, 12); corde(G, np.stack([np.full(12, x * l) + .03 * an / 6, yv + .28 * np.cos(an), z - .10 + .34 * np.sin(an)], 1), .035, n=5, pas=1.5)
+        for x in np.linspace(-.42, .42, 13): an = np.linspace(0, 2 * math.pi, 12); corde(VG, np.stack([np.full(12, x * l) + .03 * an / 6, yv + .28 * np.cos(an), z - .10 + .34 * np.sin(an)], 1), .035, n=5, pas=1.5)
 def voile(nom, k, y, z1, z0, w1, w0):
-    d0 = len(VO.v); nx, nv = 49, 33; V = []; C = []; UV = []; F = []; g = (1.7 if nom == 'misaine' else 2.5) if k == 0 else 1.6; H = z1 - z0; hz = R.random()
+    VO = lot("voiles_" + nom); VO.pivot = (0, MATS[nom][0], 0); d0 = len(VO.v); nx, nv = 49, 33; V = []; C = []; UV = []; F = []; g = (1.7 if nom == 'misaine' else 2.5) if k == 0 else 1.6; H = z1 - z0; hz = R.random()
     for j in range(nv):
         v = j / (nv - 1)
         for i in range(nx):
@@ -586,7 +590,7 @@ except Exception as ex: print("GOELAND ECHEC", ex)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 VV = []; FF = []
 for n_, l_ in LOTS.items():
-    if n_ == "voiles" or n_.startswith(("flamme", "aiguille")): continue
+    if n_.startswith(("voiles", "flamme", "aiguille")): continue
     b = len(VV); VV += l_.v; FF += [tuple(i + b for i in f) for f in l_.f]
 arbre = BVHTree.FromPolygons(VV, FF); dirs = []
 for k in range(20): z = (k + .5) / 20; a_ = k * 2.39996; rr = math.sqrt(1 - z * z); dirs.append((rr * math.cos(a_), rr * math.sin(a_), z))
@@ -596,9 +600,9 @@ for n_, l_ in LOTS.items():
     for m in noms: me.materials.append(bpy.data.materials.new("nav_" + m))
     for p, m in zip(me.polygons, l_.m): p.material_index = noms.index(m); p.use_smooth = True
     import bmesh
-    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if n_ not in ("voiles",) else None; bm.to_mesh(me); bm.free(); me.update()
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces) if not n_.startswith("voiles") else None; bm.to_mesh(me); bm.free(); me.update()
     me.set_sharp_from_angle(angle=math.radians(50)); ao = np.ones(len(l_.v))
-    if n_ != "voiles" and not n_.startswith(("flamme", "aiguille")):
+    if not n_.startswith(("voiles", "flamme", "aiguille")):
         nrm = [v.normal.copy() for v in me.vertices]
         for i, p in enumerate(l_.v):
             N = nrm[i]
@@ -610,11 +614,13 @@ for n_, l_ in LOTS.items():
             ao[i] = 1 - s_ / 20
     ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); u0 = me.uv_layers.new(name="uv0"); u1 = me.uv_layers.new(name="uv1")
     for lp in me.loops:
-        i = lp.vertex_index; ca.data[lp.index].color = l_.c[i]; u0.data[lp.index].uv = l_.uv[i]; u1.data[lp.index].uv = l_.pli[i] if n_ == "voiles" else (ao[i], l_.h[i])
+        i = lp.vertex_index; ca.data[lp.index].color = l_.c[i]; u0.data[lp.index].uv = l_.uv[i]; u1.data[lp.index].uv = l_.pli[i] if n_.startswith("voiles") else (ao[i], l_.h[i])
+    if n_.startswith(("vergue", "voiles_", "canon", "cabestan", "ancre")) and hasattr(l_, "pivot"): me.transform(__import__("mathutils").Matrix.Translation([-q for q in l_.pivot]))
     o_ = bpy.data.objects.new(n_, me); o_.location = getattr(l_, "pivot", (0, 0, 0)); bpy.context.collection.objects.link(o_); k = sum(len(f) - 2 for f in l_.f); tri += k; print("LOT", n_, len(l_.v), k)
 r_ = bpy.data.objects["roue"]
 r_.data.transform(__import__("mathutils").Matrix.Translation((0, -yb0, -zb))); r_.location = (0, yb0, zb)
 print("TRIANGLES", tri)
 bpy.ops.wm.save_as_mainfile(filepath=SORTIE.replace(".fbx", ".blend"))
 bpy.ops.export_scene.fbx(filepath=SORTIE, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True, mesh_smooth_type="OFF", use_tspace=False, colors_type="LINEAR", bake_anim=False)
-print("NAVIRE2 OK")
+open(SORTIE.replace('Blender/navire2.fbx', 'Assets/Textures/navire2.txt'), 'w').write('\n'.join(' '.join([n] + ['%.4f' % c for c in a + b]) for n, a, b in BRASL))
+print("NAVIRE2 OK", len(BRASL))
