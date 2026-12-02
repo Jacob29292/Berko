@@ -100,13 +100,13 @@ void fragment() {
 func _touffe(lames: int, simple := false) -> ArrayMesh:
 	var v := PackedVector3Array(); var c := PackedColorArray(); var n := PackedVector3Array()
 	for k in lames:
-		var a := TAU * k / float(lames) + rng.randf_range(-0.3, 0.3); var d := Vector3(cos(a), 0, sin(a)); var t := Vector3(-d.z, 0, d.x) * rng.randf_range(0.025, 0.045)
-		var b := d * rng.randf_range(0.02, 0.14); var h := rng.randf_range(0.28, 0.55)
+		var a := TAU * k / float(lames) + rng.randf_range(-0.3, 0.3); var d := Vector3(cos(a), 0, sin(a)); var t := Vector3(-d.z, 0, d.x) * rng.randf_range(0.032, 0.06)
+		var b := d * rng.randf_range(0.02, 0.3); var h := rng.randf_range(0.3, 0.62)
 		var m := b + d * 0.06 + Vector3(0, h * 0.6, 0); var s := b + d * rng.randf_range(0.12, 0.24) + Vector3(0, h, 0)
 		if simple: t *= 2.2
 		for tri in ([[b - t, b + t, s]] if simple else [[b - t, b + t, m + t * 0.7], [b - t, m + t * 0.7, m - t * 0.7], [m - t * 0.7, m + t * 0.7, s]]):
 			for q: Vector3 in tri:
-				v.append(q); n.append(Vector3.UP); c.append(Color(0.07, 0.15, 0.05).lerp(Color(0.27, 0.36, 0.1), clampf(q.y / 0.5, 0, 1)))
+				v.append(q); n.append(Vector3.UP); c.append(Color(0, 0, float(k % 3 == 0)))
 	return _maillage(v, c, n)
 
 
@@ -114,13 +114,23 @@ func _semer() -> void:
 	rng.seed = 41; bruit.seed = 5; bruit.frequency = 0.02
 	var t0 := Time.get_ticks_msec()
 	var herbe_mat := _mat("shader_type spatial; render_mode cull_disabled, specular_disabled;
+#include \"res://iles/herbe_couleur.gdshaderinc\"
+varying vec3 teinte; varying float ht;
 void vertex() { vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float f = VERTEX.y * VERTEX.y;
- VERTEX.x += sin(TIME * 1.7 + o.x * 0.25 + o.z * 0.2) * 0.22 * f; VERTEX.z += cos(TIME * 1.3 + o.x * 0.2) * 0.12 * f; }
-void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }")
+ vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+ float raf = smoothstep(0.35, 0.75, br(o.xz * 0.09 - vec2(TIME * 0.55, TIME * 0.2)));      // rafales qui défilent
+ float bal = sin(TIME * 2.1 + o.x * 0.7 + o.z * 0.5) * 0.14 + raf * 0.6;
+ vec3 vent = inverse(mat3(MODEL_MATRIX)) * vec3(bal, -bal * bal * 0.35, bal * 0.35);
+ VERTEX += vent * f;
+ ht = clamp(VERTEX.y / 0.55, 0.0, 1.0);
+ teinte = herbe_couleur(o.xz, o.y) * (0.85 + 0.35 * fract(sin(dot(o.xz, vec2(12.9, 78.2))) * 437.5));
+ teinte *= 1.0 + raf * 0.25; }
+void fragment() { vec3 c = mix(teinte * 0.62, teinte * vec3(1.55, 1.38, 1.1), smoothstep(0.0, 1.0, ht)); c = mix(c, c * vec3(1.2, 1.06, 0.7), smoothstep(0.75, 1.0, ht) * COLOR.b);
+ ALBEDO = c; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz); }")
 	var roche_mat := _mat(ROCHE_SH.replace("MOUSSE", "1.0")); var ajonc_mat := _mat(AJONC_SH); var pierre_mat := _mat(ROCHE_SH.replace("MOUSSE", "0.35"))
 	# formes : [près, loin]
 	var touffes := []; var ajoncs := []; var rochers := []; var pierres := []
-	for k in 3: touffes.append([_touffe(6), _touffe(3, true)])
+	for k in 3: touffes.append([_touffe(11), _touffe(6, true)])
 	for k in 3:
 		var l2 := []
 		var boules := []
@@ -166,6 +176,16 @@ void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_
 			var d: Vector2 = (p - a[0]).abs() - (a[1] as Vector2)
 			if maxf(d.x, d.y) < marge: return false
 		return ile._dist_chemin(p.x, p.y) > 2.1 + marge
+	var mur := func(p: Vector2) -> float:
+		var q := 99.0
+		for a in ile.ASSISES:
+			if a[0] == ile.PLACE: continue
+			var d: Vector2 = (p - a[0]).abs() - (a[1] as Vector2)
+			q = minf(q, maxf(d.x, d.y))
+		return q
+	var sur_place := func(p: Vector2) -> bool:
+		var d: Vector2 = (p - ile.PLACE).abs() - Vector2(11.6, 10.6)
+		return maxf(d.x, d.y) < 0.0
 	for k in 300000:
 		var p := Vector2(rng.randf_range(-320, 360), rng.randf_range(-215, 200))
 		var dc: float = ile._dist_chemin(p.x, p.y)
@@ -178,7 +198,22 @@ void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_
 		var y: float = ile.sol_vite(p.x, p.y)
 		if y < 4.6 or ile.pente_vite(p.x, p.y) > 0.75 or dc < 1.75 or not libre.call(p, -0.6): continue
 		var e := rng.randf_range(0.7, 1.5)
-		ajouter.call("herbe", rng.randi() % 3, Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(e, e * rng.randf_range(0.8, 1.2), e)), Vector3(p.x, y - 0.03, p.y)))
+		var forme := rng.randi() % 3
+		var base := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(e, e * rng.randf_range(0.8, 1.2), e))
+		var m := mur.call(p) as float
+		if sur_place.call(p): continue
+		ajouter.call("herbe", forme, Transform3D(base.scaled(Vector3.ONE * lerpf(0.5, 1.0, smoothstep(1.0, 4.0, m))), Vector3(p.x, y - 0.03, p.y)))
+	# l'herbe du village, plus serrée (hasard à part : rochers et ajoncs ne bougent pas)
+	var r2 := RandomNumberGenerator.new(); r2.seed = 77
+	for k in 150000:
+		var p := Vector2(r2.randf_range(-50, 100), r2.randf_range(30, 150))
+		var m := mur.call(p) as float
+		var dc: float = ile._dist_chemin(p.x, p.y)
+		if m < 3.0 or dc < 1.9 or sur_place.call(p) or bruit.get_noise_2d(p.x, p.y) + 0.35 < r2.randf_range(-0.3, 0.6): continue
+		var y: float = ile.sol_vite(p.x, p.y)
+		if y < 4.6 or ile.pente_vite(p.x, p.y) > 0.75: continue
+		var e := r2.randf_range(0.6, 1.2) * lerpf(0.55, 1.0, smoothstep(3.0, 7.0, m)) * lerpf(0.6, 1.0, smoothstep(1.9, 4.0, dc))
+		ajouter.call("herbe", r2.randi() % 3, Transform3D(Basis(Vector3.UP, r2.randf() * TAU).scaled(Vector3(e, e * r2.randf_range(0.8, 1.2), e)), Vector3(p.x, y - 0.03, p.y)))
 	for k in 5200:
 		var p := Vector2(rng.randf_range(-320, 360), rng.randf_range(-215, 200))
 		if bruit.get_noise_2d(p.x * 1.4 + 300, p.y * 1.4) < 0.18: continue
@@ -232,7 +267,7 @@ void fragment() { ALBEDO = COLOR.rgb; ROUGHNESS = 1.0; NORMAL = normalize((VIEW_
 		var p := m + n * d
 		var e := rng.randf_range(0.5, 2.4) * (1.1 - d * 0.08)
 		ajouter.call("rocher", rng.randi() % 4, Transform3D((Basis(Vector3.UP, rng.randf() * TAU) * Basis(Vector3.RIGHT, rng.randf_range(-0.5, 0.5))).scaled(Vector3.ONE * e), Vector3(p.x, -0.75 + 0.1 * e, p.y)))
-	var portees := {"herbe": [34.0, 80.0], "ajonc": [70.0, 0.0], "rocher": [90.0, 0.0], "pierre": [60.0, 330.0]}
+	var portees := {"herbe": [30.0, 120.0], "ajonc": [70.0, 0.0], "rocher": [90.0, 0.0], "pierre": [60.0, 330.0]}
 	var formes := {"herbe": touffes, "ajonc": ajoncs, "rocher": rochers, "pierre": pierres}
 	for cle: String in lots:
 		var m := cle.split("|")

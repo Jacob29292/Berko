@@ -52,7 +52,7 @@ void light() {
 		float bord = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
 		DIFFUSE_LIGHT += LIGHT_COLOR * (w + bord * w * 0.55) / PI;
 		if (LIGHT_IS_DIRECTIONAL) {
-			DIFFUSE_LIGHT += mix(vec3(0.20, 0.17, 0.34) * 0.22, vec3(0.78, 0.82, 0.95) * 0.30, ombre_jour) * (1.0 - w);   // l'ombre tire au bleu-violet, jamais au noir
+			DIFFUSE_LIGHT += mix(vec3(0.20, 0.17, 0.34) * 0.22, vec3(0.50, 0.60, 0.95) * 0.26, ombre_jour) * (1.0 - w);   // l'ombre tire au bleu-violet, jamais au noir
 		}
 	} else {
 		DIFFUSE_LIGHT += LIGHT_COLOR * clamp(n, 0.0, 1.0) * ATTENUATION / PI;

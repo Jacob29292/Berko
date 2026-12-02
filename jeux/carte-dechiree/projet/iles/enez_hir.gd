@@ -552,17 +552,15 @@ func _lumiere_jour() -> void:
 	for n in find_children("*", "DirectionalLight3D", true, false):
 		var l := n as DirectionalLight3D
 		if l.has_meta("navigx_pas_soleil"): continue
-		l.light_color = Color(1, 1, 1); l.light_energy = 1.2; l.rotation_degrees = Vector3(-46, 35, 0)      # du sud-ouest : façades et chemins éclairés
+		l.light_color = Color(1.0, 0.93, 0.78); l.light_energy = 1.5; l.rotation_degrees = Vector3(-40, 118, 0)      # du côté des façades du village : soleil chaud, ombre bleue
 	for n in find_children("*", "WorldEnvironment", true, false):
 		var e := (n as WorldEnvironment).environment
-		var ciel := Sky.new(); var m := ProceduralSkyMaterial.new()
-		m.sky_top_color = Color("5E97D2"); m.sky_horizon_color = Color("D5E4EE")
-		m.ground_horizon_color = Color("D5E4EE"); m.ground_bottom_color = Color("2A5468")
+		var ciel := Sky.new(); var m := ShaderMaterial.new(); m.shader = load("res://iles/ciel_jour.gdshader")
 		ciel.sky_material = m
 		e.background_mode = Environment.BG_SKY; e.sky = ciel
-		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 1.7      # façades à l'ombre lisibles, comme sur les captures de jour que Jacob préfère
+		e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; e.ambient_light_energy = 1.0      # façades à l'ombre lisibles, comme sur les captures de jour que Jacob préfère
 		e.fog_enabled = false; e.volumetric_fog_enabled = false
-		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; e.adjustment_enabled = false
+		e.tonemap_mode = Environment.TONE_MAPPER_LINEAR; e.adjustment_enabled = true; e.adjustment_color_correction = null; e.adjustment_saturation = 1.12; e.adjustment_contrast = 1.06; e.adjustment_brightness = 1.0
 
 
 func _captures(dossier: String) -> void:

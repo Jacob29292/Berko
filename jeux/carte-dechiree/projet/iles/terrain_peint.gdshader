@@ -8,20 +8,7 @@ uniform int nb_segments = 0;
 varying vec3 pm;
 varying vec3 nm;
 
-float h1(vec2 p) {      // hachage entier : l'ancien (fract) donnait des bandes droites de 50 m
-	uvec2 u = uvec2(ivec2(floor(p))) ; uint n = u.x * 1597334677u ^ u.y * 3812015801u; n = (n ^ (n >> 15u)) * 2246822519u; n ^= n >> 13u;
-	return float(n & 0xFFFFFFu) / 16777215.0;
-}
-float br(vec2 p) {
-	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + vec2(1, 1)), f.x), f.y);
-}
-const mat2 ROT = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));      // octaves tournées et domaine tordu : pas de carrés
-float br3(vec2 p) {
-	p += 0.9 * (vec2(br(ROT * p * 0.7 + 19.0), br(p * 0.7 + 5.0)) - 0.5);
-	vec2 q = ROT * p * 2.13 + 7.0; vec2 r = ROT * q * 2.2 + 3.0;
-	return br(p) * 0.5 + br(q) * 0.32 + br(r) * 0.18;
-}
+#include "res://iles/herbe_couleur.gdshaderinc"
 
 void vertex() {
 	pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -30,15 +17,11 @@ void vertex() {
 
 void fragment() {
 	vec2 p = pm.xz;
-	float grand = br3(p * 0.018);      // plages de 50 m
 	float moyen = br3(p * 0.09 + 11.0);      // taches de 10 m
 	float fin = br3(p * 0.9 + 5.0);      // coups de pinceau d'un mètre
-	// herbe : sombre et froide dans les creux, vive, puis sèche et dorée sur les hauteurs et au bord des falaises
-	vec3 h_sombre = vec3(0.075, 0.17, 0.06), h_vive = vec3(0.17, 0.30, 0.075), h_seche = vec3(0.36, 0.34, 0.12);
-	vec3 c = mix(h_sombre, h_vive, smoothstep(0.32, 0.62, grand * 0.6 + moyen * 0.4));
-	float sec = smoothstep(0.52, 0.72, br3(p * 0.03 + 31.0) * 0.8 + smoothstep(12.0, 34.0, pm.y) * 0.25);
-	c = mix(c, h_seche, sec * 0.75);
-	c *= 0.9 + 0.2 * smoothstep(0.35, 0.65, fin);
+	vec3 c = herbe_couleur(p, pm.y);
+	c *= 0.80 + 0.36 * smoothstep(0.38, 0.60, fin);
+	c = mix(c, c * vec3(1.35, 1.22, 0.8), smoothstep(0.60, 0.64, br3(vec2(p.x * 1.6, p.y * 3.4) + 40.0)) * 0.6);      // touches claires
 	// lande : taches de bruyère
 	float lande = smoothstep(0.63, 0.7, br3(p * 0.05 + 71.0)) * smoothstep(9.0, 14.0, pm.y);
 	vec3 bruyere = mix(vec3(0.17, 0.15, 0.07), vec3(0.34, 0.15, 0.26), smoothstep(0.42, 0.62, br3(p * 0.8 + 13.0)));      // bruyère : touffes mauves sur brun-vert
