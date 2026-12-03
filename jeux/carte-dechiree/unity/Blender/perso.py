@@ -243,11 +243,11 @@ def basque():
     for j in range(nz):
         t = j / (nz - 1)
         for i in range(nt):
-            u = i / (nt - 1); a = math.radians(56 + (360 - 112) * u); z = .985 - .43 * t * (1 - .10 * math.cos(a) * 0); rx = .156 + .078 * t ** 1.15; ry = .124 + .092 * t ** 1.1; pl = (.016 * math.sin(a * 9 + 1.3) + .010 * math.sin(a * 17)) * t ** 1.1; x = math.sin(a) * (rx + pl); y = .012 - math.cos(a) * (ry + pl); fe = abs(u - .5) * (nt - 1); y += .012 * t * math.exp(-(fe / 5) ** 2)
+            u = i / (nt - 1); d_ = 58 + 62 * t ** .8; a = math.radians(d_ + (360 - 2 * d_) * u); a += math.copysign(.20 * t ** 1.2 * max(0, 1 - abs(u - .5) * 3.2), u - .5); z = .985 - .47 * t * (1 - .10 * math.cos(a) * 0); rx = .156 + .038 * t ** 1.15; ry = .124 + .062 * t ** 1.1; pl = (.016 * math.sin(a * 9 + 1.3) + .010 * math.sin(a * 17)) * t ** 1.1; x = math.sin(a) * (rx + pl); y = .012 - math.cos(a) * (ry + pl); fe = abs(u - .5) * (nt - 1); y += .012 * t * math.exp(-(fe / 5) ** 2)
             z += (-.026 * max(0, math.sin(a * 5.3 + 2)) ** 3 + .020 * max(0, math.sin(a * 11.7 + .5)) ** 5 + .010 * math.sin(a * 31)) * t ** 6; V.append((x, y, z))
     for j in range(nz - 1):
         for i in range(nt - 1):
-            if i == (nt - 1) // 2 and j > 4: continue
+            if i == (nt - 1) // 2 and j > 1: continue
             a = j * nt + i; F.append((a, a + nt, a + nt + 1, a + 1))
     return np.array(V), F, nt, nz
 VB, FB, NB, NZ = basque(); V, F = epaissir(VB, FB, .011); m = len(VB)
