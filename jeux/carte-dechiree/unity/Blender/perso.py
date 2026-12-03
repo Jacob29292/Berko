@@ -382,7 +382,7 @@ def boucles(nom, L, os_, centre=(0, .015), nb=3, ec=.011, gros=.62, n=15, m=10, 
             f = (j - (nb - 1) / 2); Q = lisser(pts, n); r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(rs)), rs) * gros * RB.uniform(.85, 1.15); t = np.linspace(0, 1, n)
             O = Q - np.stack([np.full(n, centre[0]), np.full(n, centre[1]), Q[:, 2]], 1); O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; O = O - (O * T).sum(1, keepdims=True) * T; O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; W = np.cross(T, O)
             Q = Q + W * (f * ec * (1 - .25 * t) + RB.uniform(-.003, .003) + frise * np.sin(t * RB.uniform(5, 9) + RB.uniform(0, 6)) * t)[:, None] + O * ((.004 if j % 2 else -.001) + RB.uniform(-.002, .003) + frise * .8 * np.sin(t * RB.uniform(4, 8) + RB.uniform(0, 6)) * t)[:, None]
-            Q = Q + T * (RB.uniform(-.010, .014) * t ** 2)[:, None]; r = r * np.minimum(1, (1 - t) * 4.2 + .04) * np.minimum(1, .55 + t * 2.5); ph = RB.uniform(0, 6); tw = RB.uniform(-2.2, 2.2); b = len(V); K += [RB.uniform(.66, 1.34)] * (n * m); Q = Q + O * (.016 * RB.uniform(.2, 1.) * t ** 3)[:, None] + W * (RB.uniform(-.012, .012) * t ** 2)[:, None]
+            Q = Q + T * (RB.uniform(-.010, .014) * min(1, ec / .0115) ** 1.6 * t ** 2)[:, None]; r = r * np.minimum(1, (1 - t) * 4.2 + .04) * np.minimum(1, .55 + t * 2.5); ph = RB.uniform(0, 6); tw = RB.uniform(-2.2, 2.2); b = len(V); K += [RB.uniform(.66, 1.34)] * (n * m); Q = Q + O * (.016 * min(1, ec / .0115) ** 1.5 * RB.uniform(.2, 1.) * t ** 3)[:, None] + W * (RB.uniform(-.012, .012) * min(1, ec / .0115) * t ** 2)[:, None]
             for i in range(n):
                 for q in range(m): an = 2 * math.pi * q / m; rr = r[i] * (.84 + .24 * abs(math.sin(an * 1.5 + ph + tw * t[i])) ** .8); V.append(Q[i] + W[i] * math.cos(an) * rr + O[i] * math.sin(an) * rr * plat)
             for i in range(n - 1):
@@ -432,6 +432,87 @@ piece("alt_revers", f_lap, (-.24, -.22, 1.09), (.24, .02, 1.47), .0042, lambda V
 piece("alt_chemise", lambda p: f_torse(p, .006) - plis(p, (.25, 0, .97), 44, .0050) * np.exp(-((p[..., 2] - 1.09) / .10) ** 2) - plis(p, (.7, .2, .6), 26, .0026, 3.), (-.27, -.19, .95), (.27, .19, 1.50), .0058, lambda V: np.array(CHEMISE) * (.82 + .3 * val3(V, 30))[:, None], "tissu", CORPS)
 def f_gant(p): q = p - le(.215); t = q @ AX; r = np.linalg.norm(q - t[..., None] * AX, axis=-1); return np.maximum(np.abs(r - (.040 + .10 * np.clip(.03 - t, 0, .06))) - .0050, np.abs(t - .005) - .036) - .002
 piece("alt_gant", f_gant, (.38, -.12, .90), (.62, .12, 1.16), .0036, lambda V: np.array(CUIR) * 1.2 * (.7 + .6 * val3(V, 40))[:, None], "cuir", ["avant_g", "main_g"], 1, True)
+# ------------------------------------------------------------------ details modeles : points de couture, rabats, boutons, rivets, lacets
+def poser(f, P, n=10, hors=0.):
+    """Ramene des points sur la surface d'un volume ; renvoie points et normales."""
+    P = np.array(P, float); e = .0012
+    for _ in range(n):
+        g = np.stack([f(P + np.eye(3)[k] * e) - f(P - np.eye(3)[k] * e) for k in range(3)], -1) / (2 * e); l = np.linalg.norm(g, axis=-1, keepdims=True) + 1e-9; P = P - np.clip(f(P)[..., None], -.02, .02) * g / l / np.maximum(l, .6)
+    g = np.stack([f(P + np.eye(3)[k] * e) - f(P - np.eye(3)[k] * e) for k in range(3)], -1); N = g / (np.linalg.norm(g, axis=-1, keepdims=True) + 1e-9); return P + N * hors, N
+def reech(P, pas):
+    P = np.array(P, float); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); n = max(2, int(d[-1] / pas)); q = np.linspace(0, d[-1], n); return np.stack([np.interp(q, d, P[:, k]) for k in range(3)], 1)
+FIL = (.46, .30, .11)
+def couture(nom, f, P, os_, pas=.0105, l=.0036, r=.0016, col=FIL, mat="cuir", sens=0, bourrelet=0., miroir=False):
+    """Points de fil en relief, un par un, le long d'un trait ramene sur la surface."""
+    Q, N = poser(f, reech(P, pas), hors=r * .35); T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; W = np.cross(N, T); V = []; F = []
+    for q, n_, t_, w_ in zip(Q, N, T, W):
+        a = t_ * math.cos(sens) + w_ * math.sin(sens); c = np.cross(n_, a); b = len(V)
+        for x, k in ((-1., .35), (-.55, .95), (.55, .95), (1., .35)):
+            for j in range(5): an = 2 * math.pi * j / 5; V.append(q + a * l * x + (c * math.cos(an) + n_ * math.sin(an)) * r * k + n_ * r * .5 * (1 - x * x))
+        for i in range(3):
+            for j in range(5): F.append((b + i * 5 + j, b + i * 5 + (j + 1) % 5, b + (i + 1) * 5 + (j + 1) % 5, b + (i + 1) * 5 + j))
+        F += [tuple(b + j for j in range(4, -1, -1)), tuple(b + 15 + j for j in range(5))]
+    V = np.array(V); ajouter(nom, V, F, col, mat, os_)
+    if miroir: ajouter(nom + "_m", V * [-1, 1, 1], [tuple(x)[::-1] for x in F], col, mat, [o.replace("_g", "_d") if o.endswith("_g") else o for o in os_])
+    if bourrelet:
+        A, NA = poser(f, reech(P, .012), hors=-.0008); V, F = tube(A, bourrelet, 6); cb = lambda V_: np.array(col) * .0 + np.array(BOURRE) * (.8 + .3 * val3(V_, 30))[:, None]; ajouter(nom, V, F, cb, "tissu", os_)
+        if miroir: ajouter(nom + "_m", V * [-1, 1, 1], [tuple(x)[::-1] for x in F], cb, "tissu", [o.replace("_g", "_d") if o.endswith("_g") else o for o in os_])
+BOURRE = MANTEAU
+def clou(nom, f, P, os_, r=.0065, h=.5, col=OR, mat="metal", n=7):
+    Q, N = poser(f, np.array(P, float)); V = []; F = []
+    for q, n_ in zip(Q, N):
+        X = np.cross(n_, [.3, .2, .9]); X /= np.linalg.norm(X); Y = np.cross(n_, X); b = len(V); pr = ((1.0, -.15), (1.0, .18), (.80, .62), (.42, .92), (0.02, 1.))
+        for a_, z_ in pr:
+            for j in range(n): an = 2 * math.pi * j / n; V.append(q + (X * math.cos(an) + Y * math.sin(an)) * r * a_ + n_ * r * h * z_)
+        for i in range(len(pr) - 1):
+            for j in range(n): F.append((b + i * n + j, b + i * n + (j + 1) % n, b + (i + 1) * n + (j + 1) % n, b + (i + 1) * n + j))
+    ajouter(nom, np.array(V), F, col, mat, os_)
+# manteau
+for sx_ in (1, -1):
+    ZS = np.linspace(1.44, .985, 40); XO = ouv(np.stack([0 * ZS, 0 * ZS, ZS], 1))
+    couture("manteau", f_manteau, np.stack([sx_ * (XO + .0165), np.full(40, -.15), ZS], 1), CORPS, bourrelet=0)
+    couture("manteau", f_manteau, [(sx_ * (.172 - .22 * (z - 1.34) ** 2 * 4), y, z) for y, z in [(-.06 + .02 * math.sin(q), 1.34 + .10 * math.sin(q)) for q in np.linspace(-1.2, 1.5, 14)]], CORPS, bourrelet=.0042)
+    couture("manteau", f_manteau, [(sx_ * (.172 - .22 * (z - 1.34) ** 2 * 4), y, z) for y, z in [(.08, 1.34 + .10 * math.sin(q)) for q in np.linspace(-1.2, 1.4, 14)]], CORPS, bourrelet=.0042)
+    couture("manteau", f_manteau, [(sx_ * (.085 + .25 * np.clip(1.28 - z, -.1, .15) ** 2 * 4), .12, z) for z in np.linspace(1.42, .98, 24)], CORPS, bourrelet=.0036)
+    # rabat de poche, epais, liseret et bouton
+    def f_rab(p, sx_=sx_): x = p[..., 0] * sx_ - .132; z = p[..., 2] - 1.062; ha = .046; bas = -.020 - .010 * np.cos(np.clip(x / ha, -1, 1) * math.pi * .5) ; d = np.maximum(np.abs(f_torse(p, .0300)) - .0072, np.abs(x) - ha); d = np.maximum(d, np.maximum(z - .020, bas - z)); return np.maximum(d, p[..., 1] + .0) - .0015
+    piece("manteau", f_rab, (min(0, sx_ * .20), -.20, 1.01), (max(0, sx_ * .20), .01, 1.10), .0030, cmant, "tissu", CORPS)
+    couture("manteau", f_rab, [(sx_ * (.132 + x), -.14, 1.062 - .012 - .010 * math.cos(x / .046 * math.pi * .5)) for x in np.linspace(-.037, .037, 14)], CORPS, pas=.0085)
+    clou("bouton", f_rab, [(sx_ * .132, -.14, 1.053)], CORPS, r=.0105, h=.7)
+    clou("bouton", f_manteau, [(sx_ * .048, .13, 1.045)], CORPS, r=.0115, h=.7)
+couture("manteau", f_manteau, [(0, .14, z) for z in np.linspace(1.43, .98, 26)], CORPS, bourrelet=.0044)
+# manche et parement
+def cercle(f, ce, ax, r, n=40): ax = np.array(ax) / np.linalg.norm(ax); X = np.cross(ax, [0, 1, 0]); X /= np.linalg.norm(X); Y = np.cross(ax, X); return [np.array(ce) + (X * math.cos(q) + Y * math.sin(q)) * r for q in np.linspace(0, 2 * math.pi, n)]
+OM = ["clav_g", "bras_g", "avant_g", "torse"]
+couture("manche", f_manche, [(.16 + .21 * t, -.06, 1.43 - .23 * t) for t in np.linspace(.05, .95, 24)], OM, bourrelet=.0036, miroir=True)
+for a_ in (-.026, .034): couture("revers", f_revers, cercle(f_revers, np.array(J["avant_g"]) + AX * a_, AX, .078), ["avant_g", "bras_g"], miroir=True)
+for a_ in (-.016, .022):
+    Q = np.array(J["avant_g"]) + AX * a_ + np.array([.05, -.05, .05]); clou("revers", f_revers, [Q], ["avant_g", "bras_g"], r=.0095, h=.7); clou("revers_m", lambda p: f_revers(p * [-1, 1, 1]), [Q * [-1, 1, 1]], ["avant_d", "bras_d"], r=.0095, h=.7)
+# col de chemise, poignets
+couture("bande_chemise", f_bout, cercle(f_bout, le(.152), AX, .047), ["avant_g"], pas=.0085, l=.0028, r=.0012, col=(.40, .31, .18), miroir=True)
+# baudrier : deux rangs de points, rivets, trous
+nb_ = np.array([.62, 0, .785]); tb_ = np.array([.785, 0, -.62]); cb_ = np.array([0, 0, 1.225])
+for o_ in (-.021, .021): couture("baudrier", f_baud, [cb_ + nb_ * o_ + tb_ * t + np.array([0, -.16, 0]) for t in np.linspace(-.20, .20, 30)], CORPS, pas=.0095, l=.0034, r=.0017, col=(.36, .22, .09)); couture("baudrier", f_baud, [cb_ + nb_ * o_ + tb_ * t + np.array([0, .16, 0]) for t in np.linspace(-.20, .20, 30)], CORPS, pas=.0095, l=.0034, r=.0017, col=(.36, .22, .09))
+clou("baudrier", f_baud, [cb_ + tb_ * t + np.array([0, -.16, 0]) for t in (-.16, -.115, .085, .125, .165)], CORPS, r=.0075)
+# pantalon : couture de cote, bretelle de genou, pieces rapiecees
+OP = ["bassin", "cuisse_g", "tibia_g", "cuisse_d", "tibia_d"]; BOURRE = PANT
+for sx_ in (1, -1):
+    couture("pantalon", f_pant, [(sx_ * .24, 0, z) for z in np.linspace(.93, .44, 40)], OP, col=(.30, .22, .13), bourrelet=.0048)
+    def f_pie(p, sx_=sx_): x = p[..., 0] * sx_ - (.125 if sx_ > 0 else .118); z = p[..., 2] - (.62 if sx_ > 0 else .72); a_ = .18 * sx_; u, v = x * math.cos(a_) - z * math.sin(a_), x * math.sin(a_) + z * math.cos(a_); d = np.maximum(np.abs(f_pant(p) - .003) - .0048, np.maximum(np.abs(u) - .040 - .004 * np.sin(v * 70), np.abs(v) - .048 - .004 * np.sin(u * 80))); return np.maximum(d, p[..., 1] + .01)
+    piece("pantalon", f_pie, (min(0, sx_ * .22), -.16, .53), (max(0, sx_ * .22), .01, .80), .0034, lambda V: np.array(PANT) * [1.9, 1.45, 1.1] * (.75 + .5 * val3(V, 26))[:, None], "tissu", OP)
+    cx_, cz_ = (.125, .62) if sx_ > 0 else (.118, .72)
+    for (ax_, az_, bx_, bz_) in ((-1, -1, 1, -1), (1, -1, 1, 1), (1, 1, -1, 1), (-1, 1, -1, -1)): couture("pantalon", f_pant, [(sx_ * (cx_ + (ax_ + (bx_ - ax_) * t) * .041), -.11, cz_ + (az_ + (bz_ - az_) * t) * .049) for t in np.linspace(.06, .94, 12)], OP, pas=.0125, l=.0075, r=.0021, col=(.42, .30, .15), sens=1.5708)
+# bottes : couture arriere, empeigne, trepointe, bouts
+OB = ["tibia_g", "pied_g", "orteil_g"]; BOURRE = CUIR
+couture("botte", f_botte, [(.124, .10, z) for z in np.linspace(.37, .09, 26)], OB, col=(.38, .24, .10), bourrelet=.0045, miroir=True)
+couture("botte", f_botte, [(.128 + .055 * math.sin(q), -.055 - .035 * math.cos(q * .9), .115 - .035 * abs(math.sin(q))) for q in np.linspace(-1.35, 1.35, 22)], OB, col=(.38, .24, .10), bourrelet=.0040, miroir=True)
+couture("botte", f_botte, [(.134 + .075 * math.cos(q), -.035 + .16 * math.sin(q), .030) for q in np.linspace(0, 2 * math.pi, 60)], OB, pas=.0115, l=.0040, r=.0022, col=(.42, .28, .12), miroir=True)
+couture("rabat", lambda p: f_rabat(p), cercle(None, (.119, .006, .345), (0, 0, 1), .10), ["tibia_g"], col=(.38, .24, .10), miroir=True) if True else None
+# chapeau : points le long du bord, barbe et cheveux par defaut en boucles modelees dans la meme silhouette
+boucles("barbe", MB, ["machoire", "barbe1", "barbe2", "tete"], nb=3, ec=.0115, gros=.60, frise=.0045)
+boucles("cheveux", MC, ["tete", "queue1", "queue2"], centre=(0, .020), nb=2, ec=.010, gros=.64, frise=.004)
+boucles("moustache", [([(.003, -.121, 1.598), (.024, -.126, 1.596), (.052, -.112, 1.583), (.080, -.092, 1.580), (.098, -.080, 1.594), (.102, -.078, 1.612)], [.0085, .0140, .0135, .0090, .0062, .0022]), ([(.006, -.120, 1.594), (.030, -.120, 1.584), (.058, -.104, 1.570)], [.008, .0105, .0040])], ["tete", "coin_g"], nb=3, ec=.0052, gros=.60, n=13, m=8, miroir=True, frise=.0012)
+boucles("sourcil", [([(.012, -.112, 1.676), (.034, -.115, 1.690), (.062, -.095, 1.689), (.078, -.074, 1.674)], [.0070, .0105, .0085, .0030]), ([(.020, -.112, 1.690), (.040, -.112, 1.700), (.062, -.094, 1.696)], [.006, .0085, .0030])], ["sourcil_g"], nb=3, ec=.0045, gros=.62, n=10, m=7, miroir=True, frise=.0010)
 # ------------------------------------------------------------------ assemblage, creux, poids
 # groupe de teinte et numero de visibilite de chaque piece
 TG = dict(peau=0, poil=1, manteau=2, doublure=3, ceinture=4, pantalon=5, bottes=6, chapeau=7, orr=8, chemise=9, oeil=10, cuir=11, main=12, bandana=13)

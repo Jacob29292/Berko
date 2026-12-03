@@ -146,7 +146,7 @@ def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
 
 
 def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
-    P = np.asarray(P, float); fin_c = len(P) > 2 and r < .075
+    P = np.asarray(P, float); droit_c = len(P) == 2; fin_c = (len(P) > 2 and r < .075) or (len(P) == 2 and r >= .045 and r < .14)
     if mat == "corde" and .03 <= r <= .065: r = r * 1.25; n = max(n, 8)
     if mou and len(P) == 2:
         t = np.linspace(0, 1, 13)[:, None]; P = P[0] * (1 - t) + P[1] * t; P[:, 2] -= mou * 4 * t[:, 0] * (1 - t[:, 0])
@@ -156,7 +156,7 @@ def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
     tors = mat == "corde" and r >= .026 and fin_c
     if tors:
-        lq = np.arange(0, l[-1], max(.022, r * .62)); P = np.stack([np.interp(lq, l, P[:, k]) for k in range(3)], 1); T = nz(np.gradient(P, axis=0)); l = lq; n = 12
+        lq = np.arange(0, l[-1], max(.022, r * .62) if len(P) > 4 and l[-1] < 40 and not droit_c else max(.05, r * 1.05)); P = np.stack([np.interp(lq, l, P[:, k]) for k in range(3)], 1); T = nz(np.gradient(P, axis=0)); l = lq; n = 12
     Xp = None
     for i in range(len(P)):
         X = nz(np.cross(T[i], ref)) if Xp is None else nz(Xp - T[i] * (Xp @ T[i])); Xp = X if tors else None; Y = np.cross(T[i], X)
@@ -624,9 +624,64 @@ def voile(nom, k, y, z1, z0, w1, w0):
             z = z1 - H * v + (.95 * (1 - q ** 2) * v ** 4 if True else 0) - .12 * math.sin(u * math.pi * 12) ** 2 * (1 - v) ** 8
             if j == nv - 1: z += R.uniform(-.06, .10)
             V.append((x, y + b, z)); C.append((.80, .70, .50, 1. if j == 0 or j == nv - 1 or i in (0, nx - 1) else 0.)); UV.append((u, 1 - v))
+    VG_ = np.array(V).reshape(nv, nx, 3); mv_ = ("voile_grande" if k == 0 else "voile_petite") + "_" + nom
+    def Sf(u_, v_): # point de la toile
+        x_, y_ = np.clip(u_, 0, 1) * (nx - 1), np.clip(v_, 0, 1) * (nv - 1); i_, j_ = int(min(x_, nx - 2)), int(min(y_, nv - 2)); a_, b_ = x_ - i_, y_ - j_; return (VG_[j_, i_] * (1 - a_) + VG_[j_, i_ + 1] * a_) * (1 - b_) + (VG_[j_ + 1, i_] * (1 - a_) + VG_[j_ + 1, i_ + 1] * a_) * b_
+    # trous : toile arrachee, bords en lambeaux
+    trous_ = [(R.uniform(.12, .88), R.uniform(.22, .85), R.uniform(.018, .042), R.uniform(0, 6)) for _ in range(3)]
+    def perce(u_, v_):
+        for a_, b_, r_, f_ in trous_:
+            d_ = math.hypot((u_ - a_) * w1, (v_ - b_) * H) / (r_ * w1); q_ = math.atan2(v_ - b_, u_ - a_)
+            if d_ < .97 + .35 * math.sin(q_ * 3 + f_) + .25 * math.sin(q_ * 5 + f_ * 2): return True
+        return False
+    for j in range(1, nv - 1): # les points proches d'un trou glissent sur son bord : contour net
+        for i in range(1, nx - 1):
+            u_, v_ = i / (nx - 1), j / (nv - 1)
+            for a_, b_, r_, f_ in trous_:
+                dx_, dy_ = (u_ - a_) * w1, (v_ - b_) * H; q_ = math.atan2(v_ - b_, u_ - a_); lim = r_ * w1 * (1 + .35 * math.sin(q_ * 3 + f_) + .25 * math.sin(q_ * 5 + f_ * 2)); d_ = math.hypot(dx_, dy_) + 1e-6
+                if abs(d_ - lim) < .60 * w1 / (nx - 1): e_ = lim / d_; V[j * nx + i] = tuple(Sf(a_ + dx_ * e_ / w1, b_ + dy_ * e_ / H)); UV[j * nx + i] = (a_ + dx_ * e_ / w1, 1 - (b_ + dy_ * e_ / H))
     for j in range(nv - 1):
-        for i in range(nx - 1): a = j * nx + i; F.append((a, a + 1, a + nx + 1, a + nx))
-    VO.piece(V, F, C, UV, ("voile_grande" if k == 0 else "voile_petite") + "_" + nom)
+        for i in range(nx - 1):
+            a = j * nx + i
+            if not perce((i + .5) / (nx - 1), 1 - (1 - (j + .5) / (nv - 1))): F.append((a, a + 1, a + nx + 1, a + nx))
+    VO.piece(V, F, C, UV, mv_)
+    def ruban(pts, larg, ep, teinte=1., perp=None):
+        """Bande de toile epaisse posee a cheval sur la voile ; pts en (u, v)."""
+        P_ = np.array([Sf(*q_) for q_ in pts]); T_ = nz(np.gradient(P_, axis=0)); Vr = []; Cr = []; Ur = []; Fr = []
+        for q_, (u_, v_), t_ in zip(P_, pts, T_):
+            du_ = Sf(u_ + .01, v_) - Sf(u_ - .01, v_); dv_ = Sf(u_, v_ + .01) - Sf(u_, v_ - .01); n_ = nz(np.cross(du_, dv_)); l_ = nz(np.cross(n_, t_))
+            for x_, y_ in ((-1, .35), (-.62, 1), (.62, 1), (1, .35), (1, -.35), (.62, -1), (-.62, -1), (-1, -.35)): Vr.append(q_ + l_ * x_ * larg / 2 + n_ * y_ * ep / 2); Cr.append((.80 * teinte, .70 * teinte, .50 * teinte, 0)); Ur.append((u_, 1 - v_))
+        for a_ in range(len(pts) - 1):
+            for b_ in range(8): Fr.append((a_ * 8 + b_, a_ * 8 + (b_ + 1) % 8, (a_ + 1) * 8 + (b_ + 1) % 8, (a_ + 1) * 8 + b_))
+        Fr += [tuple(range(7, -1, -1)), tuple((len(pts) - 1) * 8 + b_ for b_ in range(8))]; VO.piece(Vr, Fr, Cr, Ur, mv_, hz)
+    ta = np.linspace(0, 1, 40)
+    for c_ in range(1, 9): ruban([(c_ / 9, t_) for t_ in ta], .10, .060, .82)
+    for c_ in (0.010, .990): ruban([(c_, t_) for t_ in ta], .22, .070, .74)
+    for v_ in (.012, .985): ruban([(t_, v_) for t_ in np.linspace(0, 1, 60)], .24, .080, .74)
+    for v_ in ((.28, .44) if k == 0 else (.28,)): ruban([(t_, v_) for t_ in np.linspace(0, 1, 60)], .18, .060, .80) # bandes de ris
+    for cx_ in (0, 1): # renforts de coin : triangles etages
+        for e_ in (.06, .12, .18): ruban([(abs(cx_ - t_ * e_), 1 - (1 - t_) * e_ * 1.4) for t_ in np.linspace(0.02, 1, 12)], .14, .064, .74)
+    for _ in range(5 if k == 0 else 3): # pieces cousues : carre de toile epais, bord roule, gros points
+        pu, pv, la, ha, an = R.uniform(.12, .86), R.uniform(.15, .82), R.uniform(.030, .055), R.uniform(.045, .085), R.uniform(-.25, .25); te = R.uniform(.62, 1.05); ng = 7; Vr = []; Cr = []; Ur = []; Fr = []
+        uvp = lambda x_, y_: (pu + (x_ * math.cos(an) - y_ * math.sin(an)) * la, pv + (x_ * math.sin(an) + y_ * math.cos(an)) * ha)
+        for c2 in (1, -1):
+            for a_ in range(ng):
+                for b_ in range(ng):
+                    x_, y_ = a_ / (ng - 1) * 2 - 1, b_ / (ng - 1) * 2 - 1; u_, v_ = uvp(x_ * (1 + .06 * math.sin(y_ * 5 + pu * 40)), y_ * (1 + .06 * math.sin(x_ * 4 + pv * 40))); n_ = nz(np.cross(Sf(u_ + .01, v_) - Sf(u_ - .01, v_), Sf(u_, v_ + .01) - Sf(u_, v_ - .01))); bd = max(abs(x_), abs(y_)); Vr.append(Sf(u_, v_) + n_ * c2 * (.034 - .020 * (bd > .95))); Cr.append((.80 * te, .70 * te, .50 * te, 0)); Ur.append((u_, 1 - v_))
+        for c2 in (0, 1):
+            for a_ in range(ng - 1):
+                for b_ in range(ng - 1): o_ = c2 * ng * ng + a_ * ng + b_; q_ = (o_, o_ + 1, o_ + ng + 1, o_ + ng); Fr.append(q_ if c2 else q_[::-1])
+        tour_ = [(a_, 0) for a_ in range(ng)] + [(ng - 1, b_) for b_ in range(1, ng)] + [(a_, ng - 1) for a_ in range(ng - 2, -1, -1)] + [(0, b_) for b_ in range(ng - 2, 0, -1)]
+        for a_, b_ in zip(tour_, tour_[1:] + tour_[:1]): x0_, x1_ = a_[0] * ng + a_[1], b_[0] * ng + b_[1]; Fr.append((x0_, x1_, x1_ + ng * ng, x0_ + ng * ng))
+        VO.piece(Vr, Fr, Cr, Ur, mv_, hz)
+        for c_ in range(4):
+            for t_ in np.linspace(-.9, .9, 9 if c_ % 2 else 7):
+                pa = [uvp(*((t_, e_) if c_ == 0 else (e_, t_) if c_ == 1 else (t_, -e_) if c_ == 2 else (-e_, t_))) for e_ in (.84, 1.16)]; n_ = nz(np.cross(Sf(pu + .01, pv) - Sf(pu - .01, pv), Sf(pu, pv + .01) - Sf(pu, pv - .01)))
+                for c2 in (1, -1): A_, B_ = Sf(*pa[0]) + n_ * c2 * .040, Sf(*pa[1]) + n_ * c2 * .016; corde(VO, [A_, (A_ + B_) / 2 + n_ * c2 * .016, B_], .014, (.20, .14, .08), n=4, pas=9, mat="corde_voile")
+    for a_, b_, r_, f_ in trous_: # lambeaux autour des trous
+        for c_ in range(9):
+            q_ = c_ * .698 + f_; e_ = r_ * (1 + .35 * math.sin(q_ * 3 + f_) + .25 * math.sin(q_ * 5 + f_ * 2)) * 1.05; u0, v0 = a_ + math.cos(q_) * e_, b_ + math.sin(q_) * e_ * w1 / H; A_ = Sf(u0, v0); B_ = Sf(u0 + .006, v0 + .004); C_ = A_ * .45 + Sf(a_, b_) * .55 + np.array([0, R.uniform(-.10, .10), -.12]); n3 = np.array([0, .012, 0])
+            VO.piece([A_ + n3, B_ + n3, C_, A_ - n3, B_ - n3], [(0, 1, 2), (4, 3, 2), (0, 2, 3), (1, 4, 2)], [(.62, .52, .36, 0)] * 5, [(u0, 1 - v0)] * 5, mv_, hz)
     V = np.array(V).reshape(nv, nx, 3); corde(VO, V[:, 0], .05, n=6, pas=3, mat="corde_voile"); corde(VO, V[:, -1], .05, n=6, pas=3, mat="corde_voile"); corde(VO, V[-1], .05, n=6, pas=3, mat="corde_voile")
     for v in (16, 25) if k == 0 else (16,): # garcettes
         for i in range(5, nx - 3, 5): p = V[v, i]; corde(VO, [p + [0, .03, .02], p + [0, .10, -.18], p + [R.uniform(-.05, .05), .08, -.50]], .022, n=5, pas=2, mat="corde_voile")
