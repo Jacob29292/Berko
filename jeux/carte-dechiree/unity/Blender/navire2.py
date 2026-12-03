@@ -287,9 +287,10 @@ def vaigrage(zs_, y0, y1, haut, mat_col, retrait):
     for j, (za, zb) in enumerate(zip(zs_[:-1], zs_[1:])):
         zm = (za + zb) / 2
         for s in (-1, 1):
-            y = y0
-            while y < y1 - .2:
-                f = min(y1, y + R.uniform(1.8, 3.4)); f = y1 if y1 - f < .7 else f; q = np.linspace(y, f, max(2, int((f - y) / .3) + 1)); w_ = np.array([demi(v, zm)[0] - retrait for v in q]); P = np.stack([s * w_, q, np.full(len(q), zm)], 1)
+            y = y0; yf = y1
+            while y1 > 10 and yf > y0 and demi(yf, zm)[0] - retrait < .52: yf -= .1
+            while y < yf - .2:
+                f = min(yf, y + R.uniform(1.8, 3.4)); f = yf if yf - f < .7 else f; q = np.linspace(y, f, max(2, int((f - y) / .3) + 1)); w_ = np.array([demi(v, zm)[0] - retrait for v in q]); P = np.stack([s * w_, q, np.full(len(q), zm)], 1)
                 dw = np.array([demi(v, zb)[0] - demi(v, za)[0] for v in q]); cote = nz(np.stack([s * dw, 0 * q, np.full(len(q), zb - za)], 1)); larg = np.sqrt(dw ** 2 + (zb - za) ** 2) - .022
                 fen = any(abs((y + f) / 2 - v) < (f - y) / 2 + .75 for v in (-13.6, -10.6)) and 3.55 < zm < 4.95 and y1 < 0
                 if len(q) > 1 and w_.min() > .5:
@@ -301,7 +302,7 @@ def vaigrage(zs_, y0, y1, haut, mat_col, retrait):
                 y = f
 ZCV, ZPV = -.30, 2.6
 doublure(0, 1, lambda t: .985, 26); doublure(1, 1.97, lambda t: float(uq_fin(t)) - .004, 12)
-vaigrage(np.linspace(ZCV + .02, ZPV - .20, 6), -11.0, 9.8, 0, BOIS, .262); vaigrage(np.linspace(ZPV + .05, 5.95 - .25, 7), -16.4, -7.3, 0, BOIS, .245)
+vaigrage(np.linspace(ZCV + .02, ZPV - .20, 6), -11.0, 9.8, 0, BOIS, .262); vaigrage(np.linspace(ZPV + .05, 5.95 - .25, 7), -16.4, -7.3, 0, BOIS, .245); vaigrage(np.linspace(ZPV + .05, 4.22, 5), 8.75, 15.5, 0, BOIS, .30)
 def vaigrage_proue(z0, rangs, nj):
     """Planches et membrures a l'interieur du pavois avant, le long de la tonture."""
     if MARCHE: return
@@ -418,7 +419,7 @@ def poteau(x, y, z0, z1, l=.34): planche(D, [[x, y, z0], [x, y, z1]], [1, 0, 0],
 for x in (-4.2, -1.05, 1.05, 4.2): poteau(x, -7.08, ZP, ZD, .36)
 for x in (-1.0, 1.0, -3.4, 3.4): poteau(x, 8.72, ZP, ZF, .32)
 for z, y, h in ((ZD - .10, -6.82, .44), (ZF - .10, 8.52, .40)):
-    w = demi(y, z)[0] - .1; t = np.linspace(-1, 1, 25); planche(D, np.stack([t * w, np.full(25, y), z + 0 * t], 1), [0, 1, 0], .42, h, SOMBRE, c=.06, pas=.5); planche(D, np.stack([t * w, np.full(25, y + (.23 if y < 0 else -.23)), z + 0 * t], 1), [0, 0, 1], .10, .05, OR, mat="or", c=.02)
+    w = demi(y, z)[0] - .1; t = np.linspace(-1, 1, 25); planche(D, np.stack([t * w, np.full(25, y), z + 0 * t], 1), [0, 1, 0], .42, h, SOMBRE, c=.06, pas=.5); planche(D, np.stack([t * w, np.full(25, y + (.27 if y < 0 else -.27)), z + 0 * t], 1), [0, 0, 1], .10, .05, OR, mat="or", c=.02)
 def linteau(x0, x1, y, z): t = np.linspace(0, 1, 15); planche(D, np.stack([x0 + (x1 - x0) * t, np.full(15, y), z + .20 * np.sin(math.pi * t)], 1), [0, 1, 0], .30, .30, SOMBRE, c=.05, pas=.2)
 linteau(-1.15, 1.15, -7.05, ZP + 2.42); linteau(-1.1, 1.1, 8.7, ZP + 1.66)
 for s in (-1, 1):
@@ -452,7 +453,7 @@ def rampe(x0, x1, y, z, h, L=None):
     t = np.linspace(0, 1, 40); c = np.abs(t * 2 - 1); zz = z + h + .22 * (1 - c ** 2) + .0; yy = y + .0 * t; P = np.stack([x0 + (x1 - x0) * t, np.full(40, y), zz], 1); P[:, 2] -= .30 * st(.86, 1, c)
     planche(D, P, [0, 1, 0], .54, .40, SOMBRE, c=.11, pas=.2); P2 = P + [0, 0, -.25]; planche(D, P2, [0, 1, 0], .34, .09, OR, mat="or", c=.02, pas=.3)
     n = int(abs(x1 - x0) / .80)
-    for k in range(1, n): f = k / n; zt = np.interp(f, t, P[:, 2]); balustre((x0 + (x1 - x0) * f, y, z + .02), zt - z - .2, ep=1.25)
+    for k in range(1, n): f = k / n; zt = np.interp(f, t, P[:, 2]); balustre((x0 + (x1 - x0) * f, y, z + .02), zt - z - .31, ep=1.25)
     for k in (0, 39): tour(D, (P[k][0], y, z), [(.32, 0), (.32, .20), (.22, .28), (.20, .66), (.31, .84), (.31, P[k][2] - z + .1), (.40, P[k][2] - z + .18), (.38, P[k][2] - z + .40), (.20, P[k][2] - z + .58), (.04, P[k][2] - z + .62)], SOMBRE, n=16)
 rampe(-2.2, 2.2, -6.75, ZD, 1.02); rampe(-1.4, 1.4, 8.62, ZF, .95)
 # rambarde laterale du chateau, sur le pavois
@@ -676,8 +677,8 @@ def mat_(nom, y, z0, z1, r, vergues):
         P = np.array([0, y, 0]) + d * (rr[:, None] - .01) + np.array([0, 0, 1.]) * zz[:, None]; planche(G, P, [-d[1], d[0], 0], 2 * math.pi * rr / 11 * .985, .075, BOIS, c=.018, reech=False, jeu=.16)
     tour(G, (0, y, ZC if y > -11 else ZP), [(r * 1.12, 0), (r * 1.12, (ZP - ZC) + .1)], BOIS, n=18); tour(G, (0, y, ZC if y > -11 else ZP), [(r * 1.7, 0), (r * 1.7, .12), (r * 1.4, .2), (r * 1.2, .3)], SOMBRE, n=20)
     if z0 > ZP: tour(G, (0, y, ZP - .2), [(r * 1.1, 0), (r * 1.1, z0 - ZP)], BOIS, n=18); tour(G, (0, y, ZP), [(r * 1.7, 0), (r * 1.7, .12), (r * 1.4, .2), (r * 1.2, .3)], SOMBRE, n=20)
-    for z in np.arange(z0 + .5, zt, 1.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.25, .03), (r * 1.25, .15), (r * 1.16, .18)], FER, "fer", 18)
-    tour(G, (0, y, z0), [(r * 2.0, 0), (r * 2.0, .14), (r * 1.6, .22), (r * 1.3, .42), (r * 1.1, .44)], SOMBRE, n=20)
+    for z in np.arange(z0 + .66, zt, 1.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.25, .03), (r * 1.25, .15), (r * 1.16, .18)], FER, "fer", 18)
+    tour(G, (0, y, z0), [(r * 2.0, 0), (r * 2.0, .14), (r * 1.6, .22), (r * 1.40, .42), (r * 1.36, .54), (r * 1.1, .58)], SOMBRE, n=20)
     for z in (z0 + 2.2, z0 + 2.9): tour(G, (0, y, z), [(r * 1.16, -.04), (r * 1.46, .04), (r * 1.46, .34), (r * 1.16, .42)], VERT if z < z0 + 2.5 else OR, "peint" if z < z0 + 2.5 else "or", 18)
     for k, z in enumerate(np.arange(z0 + .7, zt - .6, .42)): # echelons cloues sur le mat, face arriere
         bloc(G, (0, y - r * 1.16 - .08, z), (.62, .16, .11), CLAIR, cc=.03, jeu=.2)
