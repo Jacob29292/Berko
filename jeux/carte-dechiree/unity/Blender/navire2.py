@@ -212,7 +212,7 @@ def doublure(ta, tb, uf, nt):
             for i in range(nu - 1):
                 a = j * nu + i; m = (V[a] + V[a + nu + 1]) / 2
                 if not any(abs(m[1] - q) < .62 and 2.75 < m[2] < 3.80 for q in SABORDS): F.append((a, a + 1, a + nu + 1, a + nu))
-        K.piece(V, F, [(*SOMBRE, 0)] * len(V), [(v[1], v[2]) for v in V], "bois")
+        K.piece(V, F, [(.205, .098, .042, 0)] * len(V), [(v[1], v[2]) for v in V], "bois")
 doublure(0, 1, lambda t: .985, 26); doublure(1, 1.97, lambda t: float(uq_fin(t)) - .004, 12)
 # etrave et quille
 P = np.array([[0, float(yb(t)) + .06, float(ZK + (zs(1.) - ZK) * t)] for t in np.linspace(0, 1, 20)])

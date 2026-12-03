@@ -6,6 +6,7 @@ Shader "Ile/Perso" { Properties { _Dummy("x",Float)=0 _Mtissu("t",2D)="gray"{} _
  CBUFFER_START(UnityPerMaterial)
  float _Dummy;
  CBUFFER_END
+ float4 _Ratio[16]; float _Vis[32]; float _Perso;
  TEXTURE2D(_Mtissu);TEXTURE2D(_Mcuir);TEXTURE2D(_Mpoil);TEXTURE2D(_Mpeau);SAMPLER(sampler_Mtissu);
  ENDHLSL
  Pass { Tags{"LightMode"="UniversalForward"} Cull Off
@@ -18,9 +19,9 @@ Shader "Ile/Perso" { Properties { _Dummy("x",Float)=0 _Mtissu("t",2D)="gray"{} _
   #pragma multi_compile_fog
   #pragma multi_compile _ _ADDITIONAL_LIGHTS
   #pragma multi_compile _ _FORWARD_PLUS _CLUSTER_LIGHT_LOOP
-  struct A{float4 p:POSITION;float3 n:NORMAL;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float4 c:COLOR;float2 d:TEXCOORD2;float2 e:TEXCOORD3;};
+  struct A{float4 p:POSITION;float3 n:NORMAL;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float4 c:COLOR;float2 d:TEXCOORD2;float2 e:TEXCOORD3;float2 g:TEXCOORD4;};
   struct V{float4 pos:SV_POSITION;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float3 w:TEXCOORD2;float3 n:TEXCOORD3;float4 c:COLOR;float f:TEXCOORD5;float3 o:TEXCOORD6;float3 m:TEXCOORD7;};
-  V vert(A i){V o;o.w=TransformObjectToWorld(i.p.xyz);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.o=float3(i.a.x,i.d.x,i.a.y);o.m=float3(i.d.y,i.e.x,i.e.y);o.a=float2(i.a.x+i.d.x*.7,i.a.y);o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}
+  V vert(A i){V o;o.w=TransformObjectToWorld(i.p.xyz);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.o=float3(i.a.x,i.d.x,i.a.y);o.m=float3(i.d.y,i.e.x,i.e.y);o.a=float2(i.a.x+i.d.x*.7,i.a.y);o.b=i.b;o.c=i.c; if(_Perso>.5){ o.c.rgb*=_Ratio[(int)(i.g.x+.5)].rgb; if(_Vis[(int)(i.g.y+.5)]<.5)o.pos=float4(3,3,3,1); }o.f=ComputeFogFactor(o.pos.z);return o;}
   float3 Relief(float3 n,float3 w,float h){ float3 dx=ddx(w),dy=ddy(w); float3 r1=cross(dy,n),r2=cross(n,dx); float de=dot(dx,r1); float3 g=sign(de)*(ddx(h)*r1+ddy(h)*r2); return normalize(abs(de)*n-g); }
   #define TRI(T,e) (W.x*SAMPLE_TEXTURE2D_BIAS(T,sampler_Mtissu,i.o.yz/(e),-.5)+W.y*SAMPLE_TEXTURE2D_BIAS(T,sampler_Mtissu,i.o.xz/(e)+.37,-.5)+W.z*SAMPLE_TEXTURE2D_BIAS(T,sampler_Mtissu,i.o.xy/(e)+.71,-.5))
   float3 Rampe(float3 c,float t,float3 fo,float3 cl){ t=lerp(t,(floor(t*4)+.5)/4*.75+.125,_Toon*.8); float3 a=c*fo,b=c*cl+.010; return t<.5?lerp(a,c,smoothstep(0,1,t*2)):lerp(c,b,smoothstep(0,1,t*2-1)); }
@@ -52,14 +53,14 @@ Shader "Ile/Perso" { Properties { _Dummy("x",Float)=0 _Mtissu("t",2D)="gray"{} _
   #pragma fragment frag
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
   float3 _LightDirection;
-  float4 vert(float4 p:POSITION,float3 n:NORMAL):SV_POSITION{return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(p.xyz),TransformObjectToWorldNormal(n),_LightDirection)));}
+  float4 vert(float4 p:POSITION,float3 n:NORMAL,float2 g:TEXCOORD4):SV_POSITION{ if(_Perso>.5&&_Vis[(int)(g.y+.5)]<.5)return float4(3,3,3,1); return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(TransformObjectToWorld(p.xyz),TransformObjectToWorldNormal(n),_LightDirection)));}
   half4 frag():SV_Target{return 0;}
   ENDHLSL }
  Pass { Name "DepthOnly" Tags{"LightMode"="DepthOnly"} ColorMask R Cull Off
   HLSLPROGRAM
   #pragma vertex vert
   #pragma fragment frag
-  float4 vert(float4 p:POSITION):SV_POSITION{ return TransformObjectToHClip(p.xyz); }
+  float4 vert(float4 p:POSITION,float2 g:TEXCOORD4):SV_POSITION{ if(_Perso>.5&&_Vis[(int)(g.y+.5)]<.5)return float4(3,3,3,1); return TransformObjectToHClip(p.xyz); }
   half4 frag(float4 p:SV_POSITION):SV_Target{return p.z;}
   ENDHLSL }
  } }

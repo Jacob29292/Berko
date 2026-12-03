@@ -13,5 +13,6 @@ using UnityEngine; using UnityEngine.Rendering;
   int mask=~(1<<2); float lim=voulu; if(Physics.SphereCast(Pw,.14f,(Ow-Pw).normalized,out var hh,Mathf.Max(.01f,(Ow-Pw).magnitude),mask,QueryTriggerInteraction.Ignore)&&ep>0)Ow=Pw+(Ow-Pw).normalized*Mathf.Max(0,hh.distance-.02f); var moi=m.GetComponent<CharacterController>(); bool en=moi.enabled; moi.enabled=false; if(Physics.SphereCast(Ow,.18f,dir,out var h,voulu,mask,QueryTriggerInteraction.Ignore))lim=Mathf.Max(.45f,h.distance-.06f); moi.enabled=en;
   dist=lim<dist?Mathf.Lerp(dist,lim,1-Mathf.Exp(-dt*28)):Mathf.Lerp(dist,lim,1-Mathf.Exp(-dt*3.2f)); var P=Ow+dir*dist; if(bord)P=nav.fantome.InverseTransformPoint(P); ct.position=M(P)+tr; ct.rotation=pont*rq; if(!bord&&nav){ float e=nav.Eau(ct.position.x,ct.position.z)+.25f; if(!m.Nage&&ct.position.y<e)ct.position=new Vector3(ct.position.x,e,ct.position.z); }
   if(peau)peau.shadowCastingMode=dist<.95f?ShadowCastingMode.ShadowsOnly:ShadowCastingMode.On; Fov(butFov-4,dt); }
+ void Update(){ if(!m||!m.cam)return; var p=m.cam.transform.position; float e=nav?nav.Eau(p.x,p.z):0; bool dedans=nav&&nav.aBord; float b=!dedans&&p.y<e-.02f?1:0; Shader.SetGlobalFloat("_SousEau",b); AudioListener.volume=Reglages.Volume*(b>.5f?.45f:1); }
  void Fov(float v,float dt){ fov=Mathf.Lerp(fov,v,1-Mathf.Exp(-dt*8)); m.cam.fieldOfView=fov; }
 }

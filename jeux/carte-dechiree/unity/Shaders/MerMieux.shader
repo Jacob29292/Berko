@@ -11,7 +11,7 @@ Shader "Ile/MerMieux" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Q
   #include "Base.hlsl"
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
-  float4 _NavPos; float4 _NavDir; float _NavCale; // xz position, w = vitesse ; xz direction de la proue
+  float4 _NavPos; float4 _NavDir; float _NavCale,_SousEau; // xz position, w = vitesse ; xz direction de la proue
   static const float4 ON[6]={float4(.93,.37,64,.95),float4(.62,.78,43,.62),float4(.99,-.14,27,.44),float4(.36,.93,17,.27),float4(.80,-.60,11,.17),float4(-.25,.97,7,.10)};
   struct V{float4 pos:SV_POSITION;float3 w:TEXCOORD0;float2 p:TEXCOORD1;float h:TEXCOORD2;float f:TEXCOORD3;float am:TEXCOORD4;};
   float Ampl(float2 p){ float m=(.5-Masque(p).g)*120; float d=any(abs(p)>395)?60:m; return lerp(.16,1,smoothstep(8,60,d)); }
@@ -47,5 +47,6 @@ Shader "Ile/MerMieux" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Q
    float rou=frac(e*.42+t*.07); float bo=smoothstep(.78,.86,rou)*(1-smoothstep(.93,1,rou))*step(.45,Fbm(p*.35+7))*(1-smoothstep(2,3.2,e))*(1-smoothstep(200,500,dist)); bo=max(bo,(1-smoothstep(.0,.16+.10*sin(t*.8+p.x*.2),ep))*step(.28,Fbm(p*.8+t*.1)+.1)); ec=max(ec,bo);
    float2 ge=float2(ddx(ec),ddy(ec)); float rel=saturate(.5+dot(ge,normalize(float2(dot(l.direction,UNITY_MATRIX_V[0].xyz),-dot(l.direction,UNITY_MATRIX_V[1].xyz))+1e-4))*-2.2); float3 blanc=lerp(.82,1.06,rel)*lerp(float3(.46,.64,.78),float3(.97,.99,.98),saturate(dot(n,l.direction)*.6+.5)*so); c=lerp(c,blanc,saturate(ec)*.92);
    c=lerp(c,float3(.56,.78,.90),smoothstep(500,3200,dist)*.72);
+   if(_SousEau>.5){ float3 ho=SampleSceneColor(uv+n.xz*.05); float fe=smoothstep(.35,.75,dot(n,-v)); c=lerp(float3(.03,.30,.40),lerp(ho,float3(.14,.52,.60),.30),fe); c+=.10*smoothstep(.5,.8,Fbm(p*.5+t*.2)); }
    return half4(c,1); }
   ENDHLSL } } }

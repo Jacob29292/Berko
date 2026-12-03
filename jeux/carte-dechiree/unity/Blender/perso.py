@@ -48,6 +48,13 @@ def mailler(f, lo, hi, v):
 
 
 PIECES = []
+def meche(p, pts, rs, can=5, prof=.20, plat=1.0):
+    best = None; A = None; rr = None; tt = None; n = len(pts) - 1; T0 = np.array(pts[-1], float) - np.array(pts[0], float); T0 /= np.linalg.norm(T0); X0 = np.cross(T0, [0, 0, 1.]) if abs(T0[2]) < .95 else np.cross(T0, [0, 1., 0]); X0 /= np.linalg.norm(X0); Y0 = np.cross(T0, X0)
+    for k, (a, b, ra, rb) in enumerate(zip(pts[:-1], pts[1:], rs[:-1], rs[1:])):
+        a = np.array(a, float); b = np.array(b, float); ab = b - a; t = np.clip(((p - a) @ ab) / (ab @ ab + 1e-12), 0, 1); v = p - a - t[..., None] * ab; l = np.linalg.norm(v, axis=-1); r = ra + (rb - ra) * t; d = l - r; ang = np.arctan2(v @ X0, v @ Y0)
+        if best is None: best, A, rr, tt = d, ang, r, (k + t) / n
+        else: c = d < best; A = np.where(c, ang, A); rr = np.where(c, r, rr); tt = np.where(c, (k + t) / n, tt); best = np.minimum(best, d)
+    return best + rr * prof * (np.abs(np.sin(A * can / 2 + tt * .9)) ** .7 - .55)
 def plis(p, n, f, a, g=0.):
     """Plis de tissu a creux pinces, perpendiculaires a n."""
     n = np.array(n, float); q = (p @ n) * f + 1.3 * np.sin(p[..., 0] * 17 + g) + 1.1 * np.sin(p[..., 2] * 13 + p[..., 1] * 19 + g * 2); return a * (np.abs(np.sin(q)) ** .55 - .6)
@@ -331,7 +338,68 @@ piece("rabat", f_rabat, (-.01, -.13, .33), (.25, .14, .48), .0050, lambda V: np.
 piece("sangle", lambda p: np.maximum(np.abs(chaine(p, [(.125, .026, .150), (.130, -.05, .085)], [.063, .062], .02)) - .006, np.abs((p - np.array((.128, -.006, .118))) @ np.array([0, .46, .888])) - .014), (.04, -.12, .04), (.22, .11, .20), .0040, lambda V: np.array(CUIR) * .6, "cuir", ["pied_g"], 1, True)
 piece("boucle_botte", lambda p: np.maximum(boite(p, (.196, -.010, .120), (.018, .050, .046), .006), -boite(p, (.200, -.010, .120), (.05, .026, .022), .004)), (.16, -.05, .08), (.22, .03, .16), .0030, OR, "metal", ["pied_g"], 1, True)
 
+# ------------------------------------------------------------------ garde-robe : pieces au choix
+SB = [([(.010, -.114, 1.676), (.022, -.128, 1.690), (.030, -.128, 1.704)], [.0070, .0085, .0018]), ([(.018, -.116, 1.680), (.034, -.128, 1.692), (.048, -.122, 1.708)], [.0075, .0095, .0018]), ([(.030, -.114, 1.684), (.050, -.120, 1.694), (.066, -.104, 1.708)], [.0075, .0095, .0018]), ([(.044, -.104, 1.686), (.064, -.100, 1.692), (.084, -.080, 1.700)], [.0070, .0085, .0015]), ([(.054, -.094, 1.684), (.072, -.084, 1.682), (.088, -.066, 1.674)], [.0060, .0065, .0015])]
+def union(p, L, k, **q):
+    d = None
+    for pts, rs in L: e = meche(p, pts, rs, **q); d = e if d is None else sm(d, e, k)
+    return d
+
+piece("alt_sourcil", lambda p: union(p, SB, .0018, can=5, prof=.24), (-.0, -.15, 1.65), (.11, -.04, 1.73), .0019, poil, "poil", ["sourcil_g"], 1, True)
+def meches_barbe2():
+    L = []
+    for k in range(15): # cotes et menton
+        a = math.radians(-92 + 184 * k / 14); x = math.sin(a) * .080; y = -.034 - math.cos(a) * .066; z = 1.578 + .030 * abs(math.sin(a)) ** 2; l = .075 + .135 * math.cos(a) ** 2; o = .012 * math.sin(k * 2.3); L.append(([(x, y, z), (x * 1.10, y - .012, z - l * .33), (x * .84 + o, y - .016, z - l * .70), (x * .42 + o * 2, y * .95 - .006, z - l)], [.0205, .0250, .0190, .0020]))
+    for k in range(11):
+        a = math.radians(-70 + 140 * k / 10); x = math.sin(a) * .066; y = -.040 - math.cos(a) * .080; z = 1.556; l = .07 + .085 * math.cos(a); o = .014 * math.sin(k * 3.1 + 1); L.append(([(x, y, z), (x * 1.06 + o * .4, y - .013, z - l * .4), (x * .80 + o, y - .012, z - l * .75), (x * .55 + o * 1.6, y + .002, z - l)], [.0165, .0200, .0145, .0016]))
+    for s in (1, -1):
+        for k in range(3): z = 1.64 - k * .022; L.append(([(s * .089, -.012 - k * .006, z + .03), (s * .093, -.018 - k * .010, z), (s * .088, -.030 - k * .012, z - .035)], [.010, .0145, .0120]))
+    return L
+MB2 = [(a, [{.0215: .0205, .0235: .0250, .0180: .0190, .0040: .0020, .0165: .0165, .0185: .0200, .0130: .0145, .0030: .0016}.get(round(x, 4), x) for x in r]) for a, r in meches_barbe2()]
+piece("alt_barbe_meches", lambda p: sx(union(p, MB2, .0016, can=6, prof=.26), -ell(p, (0, -.114, 1.5810), (.028, .024, .0130)), .004), (-.14, -.17, 1.33), (.14, .04, 1.70), .0032, poil, "poil", ["machoire", "barbe1", "barbe2", "tete"])
+MM_ = [([(.002, -.128, 1.600), (.026, -.136, 1.600), (.056, -.122, 1.588), (.086, -.100, 1.588), (.106, -.084, 1.606), (.108, -.082, 1.628)], [.0080, .0135, .0140, .0100, .0062, .0012]), ([(.004, -.128, 1.596), (.030, -.130, 1.588), (.062, -.112, 1.572), (.092, -.092, 1.574), (.104, -.084, 1.588)], [.0075, .0125, .0110, .0070, .0012]), ([(.006, -.126, 1.592), (.028, -.124, 1.578), (.054, -.108, 1.558), (.064, -.102, 1.540)], [.0070, .0105, .0080, .0012])]
+def f_mous2(p): return union(p, MM_, .0016, can=5, prof=.24)
+piece("alt_moustache_meches", f_mous2, (-.006, -.17, 1.52), (.13, -.06, 1.65), .0020, poil, "poil", ["tete", "coin_g"], 1, True)
+def meches_cheveux2():
+    R_ = []
+    for k in range(22):
+        a = math.radians(-128 + 256 * k / 21); x = math.sin(a) * .090; y = .020 + math.cos(a) * .106; l = .155 + .03 * math.sin(k * 2.7); o = .010 * math.sin(k * 3.3)
+        R_.append(([(x * .90, y * .92, 1.765), (x * 1.07, y * 1.05, 1.715), (x * 1.10 + o, y * 1.06, 1.660), (x * 1.02 + o * 1.5, y * 1.03, 1.765 - l), (x * .90 + o * 2.2, y * 1.02, 1.735 - l)], [.018, .0215, .0215, .0150, .0015]))
+    for k in range(6): o = (k - 2.5) * .012; R_.append(([(o, .100, 1.61), (o * 1.7, .134, 1.555), (o * 1.9, .140, 1.485), (o * 1.2, .128, 1.42), (o * .8 + .01 * math.sin(k), .122, 1.365 + .012 * (k % 3))], [.013, .0165, .0165, .0120, .0012]))
+    return R_
+MC2 = meches_cheveux2()
+piece("alt_cheveux_meches", lambda p: sx(union(p, MC2, .0016, can=5, prof=.24), p[..., 2] - 1.728, .004), (-.14, -.10, 1.34), (.14, .18, 1.80), .0036, poil, "poil", ["tete", "queue1", "queue2"])
+def f_courte(p): d = f_tete(p) - .0105; d = np.maximum(d, p[..., 2] - (1.596 + .55 * np.clip(p[..., 1] + .060, 0, .07) + .02)); d = np.maximum(d, 1.505 - p[..., 2]); d = np.maximum(d, p[..., 1] - .004); d = np.maximum(d, (p[..., 1] + .02) * .6 + (1.53 - p[..., 2]) * .8); d = sx(d, -ell(p, (0, -.112, 1.580), (.030, .030, .0135)), .004); d = sx(d, -ell(p, (0, -.140, 1.617), (.040, .040, .022)), .004); return d + .0020 * np.sin(p[..., 0] * 260 + np.sin(p[..., 2] * 120) * 1.5) + .0012 * np.sin(p[..., 2] * 310 + p[..., 0] * 90)
+piece("alt_barbe_courte", f_courte, (-.11, -.16, 1.49), (.11, .02, 1.68), .0028, poil, "poil", ["machoire", "tete"])
+def f_haut(p): d = ell(p, (0, .020, 1.690), (.1055, .124, .112)); d = np.maximum(d, (1.742 - .50 * (p[..., 1] + .10)) - p[..., 2]); d = sm(d, ell(p, (.0, -.045, 1.772), (.075, .055, .032)), .03); a = np.arctan2(p[..., 0], p[..., 1] - .02); return d + .0030 * np.abs(np.sin(a * 19 + np.sin(p[..., 2] * 60) * .8)) ** .7
+piece("alt_cheveux_haut", f_haut, (-.13, -.13, 1.60), (.13, .16, 1.84), .0034, poil, "poil", ["tete"])
+def f_mch(p): return chaine(p, [(.150, .016, 1.420), (.215, .020, 1.378), (.300, .030, 1.280), (.378, .036, 1.190), le(.02)], [.060, .064, .058, .056, .052], .03) - plis(p, (.70, 0, -.71), 60, .0058) * .9
+piece("alt_manche_haut", f_mch, (.08, -.07, 1.10), (.46, .13, 1.52), .0056, lambda V: np.array(CHEMISE) * (.84 + .3 * val3(V, 36))[:, None], "tissu", ["clav_g", "bras_g", "avant_g", "torse"], 1, True)
+def f_band(p): z = p[..., 2] - (1.712 - .20 * (p[..., 1] - .0)); d = np.maximum(np.abs(ell(p, (0, .018, 1.676), (.101, .121, .112))) - .0055, -z); d = np.minimum(d, np.maximum(np.abs(ell(p, (0, .018, 1.676), (.104, .124, .112))) - .0080, np.abs(z - .004) - .016)); k = np.minimum(ell(p, (0, .142, 1.668), (.024, .020, .020)), np.minimum(chaine(p, [(.006, .148, 1.664), (.040, .168, 1.62), (.046, .160, 1.55)], [.012, .020, .016], .01), chaine(p, [(-.006, .148, 1.664), (-.022, .175, 1.60), (-.016, .168, 1.52)], [.012, .020, .015], .01))); return sm(d, k, .008) - plis(p, (.2, .3, 1.), 70, .0018)
+piece("alt_bandana", f_band, (-.14, -.13, 1.49), (.14, .20, 1.82), .0038, lambda V: np.array(CEINT) * (.72 + .5 * val3(V, 40))[:, None] + ((np.sin(V[:, 0] * 150) * np.sin(V[:, 2] * 150 + V[:, 1] * 90)) > .72)[:, None] * np.array((.25, .22, .15)), "tissu", ["tete"])
+def f_bonnet(p): z = p[..., 2] - (1.705 - .10 * p[..., 1]); d = np.maximum(ell(p, (0, .020, 1.700), (.104, .122, .128)), -z); d = sm(d, chaine(p, [(0, .03, 1.80), (.02, .085, 1.835), (.05, .140, 1.80), (.065, .160, 1.745)], [.070, .045, .030, .016], .04), .03); d = np.minimum(d, np.maximum(np.abs(ell(p, (0, .020, 1.695), (.108, .126, .128))) - .012, np.abs(z - .016) - .024)); return d + .0026 * np.sin(np.arctan2(p[..., 0], p[..., 1] - .02) * 44)
+piece("alt_bonnet", f_bonnet, (-.15, -.15, 1.66), (.15, .20, 1.90), .0042, lambda V: np.array(MANTEAU) * 1.2 * (.72 + .5 * val3(V, 40))[:, None], "tissu", ["tete"])
+piece("alt_bandeau", lambda p: np.minimum(ell(p, (.040, -.103, 1.652), (.031, .0075, .029), rotm(6, -4, 26)), np.maximum(np.abs(ell(p, (0, .018, 1.672), (.0945, .1135, .30))) - .0035, np.abs((p - np.array((.040, -.10, 1.658))) @ np.array((-.36, .10, .93))) - .0065)), (-.12, -.13, 1.58), (.12, .15, 1.76), .0022, tuple(np.array(CUIR) * .5), "cuir", ["tete"])
+V, F = tube([(-.1035, .006 + .0135 * math.sin(a), 1.598 - .0135 + .0135 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 29)[:-1]], .0030, 8, True); ajouter("alt_anneau", V, F, OR, "metal", ["tete"])
+def f_lap(p0): # larges revers retournes
+    p = mir(p0); z = p0[..., 2]; o = ouv(p0); l = .030 + .055 * np.clip((z - 1.13) / .10, 0, 1) - .075 * np.clip((z - 1.375) / .03, 0, 1) * (p0[..., 1] < 9); x = p[..., 0] - o; d = np.abs(f_torse(p0, .0300 + .006 * np.sin(x * 40))) - .0052; d = np.maximum(d, np.abs(x - l * .5 + .004) - l * .5); d = np.maximum(d, np.abs(z - 1.285) - .165); return np.maximum(d, p0[..., 1] + .005)
+piece("alt_revers", f_lap, (-.24, -.22, 1.09), (.24, .02, 1.47), .0042, lambda V: np.array(DOUBLURE) * (.75 + .5 * val3(V, 26))[:, None], "tissu", CORPS)
+
+def f_gant(p): q = p - le(.215); t = q @ AX; r = np.linalg.norm(q - t[..., None] * AX, axis=-1); return np.maximum(np.abs(r - (.040 + .10 * np.clip(.03 - t, 0, .06))) - .0050, np.abs(t - .005) - .036) - .002
+piece("alt_gant", f_gant, (.38, -.12, .90), (.62, .12, 1.16), .0036, lambda V: np.array(CUIR) * 1.2 * (.7 + .6 * val3(V, 40))[:, None], "cuir", ["avant_g", "main_g"], 1, True)
 # ------------------------------------------------------------------ assemblage, creux, poids
+# groupe de teinte et numero de visibilite de chaque piece
+TG = dict(peau=0, poil=1, manteau=2, doublure=3, ceinture=4, pantalon=5, bottes=6, chapeau=7, orr=8, chemise=9, oeil=10, cuir=11, main=12, bandana=13)
+def classer(nom, V, C, mt):
+    b = nom[4:] if nom.startswith("alt_") else nom; n = b[:-2] if b.endswith("_m") else b; vis = 0
+    gt = {"tete": 0, "paupiere": 0, "paupiere_bas": 0, "langue": 14, "dent": 14, "oeil": 10, "main": 12, "ongle": 14, "manteau": 2, "manche": 2, "col": 2, "revers": 3, "basques": 2, "chemise": 9, "col_chemise": 9, "manche_chemise": 9, "bande_chemise": 9, "pantalon": 5, "botte": 6, "rabat": 6, "sangle": 6, "semelle": 14, "echarpe": 4, "noeud": 4, "ruban": 4, "ruban_chapeau": 4, "baudrier": 11, "tube_cartes": 11, "parchemin": 14, "plume": 14, "bord_chapeau": 7, "calotte": 7, "bandana": 13, "bonnet": 13, "bandeau": 11, "revers_col": 3, "gant": 11, "manche_haut": 9}.get(n, 8 if mt == MT["metal"] else 1 if mt == MT["poil"] else 14)
+    if nom == "alt_revers": gt = 3
+    vis = {"barbe": 1, "moustache": 2, "cheveux": 3, "sourcil": 4, "bord_chapeau": 5, "galon": 5, "calotte": 5, "ruban_chapeau": 5, "plume": 6, "tube_cartes": 7, "bagues_tube": 7, "parchemin": 7, "baudrier": 8, "boucle": 8, "ruban": 9, "alt_sourcil": 10, "alt_barbe_meches": 11, "alt_moustache_meches": 12, "alt_cheveux_meches": 13, "alt_barbe_courte": 14, "alt_cheveux_haut": 15, "alt_bandana": 16, "alt_bonnet": 17, "alt_bandeau": 18, "alt_anneau": 19, "alt_revers": 20, "alt_gant": 21, "manteau": 22, "manche": 22, "col": 22, "basques": 22, "revers": 22, "galon_basque": 22, "galon_devant": 22, "bouton": 22, "echarpe": 23, "noeud": 23, "alt_manche_haut": 24}.get(nom[:-2] if nom.endswith("_m") else nom, 0)
+    g = np.full(len(V), gt, float)
+    if n in ("basques", "col"): d1 = np.linalg.norm(C / (np.linalg.norm(C, axis=1, keepdims=True) + 1e-6) - np.array(DOUBLURE) / np.linalg.norm(DOUBLURE), axis=1); d2 = np.linalg.norm(C / (np.linalg.norm(C, axis=1, keepdims=True) + 1e-6) - np.array(MANTEAU) / np.linalg.norm(MANTEAU), axis=1); g = np.where(d1 < d2, 3., 2.)
+    if n == "oeil": g = np.where((C[:, 1] > C[:, 0] * 2.5) & (C[:, 1] < .5), 10., 14.)
+    return g, np.full(len(V), vis, float)
+GT = []; GV = []
 VV = []; FF = []; CC = []; MM = []; PO = []
 RAY = {"bassin": 1.3, "dos": 1.2, "torse": 1.5, "tete": 1.2, "cou": .8}
 def poids(V, noms):
@@ -341,11 +409,11 @@ def poids(V, noms):
     W /= W.sum(1, keepdims=True); W[W < .03] = 0; return W / W.sum(1, keepdims=True)
 ORDRE = list(OS); IDX = {n: i for i, n in enumerate(ORDRE)}
 for nom, V, F, C, mt, noms in PIECES:
-    noms = [n for n in noms if n in OS]; b = len(VV); W = poids(V, noms)
+    g1_, g2_ = classer(nom, V, C, mt); GT += list(g1_); GV += list(g2_); noms = [n for n in noms if n in OS]; b = len(VV); W = poids(V, noms)
     if nom.startswith("basques") or nom.startswith("galon_basque"): # tout suit le bassin en haut, les os de tissu en bas
         k = np.clip((.965 - V[:, 2]) / .06, 0, 1)[:, None]; bi = noms.index("bassin"); W2 = W.copy(); W2[:, bi] = 0; s_ = W2.sum(1, keepdims=True); W2 = np.where(s_ > 1e-6, W2 / np.maximum(s_, 1e-6), 0); W = W2 * k; W[:, bi] += 1 - W.sum(1)
-    if nom == "barbe": k = np.clip((1.600 - V[:, 2]) / .03, 0, 1) * np.clip((-V[:, 1] + .02) / .04, 0, 1); ti = noms.index("tete"); W *= np.where(np.arange(len(noms)) == ti, 1, k[:, None]); W[:, ti] += 1 - W.sum(1)
-    if nom.startswith("moustache"): k = np.clip((np.abs(V[:, 0]) - .018) / .045, 0, 1) ** 1.2; W = np.stack([1 - k, k], 1)
+    if nom in ("barbe", "alt_barbe_meches"): k = np.clip((1.600 - V[:, 2]) / .03, 0, 1) * np.clip((-V[:, 1] + .02) / .04, 0, 1); ti = noms.index("tete"); W *= np.where(np.arange(len(noms)) == ti, 1, k[:, None]); W[:, ti] += 1 - W.sum(1)
+    if nom.startswith(("moustache", "alt_moustache")): k = np.clip((np.abs(V[:, 0]) - .018) / .045, 0, 1) ** 1.2; W = np.stack([1 - k, k], 1)
     if nom == "tete":
         W[:] = 0; z = V[:, 2]; c_ = np.clip((1.585 - z) / .07, 0, 1); t_ = np.clip((1.465 - z) / .05, 0, 1); W[:, noms.index("cou")] = c_ * (1 - t_); W[:, noms.index("torse")] = t_; W[:, noms.index("tete")] = 1 - c_; mj = np.where((np.abs(V[:, 0]) < .034) & (V[:, 1] < -.045), np.clip((1.5800 - z) / .0030, 0, 1), np.clip((1.578 - z) / .012, 0, 1)) * np.clip((-V[:, 1] - .01) / .04, 0, 1) * np.clip((z - 1.51) / .02, 0, 1); W *= (1 - mj)[:, None]; W[:, noms.index("machoire")] += mj
         for c_, sg in (("g", 1), ("d", -1)):
@@ -353,7 +421,7 @@ for nom, V, F, C, mt, noms in PIECES:
     VV += [tuple(p) for p in V]; FF += [tuple(i + b for i in f) for f in F]; CC += [tuple(c) for c in C]; MM += [mt] * len(V); PO += [[(IDX[noms[k]], w) for k, w in enumerate(r) if w > 0] for r in W]
 me = bpy.data.meshes.new("perso"); me.from_pydata(VV, [], FF); me.update(); ob = bpy.data.objects.new("perso", me); bpy.context.collection.objects.link(ob); me.materials.append(bpy.data.materials.new("perso"))
 for p in me.polygons: p.use_smooth = True
-arb = BVHTree.FromPolygons(VV, FF); dirs = []
+arb = BVHTree.FromPolygons([tuple(v) for v in VV], [f for f in FF if GV[f[0]] < 10 or GV[f[0]] in (22, 23)]); ARB = {v_: BVHTree.FromPolygons(VV, [f for f in FF if GV[f[0]] in ((0, 22, 23, v_) if v_ != 24 else (0, 23, 24))]) for v_ in list(range(10, 22)) + [24]}; dirs = []
 for k in range(26): z = (k + .5) / 26; a_ = k * 2.39996; rr = math.sqrt(1 - z * z); dirs.append((rr * math.cos(a_), rr * math.sin(a_), z))
 no = [v.normal.copy() for v in me.vertices]; ao = np.ones(len(VV)); vois = [[] for _ in VV]
 for e in me.edges: a_, b_ = e.vertices; vois[a_].append(b_); vois[b_].append(a_)
@@ -362,20 +430,20 @@ for i, (p, N) in enumerate(zip(VV, no)):
     if N.length < .5: continue
     X = N.orthogonal().normalized(); Y = N.cross(X); s_ = 0; o = Vector(p) + N * .0025
     for d in dirs:
-        h = arb.ray_cast(o, X * d[0] + Y * d[1] + N * d[2], .16)[3]
+        h = ARB.get(int(GV[i]), arb).ray_cast(o, X * d[0] + Y * d[1] + N * d[2], .16)[3]
         if h is not None: s_ += (1 - h / .16) ** .8
     ao[i] = 1 - s_ / 26
     if vois[i]: m_ = NP[vois[i]].mean(0) - NP[i]; l_ = np.linalg.norm(NP[vois[i]] - NP[i], axis=1).mean() + 1e-6; courb[i] = -(m_ @ np.array(N)) / l_
 for _ in range(2):
     ao = np.array([.5 * ao[i] + .5 * np.mean(ao[v]) if v else ao[i] for i, v in enumerate(vois)]); courb = np.array([.4 * courb[i] + .6 * np.mean(courb[v]) if v else courb[i] for i, v in enumerate(vois)])
-ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); u0 = me.uv_layers.new(name="uv0"); u1 = me.uv_layers.new(name="uv1"); u2 = me.uv_layers.new(name="uv2"); u3 = me.uv_layers.new(name="uv3")
+ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); u0 = me.uv_layers.new(name="uv0"); u1 = me.uv_layers.new(name="uv1"); u2 = me.uv_layers.new(name="uv2"); u3 = me.uv_layers.new(name="uv3"); u4 = me.uv_layers.new(name="uv4")
 for lp in me.loops:
-    i = lp.vertex_index; p = VV[i]; ca.data[lp.index].color = (*CC[i], float(np.clip(.5 + courb[i] * 1.4, 0, 1))); u0.data[lp.index].uv = (p[0], p[2]); u2.data[lp.index].uv = (p[1], no[i][0]); u3.data[lp.index].uv = (no[i][1], no[i][2]); u1.data[lp.index].uv = (float(ao[i]), MM[i])
+    i = lp.vertex_index; p = VV[i]; ca.data[lp.index].color = (*CC[i], float(np.clip(.5 + courb[i] * 1.4, 0, 1))); u0.data[lp.index].uv = (p[0], p[2]); u2.data[lp.index].uv = (p[1], no[i][0]); u3.data[lp.index].uv = (no[i][1], no[i][2]); u4.data[lp.index].uv = (GT[i], GV[i]); u1.data[lp.index].uv = (float(ao[i]), MM[i])
 arm = bpy.data.armatures.new("squelette"); ao_ = bpy.data.objects.new("squelette", arm); bpy.context.collection.objects.link(ao_); bpy.context.view_layer.objects.active = ao_; bpy.ops.object.mode_set(mode="EDIT")
 for n in ORDRE: e = arm.edit_bones.new(n); par, a_, b_ = OS[n]; e.head = a_; e.tail = b_; e.roll = 0; e.parent = arm.edit_bones[par] if par else None; e.use_connect = False
-bpy.ops.object.mode_set(mode="OBJECT"); GV = [ob.vertex_groups.new(name=n) for n in ORDRE]
+bpy.ops.object.mode_set(mode="OBJECT"); GVS = [ob.vertex_groups.new(name=n) for n in ORDRE]
 for i, r in enumerate(PO):
-    for k, w in sorted(r, key=lambda q: -q[1])[:4]: GV[k].add([i], float(w), "REPLACE")
+    for k, w in sorted(r, key=lambda q: -q[1])[:4]: GVS[k].add([i], float(w), "REPLACE")
 ob.parent = ao_; m = ob.modifiers.new("os", "ARMATURE"); m.object = ao_
 print("PERSO", len(VV), sum(len(f) - 2 for f in FF), "os", len(ORDRE), "haut", NP[:, 2].max(), "bas", NP[:, 2].min())
 bpy.ops.wm.save_as_mainfile(filepath=SORTIE.replace(".fbx", ".blend"))
