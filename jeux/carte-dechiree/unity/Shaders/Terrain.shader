@@ -50,7 +50,7 @@ Shader "Ile/Terrain" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Re
    float pr2=1-smoothstep(25,110,dist); float3 nn=n; if(pr2>.01){ float3 tx=normalize(abs(n.y)>.5?cross(n,float3(0,0,1)):cross(n,float3(0,1,0))), tz=cross(tx,n); float e=.02+dist*.0016; float w1=ch,w2=sa*(1-ro),w3=ro*(1-ch),w4=saturate(1-w1-w2-w3);
     #define HT(q,r) (w1*.22*HTerre(q)+w2*.12*HSable(q)+w4*.20*HHerbe(q)+w3*.62*HRoche(r*.55))
     float2 rx=abs(n.x)>abs(n.z)?tx.zy:tx.xy, rz=abs(n.x)>abs(n.z)?tz.zy:tz.xy; if(n.y>.75){rx=tx.xz;rz=tz.xz;}
-    float h0=HT(p,ur); float hx=HT(p+tx.xz*e,ur+rx*e), hz=HT(p+tz.xz*e,ur+rz*e); nn=normalize(n-(tx*(hx-h0)+tz*(hz-h0))/e*pr2*.9);
+    float h0=HT(p,ur); float hx=HT(p+tx.xz*e,ur+rx*e), hz=HT(p+tz.xz*e,ur+rz*e); nn=normalize(n-(tx*(hx-h0)+tz*(hz-h0))/e*pr2*lerp(lerp(.22,.9,ro),.9,_Toon));
     float3 dx=ddx(i.w),dy=ddy(i.w); float3 r1=cross(dy,n),r2=cross(n,dx); float de=dot(dx,r1); float3 gr=sign(de)*(ddx(bk*pres)*r1+ddy(bk*pres)*r2); nn=normalize(abs(de)*nn-gr*.8); }
    { float lt=dot(c,float3(.3,.59,.11)); c=lerp(lerp(lt.xxx,c,.95),c,_Toon); } return half4(Peindre(c,nn,i.w,i.pos,i.f,.12),1); }
   ENDHLSL }

@@ -57,7 +57,7 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
     if long[-1] > .7 and max(w) > .02: # main d'homme : largeur, vrille et ligne jamais parfaites
         q_ = np.linspace(0, 1, n) * long[-1]; ph = hz * 40; gr_ = 1. if c >= .05 else 0.; w = w * (1 + (.035 + .055 * gr_) * np.sin(q_ * 1.9 + ph) + (.022 + .03 * gr_) * np.sin(q_ * 4.7 + ph * 2)); e = e * (1 + .075 * gr_ * np.sin(q_ * 2.6 + ph * 1.3)); an_ = (.016 * np.sin(q_ * 1.1 + ph * 3) + R.uniform(-.010, .010))[:, None] * (1 if max(w) < .35 else .4); S, N = S * np.cos(an_) + N * np.sin(an_), N * np.cos(an_) - S * np.sin(an_)
         if n > 2: P = P + S * ((.006 + .020 * gr_) * np.sin(q_ * 2.3 + ph) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None] + N * ((.005 + .014 * gr_) * np.sin(q_ * 1.7 + ph * 1.7) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None]
-    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35
+    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35 and L.nom != "roue"
     # entailles : sur chacune des 4 aretes, (position, demi-longueur, profondeur) ; fentes : sur dessus et dessous
     eclats = [[] for _ in range(4)]; fentes = [[] for _ in range(4)]; mn = min(wm, em)
     if fin:
