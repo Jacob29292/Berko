@@ -11,7 +11,7 @@ using UnityEngine; using UnityEngine.Rendering;
  public void Voir(){ peau.shadowCastingMode=trois?ShadowCastingMode.On:ShadowCastingMode.ShadowsOnly; peau.updateWhenOffscreen=false; }
  void Jouer(string n,float v=1,float fondu=.18f){ var s=anim[n]; if(s==null)return; s.speed=v; if(en!=n){ if(s.wrapMode==WrapMode.ClampForever)s.time=0; anim.CrossFade(n,fondu); en=n; } }
  void Update(){ if(Input.GetKeyDown(KeyCode.V)&&!m.Essaie){ trois=!trois; Voir(); } if(Input.GetKeyDown(KeyCode.G)&&!m.Essaie)salue=Time.time; }
- public void Saluer(){ salue=Time.time; }
+ public string Anim=>en; public void Saluer(){ salue=Time.time; }
  void LateUpdate(){ if(!m||!anim)return; float dt=Time.deltaTime; var l=m.transform.position; bool bord=nav&&nav.aBord; var loc=bord?nav.fantome.InverseTransformPoint(l):l; float but=m.lacet; var el=m.Elan; el.y=0; float v=el.magnitude; var rel=Quaternion.Inverse(Quaternion.Euler(0,m.lacet,0))*el; bool sol=m.AuSol;
   if(sol)air=0; else air+=dt; if(sol&&!solAvant&&dernierVy<-4.2f)atter=Time.time; solAvant=sol; dernierVy=m.Vy; if(nav&&nav.tirs!=tirsVus){ tirsVus=nav.tirs; if(bord&&nav.Servi)tir=Time.time; }
   fixe=false; Quaternion q=Quaternion.identity;

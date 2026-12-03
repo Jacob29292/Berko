@@ -32,14 +32,14 @@ Shader "Ile/Perso" { Properties { _Dummy("x",Float)=0 _Mtissu("t",2D)="gray"{} _
    else if(m<.25){ c=Rampe(c,x.r,float3(.36,.30,.32),float3(2.0,1.75,1.45)); n=Relief(n,i.w,x.a*.0013*pres*(1-.5*_Toon)); c=lerp(c,c*2.1+float3(.03,.018,.008),bord*smoothstep(.25,.6,q)*.8); c=lerp(c,c*.4,creux*.7); n=Relief(n,i.w,(Vag(u*120)*.0009+Vag(u*40)*.0010)*pres); rug=lerp(.52,.72,q); }
    else if(m<.35){ c=lerp(c*.45,c,smoothstep(.2,.6,q*.6+ao*.4)); c=lerp(c,float3(.85,.52,.14),bord*.6); n=Relief(n,i.w,Vag(u*90)*.0008*pres); rug=.34; metal=.9; }
    else if(m<.45){ float f=Vag(u*float2(170,26)); c=Rampe(c,x.r,float3(.34,.24,.24),float3(2.1,1.75,1.30)); n=Relief(n,i.w,x.a*.0022*pres*(1-.4*_Toon)); c=lerp(c,c*2.3+float3(.02,.006,0),bord*.8); c=lerp(c,c*float3(.28,.22,.25),creux*.9); n=Relief(n,i.w,f*.0012*pres); rug=.62; }
-   else if(m<.55){ rug=.10; }
+   else if(m<.55){ rug=.07; c*=lerp(.62,1.05,smoothstep(.25,.75,ao)); }
    else { c*=.85+.3*Vag(u*float2(50,160)); rug=.75; }
    float cr=smoothstep(.25,1.0,ao); c*=lerp(m<.05?float3(.62,.40,.36):float3(.36,.30,.34),1,cr); float oc=lerp(.45,1,cr);
    Light l=GetMainLight(TransformWorldToShadowCoord(i.w)); float nl=dot(n,l.direction); float so=l.shadowAttenuation; float ss=1;
    #if defined(_SCREEN_SPACE_OCCLUSION)
    ss=SampleAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos));
    #endif
-   float di=Cel(saturate(nl*.92+.08)*so); float3 dc=c*(1-metal*.8),f0=lerp(.045.xxx,c,metal); float h=n.y*.5+.5; float3 am=lerp(float3(.32,.22,.135),lerp(float3(.34,.40,.50),float3(.42,.56,.84),smoothstep(.5,1,h)),smoothstep(.1,.62,h))*.95; float o2=oc*lerp(.4,1,ss);
+   float di=Cel(saturate(nl*.92+.08)*so); float3 dc=c*(1-metal*.8),f0=lerp(.045.xxx,c,metal); float h=n.y*.5+.5; float3 am=lerp(float3(.32,.22,.135),lerp(float3(.34,.40,.50),float3(.42,.56,.84),smoothstep(.5,1,h)),smoothstep(.1,.62,h))*.95; float o2=oc*lerp(.4,1,ss); am*=1+.34*sss; am+=float3(.16,.07,.03)*sss;
    float3 r=dc*(l.color*1.18*di+am*o2); r+=dc*float3(.55,.14,.06)*sss*l.color*(saturate(nl*.5+.5)*so-di)*.75; r+=dc*float3(.30,.12,.03)*saturate(di*(1-di)*4)*.20;
    float3 hv=normalize(v+l.direction); float nh=saturate(dot(n,hv)),nv=saturate(dot(n,v)),vh=saturate(dot(v,hv)); float a=rug*rug,a2=a*a; float d=a2/(3.1416*pow(nh*nh*(a2-1)+1,2)); float k=(rug+1)*(rug+1)/8; float g=1/((saturate(nl)*(1-k)+k)*(nv*(1-k)+k)); float3 F=f0+(1-f0)*pow(1-vh,5); r+=l.color*F*CelR(min(d*g*.25,8)*saturate(nl))*so;
    float3 rf=reflect(-v,n); float ho=smoothstep(-.25*rug-.05,.25*rug+.1,rf.y); float3 env=lerp(float3(.15,.12,.09),lerp(float3(.62,.78,.90),float3(.22,.46,.82),saturate(rf.y*1.3)),ho); float3 Fv=f0+(max(1-rug,f0)-f0)*pow(1-nv,5); r+=env*Fv*o2*lerp(1,.4,rug*(1-metal));
