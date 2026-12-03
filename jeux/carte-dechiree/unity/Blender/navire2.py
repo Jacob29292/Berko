@@ -45,6 +45,7 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
     """Piece de bois le long de P. cote = direction de la largeur w ; e = epaisseur ; aretes cassees de c."""
     P = np.asarray(P, float)
     n0 = len(P)
+    if mat in ("bois", "peint") and min(float(np.mean(w)), float(np.mean(e))) > .13 and c >= .03: c = max(c, .20 * min(float(np.mean(w)), float(np.mean(e))))  # grosses pieces : aretes bien arrondies
     if reech: P = ecarter(P, pas)
     x0 = np.linspace(0, 1, n0); x1 = np.linspace(0, 1, len(P)); cote = np.asarray(cote, float)
     if cote.ndim == 2 and len(cote) != len(P): cote = np.stack([np.interp(x1, x0, cote[:, k]) for k in range(3)], 1)
@@ -95,13 +96,19 @@ def bloc(L, c, d, col, mat="bois", cc=.03, rz=0, **k):
 def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
     """Piece tournee : profil [(rayon, hauteur)]."""
     A = nz(np.array(axe, float)); X = nz(np.cross(A, [0, 1, 0] if abs(A[1]) < .9 else [1, 0, 0])); Y = np.cross(A, X); base = np.array(base, float); hz = R.random()
+    rm = max(r for r, _ in profil); n = max(n, 40 if rm > .35 else 28 if rm > .18 else 18 if rm > .07 else 12 if rm > .04 else n)
+    if not cols: # tournage : chaque ressaut est adouci (coupe des coins)
+        for _ in range(2 if rm > .09 else 1):
+            q_ = [profil[0]]
+            for (r0, z0), (r1, z1) in zip(profil[:-1], profil[1:]): q_ += [(r0 * .78 + r1 * .22, z0 * .78 + z1 * .22), (r0 * .22 + r1 * .78, z0 * .22 + z1 * .78)]
+            profil = q_ + [profil[-1]]
+    ir = .014 if mat == "bois" else .005; ph_ = hz * 50
     V = []; C = []; UV = []; F = []; rs = [r for r, _ in profil]
     for k, (r, z) in enumerate(profil):
-        av = rs[max(0, k - 1)]; ap = rs[min(len(rs) - 1, k + 1)]; us = 1. if r > av + .004 or r > ap + .004 else 0.
-        if r < (av + ap) / 2: us = 0.
+        av = rs[max(0, k - 1)]; ap = rs[min(len(rs) - 1, k + 1)]; us = float(np.clip((r - (av + ap) / 2) * 90, 0, 1))
         cl = cols[k] if cols else col
         for j in range(n):
-            a = 2 * math.pi * j / n; V.append(base + A * z + (X * math.cos(a) + Y * math.sin(a)) * r); C.append((*(np.array(cl) * (1 + (hz - .5) * .1)), us * .8)); UV.append((z + hz * 9, (int(hz * 8) + .06 + .88 * (1 - abs(((j / n + .25) % 1) * 2 - 1))) * .35))
+            a = 2 * math.pi * j / n; ri = r * (1 + ir * math.sin(a * 3 + ph_ + z * 3) + ir * .6 * math.sin(a * 5 - ph_ + z * 7)); V.append(base + A * z + (X * math.cos(a) + Y * math.sin(a)) * ri); C.append((*(np.array(cl) * (1 + (hz - .5) * .1)), us * .8)); UV.append((z + hz * 9, (int(hz * 8) + .06 + .88 * (1 - abs(((j / n + .25) % 1) * 2 - 1))) * .35))
     for k in range(len(profil) - 1):
         for j in range(n): a = k * n + j; b = k * n + (j + 1) % n; F.append((a, b, b + n, a + n))
     F.append(tuple(range(n - 1, -1, -1))); F.append(tuple((len(profil) - 1) * n + j for j in range(n)))

@@ -5,7 +5,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 float _Toon; // 0 = rendu normal, 1 = toon
 float Cel(float x){ return lerp(x,smoothstep(.16,.20,x)*.42+smoothstep(.48,.56,x)*.58,_Toon*.62); }
-float CelR(float x){ return lerp(x,smoothstep(.45,.55,x)*.75,_Toon); }
+float CelR(float x){ return lerp(x,smoothstep(.40,.60,x)*.75,_Toon*.35); }
 TEXTURE2D(_MasqueIle);SAMPLER(sampler_MasqueIle);
 float4 Masque(float2 xz){ return SAMPLE_TEXTURE2D_LOD(_MasqueIle,sampler_MasqueIle,xz/800+.5,0); }
 uint Hache(int2 p){ uint n=(uint)p.x*1664525u+(uint)p.y*1013904223u; n^=n>>15; n*=2246822519u; n^=n>>13; return n; }
