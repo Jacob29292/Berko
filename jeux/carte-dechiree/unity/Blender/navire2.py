@@ -282,7 +282,26 @@ def doublure(ta, tb, uf, nt):
                 a = j * nu + i; m = (V[a] + V[a + nu + 1]) / 2
                 if not any(abs(m[1] - q) < .62 and 2.75 < m[2] < 3.80 for q in SABORDS): F.append((a, a + 1, a + nu + 1, a + nu))
         K.piece(V, F, [(.30, .165, .085, 0)] * len(V), [(v[1], v[2]) for v in V], "bois")
+def vaigrage(zs_, y0, y1, haut, mat_col, retrait):
+    if MARCHE: return
+    for j, (za, zb) in enumerate(zip(zs_[:-1], zs_[1:])):
+        zm = (za + zb) / 2
+        for s in (-1, 1):
+            y = y0
+            while y < y1 - .2:
+                f = min(y1, y + R.uniform(1.8, 3.4)); f = y1 if y1 - f < .7 else f; q = np.arange(y, f + .01, .3); w_ = np.array([demi(v, zm)[0] - retrait for v in q]); P = np.stack([s * w_, q, np.full(len(q), zm)], 1)
+                dw = np.array([demi(v, zb)[0] - demi(v, za)[0] for v in q]); cote = nz(np.stack([s * dw, 0 * q, np.full(len(q), zb - za)], 1)); larg = np.sqrt(dw ** 2 + (zb - za) ** 2) - .022
+                fen = any(abs((y + f) / 2 - v) < (f - y) / 2 + .75 for v in (-13.6, -10.6)) and 3.55 < zm < 4.95 and y1 < 0
+                if len(q) > 1 and w_.min() > .5:
+                    if not fen: planche(K, P, cote, larg, .10, mat_col, c=.012, pas=.6, jeu=.15)
+                    else:
+                        for m_, n_ in decouper(y, f, [(-14.35, -12.85), (-11.35, -9.85)]):
+                            q2 = np.linspace(m_, n_, max(2, int((n_ - m_) / .3) + 1)); w2 = np.array([demi(v, zm)[0] - retrait for v in q2]); d2 = np.array([demi(v, zb)[0] - demi(v, za)[0] for v in q2]); c2 = nz(np.stack([s * d2, 0 * q2, np.full(len(q2), zb - za)], 1))
+                            if n_ - m_ > .3: planche(K, np.stack([s * w2, q2, np.full(len(q2), zm)], 1), c2, np.sqrt(d2 ** 2 + (zb - za) ** 2) - .022, .10, mat_col, c=.012, pas=.6, jeu=.15)
+                y = f
+ZCV, ZPV = -.30, 2.6
 doublure(0, 1, lambda t: .985, 26); doublure(1, 1.97, lambda t: float(uq_fin(t)) - .004, 12)
+vaigrage(np.linspace(ZCV + .02, ZPV - .20, 6), -11.0, 9.8, 0, BOIS, .262); vaigrage(np.linspace(ZPV + .05, 5.95 - .25, 7), -16.4, -7.3, 0, BOIS, .245)
 # etrave et quille
 P = np.array([[0, float(yb(t)) + .06, float(ZK + (zs(1.) - ZK) * t)] for t in np.linspace(0, 1, 20)])
 planche(K, P, [1, 0, 0], .55, .75, SOMBRE, c=.07, pas=.5)
@@ -334,10 +353,27 @@ def pont(z, y0, y1, col=CLAIR, pas=.58, marge=.10, trous=(), ep=.14):
                 f = min(n, c + R.uniform(2.8, 5.6)); f = n if n - f < 1 else f
                 planche(D, [[x, c, z - ep / 2 + R.uniform(-.008, .008)], [x, f - .012, z - ep / 2 + R.uniform(-.008, .008)]], [1, 0, 0], pas - .014, ep, col, c=.014, pas=1.0, jeu=.17); [tour(D, (x + dx_, yy_, z - .008), [(.030, 0), (.029, .010), (.017, .020), (.004, .021)], FER, 'fer', 5) for dx_ in (-pas * .27, pas * .27) for yy_ in (c + .12, f - .13) if f - c > .5]; c = f
 ZP, ZF, ZD = 2.6, 4.45, 5.95
+def plafond(z, y0, y1, pas=.50, trou=None):
+    if MARCHE: return
+    zc = z - .185; Y = np.arange(y0, y1 + .01, .25); H = np.array([max(.1, demi(y, z - .2)[0] - .30) for y in Y])
+    for x in np.arange(-6, 6, pas) + pas / 2:
+        ok = H > abs(x) + pas * .4
+        if not ok.any(): continue
+        a, b = Y[ok][0], Y[ok][-1]; mor = [(a, b)]
+        if trou and trou[0] - .1 < x < trou[1] + .1: mor = [(m, n) for m, n in ((a, trou[2] - .8), (trou[3] + .8, b)) if n - m > .4]
+        for m, n in mor:
+            c = m
+            while c < n - .1:
+                f = min(n, c + R.uniform(2.0, 4.0)); f = n if n - f < .8 else f; planche(D, [[x, c, zc], [x, f - .015, zc]], [1, 0, 0], pas - .03, .035, BOIS, c=.010, pas=1.0, jeu=.14); c = f
+    for y in np.arange(y0 + .6, y1 - .3, 1.7):
+        w = max(.2, demi(y, z - .25)[0] - .34)
+        if trou and trou[2] - .95 < y < trou[3] + .95: continue
+        planche(D, [[-w, y, zc - .045], [w, y, zc - .045]], [0, 1, 0], .24, .075, SOMBRE, c=.03, pas=.5)
 ECOUT = (-1.5, 1.5, -2.4, .9 - 2.2 + .2)
 pont(ZP, -17, 14.4, trous=[(-1.3, 1.3, 2.4, 5.2)])
 pont(ZF, 8.6, 16.2, CLAIR)
 pont(ZD, -18, -6.7, CLAIR)
+plafond(ZD, -16.6, -7.2); plafond(ZP, -11.2, 10.0, trou=(-1.3, 1.3, 2.4, 5.2)); plafond(ZF, 8.9, 13.5)
 # cale : panneau ouvert, escalier, plancher, membrures
 ZC = -.30
 for s in (-1, 1): bloc(D, (s * 1.48, 3.8, ZP + .12), (.26, 3.2, .34), SOMBRE, cc=.05)
@@ -345,7 +381,7 @@ bloc(D, (0, 2.3, ZP + .12), (3.0, .26, .34), SOMBRE, cc=.05); bloc(D, (0, 5.3, Z
 pont(ZC, -11.5, 10.4, BOIS, marge=.30)
 for y in np.arange(-10.8, 10.2, 1.75):
     for s in (-1, 1):
-        pts = np.array([[s * (demi(y, z)[0] - .26), y, z] for z in np.linspace(ZC, ZP - .2, 9)]); planche(D, pts, [0, 1, 0], .26, .26, SOMBRE, c=.05)
+        pts = np.array([[s * (demi(y, z)[0] - .33), y, z] for z in np.linspace(ZC, ZP - .2, 9)]); planche(D, pts, [0, 1, 0], .26, .26, SOMBRE, c=.05)
     if not 1.9 < y < 5.6: t = np.linspace(-1, 1, 9); w = demi(y, ZP - .3)[0] - .2; planche(D, np.stack([t * w, np.full(9, y), ZP - .34 + .05 * (1 - t ** 2)], 1), [0, 1, 0], .28, .26, SOMBRE, c=.05)
 # gouttieres le long de la coque
 for z, y0, y1 in ((ZP, -6.8, 8.6), (ZF, 8.8, 15.6), (ZD, -17.4, -6.8)):
