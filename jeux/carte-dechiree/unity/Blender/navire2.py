@@ -276,12 +276,12 @@ def doublure(ta, tb, uf, nt):
     for s in (-1, 1):
         V = []; F = []; nu = 60
         for t in np.linspace(ta, tb, nt):
-            uu = np.linspace(0, uf(t), nu); q = coque(uu, t); N = normale(uu, np.full(nu, t)); N = np.where(N[:, :1] < 0, -N, N); q = q - N * .105; q[:, 0] = np.maximum(.02, q[:, 0]) * s; q[:, 1] += .12 * (1 - uu) ** 8; V += list(q)
+            uu = np.linspace(0, uf(t), nu); q = coque(uu, t); N = normale(uu, np.full(nu, t)); N = np.where(N[:, :1] < 0, -N, N); pr_ = np.where(t < .62, .21, np.where(uu < .35, .18, .105)); q = q - N * pr_[:, None]; q[:, 0] = np.maximum(.02, q[:, 0]) * s; q[:, 1] += .12 * (1 - uu) ** 8; V += list(q)
         for j in range(nt - 1):
             for i in range(nu - 1):
                 a = j * nu + i; m = (V[a] + V[a + nu + 1]) / 2
                 if not any(abs(m[1] - q) < .62 and 2.75 < m[2] < 3.80 for q in SABORDS): F.append((a, a + 1, a + nu + 1, a + nu))
-        K.piece(V, F, [(.205, .098, .042, 0)] * len(V), [(v[1], v[2]) for v in V], "bois")
+        K.piece(V, F, [(.30, .165, .085, 0)] * len(V), [(v[1], v[2]) for v in V], "bois")
 doublure(0, 1, lambda t: .985, 26); doublure(1, 1.97, lambda t: float(uq_fin(t)) - .004, 12)
 # etrave et quille
 P = np.array([[0, float(yb(t)) + .06, float(ZK + (zs(1.) - ZK) * t)] for t in np.linspace(0, 1, 20)])
@@ -295,7 +295,7 @@ for s in (-1, 1):
     P, N = ligne(1., uq_fin(1.), .985, 70, -.04, s, -.04); planche(K, P, N * np.array([1, 1, 0]), .40, .07, OR, mat="or", c=.02, pas=.6)
     # flanc avant du chateau : grande volute descendante
     tq = np.linspace(1, 2, 18); P = coque(uq_fin(tq), tq); P[:, 0] = (P[:, 0] + .02) * s; P[:, 1] += .06; planche(K, P, [1, 0, 0], .46, .34, SOMBRE, c=.06, pas=.3)
-    a = np.linspace(0, 4.6 * math.pi / 2, 30); rr = np.linspace(.42, .10, 30); c0 = P[0] + [0, .34, .40]; Q = np.stack([np.full(30, c0[0]), c0[1] + rr * np.sin(a) * 1.0, c0[2] - rr * np.cos(a)], 1); planche(K, Q, [1, 0, 0], .30, .15, OR, mat="or", c=.04, pas=.12)
+    a = np.linspace(0, 4.6 * math.pi / 2, 30); rr = np.linspace(.56, .12, 30); c0 = P[0] + [0, .34, .40]; Q = np.stack([np.full(30, c0[0]), c0[1] + rr * np.sin(a) * 1.0, c0[2] - rr * np.cos(a)], 1); planche(K, Q, [1, 0, 0], .42, .24, OR, mat="or", c=.04, pas=.12)
     # dedans : vaigrage du pavois, montants
     for j, (d0, d1) in enumerate(((2.62, 2.98), (3.0, 3.36), (3.38, 3.74), (3.76, 4.05))):
         U = np.linspace(.36, .80, 40); pts = []
@@ -433,16 +433,16 @@ for k in range(7):
     if z0 + .1 < zc.max(): x = w * abs(t[np.argmax(zc > z0 + .18)]); planche(A, [[-x, a[1] - .02, z0 + .11], [x, a[1] - .02, z0 + .11]], [0, 0, 1], .21, .16, VERT, mat="peint", c=.02)
 planche(A, np.stack([t * w, np.full(41, a[1] - .05), zc], 1), [0, 1, 0], .46, .30, SOMBRE, c=.08, pas=.25); planche(A, np.stack([t * w * .97, np.full(41, a[1] - .24), zc - .2], 1), [0, 0, 1], .10, .10, OR, mat="or", c=.03, pas=.25)
 for s in (-1, 1):
-    an = np.linspace(0, 2.6 * math.pi, 34); rr = np.linspace(.46, .10, 34); Q = np.stack([s * (w + .10 + rr * np.sin(an) - .2), np.full(34, a[1] - .1), zc[0] + .42 - rr * np.cos(an)], 1); planche(A, Q, [0, 1, 0], .48, .17, OR, mat="or", c=.05, pas=.12)
+    an = np.linspace(0, 2.6 * math.pi, 34); rr = np.linspace(.64, .13, 34); Q = np.stack([s * (w + .10 + rr * np.sin(an) - .2), np.full(34, a[1] - .1), zc[0] + .42 - rr * np.cos(an)], 1); planche(A, Q, [0, 1, 0], .62, .28, OR, mat="or", c=.05, pas=.12)
 V = []
 for q_, z_ in zip(t * w * .98, zc): V += [(q_, a[1] + .10, a[2] - .1), (q_, a[1] + .10, z_ - .05)]
 A.piece(V, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(40)], [(*VERT, 0)] * len(V), [(v[0], v[2]) for v in V], "peint")
 # rose des vents sculptee (embleme du jeu)
 cz = a[2] + .72; cy = a[1] - .16
-an = np.linspace(0, 2 * math.pi, 41); planche(A, np.stack([.78 * np.cos(an), np.full(41, cy - .04), cz - .05 + .78 * np.sin(an)], 1), [0, 1, 0], .16, .13, OR, mat="or", c=.04, reech=False)
+an = np.linspace(0, 2 * math.pi, 41); planche(A, np.stack([.92 * np.cos(an), np.full(41, cy - .06), cz - .05 + .92 * np.sin(an)], 1), [0, 1, 0], .26, .20, OR, mat="or", c=.04, reech=False)
 for k in range(8):
-    an = k * math.pi / 4; l = .95 if k % 2 == 0 else .58; d = np.array([math.sin(an), 0, math.cos(an)]); q = np.array([math.cos(an), 0, -math.sin(an)]); c0 = np.array([0, cy, cz - .05])
-    V = [c0 + d * l, c0 + q * .14 + d * .16, c0 + [0, -.16, 0], c0 - q * .14 + d * .16, c0 + [0, .05, 0]]; A.piece(V, [(0, 1, 2), (0, 2, 3)], [(*OR, .6)] * 2 + [(*OR, 1)] + [(*OR, .6)] * 2, [(0, 0)] * 5, "or")
+    an = k * math.pi / 4; l = 1.22 if k % 2 == 0 else .76; d = np.array([math.sin(an), 0, math.cos(an)]); q = np.array([math.cos(an), 0, -math.sin(an)]); c0 = np.array([0, cy, cz - .05])
+    V = [c0 + d * l, c0 + q * .20 + d * .24, c0 + [0, -.34, 0], c0 - q * .20 + d * .24, c0 + [0, .05, 0]]; A.piece(V, [(0, 1, 2), (0, 2, 3)], [(*OR, .6)] * 2 + [(*OR, 1)] + [(*OR, .6)] * 2, [(0, 0)] * 5, "or")
 # galerie de fenetres
 zf0, zf1 = 3.35, 5.15
 for z, e in ((zf0 - .22, .5), (zf1 + .30, .55), (6.55, .4)):
@@ -456,8 +456,8 @@ for k in range(5):
     for dx in (-.46, .46): planche(A, [[x + dx, y0 - .04, zf0], [x + dx, y1 - .04, zf1]], [1, 0, 0], .16, .16, OR, mat="or", c=.03)
     for dx in (-.15, .15): planche(A, [[x + dx, y0 - .02, zf0], [x + dx, y1 - .02, zf1]], [1, 0, 0], .05, .07, SOMBRE, c=.01)
     for f in (.33, .66): planche(A, [[x - .46, y0 + (y1 - y0) * f - .02, zf0 + (zf1 - zf0) * f], [x + .46, y0 + (y1 - y0) * f - .02, zf0 + (zf1 - zf0) * f]], [0, 0, 1], .05, .07, SOMBRE, c=.01)
-    t = np.linspace(-1, 1, 13); planche(A, np.stack([x + t * .54, np.full(13, y1 - .06), zf1 + .16 * (1 - t ** 2)], 1), [0, 1, 0], .22, .14, OR, mat="or", c=.03, reech=False)
-for k in range(6): x = (k - 2.5) * 1.35; tour(A, (x, yst(zf0) - .24, zf0 - .1), [(.15, 0), (.15, .2), (.09, .3), (.12, .8), (.08, 1.5), (.15, 1.7), (.15, 2.0)], CLAIR, n=10, axe=(0, yst(zf1) - yst(zf0), zf1 - zf0))
+    t = np.linspace(-1, 1, 13); planche(A, np.stack([x + t * .54, np.full(13, y1 - .06), zf1 + .02 + .30 * (1 - t ** 2)], 1), [0, 1, 0], .34, .22, OR, mat="or", c=.03, reech=False)
+for k in range(6): x = (k - 2.5) * 1.35; tour(A, (x, yst(zf0) - .24, zf0 - .1), [(.24, -.05), (.24, .2), (.14, .30), (.20, .55), (.17, .85), (.12, 1.45), (.19, 1.55), (.13, 1.62), (.25, 1.78), (.25, 2.06)], CLAIR, n=10, axe=(0, yst(zf1) - yst(zf0), zf1 - zf0))
 # fenetres de flanc (deux par bord)
 for s in (-1, 1):
     for y in (-13.6, -10.6):
