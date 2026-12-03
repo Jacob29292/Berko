@@ -21,7 +21,7 @@ float Pinceau(float2 p,float ech,float sens){ p*=ech; float2 i=floor(p); float b
  return val; }
 float3 Herbe(float2 p){ float g=Fbm(p*.022),m=Fbm(p*.10+9); float v=g*.6+m*.4; float t=Touche(p,float2(.45,.75));
    float3 c=lerp(float3(.040,.112,.040),float3(.092,.190,.036),smoothstep(.36,.52,v)); c=lerp(c,float3(.165,.255,.050),smoothstep(.48,.64,v));
-   c=lerp(c,float3(.30,.265,.095),smoothstep(.54,.70,Fbm(p*.035+51))*.60); float pi=lerp(Pinceau(p,.85,.6+m*3),.5,_Toon*.25); pi=lerp(lerp(pi,.5,.6),pi,_Toon); c=lerp(c,c*float3(1.28,1.14,.72),smoothstep(.62,.9,pi)*.75); c=lerp(c,c*float3(.62,.78,.80),smoothstep(.38,.1,pi)*.75); return c*lerp(.93,1.07,t); }
+   c=lerp(c,float3(.30,.265,.095),smoothstep(.54,.70,Fbm(p*.035+51))*.60); float pi=lerp(Pinceau(p,.85,.6+m*3),.5,_Toon*.25); pi=lerp(lerp(pi,.5,.6),pi,_Toon); c=lerp(c,c*float3(1.28,1.14,.72),smoothstep(.62,.9,pi)*.75); c=lerp(c,c*float3(.62,.78,.80),smoothstep(.38,.1,pi)*.75); c*=lerp(.93,1.07,t); float lg=dot(c,float3(.3,.59,.11)); return lerp(lerp(lg.xxx,c,1.06)*float3(.74,1.02,.92),c,_Toon); }
 float3 Lampes(float3 c,float3 n,float3 w,float4 ecran){ float3 r=0;
  #if defined(_ADDITIONAL_LIGHTS)
  InputData inputData=(InputData)0; inputData.positionWS=w; inputData.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(ecran); uint nb=GetAdditionalLightsCount();

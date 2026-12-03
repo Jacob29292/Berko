@@ -21,9 +21,9 @@ Shader "Ile/Objet" { Properties { _Tuile("Tuile",2D)="white"{} _Cuite("Peinture 
   struct A{float4 p:POSITION;float3 n:NORMAL;float4 t:TANGENT;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float4 c:COLOR;};
   struct V{float4 pos:SV_POSITION;float2 a:TEXCOORD0;float2 b:TEXCOORD1;float3 w:TEXCOORD2;float3 n:TEXCOORD3;float4 t:TEXCOORD4;float4 c:COLOR;float f:TEXCOORD5;};
   V vert(A i){V o;o.w=TransformObjectToWorld(i.p.xyz);o.pos=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(i.n);o.t=float4(TransformObjectToWorldDir(i.t.xyz),i.t.w);o.a=i.a;o.b=i.b;o.c=i.c;o.f=ComputeFogFactor(o.pos.z);return o;}
-  half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float4 tx=SAMPLE_TEXTURE2D(_Tuile,sampler_Tuile,i.a); if(_Coupe>.5)clip(tx.a-.5);
-   float3 c=tx.rgb*i.c.rgb; if(_ACuite>.5)c*=SAMPLE_TEXTURE2D_BIAS(_Cuite,sampler_Cuite,i.b,-1.5).rgb*2;
-   float3 n=normalize(i.n); if(_ARelief>.5){float3 m=UnpackNormal(SAMPLE_TEXTURE2D(_Relief,sampler_Relief,i.a));n=normalize(m.x*i.t.xyz+m.y*cross(n,i.t.xyz)*i.t.w+m.z*n);}
+  half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float4 tx=SAMPLE_TEXTURE2D(_Tuile,sampler_Tuile,i.a); float3 tf=SAMPLE_TEXTURE2D_BIAS(_Tuile,sampler_Tuile,i.a,4.5).rgb; if(_Coupe>.5)clip(tx.a-.5);
+   float3 c=lerp(lerp(tf,tx.rgb,.42),tx.rgb,_Toon)*i.c.rgb; { float lo=dot(c,float3(.3,.59,.11)); c=lerp(lerp(lo.xxx,c,.76),c,_Toon); } if(_ACuite>.5)c*=SAMPLE_TEXTURE2D_BIAS(_Cuite,sampler_Cuite,i.b,-1.5).rgb*2;
+   float3 n=normalize(i.n); if(_ARelief>.5){float3 m=UnpackNormal(SAMPLE_TEXTURE2D(_Relief,sampler_Relief,i.a));m.xy*=lerp(.55,1,_Toon); n=normalize(m.x*i.t.xyz+m.y*cross(n,i.t.xyz)*i.t.w+m.z*n);}
    if(!IS_FRONT_VFACE(ff,true,false))n=-n;
    if(_Vitre>.5){ float3 v=normalize(GetWorldSpaceViewDir(i.w)); float3 r=reflect(-v,n); float fr=pow(1-saturate(dot(n,v)),3); float3 ci=lerp(float3(.55,.70,.85),float3(.12,.30,.62),saturate(r.y)); return half4(MixFog(lerp(c*.55,ci,.25+.6*fr),i.f),1);}
    return half4(Peindre(c,n,i.w,i.pos,i.f,.08),1); }

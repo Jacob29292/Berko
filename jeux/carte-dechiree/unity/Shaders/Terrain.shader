@@ -52,7 +52,7 @@ Shader "Ile/Terrain" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Re
     float2 rx=abs(n.x)>abs(n.z)?tx.zy:tx.xy, rz=abs(n.x)>abs(n.z)?tz.zy:tz.xy; if(n.y>.75){rx=tx.xz;rz=tz.xz;}
     float h0=HT(p,ur); float hx=HT(p+tx.xz*e,ur+rx*e), hz=HT(p+tz.xz*e,ur+rz*e); nn=normalize(n-(tx*(hx-h0)+tz*(hz-h0))/e*pr2*.9);
     float3 dx=ddx(i.w),dy=ddy(i.w); float3 r1=cross(dy,n),r2=cross(n,dx); float de=dot(dx,r1); float3 gr=sign(de)*(ddx(bk*pres)*r1+ddy(bk*pres)*r2); nn=normalize(abs(de)*nn-gr*.8); }
-   return half4(Peindre(c,nn,i.w,i.pos,i.f,.12),1); }
+   { float lt=dot(c,float3(.3,.59,.11)); c=lerp(lerp(lt.xxx,c,.95),c,_Toon); } return half4(Peindre(c,nn,i.w,i.pos,i.f,.12),1); }
   ENDHLSL }
  Pass { Name "ShadowCaster" Tags{"LightMode"="ShadowCaster"} ColorMask 0
   HLSLPROGRAM

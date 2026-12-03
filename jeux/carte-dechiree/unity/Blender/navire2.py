@@ -240,7 +240,7 @@ def bordage(t0, t1, col, u0, u1, e=.15, dehors=0., couleur=None):
     for s in (-1, 1):
         u = u0 + (R.uniform(0, .05))*0; bords = [u0]
         while True:
-            u = bords[-1] + R.uniform(.11, .19)
+            u = bords[-1] + R.uniform(.14, .24)
             if u > u1 - .07: break
             bords.append(u)
         bords.append(u1)
@@ -251,8 +251,8 @@ def bordage(t0, t1, col, u0, u1, e=.15, dehors=0., couleur=None):
             for k_ in (1, n - 2):
                 if tm > .40 and n > 4:
                     for f_ in (-.28, .28): q_ = P[k_] + S[k_] * W[k_] * f_; n_ = N[k_] * np.array([s, 1, 1]); tour(K, q_ + n_ * (e / 2 - .008), [(.030, 0), (.028, .012), (.016, .022), (.004, .024)], FER, "fer", 5, n_)
-tt = np.linspace(0, 1, 25)
-for i in range(24):
+tt = np.linspace(0, 1, 17)
+for i in range(16):
     tm = (tt[i] + tt[i + 1]) / 2
     z = ZK + (3.95 - ZK) * tm
     if tm < .435: col = ROUGE
@@ -261,8 +261,8 @@ for i in range(24):
     elif tm < .88: col = VERT
     else: col = BOIS
     bordage(tt[i], tt[i + 1], col, 0, .9985)
-for i, (a, b) in enumerate(zip(np.linspace(1, 2, 8)[:-1], np.linspace(1, 2, 8)[1:])):
-    bordage(a, b, VERT if 1 <= i <= 4 else BOIS, 0, float(uq_fin((a + b) / 2)))
+for i, (a, b) in enumerate(zip(np.linspace(1, 2, 6)[:-1], np.linspace(1, 2, 6)[1:])):
+    bordage(a, b, VERT if 1 <= i <= 3 else BOIS, 0, float(uq_fin((a + b) / 2)))
 # preceintes : grosses pieces courbes
 for t, w, e, col in ((.445, .38, .40, SOMBRE), (.665, .46, .50, SOMBRE), (.702, .13, .54, OR), (.885, .34, .38, SOMBRE), (.908, .10, .42, OR)):
     for s in (-1, 1):
@@ -312,7 +312,7 @@ for s in (-1, 1):
 
 # ------------------------------------------------------------------ ponts
 D = lot("ponts")
-def pont(z, y0, y1, col=CLAIR, pas=.36, marge=.10, trous=(), ep=.14):
+def pont(z, y0, y1, col=CLAIR, pas=.58, marge=.10, trous=(), ep=.14):
     xs = np.arange(-6, 6.01, pas) + pas / 2; Y = np.arange(y0, y1 + .01, .2); H = np.array([demi(y, z)[0] - marge for y in Y])
     V = []; F = []
     for y_, h_ in zip(Y, H): V += [(-max(h_, .02), y_, z - ep - .035), (max(h_, .02), y_, z - ep - .035)]
@@ -331,7 +331,7 @@ def pont(z, y0, y1, col=CLAIR, pas=.36, marge=.10, trous=(), ep=.14):
         for m, n in morceaux:
             c = m
             while c < n - .05:
-                f = min(n, c + R.uniform(2.2, 4.6)); f = n if n - f < 1 else f
+                f = min(n, c + R.uniform(2.8, 5.6)); f = n if n - f < 1 else f
                 planche(D, [[x, c, z - ep / 2 + R.uniform(-.008, .008)], [x, f - .012, z - ep / 2 + R.uniform(-.008, .008)]], [1, 0, 0], pas - .014, ep, col, c=.014, pas=1.0, jeu=.17); [tour(D, (x + dx_, yy_, z - .008), [(.030, 0), (.029, .010), (.017, .020), (.004, .021)], FER, 'fer', 5) for dx_ in (-pas * .27, pas * .27) for yy_ in (c + .12, f - .13) if f - c > .5]; c = f
 ZP, ZF, ZD = 2.6, 4.45, 5.95
 ECOUT = (-1.5, 1.5, -2.4, .9 - 2.2 + .2)
