@@ -66,7 +66,7 @@ def piece(nom, f, lo, hi, v, couleur, mat, os_, lisse=1, miroir=False):
         S = np.zeros_like(V); c = np.zeros(len(V))
         for k in range(4): a, b = F[:, k], F[:, (k + 1) % 4]; np.add.at(S, a, V[b]); np.add.at(c, a, 1)
         V = V * .45 + (S / np.maximum(c, 1)[:, None]) * .55
-    if len(V) > 2500: V, F = alleger(V, F, {'tete': .55, 'main': .5, 'barbe': .5, 'cheveux': .28, 'chemise': .12, 'manteau': .30, 'pantalon': .26, 'echarpe': .22, 'baudrier': .18}.get(nom, .32))
+    if len(V) > 2500: V, F = alleger(V, F, {'tete': .55, 'main': .5, 'barbe': .5, 'cheveux': .28, 'chemise': .12, 'manteau': .30, 'pantalon': .26, 'echarpe': .22, 'baudrier': .18}.get(nom, .32) * (.85 if nom in ('tete', 'main') else .55))
     ajouter(nom, V, F, couleur, mat, os_)
     if miroir: ajouter(nom + "_m", V * [-1, 1, 1], [tuple(f)[::-1] for f in F], couleur, mat, [o.replace("_g", "_d") if o.endswith("_g") else o.replace("_g_", "_d_") for o in os_])
 def ajouter(nom, V, F, couleur, mat, os_):
