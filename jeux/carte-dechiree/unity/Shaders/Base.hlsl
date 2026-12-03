@@ -21,7 +21,7 @@ float Pinceau(float2 p,float ech,float sens){ p*=ech; float2 i=floor(p); float b
  return val; }
 float3 Herbe(float2 p){ float g=Fbm(p*.022),m=Fbm(p*.10+9); float v=g*.6+m*.4; float t=Touche(p,float2(.45,.75));
    float3 c=lerp(float3(.05,.155,.06),float3(.12,.275,.045),smoothstep(.40,.50,v)); c=lerp(c,float3(.235,.375,.06),smoothstep(.52,.60,v));
-   c=lerp(c,float3(.40,.36,.10),smoothstep(.56,.68,Fbm(p*.035+51))*.65); float pi=Pinceau(p,.85,.6+m*3); c=lerp(c,c*float3(1.28,1.14,.72),smoothstep(.62,.9,pi)*.75); c=lerp(c,c*float3(.62,.78,.80),smoothstep(.38,.1,pi)*.75); return c*lerp(.93,1.07,t); }
+   c=lerp(c,float3(.40,.36,.10),smoothstep(.56,.68,Fbm(p*.035+51))*.65); float pi=lerp(Pinceau(p,.85,.6+m*3),.5,_Toon*.65); c=lerp(c,c*float3(1.28,1.14,.72),smoothstep(.62,.9,pi)*.75); c=lerp(c,c*float3(.62,.78,.80),smoothstep(.38,.1,pi)*.75); return c*lerp(.93,1.07,t); }
 float3 Lampes(float3 c,float3 n,float3 w,float4 ecran){ float3 r=0;
  #if defined(_ADDITIONAL_LIGHTS)
  InputData inputData=(InputData)0; inputData.positionWS=w; inputData.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(ecran); uint nb=GetAdditionalLightsCount();
@@ -42,7 +42,7 @@ float3 Peindre(float3 c,float3 n,float3 w,float4 ecran,float brume,float doux){
  float3 jour=c*l.color*1.12+c*float3(.10,.15,.26)*ciel*ao;
  float demi=k*(1-k)*4; float3 r=lerp(ombre,jour*lerp(.82,1,ao),k)+c*float3(.26,.10,.02)*demi*.45;
  float3 v=normalize(GetWorldSpaceViewDir(w)); float bord=pow(1-saturate(dot(n,v)),3);
- r+=c*l.color*bord*k*.30; r+=c*float3(.25,.42,.75)*bord*(1-k)*.18;
+ r+=c*l.color*lerp(bord,smoothstep(.25,.35,bord),_Toon)*k*.30; r+=c*float3(.25,.42,.75)*bord*(1-k)*.18;
  float contre=pow(saturate(dot(-v,l.direction)),4); r+=c*l.color*contre*bord*.5*l.shadowAttenuation;
  r+=Lampes(c,n,w,ecran);
  return MixFog(r,brume); }

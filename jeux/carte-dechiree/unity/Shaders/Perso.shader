@@ -39,7 +39,7 @@ Shader "Ile/Perso" { Properties { _Dummy("x",Float)=0 }
    float3 r=dc*(l.color*1.18*di+am*o2); r+=dc*float3(.55,.14,.06)*sss*l.color*(saturate(nl*.5+.5)*so-di)*.75; r+=dc*float3(.30,.12,.03)*saturate(di*(1-di)*4)*.20;
    float3 hv=normalize(v+l.direction); float nh=saturate(dot(n,hv)),nv=saturate(dot(n,v)),vh=saturate(dot(v,hv)); float a=rug*rug,a2=a*a; float d=a2/(3.1416*pow(nh*nh*(a2-1)+1,2)); float k=(rug+1)*(rug+1)/8; float g=1/((saturate(nl)*(1-k)+k)*(nv*(1-k)+k)); float3 F=f0+(1-f0)*pow(1-vh,5); r+=l.color*F*CelR(min(d*g*.25,8)*saturate(nl))*so;
    float3 rf=reflect(-v,n); float ho=smoothstep(-.25*rug-.05,.25*rug+.1,rf.y); float3 env=lerp(float3(.15,.12,.09),lerp(float3(.62,.78,.90),float3(.22,.46,.82),saturate(rf.y*1.3)),ho); float3 Fv=f0+(max(1-rug,f0)-f0)*pow(1-nv,5); r+=env*Fv*o2*lerp(1,.4,rug*(1-metal));
-   float bo=pow(1-nv,3); r+=c*l.color*bo*so*saturate(nl+.35)*.45+c*float3(.25,.42,.75)*bo*.14*o2; r+=Lampes(dc,n,i.w,i.pos)*oc;
+   float bo=pow(1-nv,3); bo=lerp(bo,smoothstep(.22,.34,bo),_Toon); r+=c*l.color*bo*so*saturate(nl+.35)*.45+c*float3(.25,.42,.75)*bo*.14*o2; r+=Lampes(dc,n,i.w,i.pos)*oc;
    return half4(MixFog(r,i.f),1); }
   ENDHLSL }
  Pass { Name "ShadowCaster" Tags{"LightMode"="ShadowCaster"} ColorMask 0 Cull Off
