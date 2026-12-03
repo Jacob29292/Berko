@@ -55,8 +55,8 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
     long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
     tint = np.array(col) * (1 + (hz - .5) * 2 * jeu) * np.array([1 + R.uniform(-.03, .03), 1, 1 + R.uniform(-.04, .04)])
     if long[-1] > .7 and max(w) > .02: # main d'homme : largeur, vrille et ligne jamais parfaites
-        q_ = np.linspace(0, 1, n) * long[-1]; ph = hz * 40; w = w * (1 + .035 * np.sin(q_ * 1.9 + ph) + .022 * np.sin(q_ * 4.7 + ph * 2)); an_ = (.016 * np.sin(q_ * 1.1 + ph * 3) + R.uniform(-.010, .010))[:, None] * (1 if max(w) < .35 else .4); S, N = S * np.cos(an_) + N * np.sin(an_), N * np.cos(an_) - S * np.sin(an_)
-        if n > 2: P = P + S * (.006 * np.sin(q_ * 2.3 + ph))[:, None] + N * (.005 * np.sin(q_ * 1.7 + ph * 1.7))[:, None]
+        q_ = np.linspace(0, 1, n) * long[-1]; ph = hz * 40; gr_ = 1. if c >= .05 else 0.; w = w * (1 + (.035 + .055 * gr_) * np.sin(q_ * 1.9 + ph) + (.022 + .03 * gr_) * np.sin(q_ * 4.7 + ph * 2)); e = e * (1 + .075 * gr_ * np.sin(q_ * 2.6 + ph * 1.3)); an_ = (.016 * np.sin(q_ * 1.1 + ph * 3) + R.uniform(-.010, .010))[:, None] * (1 if max(w) < .35 else .4); S, N = S * np.cos(an_) + N * np.sin(an_), N * np.cos(an_) - S * np.sin(an_)
+        if n > 2: P = P + S * ((.006 + .020 * gr_) * np.sin(q_ * 2.3 + ph) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None] + N * ((.005 + .014 * gr_) * np.sin(q_ * 1.7 + ph * 1.7) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None]
     bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35
     # entailles : sur chacune des 4 aretes, (position, demi-longueur, profondeur) ; fentes : sur dessus et dessous
     eclats = [[] for _ in range(4)]; fentes = [[] for _ in range(4)]; mn = min(wm, em)
@@ -291,7 +291,7 @@ planche(K, [[0, -16, ZK], [0, 12.6, ZK]], [1, 0, 0], .5, .6, ROUGE, c=.06, mat="
 t = np.linspace(0, 1, 20); planche(K, np.stack([0 * t, 14.6 + 4.2 * t ** .9, 1.9 + 2.25 * t ** 1.7], 1), [1, 0, 0], .50, .55 * (1 - .4 * t).mean(), SOMBRE, c=.06, reech=False)
 # lisse de plat-bord
 for s in (-1, 1):
-    P, N = ligne(1., uq_fin(1.) - .004, .985, 70, -.04, s, .10); planche(K, P, N * np.array([1, 1, 0]), .52, .20, SOMBRE, c=.06, pas=.5)
+    P, N = ligne(1., uq_fin(1.) - .004, .985, 70, -.04, s, .10); planche(K, P, N * np.array([1, 1, 0]), .64, .28, SOMBRE, c=.06, pas=.5)
     P, N = ligne(1., uq_fin(1.), .985, 70, -.04, s, -.04); planche(K, P, N * np.array([1, 1, 0]), .40, .07, OR, mat="or", c=.02, pas=.6)
     # flanc avant du chateau : grande volute descendante
     tq = np.linspace(1, 2, 18); P = coque(uq_fin(tq), tq); P[:, 0] = (P[:, 0] + .02) * s; P[:, 1] += .06; planche(K, P, [1, 0, 0], .46, .34, SOMBRE, c=.06, pas=.3)
@@ -363,7 +363,7 @@ def mur(y, z0, z1, portes, sens):
 HM = ZD - ZP
 mur(-7.2, ZP, ZD - .14, [(-.85, .85, ZP, ZP + 2.35), (-2.35, -1.45, ZP + 1.05, ZP + 2.1), (1.45, 2.35, ZP + 1.05, ZP + 2.1)], 1)
 mur(8.8, ZP, ZF - .14, [(-.8, .8, ZP, ZP + 1.62)], -1)
-def poteau(x, y, z0, z1, l=.34): planche(D, [[x, y, z0], [x, y, z1]], [1, 0, 0], l, l, SOMBRE, c=.06, pas=.6)
+def poteau(x, y, z0, z1, l=.34): planche(D, [[x, y, z0], [x, y, z1]], [1, 0, 0], l * 1.25, l * 1.25, SOMBRE, c=.06, pas=.6)
 for x in (-4.2, -1.05, 1.05, 4.2): poteau(x, -7.08, ZP, ZD, .36)
 for x in (-1.0, 1.0, -3.4, 3.4): poteau(x, 8.72, ZP, ZF, .32)
 for z, y, h in ((ZD - .10, -6.82, .44), (ZF - .10, 8.52, .40)):
@@ -381,30 +381,30 @@ def escalier(x, y0, z0, y1, z1, l, n, rampe_=True):
         f = (k + 1) / n; y = y0 + (y1 - y0) * (k + .5) / n; z = z0 + (z1 - z0) * f; bloc(D, (x, y, z - .06), (l, abs(y1 - y0) / n + .07, .12), CLAIR, cc=.03, jeu=.15)
         bloc(D, (x, y + (y1 - y0) / n * .42, z - (z1 - z0) / n / 2 - .06), (l, .05, (z1 - z0) / n), BOIS, cc=.01)
     for s in (-1, 1):
-        planche(D, [[x + s * (l / 2 + .05), y0 - (y1 - y0) * .05, z0 + .05], [x + s * (l / 2 + .05), y1, z1 - .05]], [0, 0, 1], .42, .14, SOMBRE, c=.04, pas=.6)
+        planche(D, [[x + s * (l / 2 + .05), y0 - (y1 - y0) * .05, z0 + .05], [x + s * (l / 2 + .05), y1, z1 - .05]], [0, 0, 1], .52, .22, SOMBRE, c=.06, pas=.6)
         if not rampe_: continue
-        a = np.array([x + s * (l / 2 + .05), y0, z0]); b = np.array([x + s * (l / 2 + .05), y1, z1]); t = np.linspace(0, 1, 16)[:, None]; P = a + (b - a) * t + [0, 0, 1.0]; P[:, 2] += -.14 * np.sin(math.pi * t[:, 0]); planche(D, P, [1, 0, 0], .22, .17, SOMBRE, c=.05, pas=.3)
+        a = np.array([x + s * (l / 2 + .05), y0, z0]); b = np.array([x + s * (l / 2 + .05), y1, z1]); t = np.linspace(0, 1, 16)[:, None]; P = a + (b - a) * t + [0, 0, 1.0]; P[:, 2] += -.14 * np.sin(math.pi * t[:, 0]); planche(D, P, [1, 0, 0], .32, .26, SOMBRE, c=.08, pas=.3)
         for f in np.linspace(.04, .96, 5 if n > 7 else 3): balustre(a + (b - a) * f + [0, 0, .06], .80)
-        tour(D, [b[0], b[1] + (y0 - y1) * .02, b[2] - .1], [(.15, 0), (.15, .3), (.11, .36), (.10, .9), (.16, 1.05), (.18, 1.18), (.14, 1.3), (.03, 1.36)], BOIS)
-        tour(D, a + [0, 0, 0], [(.17, 0), (.17, .25), (.13, .3), (.11, .7), (.15, .9), (.12, 1.0), (.2, 1.12), (.15, 1.3), (.03, 1.36)], BOIS)
+        tour(D, [b[0], b[1] + (y0 - y1) * .02, b[2] - .1], [(.20, 0), (.20, .3), (.15, .37), (.14, .88), (.22, 1.05), (.25, 1.22), (.20, 1.38), (.04, 1.48)], BOIS)
+        tour(D, a + [0, 0, 0], [(.23, 0), (.23, .25), (.18, .31), (.15, .7), (.21, .9), (.17, 1.0), (.28, 1.15), (.22, 1.38), (.04, 1.48)], BOIS)
 def balustre(b, h, L=None, ep=1.):
     q = [(.10, 0), (.10, .06), (.06, .10), (.075, .16), (.115, .30), (.115, .38), (.07, .56), (.05, .68), (.085, .74), (.085, .80), (.055, .86), (.10, .92), (.10, 1)]
-    tour(L or D, b, [(r * 1.15 * ep, z * h) for r, z in q], CLAIR, n=10)
+    tour(L or D, b, [(r * 1.50 * ep, z * h) for r, z in q], CLAIR, n=10)
 escalier(0, 2.55, ZC, 5.15, ZP, 1.7, 9, False)
 for s in (-1, 1): escalier(s * 3.15, -2.4, ZP, -6.7, ZD, 1.5, 11)
 for s in (-1, 1): escalier(s * 2.25, 6.3, ZP, 8.5, ZF, 1.3, 6)
 # grande rampe du bord du chateau : arc de cercle, remonte au milieu, plonge aux escaliers
 def rampe(x0, x1, y, z, h, L=None):
     t = np.linspace(0, 1, 40); c = np.abs(t * 2 - 1); zz = z + h + .22 * (1 - c ** 2) + .0; yy = y + .0 * t; P = np.stack([x0 + (x1 - x0) * t, np.full(40, y), zz], 1); P[:, 2] -= .30 * st(.86, 1, c)
-    planche(D, P, [0, 1, 0], .42, .30, SOMBRE, c=.09, pas=.2); P2 = P + [0, 0, -.19]; planche(D, P2, [0, 1, 0], .26, .06, OR, mat="or", c=.02, pas=.3)
-    n = int(abs(x1 - x0) / .62)
+    planche(D, P, [0, 1, 0], .54, .40, SOMBRE, c=.11, pas=.2); P2 = P + [0, 0, -.25]; planche(D, P2, [0, 1, 0], .34, .09, OR, mat="or", c=.02, pas=.3)
+    n = int(abs(x1 - x0) / .80)
     for k in range(1, n): f = k / n; zt = np.interp(f, t, P[:, 2]); balustre((x0 + (x1 - x0) * f, y, z + .02), zt - z - .2, ep=1.25)
-    for k in (0, 39): tour(D, (P[k][0], y, z), [(.26, 0), (.26, .18), (.17, .24), (.15, .7), (.24, .86), (.24, P[k][2] - z + .1), (.30, P[k][2] - z + .16), (.26, P[k][2] - z + .34), (.05, P[k][2] - z + .46)], SOMBRE, n=16)
+    for k in (0, 39): tour(D, (P[k][0], y, z), [(.32, 0), (.32, .20), (.22, .28), (.20, .66), (.31, .84), (.31, P[k][2] - z + .1), (.40, P[k][2] - z + .18), (.38, P[k][2] - z + .40), (.20, P[k][2] - z + .58), (.04, P[k][2] - z + .62)], SOMBRE, n=16)
 rampe(-2.2, 2.2, -6.75, ZD, 1.02); rampe(-1.4, 1.4, 8.62, ZF, .95)
 # rambarde laterale du chateau, sur le pavois
 for s in (-1, 1):
-    U = np.linspace(.012, UQ - .002, 34); p = coque(U, 2.); P = p.copy(); P[:, 0] = (P[:, 0] - .03) * s; P[:, 2] += .10; planche(D, P, [1, 0, 0], .50, .20, SOMBRE, c=.06)
-    P2 = P + [0, 0, .62]; P2[-6:, 2] -= .5 * np.linspace(0, 1, 6) ** 2; planche(D, P2, [1, 0, 0], .38, .22, SOMBRE, c=.08, pas=.35)
+    U = np.linspace(.012, UQ - .002, 34); p = coque(U, 2.); P = p.copy(); P[:, 0] = (P[:, 0] - .03) * s; P[:, 2] += .10; planche(D, P, [1, 0, 0], .60, .27, SOMBRE, c=.06)
+    P2 = P + [0, 0, .62]; P2[-6:, 2] -= .5 * np.linspace(0, 1, 6) ** 2; planche(D, P2, [1, 0, 0], .50, .32, SOMBRE, c=.10, pas=.35)
     for k in range(1, 32, 2): balustre((P[k][0], P[k][1], P[k][2] + .08), P2[k][2] - P[k][2] - .16, ep=1.15)
     # dedans du chateau
     for j in range(4):
@@ -473,6 +473,7 @@ for s in (-1, 1):
 P = np.array([[0, float(ys(t)) - .35, float(ZK + (zs(0.) - ZK) * t)] for t in np.linspace(0, .62, 12)]); planche(A, P, [0, 1, 0], np.linspace(1.5, .8, len(P)), .34, SOMBRE, c=.06, reech=False)
 # lanternes de poupe
 def lanterne(x, y, z, e=1.):
+    e = e * 1.22
     tour(A, (x, y, z), [(.07 * e, 0), (.07 * e, .5 * e), (.20 * e, .6 * e), (.24 * e, .66 * e)], OR, "or", 8); tour(A, (x, y, z + .66 * e), [(.20 * e, 0), (.29 * e, .3 * e), (.29 * e, .52 * e), (.20 * e, .7 * e)], (1, .66, .25), "lampe", 8)
     for k in range(8): an = k * math.pi / 4; corde(A, [[x + .21 * e * math.cos(an), y + .21 * e * math.sin(an), z + .66 * e], [x + .31 * e * math.cos(an), y + .31 * e * math.sin(an), z + .96 * e], [x + .31 * e * math.cos(an), y + .31 * e * math.sin(an), z + 1.18 * e], [x + .21 * e * math.cos(an), y + .21 * e * math.sin(an), z + 1.37 * e]], .022 * e, OR, 5, 1.5, mat="or")
     tour(A, (x, y, z + 1.36 * e), [(.30 * e, 0), (.27 * e, .06 * e), (.12 * e, .24 * e), (.07 * e, .36 * e), (.09 * e, .42 * e), (.01, .54 * e)], OR, "or", 8)
@@ -484,9 +485,9 @@ for s in (-1, 1): lanterne(s * 2.2, -6.75, ZD + 1.22, .62)
 bar = lot("roue"); yb0 = -9.6; zb = ZD + .98
 def roue():
     c = np.array([0, yb0, zb]); an = np.linspace(0, 2 * math.pi, 49)
-    for r, e, w_, col, m in ((.61, .12, .12, BOIS, "bois"), (.50, .05, .14, OR, "or"), (.28, .08, .11, BOIS, "bois")): planche(bar, np.stack([r * np.cos(an), np.full(49, yb0), zb + r * np.sin(an)], 1), [0, 1, 0], w_, e, col, mat=m, c=.03, reech=False)
+    for r, e, w_, col, m in ((.61, .16, .17, BOIS, "bois"), (.49, .06, .16, OR, "or"), (.28, .12, .16, BOIS, "bois")): planche(bar, np.stack([r * np.cos(an), np.full(49, yb0), zb + r * np.sin(an)], 1), [0, 1, 0], w_, e, col, mat=m, c=.03, reech=False)
     for k in range(8):
-        q = k * math.pi / 4; d = np.array([math.cos(q), 0, math.sin(q)]); tour(bar, c, [(.042, .08), (.055, .16), (.038, .25), (.050, .35), (.040, .46), (.055, .57), (.042, .67), (.038, .70), (.052, .78), (.050, .88), (.030, .92), (.01, .93)], CLAIR, n=10, axe=d)
+        q = k * math.pi / 4; d = np.array([math.cos(q), 0, math.sin(q)]); tour(bar, c, [(.052, .08), (.070, .16), (.046, .25), (.066, .35), (.048, .46), (.070, .57), (.054, .67), (.046, .71), (.072, .80), (.070, .91), (.044, .97), (.01, .985)], CLAIR, n=10, axe=d)
     tour(bar, c + [0, -.2, 0], [(.10, 0), (.19, .04), (.19, .14), (.24, .17), (.24, .24), (.19, .27), (.19, .36), (.10, .40)], OR, "or", 16, (0, 1, 0))
 roue()
 for dy in (-.42, .42):
@@ -512,14 +513,14 @@ def canon(s, y):
     CA = lot("canon_%d" % len([n for n in LOTS if n.startswith("canon")])); CA.pivot = (x0 + s * .3, y, z)
     tour(CA, (x0 - s * .62, y, z), [(.02, -.20), (.10, -.17), (.11, -.10), (.06, -.04), (.16, 0), (.27, .06), (.30, .12), (.30, .20), (.25, .24), (.245, .62), (.28, .64), (.28, .74), (.235, .76), (.21, 1.3), (.24, 1.32), (.24, 1.40), (.20, 1.42), (.18, 1.95), (.24, 2.02), (.26, 2.10), (.22, 2.18), (.13, 2.18), (.12, 1.9)], FER, "fer", 18, ax)
     for dy in (-.33, .33):
-        planche(A, [[x0 - s * .75, y + dy, ZP + .34], [x0 - s * .1, y + dy, ZP + .46], [x0 + s * .62, y + dy, ZP + .55]], [0, 0, 1], .42, .15, BOIS, c=.04, pas=.3)
-        for dx in (-.5, .45): tour(A, (x0 + s * dx, y + dy * 1.28 - .07, ZP + .20), [(.16, 0), (.20, .03), (.20, .11), (.16, .14)], SOMBRE, n=14, axe=(0, 1, 0))
+        planche(A, [[x0 - s * .75, y + dy, ZP + .34], [x0 - s * .1, y + dy, ZP + .46], [x0 + s * .62, y + dy, ZP + .55]], [0, 0, 1], .48, .22, BOIS, c=.05, pas=.3)
+        for dx in (-.5, .45): tour(A, (x0 + s * dx, y + dy * 1.28 - .07, ZP + .20), [(.18, -.02), (.235, .02), (.235, .15), (.18, .19)], SOMBRE, n=14, axe=(0, 1, 0))
     for dx in (-.5, .45): bloc(A, (x0 + s * dx, y, ZP + .22), (.16, .9, .14), SOMBRE, cc=.03)
     bloc(A, (x0 - s * .2, y, ZP + .42), (.3, .52, .16), SOMBRE); tour(CA, (x0 + s * .3, y - .42, z), [(.07, 0), (.07, .84)], FER, "fer", 10, (0, 1, 0))
     # sabord : cadre qui traverse la muraille et mantelet releve
     W = w + .12
-    for dy in (-.62, .62): bloc(A, (s * (w - .06), y + dy, ZP + .66), (.52, .18, 1.2), SOMBRE, cc=.04); bloc(A, (s * (W + .1), y + dy * .88, ZP + .67), (.10, .07, .95), OR, mat="or", cc=.02)
-    bloc(A, (s * (w - .06), y, ZP + .07), (.52, 1.4, .36), SOMBRE, cc=.04); bloc(A, (s * (w - .06), y, ZP + 1.22), (.52, 1.4, .26), SOMBRE, cc=.04)
+    for dy in (-.62, .62): bloc(A, (s * (w - .06), y + dy, ZP + .66), (.56, .26, 1.28), SOMBRE, cc=.06); bloc(A, (s * (W + .1), y + dy * .88, ZP + .67), (.10, .07, .95), OR, mat="or", cc=.02)
+    bloc(A, (s * (w - .06), y, ZP + .07), (.52, 1.4, .36), SOMBRE, cc=.04); bloc(A, (s * (w - .06), y, ZP + 1.27), (.58, 1.62, .34), SOMBRE, cc=.07)
     planche(A, [[s * (W + .16), y, ZP + 1.20], [s * (W + .95), y, ZP + 1.62]], [0, 1, 0], 1.12, .12, ROUGE, mat="peint", c=.03)
     for dy in (-.35, .35): planche(A, [[s * (W + .10), y + dy, ZP + 1.27], [s * (W + .80), y + dy, ZP + 1.63]], [0, 1, 0], .09, .05, FER, mat="fer", c=.01)
 for y in SABORDS:
@@ -529,8 +530,8 @@ def pendante(L, c, axe, h=.55, n=5, r=.032):
     t = np.linspace(0, 1, 16 * n); q = t * 2 * math.pi * n; ax = np.array(axe, float); P = np.array(c, float) + np.outer(np.sin(q) * (.15 + .03 * np.sin(q * .37)), ax); P[:, 2] -= h * .5 * (1 - np.cos(q)) * (1 + .05 * np.sin(q * .21)); P += np.outer((t - .5) * .16, np.cross(ax, [0, 0, 1])); corde(L, P, r, n=5, pas=.5)
 def cabillot(L, c): tour(L, np.array(c) + [0, 0, -.24], [(.018, 0), (.030, .05), (.026, .22), (.045, .25), (.030, .30), (.042, .42), (.030, .48), (.01, .5)], CLAIR, n=8)
 def ratelier(x0, x1, y, z, h=.95):
-    for x in (x0, x1): planche(D, [[x, y, z], [x, y, z + h + .12]], [1, 0, 0], .20, .20, SOMBRE, c=.04); tour(D, (x, y, z + h + .10), [(.12, 0), (.15, .05), (.10, .14), (.02, .18)], SOMBRE, n=10)
-    planche(D, [[x0 - .18, y, z + h], [x1 + .18, y, z + h]], [0, 1, 0], .22, .14, SOMBRE, c=.04, pas=.4)
+    for x in (x0, x1): planche(D, [[x, y, z], [x, y, z + h + .12]], [1, 0, 0], .28, .28, SOMBRE, c=.06); tour(D, (x, y, z + h + .10), [(.16, 0), (.21, .06), (.17, .17), (.03, .23)], SOMBRE, n=10)
+    planche(D, [[x0 - .18, y, z + h], [x1 + .18, y, z + h]], [0, 1, 0], .30, .20, SOMBRE, c=.06, pas=.4)
     for k, x in enumerate(np.linspace(x0 + .22, x1 - .22, 5)): cabillot(D, (x, y, z + h + .05)); pendante(D, (x, y + .13, z + h - .02), (1, 0, 0), h=.42 + .10 * (k % 3), n=4)
 ratelier(-1.35, 1.35, 2.0, ZP); ratelier(-1.1, 1.1, 11.35, ZF); ratelier(-1.05, 1.05, -12.95, ZD, .85)
 for s in (-1, 1):
@@ -613,7 +614,7 @@ def mat_(nom, y, z0, z1, r, vergues):
     if z0 > ZP: tour(G, (0, y, ZP - .2), [(r * 1.1, 0), (r * 1.1, z0 - ZP)], BOIS, n=18); tour(G, (0, y, ZP), [(r * 1.7, 0), (r * 1.7, .12), (r * 1.4, .2), (r * 1.2, .3)], SOMBRE, n=20)
     for z in np.arange(z0 + .5, zt, 1.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.25, .03), (r * 1.25, .15), (r * 1.16, .18)], FER, "fer", 18)
     tour(G, (0, y, z0), [(r * 2.0, 0), (r * 2.0, .14), (r * 1.6, .22), (r * 1.3, .42), (r * 1.1, .44)], SOMBRE, n=20)
-    for z in (z0 + 2.2, z0 + 2.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.32, .05), (r * 1.32, .30), (r * 1.16, .36)], VERT if z < z0 + 2.5 else OR, "peint" if z < z0 + 2.5 else "or", 18)
+    for z in (z0 + 2.2, z0 + 2.9): tour(G, (0, y, z), [(r * 1.16, -.04), (r * 1.46, .04), (r * 1.46, .34), (r * 1.16, .42)], VERT if z < z0 + 2.5 else OR, "peint" if z < z0 + 2.5 else "or", 18)
     for k, z in enumerate(np.arange(z0 + .7, zt - .6, .42)): # echelons cloues sur le mat, face arriere
         bloc(G, (0, y - r * 1.16 - .08, z), (.62, .16, .11), CLAIR, cc=.03, jeu=.2)
     # hune

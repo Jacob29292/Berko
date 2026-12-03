@@ -564,6 +564,17 @@ def poids(V, noms):
     for k, n in enumerate(noms):
         _, a, b = OS[n]; ab = b - a; t = np.clip(((V - a) @ ab) / (ab @ ab + 1e-12), 0, 1); d = np.linalg.norm(V - a - t[:, None] * ab, axis=1); W[:, k] = 1 / (d / RAY.get(n, 1.) + .004) ** 5
     W /= W.sum(1, keepdims=True); W[W < .03] = 0; return W / W.sum(1, keepdims=True)
+if "--gros" in sys.argv: # proposition : mains, avant-bras, bottes et tete exageres (image seulement)
+    COUDE, POIGN = np.array(J["avant_g"], float), np.array(J["main_g"], float); LB = np.linalg.norm(POIGN - COUDE); st_ = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    def gonfler(V, nom=""):
+        V = np.array(V, float); sg = np.where(V[:, 0] < 0, -1., 1.); P = V * np.stack([sg, np.ones(len(V)), np.ones(len(V))], 1); q = P - COUDE; t = q @ AX; bras = (P[:, 0] > .27) & (P[:, 2] < 1.30)
+        axe = COUDE + t[:, None] * AX; pr = P - axe; f = 1 + .26 * st_(-.04, LB * .75, t); R_ = axe + pr * f[:, None]; m_ = st_(LB * .92, LB * 1.06, t); H = POIGN + (P - POIGN) * 1.30; R_ = R_ * (1 - m_[:, None]) + H * m_[:, None]; P = np.where(bras[:, None], R_, P)
+        b = 1 - st_(.30, .46, P[:, 2]); ce = np.stack([np.full(len(P), .123), np.full(len(P), -.010)], 1); P[:, :2] = np.where((np.abs(P[:, 0]) < .30)[:, None], ce + (P[:, :2] - ce) * (1 + .20 * b)[:, None], P[:, :2])
+        h = st_(1.50, 1.60, P[:, 2]) * (np.hypot(P[:, 0], P[:, 1]) < .34); P = P + (P - np.array([0, .02, 1.55])) * (.11 * h)[:, None]
+        e = np.exp(-((P[:, 2] - 1.36) / .12) ** 2) * (P[:, 2] > 1.10) * (P[:, 0] < .30); P[:, 0] *= 1 + .07 * e; n = np.exp(-((P[:, 2] - 1.02) / .07) ** 2); P[:, :2] *= (1 - .05 * n)[:, None]
+        return P * np.stack([sg, np.ones(len(V)), np.ones(len(V))], 1)
+    PIECES = [(n_, gonfler(V_, n_), F_, C_, m_, o_) for n_, V_, F_, C_, m_, o_ in PIECES]
+    for k_ in list(OS): p_, a_, b_ = OS[k_]; G_ = gonfler(np.array([a_, b_])); OS[k_] = (p_, G_[0], G_[1])
 ORDRE = list(OS); IDX = {n: i for i, n in enumerate(ORDRE)}
 for nom, V, F, C, mt, noms in PIECES:
     g1_, g2_ = classer(nom, V, C, mt); GT += list(g1_); GV += list(g2_); noms = [n for n in noms if n in OS]; b = len(VV); W = poids(V, noms)
