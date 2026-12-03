@@ -550,7 +550,19 @@ for s in (-1, 1): lanterne(s * 2.2, -6.75, ZD + 1.22, .62)
 bar = lot("roue"); yb0 = -9.6; zb = ZD + .98
 def roue():
     c = np.array([0, yb0, zb]); an = np.linspace(0, 2 * math.pi, 49)
-    for r, e, w_, col, m in ((.61, .16, .17, BOIS, "bois"), (.49, .06, .16, OR, "or"), (.28, .12, .16, BOIS, "bois")): planche(bar, np.stack([r * np.cos(an), np.full(49, yb0), zb + r * np.sin(an)], 1), [0, 1, 0], w_, e, col, mat=m, c=.03, reech=False)
+    def jante(r, hr, hy, col, m, joints=0, tors=0): # anneau ferme, sans raccord : section arrondie, joints de bois tailles, ou torsade doree
+        nt = 240 if not MARCHE else 48; ns = 20; V = []; F = []; C = []; U = []; tei = [R.uniform(.88, 1.1) for _ in range(8)]
+        for i in range(nt):
+            q = 2 * math.pi * i / nt; k_ = (q / (2 * math.pi) * 8 + .5) % 8; dj = abs(k_ - round(k_)) * 2 * math.pi / 8 * r; cr = .011 * math.exp(-(dj / .009) ** 2) if joints and not MARCHE else 0; t_ = tei[int(k_)] if joints else 1
+            for j in range(ns):
+                a = 2 * math.pi * j / ns; ca, sa = math.cos(a), math.sin(a); e_ = .55; x = math.copysign(abs(ca) ** e_, ca) * (hr - cr); y = math.copysign(abs(sa) ** e_, sa) * (hy - cr)
+                if tors and not MARCHE: g = .80 + .26 * abs(math.sin(q * 20 + a * 1.5)) ** .7; x, y = ca * hr * g, sa * hy * g
+                elif joints: x *= 1 + .03 * math.sin(q * 3 + 1) + .02 * math.sin(q * 7); y *= 1 + .03 * math.sin(q * 5)
+                V.append(((r + x) * math.cos(q), yb0 + y, zb + (r + x) * math.sin(q))); ar_ = .6 if joints and min(abs(ca), abs(sa)) > .55 else 0.; C.append((*(np.array(col) * t_ * (.45 if cr > .004 else 1)), ar_)); U.append((r * q, a / 6.28 * .5))
+        for i in range(nt):
+            for j in range(ns): p_ = i * ns + j; q_ = i * ns + (j + 1) % ns; n_ = (i + 1) % nt; F.append((p_, n_ * ns + j, n_ * ns + (j + 1) % ns, q_))
+        bar.piece(V, F, C, U, m)
+    jante(.61, .085, .090, BOIS, "bois", 1); jante(.49, .034, .075, OR, "or", 0, 1); jante(.28, .062, .085, BOIS, "bois", 1)
     for k in range(8):
         q = k * math.pi / 4; d = np.array([math.cos(q), 0, math.sin(q)]); tour(bar, c, [(.052, .08), (.070, .16), (.046, .25), (.066, .35), (.048, .46), (.070, .57), (.054, .67), (.046, .71), (.072, .80), (.070, .91), (.044, .97), (.01, .985)], CLAIR, n=10, axe=d)
     tour(bar, c + [0, -.2, 0], [(.10, 0), (.19, .04), (.19, .14), (.24, .17), (.24, .24), (.19, .27), (.19, .36), (.10, .40)], OR, "or", 16, (0, 1, 0))
