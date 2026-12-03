@@ -28,17 +28,32 @@ def main():
     P = [(-.030, -.100, -.048), (-.058, -.072, -.052), (-.052,) + cercle(262, R + .016), (-.036,) + cercle(318, R + .015)]
     capsule(P[0], P[1], .026, .022); capsule(P[1], P[2], .0205, .0180); capsule(P[2], P[3], .0178, .0150)
     capsule((.030, -.108, -.034), (.036, -.070, .006), .026, .020); capsule((-.02, -.11, -.036), (.02, -.11, -.036), .030, .030); capsule((0, -.115, -.036), (0, -.20, -.066), .031, .029); capsule((0, -.20, -.066), (0, -.32, -.115), .029, .040)
-def manche():
-    n = 40
-    for i in range(n):
-        t = i / (n - 1); r = .047 + .020 * t + .0026 * math.sin(t * 23 + .5) + .0018 * math.sin(t * 47 + 1); bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=11, radius=r, location=(.003 * math.sin(t * 14), -.265 - .44 * t, -.092 - .205 * t))
-def revers():
-    d = Vector((0, -.44, -.205)).normalized()
-    for k, r in ((0, .051), (.010, .055), (.034, .056), (.046, .052)): bpy.ops.mesh.primitive_cylinder_add(vertices=26, radius=r, depth=.014, location=Vector((0, -.252, -.086)) + d * k, rotation=d.to_track_quat("Z", "Y").to_euler())
+# bras : tubes tailles a la main, plis pinces ; chemise bouffante, poignet fronce, parement et manche du manteau
+def ax(t): return np.array([.003 * math.sin(t * 6), -.245 - .46 * t, -.083 - .214 * t])
+D_ = np.array([0., -.46, -.214]); D_ /= np.linalg.norm(D_); X_ = np.array([1., 0, 0]); Y_ = np.cross(D_, X_)
+def tube_(nom, ta, tb, rayon, nt=90, na=72, lo=0):
+    V = []; F = []
+    for a_ in range(nt):
+        t = ta + (tb - ta) * a_ / (nt - 1)
+        for b_ in range(na): q = 2 * math.pi * b_ / na; V.append(tuple(ax(t) + (X_ * math.cos(q) + Y_ * math.sin(q)) * rayon(t, q)))
+    for a_ in range(nt - 1):
+        for b_ in range(na): F.append((a_ * na + b_, a_ * na + (b_ + 1) % na, (a_ + 1) * na + (b_ + 1) % na, (a_ + 1) * na + b_))
+    F += [tuple(range(na - 1, -1, -1)), tuple((nt - 1) * na + b_ for b_ in range(na))]
+    me = bpy.data.meshes.new(nom); me.from_pydata(V, [], F); o = bpy.data.objects.new(nom, me); bpy.context.collection.objects.link(o); bpy.context.view_layer.objects.active = o
+    for p_ in me.polygons: p_.use_smooth = True
+    me.update(); return o
+def pince(x, k=.5): return abs(math.sin(x)) ** k - .6
+def r_chemise(t, q):
+    bou = .012 * math.sin(math.pi * min(1, max(0, t / .42))) ** .8; f = math.exp(-((t - .02) / .07) ** 2)
+    return .046 + .012 * t + bou + .0055 * pince(t * 46 + 1.5 * math.sin(q + 1) + .9 * math.sin(q * 2 + t * 9)) + .0035 * pince(t * 27 - 1.2 * math.sin(q + 2.2) + 2) + .0042 * f * math.sin(q * 17)
+def r_poignet(t, q): u = (t + .030) / .060; return .0475 + .0040 * math.sin(math.pi * u) ** .5 + .0010 * math.sin(q * 9 + 2) + (.0020 if abs(u - .5) > .36 else 0)
+def r_parement(t, q): u = (t - .40) / .16; return .071 + .010 * (1 - u) + .0030 * pince(q * 2.5 + t * 20, .7) + .0045 * math.exp(-((u - .04) / .05) ** 2) + .0030 * math.exp(-((u - .97) / .04) ** 2)
+def r_manteau(t, q): return .066 + .016 * (t - .5) + .0070 * pince(t * 34 + 1.6 * math.sin(q + .6)) + .0045 * pince(t * 19 - 1.3 * math.sin(q - 1) + 1) - .0030 * math.exp(-((math.cos(q) - .98) / .012) ** 2)
+def r_galon(t, q): u = (t - .418) / .014; return .0835 + .0022 * math.sin(math.pi * u)
 def bague():
     bpy.ops.mesh.primitive_torus_add(major_radius=.0175, minor_radius=.0046, major_segments=22, minor_segments=8, location=(-.0135,) + cercle(128, R + .0155), rotation=(math.radians(38), 0, 0))
-O = [objet("main", main, .0034, 5, .55), objet("manche", manche, .0070, 2, .7), objet("revers", revers, .0040, 2, .5), objet("bague", bague, .0020, 1, .6)]
-COL = {"main": (.62, .30, .17), "manche": (.56, .46, .32), "revers": (.016, .115, .13), "bague": (.55, .24, .03)}; MAT = {"main": "nav_peau", "manche": "nav_manche", "revers": "nav_manche", "bague": "nav_or"}
+O = [objet("main", main, .0034, 5, .55), tube_("manche", -.005, .46, r_chemise, 120), tube_("revers", -.030, .030, r_poignet, 24), tube_("parement", .40, .56, r_parement, 40), tube_("manteau", .54, 1.15, r_manteau, 120), tube_("galon", .418, .432, r_galon, 8), objet("bague", bague, .0020, 1, .6)]
+COL = {"main": (.62, .30, .17), "manche": (.60, .52, .38), "revers": (.64, .57, .43), "parement": (.42, .20, .035), "manteau": (.014, .115, .115), "galon": (.50, .22, .03), "bague": (.55, .24, .03)}; MAT = {"main": "nav_peau", "manche": "nav_manche", "revers": "nav_manche", "parement": "nav_manche", "manteau": "nav_manche", "galon": "nav_or", "bague": "nav_or"}
 for o in O:
     me = o.data; me.materials.clear(); me.materials.append(bpy.data.materials.get(MAT[o.name]) or bpy.data.materials.new(MAT[o.name]))
     while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])
