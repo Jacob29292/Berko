@@ -59,7 +59,7 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
         if n > 2: P = P + S * ((.006 + .020 * gr_) * np.sin(q_ * 2.3 + ph) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None] + N * ((.005 + .014 * gr_) * np.sin(q_ * 1.7 + ph * 1.7) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None]
     bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35 and L.nom != "roue" and not MARCHE
     # entailles : sur chacune des 4 aretes, (position, demi-longueur, profondeur) ; fentes : sur dessus et dessous
-    eclats = [[] for _ in range(4)]; fentes = [[] for _ in range(4)]; mn = min(wm, em)
+    eclats = [[] for _ in range(4)]; fentes = [[] for _ in range(4)]; mn = min(wm, em) * (1 if long[-1] > 1.1 else .45)
     if fin:
         for k_ in range(4):
             for _ in range(int(long[-1] * 1.15 + R.random())): eclats[k_].append((R.uniform(0, long[-1]), R.uniform(.035, .16), R.uniform(.3, 1.) ** 1.3 * min(.055, mn * .5)))
@@ -420,10 +420,12 @@ def escalier(x, y0, z0, y1, z1, l, n, rampe_=True):
         planche(D, [[x + s * (l / 2 + .05), y0 - (y1 - y0) * .05, z0 + .05], [x + s * (l / 2 + .05), y1, z1 - .05]], [0, 0, 1], .52, .22, SOMBRE, c=.06, pas=.6)
         if not rampe_: continue
         a = np.array([x + s * (l / 2 + .05), y0, z0]); b = np.array([x + s * (l / 2 + .05), y1, z1]); t = np.linspace(0, 1, 16)[:, None]; P = a + (b - a) * t + [0, 0, 1.0]; P[:, 2] += -.14 * np.sin(math.pi * t[:, 0]); planche(D, P, [1, 0, 0], .32, .26, SOMBRE, c=.08, pas=.3)
-        for f in np.linspace(.04, .96, 5 if n > 7 else 3): balustre(a + (b - a) * f + [0, 0, .06], .80)
+        for f in np.linspace(.04, .96, 5 if n > 7 else 3): balustre(a + (b - a) * f + [0, 0, .27], .62 - .12 * math.sin(math.pi * f), ep=.85)
         tour(D, [b[0], b[1] + (y0 - y1) * .02, b[2] - .1], [(.20, 0), (.20, .3), (.15, .37), (.14, .88), (.22, 1.05), (.25, 1.22), (.20, 1.38), (.04, 1.48)], BOIS)
         tour(D, a + [0, 0, 0], [(.23, 0), (.23, .25), (.18, .31), (.15, .7), (.21, .9), (.17, 1.0), (.28, 1.15), (.22, 1.38), (.04, 1.48)], BOIS)
 def balustre(b, h, L=None, ep=1.):
+    if h < .20: return
+    ep = ep * min(1, .55 + h * .75)
     q = [(.10, 0), (.10, .06), (.06, .10), (.075, .16), (.115, .30), (.115, .38), (.07, .56), (.05, .68), (.085, .74), (.085, .80), (.055, .86), (.10, .92), (.10, 1)]
     tour(L or D, b, [(r * 1.50 * ep, z * h) for r, z in q], CLAIR, n=10)
 escalier(0, 2.55, ZC, 5.15, ZP, 1.7, 9, False)
@@ -585,9 +587,9 @@ for s in (-1, 1):
         w_, u_, t_ = demi(y, 3.6); zr = float(zs(u_)); cabillot(D, (s * (w_ - .36), y, zr - .10)); pendante(D, (s * (w_ - .44), y, zr - .16), (0, 1, 0), h=.60, n=5)
     P, N = ligne(1., uq_fin(1.) + .02, .95, 13, -.04, s, .10) # ferrures de la lisse
     for q_, n_ in zip(P, N):
-        d_ = nz(n_ * [1, 1, 0]); planche(D, [q_ - d_ * .28 + [0, 0, .105], q_ + d_ * .28 + [0, 0, .105]], np.cross(d_, [0, 0, 1]), .13, .025, FER, mat="fer", c=.008, reech=False)
-        for e_ in (-.28, .28): planche(D, [q_ + d_ * e_ + [0, 0, .11], q_ + d_ * e_ + [0, 0, -.12]], np.cross(d_, [0, 0, 1]), .13, .025, FER, mat="fer", c=.008, reech=False)
-        for e_ in (-.17, .17): tour(D, q_ + d_ * e_ + [0, 0, .115], [(.028, 0), (.022, .014), (.006, .02)], FER, "fer", 6)
+        d_ = nz(n_ * [1, 1, 0]); planche(D, [q_ - d_ * .375 + [0, 0, .165], q_ + d_ * .375 + [0, 0, .165]], np.cross(d_, [0, 0, 1]), .17, .045, FER, mat="fer", c=.008, reech=False)
+        for e_ in (-.375, .375): planche(D, [q_ + d_ * e_ + [0, 0, .185], q_ + d_ * e_ + [0, 0, -.17]], np.cross(d_, [0, 0, 1]), .17, .045, FER, mat="fer", c=.008, reech=False)
+        for e_ in (-.17, .17): tour(D, q_ + d_ * e_ + [0, 0, .183], [(.038, 0), (.030, .018), (.008, .028)], FER, "fer", 6)
 for y in SABORDS: # bragues, palans et ferrures des affuts
     for s in (-1, 1):
         w = demi(y, ZP + .9)[0]; x0 = s * (w - 1.55); xm = s * (w - .30)
@@ -818,7 +820,7 @@ try:
                 ids[vi] = len(V); V.append(co[vi]); k = ca[li if me.color_attributes[0].domain == "CORNER" else vi].color[:3] if ca else (.85, .84, .80); C.append((*(k if p.material_index in mi else OR), 0))
             f.append(ids[vi])
         F.append(f)
-    V = np.array(V); print("GOELAND", len(V), V.min(0), V.max(0), np.array(C)[:, :3].mean(0)); piv = np.array([0, V[:, 1].max(), V[:, 2].max()]); e = 1.48; V = (V - piv) * e; V[:, 0] *= 1.08; V = V + [0, 20.1, 5.75]
+    V = np.array(V); print("GOELAND", len(V), V.min(0), V.max(0), np.array(C)[:, :3].mean(0)); piv = np.array([0, V[:, 1].max(), V[:, 2].max()]); e = 1.34; V = (V - piv) * e; V[:, 0] *= 1.16; V = V + [0, 20.75, 5.55]
     # sculpture adoucie : volumes fondus, plumes arrondies, teintes reprises au plus proche
     from mathutils.kdtree import KDTree
     kd = KDTree(len(V)); [kd.insert(Vector(q_), i_) for i_, q_ in enumerate(V) if max(C[i_][:3]) > .12 and (max(C[i_][:3]) - min(C[i_][:3])) / max(C[i_][:3]) <= .28]; kd.balance()
