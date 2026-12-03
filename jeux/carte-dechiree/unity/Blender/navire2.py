@@ -117,6 +117,7 @@ def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
 
 def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     P = np.asarray(P, float)
+    if mat == "corde" and .03 <= r <= .065: r = r * 1.25; n = max(n, 8)
     if mou and len(P) == 2:
         t = np.linspace(0, 1, 13)[:, None]; P = P[0] * (1 - t) + P[1] * t; P[:, 2] -= mou * 4 * t[:, 0] * (1 - t[:, 0])
     elif len(P) == 2: P = ecarter(P, pas * 3)
@@ -566,14 +567,14 @@ def mat_(nom, y, z0, z1, r, vergues):
     FL = lot("flamme_" + nom); FL.pivot = (0, y, z1 + .3); FL.piece([(v[0], v[1] - y, v[2] - z1 - .3) for v in Vv], F_, Cc, U_, "pavillon")
     VG = lot("vergue_" + nom); VG.pivot = (0, y, 0)
     for k, (z, l, zb_) in enumerate(vergues):
-        yv = y + r * 1.15 + .25; q = np.linspace(-1, 1, 25); rr = .24 * (1 - .55 * np.abs(q) ** 1.6) * (1 if k == 0 else .8)
+        yv = y + r * 1.15 + .25; q = np.linspace(-1, 1, 25); rr = .31 * (1 - .50 * np.abs(q) ** 1.6) * (1 if k == 0 else .8)
         tour(VG, (-l / 2, yv, z), [(rr[i], (q[i] + 1) * l / 2) for i in range(25)], BOIS, n=12, axe=(1, 0, 0))
-        for x in (-l * .40, -l * .22, 0, l * .22, l * .40): tour(VG, (x - .09, yv, z), [(.22 if abs(x) > 2 else .28, 0), (.26 if abs(x) > 2 else .31, .04), (.26 if abs(x) > 2 else .31, .14), (.22, .18)], FER, "fer", 12, (1, 0, 0))
+        for x in (-l * .40, -l * .22, 0, l * .22, l * .40): tour(VG, (x - .11, yv, z), [(.28 if abs(x) > 2 else .34, 0), (.33 if abs(x) > 2 else .39, .04), (.33 if abs(x) > 2 else .39, .18), (.28, .22)], FER, "fer", 12, (1, 0, 0))
         for s in (-1, 1): # balancines, bras, cargues
             corde(VG, [[s * l * .46, yv, z + .15], [0, y, z + (3.2 if k == 0 else 2.2)]], .04); poulie(VG, (s * l * .45, yv - .2, z - .2))
             by = BRAS[nom] - k * .7 if nom != "artimon" else BRAS[nom] + k * .7; hx_, zz = lisse(by); BRASL.append((nom, (s * l * .47, yv - .1 - y, z - .1), (s * hx_, by, zz + .05))); tour(G, (s * hx_, by, zz - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8)
         voile(nom, k, y + r + .55, z - .34, zb_, l * (.90 if k == 0 else .88), l * (.96 if k == 0 else 1.06))
-        for x in np.linspace(-.42, .42, 13): an = np.linspace(0, 2 * math.pi, 12); corde(VG, np.stack([np.full(12, x * l) + .03 * an / 6, yv + .28 * np.cos(an), z - .10 + .34 * np.sin(an)], 1), .035, n=5, pas=1.5)
+        for x in np.linspace(-.42, .42, 13): an = np.linspace(0, 2 * math.pi, 12); corde(VG, np.stack([np.full(12, x * l) + .03 * an / 6, yv + .36 * np.cos(an), z - .10 + .42 * np.sin(an)], 1), .045, n=5, pas=1.5)
 def voile(nom, k, y, z1, z0, w1, w0):
     VO = lot("voiles_" + nom); VO.pivot = (0, MATS[nom][0], 0); d0 = len(VO.v); nx, nv = 85, 57; V = []; C = []; UV = []; F = []; g = (1.7 if nom == 'misaine' else 2.5) if k == 0 else 1.6; H = z1 - z0; hz = R.random()
     for j in range(nv):
