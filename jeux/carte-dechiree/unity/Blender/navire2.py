@@ -6,7 +6,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 bpy.ops.wm.read_factory_settings(use_empty=True)
-R = random.Random(7)
+R = random.Random(7); PAS_FIN = .42
 SORTIE = sys.argv[sys.argv.index("--") + 1]
 BOIS = (.30, .142, .055); CLAIR = (.50, .285, .105); SOMBRE = (.105, .047, .024); NOIR = (.02, .014, .012)
 VERT = (.012, .135, .135); ROUGE = (.27, .032, .022); OR = (.46, .185, .022); FER = (.022, .022, .025); CORDE = (.40, .26, .115)
@@ -57,32 +57,62 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
     if long[-1] > .7 and max(w) > .02: # main d'homme : largeur, vrille et ligne jamais parfaites
         q_ = np.linspace(0, 1, n) * long[-1]; ph = hz * 40; w = w * (1 + .035 * np.sin(q_ * 1.9 + ph) + .022 * np.sin(q_ * 4.7 + ph * 2)); an_ = (.016 * np.sin(q_ * 1.1 + ph * 3) + R.uniform(-.010, .010))[:, None] * (1 if max(w) < .35 else .4); S, N = S * np.cos(an_) + N * np.sin(an_), N * np.cos(an_) - S * np.sin(an_)
         if n > 2: P = P + S * (.006 * np.sin(q_ * 2.3 + ph))[:, None] + N * (.005 * np.sin(q_ * 1.7 + ph * 1.7))[:, None]
-    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8
-    def fuv(j, i_, l, a, b, pts):
-        """Coordonnees d'atlas : face 0 dessus, 1 droite, 2 dessous, 3 gauche."""
-        f = 0 if j in (15, 0, 14, 13) else 1 if j in (1, 2, 3, 4) else 2 if j in (5, 6, 7, 8) else 3; r_ = []
-        for jj, ll, (aa, bb) in pts:
-            x, y = KX[jj]; v_ = (x * .5 + .5) if f in (0, 2) else (y * .5 + .5); r_.append((ll + u0_ + f * .7, (bandes[f] + .012 + .976 * v_) * .35))
-        return r_
-    KX = None
-    def anneau(i, k, recul):
-        a, b = max(.004, w[i] - k), max(.004, e[i] - k); cc = min(c, a * .45, b * .45); d1 = min(2.2 * c, a * .4); d2 = min(2.2 * c, b * .4)
-        q = [(a - cc - d1, b, 0), (a - cc, b, 1), (a, b - cc, 1), (a, b - cc - d2, 0), (a, -b + cc + d2, 0), (a, -b + cc, 1), (a - cc, -b, 1), (a - cc - d1, -b, 0),
-             (-a + cc + d1, -b, 0), (-a + cc, -b, 1), (-a, -b + cc, 1), (-a, -b + cc + d2, 0), (-a, b - cc - d2, 0), (-a, b - cc, 1), (-a + cc, b, 1), (-a + cc + d1, b, 0)]
-        o = P[i] + T[i] * recul
-        return [(o + S[i] * x + N[i] * y, u, x + y) for x, y, u in q]
-    rings = [(anneau(0, c, 0), 0, 1.)] + [(anneau(0, 0, c), c, .7)] + [(anneau(i, 0, 0), long[i], 0.) for i in range(1, n - 1)] + [(anneau(n - 1, 0, -c), long[-1] - c, .7), (anneau(n - 1, c, 0), long[-1], 1.)]
-    wm, em = float(np.mean(w)), float(np.mean(e)); cc = min(c, wm * .45, em * .45); d1 = min(2.2 * c, wm * .4); d2 = min(2.2 * c, em * .4); x1_, x2_ = 1 - (cc + d1) / wm, 1 - cc / wm; y1_, y2_ = 1 - (cc + d2) / em, 1 - cc / em
-    KX = [(x1_, 1), (x2_, 1), (1, y2_), (1, y1_), (1, -y1_), (1, -y2_), (x2_, -1), (x1_, -1), (-x1_, -1), (-x2_, -1), (-1, -y2_), (-1, -y1_), (-1, y1_), (-1, y2_), (-x2_, 1), (-x1_, 1)]
+    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35
+    # entailles : sur chacune des 4 aretes, (position, demi-longueur, profondeur) ; fentes : sur dessus et dessous
+    eclats = [[] for _ in range(4)]; fentes = [[] for _ in range(4)]; mn = min(wm, em)
+    if fin:
+        for k_ in range(4):
+            for _ in range(int(long[-1] * 1.15 + R.random())): eclats[k_].append((R.uniform(0, long[-1]), R.uniform(.035, .16), R.uniform(.3, 1.) ** 1.3 * min(.055, mn * .5)))
+            if R.random() < .55: eclats[k_].append((R.choice([0, long[-1]]) , R.uniform(.05, .16), R.uniform(.6, 1.2) * min(.060, mn * .5)))
+            if (wm if k_ in (0, 2) else em) > .075:
+                for _ in range(int(long[-1] * .55 + R.random())): fentes[k_].append((R.uniform(0, long[-1]), R.uniform(.12, .55), R.uniform(.35, 1.) * min(.020, mn * .35)))
+                if R.random() < .6: fentes[k_].append((R.choice([0, long[-1]]), R.uniform(.15, .45), min(.026, mn * .5)))
+    gx_ = [R.uniform(-.45, .45) for _ in range(4)]; gf_ = [R.uniform(0, 6) for _ in range(4)]
+    def prof(L_, l, pointu=1.):
+        m_ = 0.
+        for q0, dl, dp in L_:
+            t_ = abs(l - q0) / dl
+            if t_ < 1: m_ = max(m_, dp * (1 - t_ ** 1.6) ** pointu)
+        return m_
+    def facette(k_, l): # coups d'herminette : creux doux, longueurs inegales
+        return .0042 * abs(math.sin(l * 7.3 + gf_[k_] + 1.3 * math.sin(l * 2.1 + gf_[k_] * 2))) + .0030 * math.sin(l * 3.1 + gf_[k_] * 3) if fin else 0.
+    M = 28; ND = 7
+    def section(a, b, l, vif):
+        """Points dans l'ordre horaire : dessus, droite, dessous, gauche ; 7 par face."""
+        cc0 = min(c, a * .45, b * .45); ec = [prof(eclats[k_], l, .8) if vif else 0. for k_ in range(4)]  # aretes : 0 haut-droite, 1 bas-droite, 2 bas-gauche, 3 haut-gauche
+        r = []
+        for f in range(4):
+            h_, o_ = (a, b) if f in (0, 2) else (b, a); c0 = min(cc0 + ec[(f + 3) % 4] * 1.1, h_ * .8); c1 = min(cc0 + ec[f] * 1.1, h_ * .8); d_ = min(2.0 * cc0, h_ * .3)
+            g = gx_[f] * h_ + .12 * h_ * math.sin(l * 2.3 + gf_[f]); lo_, hi_ = -h_ + c0 + d_, h_ - c1 - d_; lo_, hi_ = (lo_, hi_) if hi_ > lo_ + .01 else (-.004, .004); g = min(max(g, lo_ + (hi_ - lo_) * .15), hi_ - (hi_ - lo_) * .15); fp = prof(fentes[f], l, .5) if vif else 0.; ff = facette(f, l) if vif else 0.; dg = min(.004 + fp * .45, (hi_ - lo_) * .12)
+            for t_, z_, u_ in ((-h_ + c0, 0., 1), (lo_, 0., 0), (g - dg, ff * .6, 0), (g, ff + fp, 0), (g + dg, ff * .6, 0), (hi_, 0., 0), (h_ - c1, 0., 1)):
+                q_ = o_ - z_ - (.25 * ec[(f + 3) % 4] if t_ <= lo_ + 1e-6 and u_ else 0) - (.25 * ec[f] if t_ >= hi_ - 1e-6 and u_ else 0); x_, y_ = ((t_, q_), (q_, -t_), (-t_, -q_), (-q_, t_))[f]; r.append((x_, y_, u_ if u_ else (-.6 if z_ > .006 else 0.)))
+        return r
+    def anneau(i, k, recul, vif=True): a, b = max(.004, w[i] - k), max(.004, e[i] - k); o = P[i] + T[i] * recul; return [(o + S[i] * x + N[i] * y, u, x + y) for x, y, u in section(a, b, long[i] + recul, vif)]
+    # anneaux supplementaires la ou une entaille ou une fente commence, culmine et finit
+    if fin:
+        sup = []
+        for L_ in eclats:
+            for q0, dl, _ in L_: sup += [q0 - dl, q0 - dl * .5, q0, q0 + dl * .5, q0 + dl]
+        for L_ in fentes:
+            for q0, dl, _ in L_: sup += [q0 - dl, q0, q0 + dl]
+        base_ = list(np.arange(.0, long[-1], PAS_FIN)); Lq = np.array(sorted(x for x in base_ + sup if c * 2.2 < x < long[-1] - c * 2.2)); garde = []
+        for x in Lq:
+            if not garde or x - garde[-1] > .034: garde.append(x)
+        Lq = np.concatenate([[0], garde, [long[-1]]]); I_ = lambda A_: np.stack([np.interp(Lq, long, A_[:, k]) for k in range(3)], 1)
+        P, S, N = I_(P), nz(I_(S)), nz(I_(N)); T = nz(I_(T)); w = np.interp(Lq, long, w); e = np.interp(Lq, long, e); long = Lq; n = len(Lq)
+    rings = [(anneau(0, c, 0, False), 0, 1.)] + [(anneau(0, 0, c), c, .7)] + [(anneau(i, 0, 0), long[i], 0.) for i in range(1, n - 1)] + [(anneau(n - 1, 0, -c), long[-1] - c, .7), (anneau(n - 1, c, 0, False), long[-1], 1.)]
+    cz = section(wm, em, -9., False); KX = [(x / wm, y / em) for x, y, _ in cz]
     V = []; C = []; UV = []; F = []; FU = []
     for r, l, us in rings:
-        for p, u, t in r: V.append(p); C.append((*tint, max(u, us) * .95)); UV.append((l + hz * 37, t + hz * 11))
+        for p, u, t in r: V.append(p); sb = .30 if u < -.3 else 1.; C.append((*(tint * sb), max(u, us, 0) * .95)); UV.append((l + hz * 37, t + hz * 11))
     m = len(rings)
     for k in range(m - 1):
-        for j in range(16):
-            a = k * 16 + j; j2 = (j + 1) % 16; b = k * 16 + j2; F.append((a, b, b + 16, a + 16)); l0, l1 = rings[k][1], rings[k + 1][1]; z_ = (0, 0); FU.append(fuv(j, 0, 0, 0, 0, [(j, l0, z_), (j2, l0, z_), (j2, l1, z_), (j, l1, z_)]))
-    F.append(tuple(range(15, -1, -1))); F.append(tuple((m - 1) * 16 + j for j in range(16)))
-    for q_ in (range(15, -1, -1), range(16)): FU.append([(u0_ + .3 + KX[j][1] * em, (bandes[0] + .5 + .42 * KX[j][0]) * .35) for j in q_])
+        for j in range(M):
+            a = k * M + j; j2 = (j + 1) % M; b = k * M + j2; F.append((a, b, b + M, a + M)); l0, l1 = rings[k][1], rings[k + 1][1]; f_ = j // ND
+            vv = lambda jj: (KX[jj][0] if f_ in (0, 2) else KX[jj][1]) * .5 + .5
+            FU.append([(l_ + u0_ + f_ * .7, (bandes[f_] + .012 + .976 * vv(jj)) * .35) for jj, l_ in ((j, l0), (j2, l0), (j2, l1), (j, l1))])
+    F.append(tuple(range(M - 1, -1, -1))); F.append(tuple((m - 1) * M + j for j in range(M)))
+    for q_ in (range(M - 1, -1, -1), range(M)): FU.append([(u0_ + .3 + KX[j][1] * em, (bandes[0] + .5 + .42 * KX[j][0]) * .35) for j in q_])
     L.piece(V, F, C, UV, mat, hz, FU)
 
 
@@ -116,7 +146,7 @@ def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
 
 
 def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
-    P = np.asarray(P, float)
+    P = np.asarray(P, float); fin_c = len(P) > 2 and r < .075
     if mat == "corde" and .03 <= r <= .065: r = r * 1.25; n = max(n, 8)
     if mou and len(P) == 2:
         t = np.linspace(0, 1, 13)[:, None]; P = P[0] * (1 - t) + P[1] * t; P[:, 2] -= mou * 4 * t[:, 0] * (1 - t[:, 0])
@@ -124,9 +154,14 @@ def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     else: P = ecarter(P, min(pas * .15, .085) if r < .2 else pas)
     T = nz(np.gradient(P, axis=0)); ref = np.array([0, 0, 1.]) if abs(T[0][2]) < .9 else np.array([1., 0, 0]); V = []; C = []; UV = []; F = []
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
+    tors = mat == "corde" and r >= .026 and fin_c
+    if tors:
+        lq = np.arange(0, l[-1], max(.022, r * .62)); P = np.stack([np.interp(lq, l, P[:, k]) for k in range(3)], 1); T = nz(np.gradient(P, axis=0)); l = lq; n = 12
+    Xp = None
     for i in range(len(P)):
-        X = nz(np.cross(T[i], ref)); Y = np.cross(T[i], X)
-        for j in range(n): a = 2 * math.pi * j / n; V.append(P[i] + (X * math.cos(a) + Y * math.sin(a)) * r); C.append((*col, 0)); UV.append((l[i], j / n))
+        X = nz(np.cross(T[i], ref)) if Xp is None else nz(Xp - T[i] * (Xp @ T[i])); Xp = X if tors else None; Y = np.cross(T[i], X)
+        for j in range(n):
+            a = 2 * math.pi * j / n; rr = r * (.80 + .26 * abs(math.cos(1.5 * (a - l[i] / r * .62))) ** .8) if tors else r; V.append(P[i] + (X * math.cos(a) + Y * math.sin(a)) * rr); sb = .42 if tors and rr < r * .90 else 1.; C.append((col[0] * sb, col[1] * sb, col[2] * sb, 0)); UV.append((l[i], j / n))
     for k in range(len(P) - 1):
         for j in range(n): a = k * n + j; b = k * n + (j + 1) % n; F.append((a, b, b + n, a + n))
     F.append(tuple(range(n - 1, -1, -1))); F.append(tuple((len(P) - 1) * n + j for j in range(n)))
@@ -271,7 +306,7 @@ def pont(z, y0, y1, col=CLAIR, pas=.36, marge=.10, trous=(), ep=.14):
             c = m
             while c < n - .05:
                 f = min(n, c + R.uniform(2.2, 4.6)); f = n if n - f < 1 else f
-                planche(D, [[x, c, z - ep / 2 + R.uniform(-.008, .008)], [x, f - .012, z - ep / 2 + R.uniform(-.008, .008)]], [1, 0, 0], pas - .014, ep, col, c=.014, pas=1.0, jeu=.17); [tour(D, (x + dx_, yy_, z - .006), [(.024, 0), (.020, .012), (.008, .016)], FER, 'fer', 6) for dx_ in (-pas * .27, pas * .27) for yy_ in (c + .12, f - .13) if f - c > .5]; c = f
+                planche(D, [[x, c, z - ep / 2 + R.uniform(-.008, .008)], [x, f - .012, z - ep / 2 + R.uniform(-.008, .008)]], [1, 0, 0], pas - .014, ep, col, c=.014, pas=1.0, jeu=.17); [tour(D, (x + dx_, yy_, z - .008), [(.030, 0), (.029, .010), (.017, .020), (.004, .021)], FER, 'fer', 5) for dx_ in (-pas * .27, pas * .27) for yy_ in (c + .12, f - .13) if f - c > .5]; c = f
 ZP, ZF, ZD = 2.6, 4.45, 5.95
 ECOUT = (-1.5, 1.5, -2.4, .9 - 2.2 + .2)
 pont(ZP, -17, 14.4, trous=[(-1.3, 1.3, 2.4, 5.2)])
