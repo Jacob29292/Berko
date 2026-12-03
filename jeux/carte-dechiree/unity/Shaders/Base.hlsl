@@ -44,7 +44,7 @@ float3 Peindre(float3 c,float3 n,float3 w,float4 ecran,float brume,float doux){
  float3 v=normalize(GetWorldSpaceViewDir(w)); float bord=pow(1-saturate(dot(n,v)),3);
  r+=c*l.color*lerp(bord,smoothstep(.25,.35,bord),_Toon)*k*.30; r+=c*float3(.25,.42,.75)*bord*(1-k)*.18;
  float contre=pow(saturate(dot(-v,l.direction)),4); r+=c*l.color*contre*bord*.5*l.shadowAttenuation;
- r+=Lampes(c,n,w,ecran);
+ r*=lerp(1,lerp(float3(1,1,1),float3(.84,.95,1.16),1-k),1-_Toon); r+=Lampes(c,n,w,ecran);
  return MixFog(r,brume); }
 #define OMBRES_PRAGMAS
 #endif
