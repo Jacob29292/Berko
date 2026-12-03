@@ -98,7 +98,7 @@ def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
     A = nz(np.array(axe, float)); X = nz(np.cross(A, [0, 1, 0] if abs(A[1]) < .9 else [1, 0, 0])); Y = np.cross(A, X); base = np.array(base, float); hz = R.random()
     rm = max(r for r, _ in profil); n = max(n, 40 if rm > .35 else 28 if rm > .18 else 18 if rm > .07 else 12 if rm > .04 else n)
     if not cols: # tournage : chaque ressaut est adouci (coupe des coins)
-        for _ in range(2 if rm > .09 else 1):
+        for _ in range(2 if rm > .12 else 1 if rm > .035 else 0):
             q_ = [profil[0]]
             for (r0, z0), (r1, z1) in zip(profil[:-1], profil[1:]): q_ += [(r0 * .78 + r1 * .22, z0 * .78 + z1 * .22), (r0 * .22 + r1 * .78, z0 * .22 + z1 * .78)]
             profil = q_ + [profil[-1]]
@@ -253,12 +253,12 @@ D = lot("ponts")
 def pont(z, y0, y1, col=CLAIR, pas=.36, marge=.10, trous=(), ep=.14):
     xs = np.arange(-6, 6.01, pas) + pas / 2; Y = np.arange(y0, y1 + .01, .2); H = np.array([demi(y, z)[0] - marge for y in Y])
     V = []; F = []
-    for y_, h_ in zip(Y, H): V += [(-max(h_, .02), y_, z - ep - .01), (max(h_, .02), y_, z - ep - .01)]
+    for y_, h_ in zip(Y, H): V += [(-max(h_, .02), y_, z - ep - .035), (max(h_, .02), y_, z - ep - .035)]
     for k_ in range(len(Y) - 1):
         ym_ = Y[k_] + .1
-        if not any(ty0 < ym_ < ty1 for (_, _, ty0, ty1) in trous): F.append((2 * k_, 2 * k_ + 1, 2 * k_ + 3, 2 * k_ + 2))
+        if not any(ty0 - .75 < ym_ < ty1 for (_, _, ty0, ty1) in trous): F.append((2 * k_, 2 * k_ + 1, 2 * k_ + 3, 2 * k_ + 2))
         else:
-            for (tx0, tx1, ty0, ty1) in trous: b_ = len(V); V += [(tx0, Y[k_], z - ep - .01), (tx0, Y[k_ + 1], z - ep - .01), (tx1, Y[k_], z - ep - .01), (tx1, Y[k_ + 1], z - ep - .01)]; F += [(2 * k_, b_, b_ + 1, 2 * k_ + 2), (b_ + 2, 2 * k_ + 1, 2 * k_ + 3, b_ + 3)]
+            for (tx0, tx1, ty0, ty1) in trous: b_ = len(V); V += [(tx0, Y[k_], z - ep - .035), (tx0, Y[k_ + 1], z - ep - .035), (tx1, Y[k_], z - ep - .035), (tx1, Y[k_ + 1], z - ep - .035)]; F += [(2 * k_, b_, b_ + 1, 2 * k_ + 2), (b_ + 2, 2 * k_ + 1, 2 * k_ + 3, b_ + 3)]
     D.piece(V, F, [(*SOMBRE, 0)] * len(V), [(v[1], v[0]) for v in V], "bois")
     for x in xs:
         ok = H > abs(x) + pas * .3
