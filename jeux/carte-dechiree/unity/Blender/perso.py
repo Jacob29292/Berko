@@ -112,7 +112,7 @@ for c, s in (("g", 1), ("d", -1)):
 TETE = ["tete", "cou"]; CORPS = ["bassin", "dos", "torse", "clav_g", "clav_d", "cou", "cuisse_g", "cuisse_d", "bras_g", "bras_d"]
 
 # ------------------------------------------------------------------ tete
-OE = (.0365, -.0805, 1.650)
+OE = (.0365, -.0805, 1.650); RIDES = "--rides" in sys.argv  # visage propose, pas encore accepte
 def f_tete(p0):
     p = mir(p0); d = ell(p0, (0, .018, 1.672), (.089, .108, .103)); d = sm(d, ell(p0, (0, -.028, 1.600), (.070, .080, .078)), .05); d = sm(d, ell(p0, (0, -.066, 1.552), (.040, .036, .030)), .035)
     d = sm(d, ell(p, (.048, -.058, 1.626), (.034, .034, .024), rotm(0, -18, 0)), .022); d = sm(d, ell(p, (.030, -.090, 1.678), (.040, .020, .0125), rotm(0, 10, -18)), .016); d = sm(d, ell(p, (.040, -.030, 1.565), (.034, .050, .030)), .03)
@@ -122,18 +122,19 @@ def f_tete(p0):
     for x0, y0, z0, x1, y1, z1 in ((.028, -.114, 1.612, .050, -.094, 1.582), (.012, -.112, 1.668, .010, -.106, 1.700)): d = sx(d, -cap(p, (x0, y0, z0), (x1, y1, z1), .0035, .0025), .010)
     d = sx(d, -ell(p0, (0, -.086, 1.5785), (.027, .036, .0052)), .0025)
     e = ell(p, (.0935, .016, 1.640), (.0125, .026, .036), rotm(12, 0, 22)); e = sx(e, -ell(p, (.101, .012, 1.643), (.009, .0165, .024), rotm(12, 0, 22)), .006); d = sm(d, e, .012)
-    # rides et volumes du visage : quelques millimetres, la silhouette ne bouge pas
-    def sil(d, pts, r, k=.006):
-        for a_, b_ in zip(pts[:-1], pts[1:]): d = sx(d, -cap(p, a_, b_, r, r * .8), k)
-        return d
-    d = sm(d, ell(p, (.056, -.072, 1.634), (.026, .022, .011), rotm(0, -14, -28)), .014)            # pommette
-    d = sm(d, ell(p, (.037, -.0985, 1.634), (.020, .0075, .0060), rotm(0, 8, 14)), .007)             # poche sous l'oeil
-    d = sil(d, [(.020, -.1075, 1.6285), (.037, -.1060, 1.6240), (.055, -.0900, 1.6300)], .0022, .004) # pli sous la poche
-    for q_, z_ in ((-.1, 0), (.0, .007), (.1, .014)): d = sil(d, [(.0665, -.0755, 1.650 + z_ * .6 - .004), (.0820, -.0560, 1.647 + z_ * 1.5 - .008)], .0018, .003)  # pattes d'oie
-    for z_, r_ in ((1.706, .0024), (1.718, .0026), (1.730, .0022)): d = sil(d, [(0, -.0935 + (z_ - 1.706) * .55, z_ - .002), (.022, -.0905 + (z_ - 1.706) * .55, z_ + .0015), (.044, -.0790 + (z_ - 1.706) * .55, z_ - .001)], r_, .005)  # front
-    d = sil(d, [(.0075, -.1135, 1.690), (.0100, -.1065, 1.708)], .0024, .005)                         # entre les sourcils
-    d = sil(d, [(.0240, -.1200, 1.607), (.0300, -.1130, 1.603), (.0270, -.1180, 1.618)], .0018, .004)   # aile du nez
-    d = sm(d, cap(p0, (0, -.1105, 1.668), (0, -.1270, 1.640), .0085, .0100), .012)                    # arete du nez
+    if RIDES:
+        # rides et volumes du visage : quelques millimetres, la silhouette ne bouge pas
+        def sil(d, pts, r, k=.006):
+            for a_, b_ in zip(pts[:-1], pts[1:]): d = sx(d, -cap(p, a_, b_, r, r * .8), k)
+            return d
+        d = sm(d, ell(p, (.056, -.072, 1.634), (.026, .022, .011), rotm(0, -14, -28)), .014)            # pommette
+        d = sm(d, ell(p, (.037, -.0985, 1.634), (.020, .0075, .0060), rotm(0, 8, 14)), .007)             # poche sous l'oeil
+        d = sil(d, [(.020, -.1075, 1.6285), (.037, -.1060, 1.6240), (.055, -.0900, 1.6300)], .0022, .004) # pli sous la poche
+        for q_, z_ in ((-.1, 0), (.0, .007), (.1, .014)): d = sil(d, [(.0665, -.0755, 1.650 + z_ * .6 - .004), (.0820, -.0560, 1.647 + z_ * 1.5 - .008)], .0018, .003)  # pattes d'oie
+        for z_, r_ in ((1.706, .0024), (1.718, .0026), (1.730, .0022)): d = sil(d, [(0, -.0935 + (z_ - 1.706) * .55, z_ - .002), (.022, -.0905 + (z_ - 1.706) * .55, z_ + .0015), (.044, -.0790 + (z_ - 1.706) * .55, z_ - .001)], r_, .005)  # front
+        d = sil(d, [(.0075, -.1135, 1.690), (.0100, -.1065, 1.708)], .0024, .005)                         # entre les sourcils
+        d = sil(d, [(.0240, -.1200, 1.607), (.0300, -.1130, 1.603), (.0270, -.1180, 1.618)], .0018, .004)   # aile du nez
+        d = sm(d, cap(p0, (0, -.1105, 1.668), (0, -.1270, 1.640), .0085, .0100), .012)                    # arete du nez
     return sm(d, cap(p0, (0, .026, 1.42), (0, .012, 1.575), .062, .056), .03)
 def rouge(V): return g_(V, (0, -.138, 1.617), (.026, .030, .022)) * .75 + (g_(V, (.052, -.085, 1.612), (.026, .04, .02)) + g_(V, (-.052, -.085, 1.612), (.026, .04, .02))) * .55 + (g_(V, (.1, .015, 1.64), (.02, .03, .035)) + g_(V, (-.1, .015, 1.64), (.02, .03, .035))) * .5
 piece("tete", f_tete, (-.13, -.18, 1.40), (.13, .15, 1.80), .0029, teinte(PEAU,  (rouge, (.62, .155, .085)), (lambda V: (g_(V, (OE[0], -.1, OE[2] - .012), (.03, .03, .016)) + g_(V, (-OE[0], -.1, OE[2] - .012), (.03, .03, .016))) * .55, (.36, .13, .09)), (lambda V: g_(V, (0, -.104, 1.578), (.030, .02, .013)) * .7, (.42, .10, .07)), (lambda V: np.clip(1.4 - ((V[:, 0] / .027) ** 2 + ((V[:, 1] + .080) / .0285) ** 2 + ((V[:, 2] - 1.5785) / .0085) ** 2) ** .5, 0, 1) * 4, (.055, .010, .010)), (lambda V: (val3(V, 60) > .62) * .10, (.36, .12, .06))), "peau", ["tete", "cou", "machoire", "torse", "coin_g", "coin_d", "joue_g", "joue_d"])
@@ -369,10 +370,33 @@ def meches_barbe2():
         for k in range(3): z = 1.64 - k * .022; L.append(([(s * .089, -.012 - k * .006, z + .03), (s * .093, -.018 - k * .010, z), (s * .088, -.030 - k * .012, z - .035)], [.010, .0145, .0120]))
     return L
 MB2 = [(a, [{.0215: .0205, .0235: .0250, .0180: .0190, .0040: .0020, .0165: .0165, .0185: .0200, .0130: .0145, .0030: .0016}.get(round(x, 4), x) for x in r]) for a, r in meches_barbe2()]
-piece("alt_barbe_meches", lambda p: sx(union(p, MB2, .0016, can=6, prof=.26), -ell(p, (0, -.114, 1.5810), (.028, .024, .0130)), .004), (-.14, -.17, 1.33), (.14, .04, 1.70), .0032, poil, "poil", ["machoire", "barbe1", "barbe2", "tete"])
+def lisser(P, n):
+    P = np.array(P, float); u = np.linspace(0, 1, len(P)); Q = np.vstack([2 * P[0] - P[1], P, 2 * P[-1] - P[-2]]); r = []
+    for x in np.linspace(0, len(P) - 1.0001, n): i = int(x); t = x - i; a, b, c, d = Q[i], Q[i + 1], Q[i + 2], Q[i + 3]; r.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return np.array(r)
+def boucles(nom, L, os_, centre=(0, .015), nb=3, ec=.011, gros=.62, n=15, m=10, plat=.72, miroir=False, frise=.004):
+    """Chaque meche devient plusieurs boucles effilees, cannelees, posees les unes sur les autres."""
+    RB = np.random.default_rng(5); V = []; F = []
+    for k, (pts, rs) in enumerate(L):
+        for j in range(nb):
+            f = (j - (nb - 1) / 2); Q = lisser(pts, n); r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(rs)), rs) * gros * RB.uniform(.85, 1.15); t = np.linspace(0, 1, n)
+            O = Q - np.stack([np.full(n, centre[0]), np.full(n, centre[1]), Q[:, 2]], 1); O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; O = O - (O * T).sum(1, keepdims=True) * T; O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; W = np.cross(T, O)
+            Q = Q + W * (f * ec * (1 - .25 * t) + RB.uniform(-.003, .003) + frise * np.sin(t * RB.uniform(5, 9) + RB.uniform(0, 6)) * t)[:, None] + O * ((.004 if j % 2 else -.001) + RB.uniform(-.002, .003) + frise * .8 * np.sin(t * RB.uniform(4, 8) + RB.uniform(0, 6)) * t)[:, None]
+            Q = Q + T * (RB.uniform(-.010, .014) * t ** 2)[:, None]; r = r * np.minimum(1, (1 - t) * 4.2 + .04) * np.minimum(1, .55 + t * 2.5); ph = RB.uniform(0, 6); tw = RB.uniform(-2.2, 2.2); b = len(V)
+            for i in range(n):
+                for q in range(m): an = 2 * math.pi * q / m; rr = r[i] * (.84 + .24 * abs(math.sin(an * 1.5 + ph + tw * t[i])) ** .8); V.append(Q[i] + W[i] * math.cos(an) * rr + O[i] * math.sin(an) * rr * plat)
+            for i in range(n - 1):
+                for q in range(m): F.append((b + i * m + q, b + i * m + (q + 1) % m, b + (i + 1) * m + (q + 1) % m, b + (i + 1) * m + q))
+            F += [tuple(b + q for q in range(m - 1, -1, -1)), tuple(b + (n - 1) * m + q for q in range(m))]
+    V = np.array(V); F = [tuple(f_)[::-1] for f_ in F]; ajouter(nom, V, F, poil, "poil", os_)
+    if miroir: ajouter(nom + "_m", V * [-1, 1, 1], [tuple(f_)[::-1] for f_ in F], poil, "poil", [o.replace("_g", "_d") if o.endswith("_g") else o for o in os_])
+def mince(L, k): return [(a, [x * k for x in r]) for a, r in L]
+boucles("alt_barbe_meches", MB2, ["machoire", "barbe1", "barbe2", "tete"], nb=3)
+piece("alt_barbe_meches", lambda p: sx(union(p, mince(MB2, .74), .0016, can=6, prof=.26), -ell(p, (0, -.114, 1.5810), (.028, .024, .0130)), .004), (-.14, -.17, 1.33), (.14, .04, 1.70), .0032, poil, "poil", ["machoire", "barbe1", "barbe2", "tete"])
 MM_ = [([(.002, -.128, 1.600), (.026, -.136, 1.600), (.056, -.122, 1.588), (.086, -.100, 1.588), (.106, -.084, 1.606), (.108, -.082, 1.628)], [.0080, .0135, .0140, .0100, .0062, .0012]), ([(.004, -.128, 1.596), (.030, -.130, 1.588), (.062, -.112, 1.572), (.092, -.092, 1.574), (.104, -.084, 1.588)], [.0075, .0125, .0110, .0070, .0012]), ([(.006, -.126, 1.592), (.028, -.124, 1.578), (.054, -.108, 1.558), (.064, -.102, 1.540)], [.0070, .0105, .0080, .0012])]
 def f_mous2(p): return union(p, MM_, .0016, can=5, prof=.24)
-piece("alt_moustache_meches", f_mous2, (-.006, -.17, 1.52), (.13, -.06, 1.65), .0020, poil, "poil", ["tete", "coin_g"], 1, True)
+boucles("alt_moustache_meches", MM_, ["tete", "coin_g"], nb=2, ec=.006, gros=.66, n=13, m=8, miroir=True, frise=.0016)
+piece("alt_moustache_meches", lambda p: union(p, mince(MM_, .72), .0016, can=5, prof=.24), (-.006, -.17, 1.52), (.13, -.06, 1.65), .0020, poil, "poil", ["tete", "coin_g"], 1, True)
 def meches_cheveux2():
     R_ = []
     for k in range(22):
@@ -381,7 +405,8 @@ def meches_cheveux2():
     for k in range(6): o = (k - 2.5) * .012; R_.append(([(o, .100, 1.61), (o * 1.7, .134, 1.555), (o * 1.9, .140, 1.485), (o * 1.2, .128, 1.42), (o * .8 + .01 * math.sin(k), .122, 1.365 + .012 * (k % 3))], [.013, .0165, .0165, .0120, .0012]))
     return R_
 MC2 = meches_cheveux2()
-piece("alt_cheveux_meches", lambda p: sx(union(p, MC2, .0016, can=5, prof=.24), p[..., 2] - 1.728, .004), (-.14, -.10, 1.34), (.14, .18, 1.80), .0036, poil, "poil", ["tete", "queue1", "queue2"])
+boucles("alt_cheveux_meches", [([q for q in a[1:]], r[1:]) if k_ < 22 else (a, r) for k_, (a, r) in enumerate(MC2)], ["tete", "queue1", "queue2"], centre=(0, .020), nb=2, ec=.012, gros=.64)
+piece("alt_cheveux_meches", lambda p: sx(union(p, mince(MC2, .78), .0016, can=5, prof=.24), p[..., 2] - 1.728, .004), (-.14, -.10, 1.34), (.14, .18, 1.80), .0036, poil, "poil", ["tete", "queue1", "queue2"])
 def f_courte(p): d = f_tete(p) - .0105; d = np.maximum(d, p[..., 2] - (1.596 + .55 * np.clip(p[..., 1] + .060, 0, .07) + .02)); d = np.maximum(d, 1.505 - p[..., 2]); d = np.maximum(d, p[..., 1] - .004); d = np.maximum(d, (p[..., 1] + .02) * .6 + (1.53 - p[..., 2]) * .8); d = sx(d, -ell(p, (0, -.112, 1.580), (.030, .030, .0135)), .004); d = sx(d, -ell(p, (0, -.140, 1.617), (.040, .040, .022)), .004); return d + .0020 * np.sin(p[..., 0] * 260 + np.sin(p[..., 2] * 120) * 1.5) + .0012 * np.sin(p[..., 2] * 310 + p[..., 0] * 90)
 piece("alt_barbe_courte", f_courte, (-.11, -.16, 1.49), (.11, .02, 1.68), .0028, poil, "poil", ["machoire", "tete"])
 def f_haut(p): # coque qui suit le crane, sillons peignes vers l'arriere, ligne de front irreguliere

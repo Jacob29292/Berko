@@ -53,7 +53,7 @@ def r_galon(t, q): u = (t - .418) / .014; return .0835 + .0022 * math.sin(math.p
 def bague():
     bpy.ops.mesh.primitive_torus_add(major_radius=.0175, minor_radius=.0046, major_segments=22, minor_segments=8, location=(-.0135,) + cercle(128, R + .0155), rotation=(math.radians(38), 0, 0))
 O = [objet("main", main, .0034, 5, .55), tube_("manche", -.005, .46, r_chemise, 120), tube_("revers", -.030, .030, r_poignet, 24), tube_("parement", .40, .56, r_parement, 40), tube_("manteau", .54, 1.15, r_manteau, 120), tube_("galon", .418, .432, r_galon, 8), objet("bague", bague, .0020, 1, .6)]
-COL = {"main": (.62, .30, .17), "manche": (.60, .52, .38), "revers": (.64, .57, .43), "parement": (.42, .20, .035), "manteau": (.014, .115, .115), "galon": (.50, .22, .03), "bague": (.55, .24, .03)}; MAT = {"main": "nav_peau", "manche": "nav_manche", "revers": "nav_manche", "parement": "nav_manche", "manteau": "nav_manche", "galon": "nav_or", "bague": "nav_or"}
+COL = {"main": (.62, .30, .17), "manche": (.60, .52, .38), "revers": (.64, .57, .43), "parement": (.42, .20, .035), "manteau": (.014, .115, .115), "galon": (.50, .22, .03), "bague": (.55, .24, .03)}; MAT = {"main": "nav_peau", "manche": "nav_manche_chemise", "revers": "nav_manche_chemise", "parement": "nav_manche_parement", "manteau": "nav_manche_manteau", "galon": "nav_or", "bague": "nav_or"}
 for o in O:
     me = o.data; me.materials.clear(); me.materials.append(bpy.data.materials.get(MAT[o.name]) or bpy.data.materials.new(MAT[o.name]))
     while me.uv_layers: me.uv_layers.remove(me.uv_layers[0])

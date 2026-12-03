@@ -1,10 +1,10 @@
 // Navire : bois peint par le code (fil, aretes usees, creux), peinture ecaillee, or, fer, corde, voile translucide.
-Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D)="black"{} _Force("force embleme",Float)=0 _Voile("teinte voile",Color)=(.80,.70,.50,1) _Encre("encre",Color)=(.02,.16,.17,1) _Bande("bande",Float)=0 _Planches("planches",2D)="gray"{} [Normal]_PlanchesN("planches normale",2D)="bump"{} _Pli("pli",Float)=0 _Toile("toile",Vector)=(1,1,0,0) _Avant("avant",Vector)=(0,0,-1,0) }
+Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D)="black"{} _Force("force embleme",Float)=0 _Voile("teinte voile",Color)=(.80,.70,.50,1) _Encre("encre",Color)=(.02,.16,.17,1) _Bande("bande",Float)=0 _Planches("planches",2D)="gray"{} [Normal]_PlanchesN("planches normale",2D)="bump"{} _Pli("pli",Float)=0 _Toile("toile",Vector)=(1,1,0,0) _Avant("avant",Vector)=(0,0,-1,0) _Teinte("teinte",Color)=(1,1,1,1) }
  SubShader { Tags{"RenderPipeline"="UniversalPipeline" "RenderType"="Opaque"}
  HLSLINCLUDE
  #include "Base.hlsl"
  CBUFFER_START(UnityPerMaterial)
- float _Genre,_Force,_Bande,_Pli; float4 _Toile,_Avant; float4 _Voile,_Encre;
+ float _Genre,_Force,_Bande,_Pli; float4 _Toile,_Avant; float4 _Voile,_Encre,_Teinte;
  CBUFFER_END
  // x = part de toile dehors, y = gonflement
  float3 Plier(float3 w,float2 b){ if(_Pli<.5)return w; float k=lerp(.07,1,_Toile.x),g=min(k,_Toile.y); float3 f=normalize(float3(_Avant.x,0,_Avant.z)+float3(0,0,1e-5)); w.y+=b.x*(1-k); w-=f*b.y*(1-g); w+=f*(sin(b.x*7+w.x*.3)*.16+.12)*(1-k)*saturate(b.x); return w; }
@@ -40,7 +40,7 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
    r+=Lampes(dc,n,i.w,i.pos)*ao; return MixFog(r,i.f); }
   // relief : la hauteur h (en metres) penche la normale
   float3 Relief(float3 n,float3 w,float h){ float3 dx=ddx(w),dy=ddy(w); float3 r1=cross(dy,n),r2=cross(n,dx); float de=dot(dx,r1); float3 g=sign(de)*(ddx(h)*r1+ddy(h)*r2); return normalize(abs(de)*n-g); }
-  half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float3 n=normalize(i.n); if(!IS_FRONT_VFACE(ff,true,false))n=-n; float3 c=i.c.rgb; float us=saturate(i.c.a),ao=_Pli>.5?1:saturate(i.b.x),h=_Pli>.5?.37:i.b.y; float G=_Genre; float3 v=normalize(GetWorldSpaceViewDir(i.w)); float spec=0,pui=20; float loin=1-smoothstep(18,70,distance(i.w,_WorldSpaceCameraPos));
+  half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float3 n=normalize(i.n); if(!IS_FRONT_VFACE(ff,true,false))n=-n; float3 c=i.c.rgb*_Teinte.rgb; float us=saturate(i.c.a),ao=_Pli>.5?1:saturate(i.b.x),h=_Pli>.5?.37:i.b.y; float G=_Genre; float3 v=normalize(GetWorldSpaceViewDir(i.w)); float spec=0,pui=20; float loin=1-smoothstep(18,70,distance(i.w,_WorldSpaceCameraPos));
    Light l=GetMainLight(TransformWorldToShadowCoord(i.w));
    float rug=.7,metal=0;
    if(G<1.5){ float4 m=SAMPLE_TEXTURE2D_BIAS(_Planches,sampler_Planches,i.a/2.8,-.6); float t=m.r; float gr=Vag(i.a*3+h*40); n=Sculpte(n,i.w,i.a,1.15); ao*=lerp(1,m.g,.65); float larg=Vag(float2(i.a.x*.55+h*31,h*57)); t=saturate(t+(larg-.5)*.20); float fin2=1-smoothstep(4,16,distance(i.w,_WorldSpaceCameraPos)); float vei=.5,pore=0; if(fin2>.01){ vei=Vag(float2(i.a.x*2.2+h*9,i.a.y*170+Vag(i.a*float2(1.3,6))*5)); pore=smoothstep(.70,.86,Vag(float2(i.a.x*9,i.a.y*260+h*71))); } t=saturate(t+((vei-.5)*.22-pore*.16)*fin2); n=Relief(n,i.w,(vei*.0008-pore*.0008)*fin2);
