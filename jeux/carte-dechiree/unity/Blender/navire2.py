@@ -121,7 +121,7 @@ def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     if mou and len(P) == 2:
         t = np.linspace(0, 1, 13)[:, None]; P = P[0] * (1 - t) + P[1] * t; P[:, 2] -= mou * 4 * t[:, 0] * (1 - t[:, 0])
     elif len(P) == 2: P = ecarter(P, pas * 3)
-    else: P = ecarter(P, pas * .15 if r < .2 else pas)
+    else: P = ecarter(P, min(pas * .15, .085) if r < .2 else pas)
     T = nz(np.gradient(P, axis=0)); ref = np.array([0, 0, 1.]) if abs(T[0][2]) < .9 else np.array([1., 0, 0]); V = []; C = []; UV = []; F = []
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
     for i in range(len(P)):
@@ -656,7 +656,29 @@ try:
             f.append(ids[vi])
         F.append(f)
     V = np.array(V); print("GOELAND", len(V), V.min(0), V.max(0), np.array(C)[:, :3].mean(0)); piv = np.array([0, V[:, 1].max(), V[:, 2].max()]); e = 1.15; V = (V - piv) * e; V[:, 0] *= 1.12; V = V + [0, 19.6, 5.35]
-    lot("goeland").piece(V, F, C, [(p[1], p[2]) for p in V], "goeland")
+    # sculpture adoucie : volumes fondus, plumes arrondies, teintes reprises au plus proche
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(V)); [kd.insert(Vector(q_), i_) for i_, q_ in enumerate(V) if max(C[i_][:3]) > .12 and (max(C[i_][:3]) - min(C[i_][:3])) / max(C[i_][:3]) <= .28]; kd.balance()
+    CA = np.array([c_[:3] for c_ in C]); sat = (CA.max(1) - CA.min(1)) / (CA.max(1) + 1e-4); vif = (sat > .28) | (CA.max(1) < .12); fv = [f_ for f_ in F if vif[list(f_)].mean() > .5]; fb = [f_ for f_ in F if vif[list(f_)].mean() <= .5]
+    for coul in sorted({tuple(np.round(CA[f_[0]], 2)) for f_ in fv}): # bec, yeux, sourcils : gardes tels quels, seulement arrondis
+        fc = [f_ for f_ in fv if tuple(np.round(CA[f_[0]], 2)) == coul]; im = {}; vv = []; ff = []
+        for f_ in fc:
+            g_ = []
+            for i_ in f_:
+                k_ = tuple(np.round(V[i_], 3))
+                if k_ not in im: im[k_] = len(vv); vv.append(tuple(V[i_]))
+                if im[k_] not in g_: g_.append(im[k_])
+            if len(g_) > 2: ff.append(tuple(g_))
+        mv = bpy.data.meshes.new("b"); mv.from_pydata(vv, [], ff); ov = bpy.data.objects.new("b", mv); bpy.context.collection.objects.link(ov); mo_ = ov.modifiers.new("s", "SUBSURF"); mo_.levels = mo_.render_levels = 1; m3 = ov.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); V3 = [tuple(v_.co) for v_ in m3.vertices]
+        print("GOELAND VIF", coul, len(V3)); lot("goeland").piece(V3, [tuple(p_.vertices) for p_ in m3.polygons], [(*CA[fc[0][0]], 0)] * len(V3), [(q_[1], q_[2]) for q_ in V3], "goeland")
+    mg = bpy.data.meshes.new("g"); mg.from_pydata([tuple(q_) for q_ in V], [], [tuple(f_) for f_ in fb]); og = bpy.data.objects.new("g", mg); bpy.context.collection.objects.link(og)
+    for ty, kw in (("REMESH", dict(mode="VOXEL", voxel_size=.017)), ("SMOOTH", dict(factor=.5, iterations=6)), ("DECIMATE", dict(ratio=.075))):
+        mo_ = og.modifiers.new(ty, ty); [setattr(mo_, a_, b_) for a_, b_ in kw.items()]
+    me2 = og.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); V2 = [tuple(v_.co) for v_ in me2.vertices]; F2 = [tuple(p_.vertices) for p_ in me2.polygons]; print("GOELAND LISSE", len(V2), len(F2))
+    C2 = []
+    for q_ in V2:
+        pr_ = kd.find_n(Vector(q_), 1); w_ = np.array([1 / (d_ + .004) ** 2 for _, _, d_ in pr_]); C2.append(tuple((np.array([C[i_] for _, i_, _ in pr_]) * w_[:, None]).sum(0) / w_.sum()))
+    lot("goeland").piece(V2, F2, C2, [(q_[1], q_[2]) for q_ in V2], "goeland")
 except Exception as ex: print("GOELAND ECHEC", ex)
 
 # ------------------------------------------------------------------ creux (lancer de rayons), objets, export
