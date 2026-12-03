@@ -5,7 +5,7 @@ using UnityEngine; using System.Collections; using System.Collections.Generic; u
  public Vector3 Elan=>elan; public float Vy=>vy; public bool AuSol=>cc&&cc.isGrounded; public bool Essaie=>essai; public bool Nage=>nage; public bool Accroupi=>haut<1.4f; public bool EnTrajet=>tD>0; [System.NonSerialized] public Vector3? cible;
  readonly Dictionary<Transform,(Quaternion f,bool ouvert,float t)> portes=new Dictionary<Transform,(Quaternion,bool,float)>();
  void Start(){ cc=GetComponent<CharacterController>(); essai=System.Environment.GetCommandLineArgs().Contains("-essai"); lacet=transform.eulerAngles.y; AudioListener.volume=Reglages.Volume;
-  foreach(var t in FindObjectsByType<Transform>(FindObjectsSortMode.None)) if((t.name.StartsWith("battant")||t.name.StartsWith("porte_cabine")||t.name.StartsWith("phare_porte"))&&!t.name.Contains("col")) portes[t]=(t.localRotation,false,0);
+  foreach(var t in FindObjectsByType<Transform>(FindObjectsSortMode.None)) if((t.name.StartsWith("battant")||t.name.StartsWith("phare_battant")||t.name.StartsWith("porte_cabine")||t.name.StartsWith("phare_porte"))&&!t.name.Contains("_col")) portes[t]=(t.localRotation,false,0);
   noir=new Texture2D(1,1); noir.SetPixel(0,0,new Color(0,0,0,.55f)); noir.Apply();
   if(!essai&&navire)navire.Monter(this,Navire.L(.9f,-12.2f,6),180); if(essai)StartCoroutine(Essai()); else Souris(true); }
  void Souris(bool prise){ Cursor.lockState=prise?CursorLockMode.Locked:CursorLockMode.None; Cursor.visible=!prise; menu=!prise; }

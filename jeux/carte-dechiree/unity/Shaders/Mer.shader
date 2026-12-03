@@ -11,7 +11,7 @@ Shader "Ile/Mer" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Queue"
   #include "Base.hlsl"
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
   #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareOpaqueTexture.hlsl"
-  float4 _NavPos; float4 _NavDir; // xz position, w = vitesse ; xz direction de la proue
+  float4 _NavPos; float4 _NavDir; float _NavCale; // xz position, w = vitesse ; xz direction de la proue
   static const float4 ON[6]={float4(.93,.37,64,.95),float4(.62,.78,43,.62),float4(.99,-.14,27,.44),float4(.36,.93,17,.27),float4(.80,-.60,11,.17),float4(-.25,.97,7,.10)};
   struct V{float4 pos:SV_POSITION;float3 w:TEXCOORD0;float2 p:TEXCOORD1;float h:TEXCOORD2;float f:TEXCOORD3;float am:TEXCOORD4;};
   float Ampl(float2 p){ float m=(.5-Masque(p).g)*120; float d=any(abs(p)>395)?60:m; return lerp(.16,1,smoothstep(8,60,d)); }
@@ -38,7 +38,7 @@ Shader "Ile/Mer" { SubShader { Tags{"RenderPipeline"="UniversalPipeline" "Queue"
    float2 q=p+r*1.5; float rug=Fbm(q*.10+t*.02); float mou=smoothstep(.16,.62,j+.36*(rug-.45)+.25*i.h*.4-.05)*i.am; float den=Dent(q*.75+float2(t*.12,0))*.75+Dent(q*2.1-t*.15)*.5*pr; float grain=Fbm(q*1.3+t*.1);
    float ec=mou*smoothstep(.30,.75,den+mou*.8*grain); float tra=smoothstep(.50,.72,Fbm(float2(dot(q,float2(.37,-.93))*.30,dot(q,float2(.93,.37))*.035)+3))*Dent(q*.42+t*.05)*.50*i.am*smoothstep(-.9,.5,i.h); ec=max(ec,tra*pr);
    // sillage : ecume collee a la coque, moustache, trainee
-   { float2 d=p-_NavPos.xz; float2 f=normalize(_NavDir.xz); float av=dot(d,f),la=dot(d,float2(-f.y,f.x)); float ala=abs(la); float u=av/17; float lar=u<1?5.3*(1-pow(saturate(u),2.6))*(u<-.45?1-.5*saturate((-u-.45)/.5):1):0; float hors=ala-lar; float vit=saturate(_NavPos.w/6); 
+   { float2 d=p-_NavPos.xz; float2 f=normalize(_NavDir.xz); float av=dot(d,f),la=dot(d,float2(-f.y,f.x)); float ala=abs(la); float u=av/17; float lar=u<1?5.3*(1-pow(saturate(u),2.6))*(u<-.45?1-.5*saturate((-u-.45)/.5):1):0; float hors=ala-lar; if(_NavCale>.5)clip(max(abs(u)-1.03,hors-.9)); else if(abs(u)<.93)clip(ala-max(0,lar-.75)); float vit=saturate(_NavPos.w/6); 
     float co=(u<1.05&&u>-1.02)?exp(-max(0,hors-.1)*1.1):0; co=max(co,exp(-ala*.9)*smoothstep(1.16,.98,u)*smoothstep(.8,.88,u)); float mo=exp(-pow((ala-(lar+.4+(17-av)*.20))/(.5+(17-av)*.045),2))*smoothstep(17.5,14,av)*smoothstep(-38,8,av); float tr=av<-13?exp(-pow(ala/(3.2+(-13-av)*.07),2))*exp((av+13)*.020):0; float w=max(max(co,mo*.95),tr*.8)*vit; w=max(w,co*.32); ec=max(ec,smoothstep(.22,.75,w*(.55+den*.75+grain*.3))); c=lerp(c,float3(.05,.48,.50),saturate(w)*.45); }
    float rou=frac(e*.42+t*.07); float bo=smoothstep(.78,.86,rou)*(1-smoothstep(.93,1,rou))*step(.45,Fbm(p*.35+7))*(1-smoothstep(2,3.2,e))*(1-smoothstep(200,500,dist)); bo=max(bo,(1-smoothstep(.0,.16+.10*sin(t*.8+p.x*.2),ep))*step(.28,Fbm(p*.8+t*.1)+.1)); ec=max(ec,bo);
    float3 blanc=lerp(float3(.46,.64,.78),float3(.97,.99,.98),saturate(dot(n,l.direction)*.6+.5)*so); c=lerp(c,blanc,saturate(ec)*.92);

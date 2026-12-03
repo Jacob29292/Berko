@@ -269,11 +269,15 @@ ECOUT = (-1.5, 1.5, -2.4, .9 - 2.2 + .2)
 pont(ZP, -17, 14.4, trous=[(-1.3, 1.3, 2.4, 5.2)])
 pont(ZF, 8.6, 16.2, CLAIR)
 pont(ZD, -18, -6.7, CLAIR)
-# caillebotis de cale
-for x in np.arange(-1.3, 1.31, .26): bloc(D, (x, 3.8, ZP - .02), (.10, 2.8, .12), BOIS, cc=.02)
-for y in np.arange(2.5, 5.2, .26): bloc(D, (0, y, ZP - .03), (2.7, .10, .10), BOIS, cc=.02)
-for s in (-1, 1): bloc(D, (s * 1.48, 3.8, ZP + .12), (.26, 3.2, .34), SOMBRE, cc=.05); bloc(D, (0, 3.8 + s * 1.5, ZP + .12), (3.0, .26, .34), SOMBRE, cc=.05)
-bloc(D, (0, 3.8, ZP - .9), (3, 3.2, .05), NOIR)
+# cale : panneau ouvert, escalier, plancher, membrures
+ZC = -.30
+for s in (-1, 1): bloc(D, (s * 1.48, 3.8, ZP + .12), (.26, 3.2, .34), SOMBRE, cc=.05)
+bloc(D, (0, 2.3, ZP + .12), (3.0, .26, .34), SOMBRE, cc=.05); bloc(D, (0, 5.3, ZP + .02), (3.0, .26, .12), SOMBRE, cc=.03)
+pont(ZC, -11.5, 10.4, BOIS, marge=.30)
+for y in np.arange(-10.8, 10.2, 1.75):
+    for s in (-1, 1):
+        pts = np.array([[s * (demi(y, z)[0] - .26), y, z] for z in np.linspace(ZC, ZP - .2, 9)]); planche(D, pts, [0, 1, 0], .26, .26, SOMBRE, c=.05)
+    if not 1.9 < y < 5.6: t = np.linspace(-1, 1, 9); w = demi(y, ZP - .3)[0] - .2; planche(D, np.stack([t * w, np.full(9, y), ZP - .34 + .05 * (1 - t ** 2)], 1), [0, 1, 0], .28, .26, SOMBRE, c=.05)
 # gouttieres le long de la coque
 for z, y0, y1 in ((ZP, -6.8, 8.6), (ZF, 8.8, 15.6), (ZD, -17.4, -6.8)):
     for s in (-1, 1):
@@ -303,12 +307,13 @@ for s in (-1, 1):
     for dz in (1.02, 1.57, 2.12): bloc(D, (x, -7.06, ZP + dz), (1.1, .18, .10), OR, mat="or", cc=.02)
     bloc(D, (x, -7.12, ZP + 1.57), (.95, .03, 1.1), (1, .62, .22), mat="verre")
 # escaliers
-def escalier(x, y0, z0, y1, z1, l, n):
+def escalier(x, y0, z0, y1, z1, l, n, rampe_=True):
     for k in range(n):
         f = (k + 1) / n; y = y0 + (y1 - y0) * (k + .5) / n; z = z0 + (z1 - z0) * f; bloc(D, (x, y, z - .06), (l, abs(y1 - y0) / n + .07, .12), CLAIR, cc=.03, jeu=.15)
         bloc(D, (x, y + (y1 - y0) / n * .42, z - (z1 - z0) / n / 2 - .06), (l, .05, (z1 - z0) / n), BOIS, cc=.01)
     for s in (-1, 1):
         planche(D, [[x + s * (l / 2 + .05), y0 - (y1 - y0) * .05, z0 + .05], [x + s * (l / 2 + .05), y1, z1 - .05]], [0, 0, 1], .42, .14, SOMBRE, c=.04, pas=.6)
+        if not rampe_: continue
         a = np.array([x + s * (l / 2 + .05), y0, z0]); b = np.array([x + s * (l / 2 + .05), y1, z1]); t = np.linspace(0, 1, 16)[:, None]; P = a + (b - a) * t + [0, 0, 1.0]; P[:, 2] += -.14 * np.sin(math.pi * t[:, 0]); planche(D, P, [1, 0, 0], .22, .17, SOMBRE, c=.05, pas=.3)
         for f in np.linspace(.04, .96, 5 if n > 7 else 3): balustre(a + (b - a) * f + [0, 0, .06], .80)
         tour(D, [b[0], b[1] + (y0 - y1) * .02, b[2] - .1], [(.15, 0), (.15, .3), (.11, .36), (.10, .9), (.16, 1.05), (.18, 1.18), (.14, 1.3), (.03, 1.36)], BOIS)
@@ -316,6 +321,7 @@ def escalier(x, y0, z0, y1, z1, l, n):
 def balustre(b, h, L=None, ep=1.):
     q = [(.10, 0), (.10, .06), (.06, .10), (.075, .16), (.115, .30), (.115, .38), (.07, .56), (.05, .68), (.085, .74), (.085, .80), (.055, .86), (.10, .92), (.10, 1)]
     tour(L or D, b, [(r * 1.15 * ep, z * h) for r, z in q], CLAIR, n=10)
+escalier(0, 2.55, ZC, 5.15, ZP, 1.7, 9, False)
 for s in (-1, 1): escalier(s * 3.15, -2.4, ZP, -6.7, ZD, 1.5, 11)
 for s in (-1, 1): escalier(s * 2.25, 6.3, ZP, 8.5, ZF, 1.3, 6)
 # grande rampe du bord du chateau : arc de cercle, remonte au milieu, plonge aux escaliers
@@ -475,7 +481,7 @@ for y in SABORDS: # bragues, palans et ferrures des affuts
             for fx in (-.45, .25): bloc(A, (x0 + s * fx, y + dy, ZP + .47 + fx * .08), (.10, .19, .44), FER, mat="fer", cc=.012)
             corde(A, [[xm - s * .1, y + dy * 1.9, ZP + .55], [x0 + s * .15, y + dy * 1.25, ZP + .52]], .022, mou=.07); poulie(A, (xm - s * .35, y + dy * 1.8, ZP + .52), .13)
 for x in (-1.48, 1.48): # equerres du panneau de cale
-    for y in (2.3, 5.3): bloc(D, (x, y, ZP + .31), (.36, .36, .03), FER, mat="fer", cc=.01); [tour(D, (x + a_, y + b_, ZP + .322), [(.03, 0), (.02, .015)], FER, "fer", 6) for a_ in (-.1, .1) for b_ in (-.1, .1)]
+    for y in (2.3,): bloc(D, (x, y, ZP + .31), (.36, .36, .03), FER, mat="fer", cc=.01); [tour(D, (x + a_, y + b_, ZP + .322), [(.03, 0), (.02, .015)], FER, "fer", 6) for a_ in (-.1, .1) for b_ in (-.1, .1)]
 # tonneaux, caisses, boulets, glenes
 def tonneau(x, y, z, h=.95, r=.36):
     tour(A, (x, y, z), [(r * .80, 0), (r * .84, .03), (r * .96, h * .28), (r, h * .5), (r * .96, h * .72), (r * .84, h - .03), (r * .80, h), (r * .74, h), (r * .74, h - .04)], BOIS, n=16)
@@ -485,7 +491,7 @@ def caisse(x, y, z, l, rz):
     bloc(A, (x, y, z + l / 2), (l * .9, l * .9, l * .9), BOIS, cc=.02, rz=rz)
     for dx in (-1, 1):
         for dy in (-1, 1): c, s = math.cos(rz), math.sin(rz); px, py = dx * l * .45, dy * l * .45; bloc(A, (x + c * px - s * py, y + s * px + c * py, z + l / 2), (.11, .11, l), SOMBRE, rz=rz)
-caisse(4.25, -1.5, ZP, .8, .2); caisse(-4.25, -1.6, ZP, .7, -.3); caisse(-3.9, -15.9, ZD, .75, .3); tonneau(3.9, -15.8, ZD); tonneau(3.1, -16.1, ZD, .8, .3)
+caisse(4.25, -1.5, ZP, .8, .2); caisse(-4.25, -1.6, ZP, .7, -.3); [tonneau(x, y, ZC, h_) for x, y, h_ in ((-3.4, 8.2, .95), (-2.7, 8.7, .85), (2.9, 8.3, .95), (3.4, -9.2, .95), (2.7, -9.6, .9), (-3.5, -9.0, .95))]; caisse(-3.1, -8.1, ZC, .8, .2); caisse(3.3, 7.2, ZC, .75, -.2); caisse(-3.2, -8.1, ZC + .8, .6, .5); lanterne(-1.1, 1.0, ZC, .9); lanterne(1.2, -6.4, ZC, .9); lanterne(-1.2, 7.6, ZC, .9); caisse(-3.9, -15.9, ZD, .75, .3); tonneau(3.9, -15.8, ZD); tonneau(3.1, -16.1, ZD, .8, .3)
 def glene(x, y, z, r=.36, n=4):
     t = np.linspace(0, 1, 26 * n); q = t * 2 * math.pi * n; rr = r * (1 - .10 * np.sin(q * .5)); corde(A, np.stack([x + rr * np.cos(q), y + rr * np.sin(q), z + .05 + .085 * n * t], 1), .05, n=6)
 for x, y, z in ((3.5, .0, ZP), (-3.5, .0, ZP), (1.4, 10.6, ZF), (-1.5, 10.4, ZF), (2.6, -13.6, ZD), (-2.6, -13.6, ZD)): glene(x, y, z)
@@ -499,6 +505,19 @@ for s in (-1, 1):
     an = np.linspace(-1.15, 1.15, 17); planche(AN, np.stack([np.full(17, xb), y + .95 * np.sin(an), z0_ + .95 - .95 * np.cos(an)], 1), [1, 0, 0], .17, .20, FER, mat="fer", c=.03, reech=False)
     for q in (-1, 1):
         an = q * 1.0; c0 = np.array([xb, y + .88 * math.sin(an), z0_ + .95 - .88 * math.cos(an)]); d_ = np.array([0, -q * .45, .55]); AN.piece([c0 - d_ * .45 + [.26, 0, 0], c0 - d_ * .45 - [.26, 0, 0], c0 + d_ * .55, c0 + [0, -q * .10, -.06]], [(0, 1, 2), (0, 2, 3), (1, 3, 2), (0, 3, 1)], [(*FER, .6)] * 4, [(0, 0)] * 4, "fer")
+TR = lot("modele_trou"); V = [(0, 0, 0)]; n_ = 15
+for k in range(n_): a = 2 * math.pi * k / n_; r_ = .34 * (1 + .32 * math.sin(k * 2.4) * math.cos(k * 1.3)); V.append((.015, math.cos(a) * r_ * 1.25, math.sin(a) * r_))
+TR.piece(V, [(0, k + 1, (k + 1) % n_ + 1) for k in range(n_)], [(.004, .003, .003, 0)] * len(V), [(0, 0)] * len(V), "peint")
+for k in range(n_):
+    a = 2 * math.pi * k / n_ + .1; c_ = np.array([.03, math.cos(a) * .42, math.sin(a) * .34]); d_ = np.array([.10 + .10 * (k % 3), -math.cos(a) * (.14 + .05 * (k % 2)), -math.sin(a) * (.12 + .04 * (k % 3))]); planche(TR, [c_, c_ + d_], np.cross(d_, [1, 0, 0]), .10, .04, CLAIR if k % 2 else BOIS, c=.008, pas=.2)
+RU = lot("modele_rustine")
+for k, (y_, z_, a_, l_) in enumerate(((0, .22, .06, 1.30), (.03, -.02, -.05, 1.38), (-.02, -.26, .09, 1.28), (0, 0, 1.25, 1.05))): d_ = np.array([0, math.cos(a_), math.sin(a_)]) * l_ / 2; c_ = np.array([.09 + (.06 if k == 3 else 0), y_, z_]); planche(RU, [c_ - d_, c_ + d_], [0, -math.sin(a_), math.cos(a_)], .24, .06, CLAIR, c=.015, pas=.4); [tour(RU, c_ + d_ * f_ + [.03, 0, 0], [(.030, 0), (.024, .016), (.006, .022)], FER, "fer", 6, (1, 0, 0)) for f_ in (-.85, .85)]
+SE = lot("modele_seau"); tour(SE, (0, 0, 0), [(.12, 0), (.125, .02), (.155, .30), (.155, .32), (.135, .32), (.11, .04)], BOIS, n=16); [tour(SE, (0, 0, z_), [(r_, 0), (r_ + .01, .006), (r_ + .012, .03), (r_, .036)], FER, "fer", 16) for z_, r_ in ((.05, .130), (.22, .147))]; t = np.linspace(0, math.pi, 13); corde(SE, np.stack([np.cos(t) * .155, 0 * t, .31 + np.sin(t) * .17], 1), .014, n=6, pas=1)
+for k, (s, y) in enumerate([(s, y) for y in (-8.4, -5.0, -1.2, 6.6) for s in (-1, 1)]): BRASL.append(("trou", (s * 1., 0, 0), (s * (demi(y, .28)[0] - .03), y, .28)))
+NIV = []
+for z in np.linspace(ZC, ZP - .25, 7): # forme de la surface d'eau a chaque hauteur
+    for y in np.arange(-12.4, 11.01, .9): NIV.append(demi(y, z)[0] - .12)
+BRASL.append(("niveaux", (7, len(np.arange(-12.4, 11.01, .9)), -12.4), (.9, ZC, ZP - .25))); BRASL.append(("largeurs",) + (tuple(NIV[:3]), tuple(NIV[3:])))
 # cloches d'ornement : gros clous des preceintes
 for t in (.445, .665, .885):
     for s in (-1, 1):
@@ -521,6 +540,7 @@ def mat_(nom, y, z0, z1, r, vergues):
     for k in range(11):
         an = 2 * math.pi * (k + .5) / 11; d = np.array([math.cos(an), math.sin(an), 0]); zz = np.linspace(ZP - .2, zt - .9, 14); zb0 = z0 - 2; zm1 = (z1 - z0) * .30; rr = np.interp(zz - zb0, [0, zm1, (z1 - z0) * .58 + 2], [r * 1.12, r * 1.1, r * .86])
         P = np.array([0, y, 0]) + d * (rr[:, None] - .01) + np.array([0, 0, 1.]) * zz[:, None]; planche(G, P, [-d[1], d[0], 0], 2 * math.pi * rr / 11 * .985, .075, BOIS, c=.018, reech=False, jeu=.16)
+    tour(G, (0, y, ZC if y > -11 else ZP), [(r * 1.12, 0), (r * 1.12, (ZP - ZC) + .1)], BOIS, n=18); tour(G, (0, y, ZC if y > -11 else ZP), [(r * 1.7, 0), (r * 1.7, .12), (r * 1.4, .2), (r * 1.2, .3)], SOMBRE, n=20)
     if z0 > ZP: tour(G, (0, y, ZP - .2), [(r * 1.1, 0), (r * 1.1, z0 - ZP)], BOIS, n=18); tour(G, (0, y, ZP), [(r * 1.7, 0), (r * 1.7, .12), (r * 1.4, .2), (r * 1.2, .3)], SOMBRE, n=20)
     for z in np.arange(z0 + .5, zt, 1.9): tour(G, (0, y, z), [(r * 1.16, 0), (r * 1.25, .03), (r * 1.25, .15), (r * 1.16, .18)], FER, "fer", 18)
     tour(G, (0, y, z0), [(r * 2.0, 0), (r * 2.0, .14), (r * 1.6, .22), (r * 1.3, .42), (r * 1.1, .44)], SOMBRE, n=20)
@@ -669,5 +689,5 @@ r_.data.transform(__import__("mathutils").Matrix.Translation((0, -yb0, -zb))); r
 print("TRIANGLES", tri)
 bpy.ops.wm.save_as_mainfile(filepath=SORTIE.replace(".fbx", ".blend"))
 bpy.ops.export_scene.fbx(filepath=SORTIE, object_types={"MESH"}, apply_scale_options="FBX_SCALE_UNITS", axis_forward="-Z", axis_up="Y", bake_space_transform=True, mesh_smooth_type="OFF", use_tspace=False, colors_type="LINEAR", bake_anim=False)
-open(SORTIE.replace('Blender/navire2.fbx', 'Assets/Textures/navire2.txt'), 'w').write('\n'.join(' '.join([n] + ['%.4f' % c for c in a + b]) for n, a, b in BRASL))
+open(SORTIE.replace('Blender/navire2.fbx', 'Assets/Textures/navire2.txt'), 'w').write('\n'.join(' '.join([n] + ['%.4f' % c for c in tuple(a) + tuple(b)]) for n, a, b in BRASL))
 print("NAVIRE2 OK", len(BRASL))
