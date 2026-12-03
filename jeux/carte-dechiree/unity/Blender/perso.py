@@ -341,9 +341,9 @@ for i, (p, N) in enumerate(zip(VV, no)):
     if vois[i]: m_ = NP[vois[i]].mean(0) - NP[i]; l_ = np.linalg.norm(NP[vois[i]] - NP[i], axis=1).mean() + 1e-6; courb[i] = -(m_ @ np.array(N)) / l_
 for _ in range(2):
     ao = np.array([.5 * ao[i] + .5 * np.mean(ao[v]) if v else ao[i] for i, v in enumerate(vois)]); courb = np.array([.4 * courb[i] + .6 * np.mean(courb[v]) if v else courb[i] for i, v in enumerate(vois)])
-ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); u0 = me.uv_layers.new(name="uv0"); u1 = me.uv_layers.new(name="uv1")
+ca = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER"); u0 = me.uv_layers.new(name="uv0"); u1 = me.uv_layers.new(name="uv1"); u2 = me.uv_layers.new(name="uv2"); u3 = me.uv_layers.new(name="uv3")
 for lp in me.loops:
-    i = lp.vertex_index; p = VV[i]; ca.data[lp.index].color = (*CC[i], float(np.clip(.5 + courb[i] * 1.4, 0, 1))); u0.data[lp.index].uv = (p[0] * 1. + p[1] * .7, p[2]); u1.data[lp.index].uv = (float(ao[i]), MM[i])
+    i = lp.vertex_index; p = VV[i]; ca.data[lp.index].color = (*CC[i], float(np.clip(.5 + courb[i] * 1.4, 0, 1))); u0.data[lp.index].uv = (p[0], p[2]); u2.data[lp.index].uv = (p[1], no[i][0]); u3.data[lp.index].uv = (no[i][1], no[i][2]); u1.data[lp.index].uv = (float(ao[i]), MM[i])
 arm = bpy.data.armatures.new("squelette"); ao_ = bpy.data.objects.new("squelette", arm); bpy.context.collection.objects.link(ao_); bpy.context.view_layer.objects.active = ao_; bpy.ops.object.mode_set(mode="EDIT")
 for n in ORDRE: e = arm.edit_bones.new(n); par, a_, b_ = OS[n]; e.head = a_; e.tail = b_; e.roll = 0; e.parent = arm.edit_bones[par] if par else None; e.use_connect = False
 bpy.ops.object.mode_set(mode="OBJECT"); GV = [ob.vertex_groups.new(name=n) for n in ORDRE]
