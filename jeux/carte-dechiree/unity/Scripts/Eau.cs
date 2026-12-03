@@ -6,7 +6,7 @@ public class Eau : MonoBehaviour {
  public void Mettre(){ GetComponent<MeshRenderer>().sharedMaterial=mieux?deux:une; }
  void Update(){ if(Input.GetKeyDown(KeyCode.O)){ mieux=!mieux; Mettre(); dit=Time.time+2.5f; }
   if(!navire)return; var etrave=navire.transform.TransformPoint(new Vector3(0,.2f,-15.2f)); float dt=Mathf.Max(1e-4f,Time.deltaTime); float eau=navire.Eau(etrave.x,etrave.z); float vy=pret?(etrave.y-yAvant)/dt:0; float enf=eau-etrave.y; yAvant=etrave.y; pret=true; float vit=navire.vitesse;
-  float force=mieux&&enf>-.9f?Mathf.Clamp01(vit/8)*(.22f+Mathf.Clamp01(-vy*.5f)*1.1f+Mathf.Clamp01(enf*.7f)*.8f):0; reste+=force*420*dt; int n=Mathf.Min(40,(int)reste); reste-=n; var av=navire.Proue; var dr=navire.transform.right;
+  float force=enf>-.9f?Mathf.Clamp01(vit/8)*(.22f+Mathf.Clamp01(-vy*.5f)*1.1f+Mathf.Clamp01(enf*.7f)*.8f):0; reste+=force*420*dt; int n=Mathf.Min(40,(int)reste); reste-=n; var av=navire.Proue; var dr=navire.transform.right;
   for(int k=0;k<n;k++){ int c=Random.value<.5f?0:1; float s=c==0?-1:1; float rec=Random.value*3.2f; var p=new ParticleSystem.EmitParams(); var b=etrave-av*rec+dr*s*(.55f+rec*.62f); b.y=navire.Eau(b.x,b.z)+.1f; p.position=b; p.velocity=dr*s*Random.Range(1.5f,5.2f)*(.7f+force)+Vector3.up*Random.Range(2.2f,6.8f)*(.55f+force*.9f)+av*vit*Random.Range(.35f,.75f); p.startSize=Random.Range(.5f,2.1f); p.startLifetime=Random.Range(.7f,1.6f); p.rotation=Random.value*360; p.startColor=new Color(Random.value,1,1,Random.Range(.35f,.8f)); ps[c].Emit(p,1); } }
  void OnGUI(){ if(Time.time>dit)return; var s=new GUIStyle(GUI.skin.label){fontSize=24,alignment=TextAnchor.MiddleCenter}; GUI.Label(new Rect(Screen.width/2-200,60,400,40),mieux?"Eau : version 2":"Eau : version 1",s); }
 }

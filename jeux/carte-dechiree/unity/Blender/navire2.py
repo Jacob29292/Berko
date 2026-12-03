@@ -289,7 +289,7 @@ def vaigrage(zs_, y0, y1, haut, mat_col, retrait):
         for s in (-1, 1):
             y = y0
             while y < y1 - .2:
-                f = min(y1, y + R.uniform(1.8, 3.4)); f = y1 if y1 - f < .7 else f; q = np.arange(y, f + .01, .3); w_ = np.array([demi(v, zm)[0] - retrait for v in q]); P = np.stack([s * w_, q, np.full(len(q), zm)], 1)
+                f = min(y1, y + R.uniform(1.8, 3.4)); f = y1 if y1 - f < .7 else f; q = np.linspace(y, f, max(2, int((f - y) / .3) + 1)); w_ = np.array([demi(v, zm)[0] - retrait for v in q]); P = np.stack([s * w_, q, np.full(len(q), zm)], 1)
                 dw = np.array([demi(v, zb)[0] - demi(v, za)[0] for v in q]); cote = nz(np.stack([s * dw, 0 * q, np.full(len(q), zb - za)], 1)); larg = np.sqrt(dw ** 2 + (zb - za) ** 2) - .022
                 fen = any(abs((y + f) / 2 - v) < (f - y) / 2 + .75 for v in (-13.6, -10.6)) and 3.55 < zm < 4.95 and y1 < 0
                 if len(q) > 1 and w_.min() > .5:
@@ -376,8 +376,8 @@ pont(ZD, -18, -6.7, CLAIR)
 plafond(ZD, -16.6, -7.2); plafond(ZP, -11.2, 10.0, trou=(-1.3, 1.3, 2.4, 5.2)); plafond(ZF, 8.9, 13.5)
 # cale : panneau ouvert, escalier, plancher, membrures
 ZC = -.30
-for s in (-1, 1): bloc(D, (s * 1.48, 3.8, ZP + .12), (.26, 3.2, .34), SOMBRE, cc=.05)
-bloc(D, (0, 2.3, ZP + .12), (3.0, .26, .34), SOMBRE, cc=.05); bloc(D, (0, 5.3, ZP + .02), (3.0, .26, .12), SOMBRE, cc=.03)
+for s in (-1, 1): bloc(D, (s * 1.50, 3.8, ZP + .13), (.36, 3.4, .40), SOMBRE, cc=.09)
+bloc(D, (0, 2.28, ZP + .13), (3.3, .36, .40), SOMBRE, cc=.09); bloc(D, (0, 5.3, ZP + .02), (3.0, .26, .12), SOMBRE, cc=.03)
 pont(ZC, -11.5, 10.4, BOIS, marge=.30)
 for y in np.arange(-10.8, 10.2, 1.75):
     for s in (-1, 1):
@@ -494,6 +494,16 @@ for k in range(5):
     for f in (.33, .66): planche(A, [[x - .46, y0 + (y1 - y0) * f - .02, zf0 + (zf1 - zf0) * f], [x + .46, y0 + (y1 - y0) * f - .02, zf0 + (zf1 - zf0) * f]], [0, 0, 1], .05, .07, SOMBRE, c=.01)
     t = np.linspace(-1, 1, 13); planche(A, np.stack([x + t * .54, np.full(13, y1 - .06), zf1 + .02 + .30 * (1 - t ** 2)], 1), [0, 1, 0], .34, .22, OR, mat="or", c=.03, reech=False)
 for k in range(6): x = (k - 2.5) * 1.35; tour(A, (x, yst(zf0) - .24, zf0 - .1), [(.24, -.05), (.24, .2), (.14, .30), (.20, .55), (.17, .85), (.12, 1.45), (.19, 1.55), (.13, 1.62), (.25, 1.78), (.25, 2.06)], CLAIR, n=10, axe=(0, yst(zf1) - yst(zf0), zf1 - zf0))
+if not MARCHE: # mur interieur des fenetres, bouts de la cale
+    zz_ = np.linspace(ZP + .04, ZD - .26, 8)
+    for za, zb in zip(zz_[:-1], zz_[1:]):
+        zm = (za + zb) / 2; yw = yst(zm) + .30; wl = demi(yw + .4, zm)[0] - .30; tr_ = [(k * 1.35 - .56, k * 1.35 + .56) for k in range(-2, 3)] if zf0 - .16 < zm < zf1 + .16 else []
+        for m_, n_ in decouper(-wl, wl, tr_):
+            if n_ - m_ > .10: planche(A, [[m_ + .006, yst((za + zb) / 2) + .30, zm], [n_ - .006, yst(zm) + .30, zm]], nz([0, yst(zb) - yst(za), zb - za]), zb - za - .02, .07, BOIS, c=.012, pas=.6, jeu=.15)
+    for yb_, sg in ((10.36, -1), (-11.46, 1)):
+        for za, zb in zip(np.linspace(ZC, ZP - .2, 6)[:-1], np.linspace(ZC, ZP - .2, 6)[1:]):
+            zm = (za + zb) / 2; wl = demi(yb_, zm)[0] - .2
+            if wl > .3: planche(D, [[-wl, yb_, zm], [wl, yb_, zm]], [0, 0, 1], zb - za - .02, .08, BOIS, c=.012, pas=.6, jeu=.15)
 # fenetres de flanc (deux par bord)
 for s in (-1, 1):
     for y in (-13.6, -10.6):
