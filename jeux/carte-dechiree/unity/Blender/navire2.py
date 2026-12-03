@@ -76,7 +76,7 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
         return m_
     def facette(k_, l): # coups d'herminette : creux doux, longueurs inegales
         return .0042 * abs(math.sin(l * 7.3 + gf_[k_] + 1.3 * math.sin(l * 2.1 + gf_[k_] * 2))) + .0030 * math.sin(l * 3.1 + gf_[k_] * 3) if fin else 0.
-    M = 28; ND = 7
+    M = 28; ND = 7; godron = mat == "or" and long[-1] > .7 and max(wm, em) < .11
     def section(a, b, l, vif):
         """Points dans l'ordre horaire : dessus, droite, dessous, gauche ; 7 par face."""
         cc0 = min(c, a * .45, b * .45); ec = [prof(eclats[k_], l, .8) if vif else 0. for k_ in range(4)]  # aretes : 0 haut-droite, 1 bas-droite, 2 bas-gauche, 3 haut-gauche
@@ -86,8 +86,15 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
             g = gx_[f] * h_ + .12 * h_ * math.sin(l * 2.3 + gf_[f]); lo_, hi_ = -h_ + c0 + d_, h_ - c1 - d_; lo_, hi_ = (lo_, hi_) if hi_ > lo_ + .01 else (-.004, .004); g = min(max(g, lo_ + (hi_ - lo_) * .15), hi_ - (hi_ - lo_) * .15); fp = prof(fentes[f], l, .5) if vif else 0.; ff = facette(f, l) if vif else 0.; dg = min(.004 + fp * .45, (hi_ - lo_) * .12)
             for t_, z_, u_ in ((-h_ + c0, 0., 1), (lo_, 0., 0), (g - dg, ff * .6, 0), (g, ff + fp, 0), (g + dg, ff * .6, 0), (hi_, 0., 0), (h_ - c1, 0., 1)):
                 q_ = o_ - z_ - (.25 * ec[(f + 3) % 4] if t_ <= lo_ + 1e-6 and u_ else 0) - (.25 * ec[f] if t_ >= hi_ - 1e-6 and u_ else 0); x_, y_ = ((t_, q_), (q_, -t_), (-t_, -q_), (-q_, t_))[f]; r.append((x_, y_, u_ if u_ else (-.6 if z_ > .006 else 0.)))
+        if godron and vif:
+            bout = min(1, min(l, long[-1] - l) / .06); g_ = []
+            for x, y, u in r: an_ = math.atan2(y / b, x / a); g_.append((x * (1 - .20 * bout + .24 * bout * abs(math.sin(l * 17 + an_)) ** .7), y * (1 - .20 * bout + .24 * bout * abs(math.sin(l * 17 + an_)) ** .7), .8 if abs(math.sin(l * 17 + an_)) > .8 else 0.))
+            r = g_
         return r
     def anneau(i, k, recul, vif=True): a, b = max(.004, w[i] - k), max(.004, e[i] - k); o = P[i] + T[i] * recul; return [(o + S[i] * x + N[i] * y, u, x + y) for x, y, u in section(a, b, long[i] + recul, vif)]
+    if godron:
+        Lq = np.linspace(0, long[-1], max(6, int(long[-1] / .045))); I_ = lambda A_: np.stack([np.interp(Lq, long, A_[:, k]) for k in range(3)], 1)
+        P, S, N = I_(P), nz(I_(S)), nz(I_(N)); T = nz(I_(T)); w = np.interp(Lq, long, w); e = np.interp(Lq, long, e); long = Lq; n = len(Lq)
     # anneaux supplementaires la ou une entaille ou une fente commence, culmine et finit
     if fin:
         sup = []
@@ -132,17 +139,33 @@ def tour(L, base, profil, col, mat="bois", n=14, axe=(0, 0, 1), cols=None):
             q_ = [profil[0]]
             for (r0, z0), (r1, z1) in zip(profil[:-1], profil[1:]): q_ += [(r0 * .78 + r1 * .22, z0 * .78 + z1 * .22), (r0 * .22 + r1 * .78, z0 * .22 + z1 * .78)]
             profil = q_ + [profil[-1]]
-    ir = .014 if mat == "bois" else .005; ph_ = hz * 50
+    ir = .014 if mat == "bois" else .005; ph_ = hz * 50; H_ = [z for _, z in profil]; ht = max(H_) - min(H_)
+    martele = mat in ("fer", "or") and rm > .055 and not cols; fentes_ = [(R.uniform(0, 6.28), R.uniform(.3, 1.), R.uniform(0, 1)) for _ in range(3)] if mat == "bois" and rm > .10 and ht > .25 else []
+    if martele and ht > .12: # assez d'anneaux pour que les coups de marteau se voient
+        q_ = [profil[0]]
+        for (r0, z0), (r1, z1) in zip(profil[:-1], profil[1:]):
+            k_ = max(1, int(math.hypot(r1 - r0, z1 - z0) / .06)); q_ += [(r0 + (r1 - r0) * t_ / k_, z0 + (z1 - z0) * t_ / k_) for t_ in range(1, k_ + 1)]
+        profil = q_
+    def creux_(a, z, r):
+        if martele: # bosses plates, arretes molles : fer battu
+            u_, v_ = a * r / .075, z / .075; return -.0052 * (abs(math.sin(u_ * 1.7 + math.sin(v_ * 1.3 + ph_) * 1.1)) * abs(math.sin(v_ * 1.9 + math.sin(u_ * 1.1 - ph_) * 1.2))) ** .6 * min(1, rm / .12)
+        d_ = 0.
+        for a0, f_, c_ in fentes_:
+            e_ = abs((a - a0 - .12 * math.sin(z * 9 + a0) + math.pi) % (2 * math.pi) - math.pi); z_ = (z - min(H_)) / ht; m_ = max(0, 1 - abs(z_ - c_) / (.22 + .3 * f_)); d_ -= .018 * f_ * m_ ** .6 * max(0, 1 - e_ / .16)
+        return d_
     V = []; C = []; UV = []; F = []; rs = [r for r, _ in profil]
     for k, (r, z) in enumerate(profil):
         av = rs[max(0, k - 1)]; ap = rs[min(len(rs) - 1, k + 1)]; us = float(np.clip((r - (av + ap) / 2) * 90, 0, 1))
         cl = cols[k] if cols else col
         for j in range(n):
-            a = 2 * math.pi * j / n; ri = r * (1 + ir * math.sin(a * 3 + ph_ + z * 3) + ir * .6 * math.sin(a * 5 - ph_ + z * 7)); V.append(base + A * z + (X * math.cos(a) + Y * math.sin(a)) * ri); C.append((*(np.array(cl) * (1 + (hz - .5) * .1)), us * .8)); UV.append((z + hz * 9, (int(hz * 8) + .06 + .88 * (1 - abs(((j / n + .25) % 1) * 2 - 1))) * .35))
+            a = 2 * math.pi * j / n; ri = max(.002, r * (1 + ir * math.sin(a * 3 + ph_ + z * 3) + ir * .6 * math.sin(a * 5 - ph_ + z * 7)) + (creux_(a, z, r) if r > .04 else 0)); V.append(base + A * z + (X * math.cos(a) + Y * math.sin(a)) * ri); C.append((*(np.array(cl) * (1 + (hz - .5) * .1)), us * .8)); UV.append((z + hz * 9, (int(hz * 8) + .06 + .88 * (1 - abs(((j / n + .25) % 1) * 2 - 1))) * .35))
     for k in range(len(profil) - 1):
         for j in range(n): a = k * n + j; b = k * n + (j + 1) % n; F.append((a, b, b + n, a + n))
     F.append(tuple(range(n - 1, -1, -1))); F.append(tuple((len(profil) - 1) * n + j for j in range(n)))
     L.piece(V, F, C, UV, mat, hz)
+    if mat == "fer" and rm > .13 and .05 < ht < .30: # cerclage : rivets
+        zr = (max(H_) + min(H_)) / 2; nr = max(5, int(rm * 2 * math.pi / .24))
+        for k in range(nr): a = 2 * math.pi * (k + hz) / nr; d_ = X * math.cos(a) + Y * math.sin(a); tour(L, base + A * zr + d_ * (rm - .008), [(.026, 0), (.025, .010), (.016, .022), (.004, .026)], FER, "fer", 6, d_)
 
 
 def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
@@ -225,6 +248,9 @@ def bordage(t0, t1, col, u0, u1, e=.15, dehors=0., couleur=None):
             n = max(4, int((b - a) * 34 / .75)); uu = np.linspace(a + .0006, b - .0006, n); p0 = coque(uu, t0); p1 = coque(uu, t1); P = (p0 + p1) / 2; W = np.linalg.norm(p1 - p0, axis=1) - .026; S = nz(p1 - p0)
             N = normale(uu, np.full(n, tm)); N = np.where(N[:, :1] < 0, -N, N); P = P + N * (dehors + R.uniform(-.020, .026)); P[:, 0] *= s; S[:, 0] *= s
             planche(K, P, S, W, e, col, reech=False, c=.034, jeu=.26 if col in (BOIS, SOMBRE) else .17, mat="peint" if col in (VERT, ROUGE) else "bois")
+            for k_ in (1, n - 2):
+                if tm > .40 and n > 4:
+                    for f_ in (-.28, .28): q_ = P[k_] + S[k_] * W[k_] * f_; n_ = N[k_] * np.array([s, 1, 1]); tour(K, q_ + n_ * (e / 2 - .008), [(.030, 0), (.028, .012), (.016, .022), (.004, .024)], FER, "fer", 5, n_)
 tt = np.linspace(0, 1, 25)
 for i in range(24):
     tm = (tt[i] + tt[i + 1]) / 2
