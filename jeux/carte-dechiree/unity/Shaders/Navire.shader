@@ -7,7 +7,7 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
  float _Genre,_Force,_Bande,_Pli; float4 _Toile,_Avant; float4 _Voile,_Encre,_Teinte;
  CBUFFER_END
  // x = part de toile dehors, y = gonflement
- float3 Plier(float3 w,float2 b){ if(_Pli<.5)return w; float k=lerp(.07,1,_Toile.x),g=min(k,_Toile.y); float3 f=normalize(float3(_Avant.x,0,_Avant.z)+float3(0,0,1e-5)); w.y+=b.x*(1-k); w-=f*b.y*(1-g); w+=f*(sin(b.x*7+w.x*.3)*.16+.12)*(1-k)*saturate(b.x); return w; }
+ float3 Plier(float3 w,float2 b){ if(_Pli<.5)return w; float k=lerp(.07,1,_Toile.x),g=min(k,_Toile.y); float3 f=normalize(float3(_Avant.x,0,_Avant.z)+float3(0,0,1e-5)); w.y+=b.x*(1-k); w-=f*b.y*(1-g); float ro=(1-k)*(1-k); float3 la=float3(f.z,0,-f.x); float lx=dot(w,la); float an=b.x*4.6; float rl=.30*(.82+.18*sin(lx*3.1))*saturate(b.x*3); w.y+=ro*(rl*(cos(an)-1)*.75+.10*sin(lx*3.1)); w+=f*ro*(rl*sin(an)*.9+.10); return w; }
  TEXTURE2D(_Embleme);SAMPLER(sampler_Embleme); TEXTURE2D(_Planches);SAMPLER(sampler_Planches); TEXTURE2D(_PlanchesN);
  ENDHLSL
  Pass { Tags{"LightMode"="UniversalForward"} Cull Off
@@ -61,7 +61,7 @@ Shader "Ile/Navire" { Properties { _Genre("genre",Float)=0 _Embleme("embleme",2D
      float ba=max(step(.93,u.y),smoothstep(.012,0,abs(u.y-.895)-.006)); float us2=smoothstep(.22,.50,Fbm(u*float2(16,11)+4)+.14); s=lerp(s,_Encre.rgb*(.75+.5*ta),max(ba*_Bande,SAMPLE_TEXTURE2D(_Embleme,sampler_Embleme,u).r*_Force)*us2*.92);
      { float2 pc=u*float2(5,4)+h*3; float2 pi=floor(pc),pf=frac(pc); if(Alea(pi+h*91)>.80){ float2 pd=abs(pf-.5-(float2(Alea(pi+3),Alea(pi+7))-.5)*.2)-float2(.26+.12*Alea(pi+11),.24+.12*Alea(pi+13)); pd+=.02*(Vag(u*40)-.5); float d=max(pd.x,pd.y); float da=step(d,0); float3 to=lerp(float3(.62,.52,.36),float3(.50,.40,.30),Alea(pi+17)); s=lerp(s,lerp(s,to*(.8+.3*Vag(u*float2(90,90))),.55),da); float pt=smoothstep(.016,.004,abs(d+.028))*step(.45,frac((pd.x>pd.y?pf.y:pf.x)*26)); s*=1-.55*pt*loin2; s*=1-.30*smoothstep(.02,0,abs(d))*loin2; } }
      { float tr=Fbm(u*float2(9,6)+h*57+3); float bas=smoothstep(.20,.0,u.y)+.35*smoothstep(.08,0,min(u.x,1-u.x)); tr+=(Vag(u*float2(210,60))-.5)*.035; clip(.86-tr-bas*.12*step(.60,tr)); s*=1-.60*smoothstep(.74,.86,tr); }
-     s=lerp(s,s*.62,us*.5); float se2=smoothstep(.43,.5,se); n=Relief(n,i.w,(-se2*.02+.012*Vag(u*float2(60,44))+.05*Fbm(u*float2(14,9)+h*7))*(1-.60*_Toon)); float nl=dot(n,l.direction); float so=l.shadowAttenuation; float3 j=s*l.color*(Cel(saturate(nl*.75+.25)*so)*1.02+saturate(-nl)*1.05*lerp(.30,1,so)*float3(1.05,.82,.50)*(1-.35*smoothstep(.46,.49,se))+pow(saturate(dot(-v,l.direction)),4)*.9*so*float3(1.0,.80,.48)); float ci=n.y*.5+.5; float ss3=1;
+     { float3 ng=cross(ddy(i.w),ddx(i.w)); ng=normalize(ng+1e-9); ng*=dot(ng,v)<0?-1:1; n=normalize(lerp(n,ng,saturate((.6-_Toile.x)*4))); s*=lerp(1,.72+.28*saturate(ng.y*.6+.5),saturate((.6-_Toile.x)*4)); } s=lerp(s,s*.62,us*.5); float se2=smoothstep(.43,.5,se); n=Relief(n,i.w,(-se2*.02+.012*Vag(u*float2(60,44))+.05*Fbm(u*float2(14,9)+h*7))*(1-.60*_Toon)); float nl=dot(n,l.direction); float so=l.shadowAttenuation; float3 j=s*l.color*(Cel(saturate(nl*.75+.25)*so)*1.02+saturate(-nl)*1.05*lerp(.30,1,so)*float3(1.05,.82,.50)*(1-.35*smoothstep(.46,.49,se))+pow(saturate(dot(-v,l.direction)),4)*.9*so*float3(1.0,.80,.48)); float ci=n.y*.5+.5; float ss3=1;
    #if defined(_SCREEN_SPACE_OCCLUSION)
    ss3=SampleAmbientOcclusion(GetNormalizedScreenSpaceUV(i.pos));
    #endif

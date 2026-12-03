@@ -376,23 +376,23 @@ def lisser(P, n):
     return np.array(r)
 def boucles(nom, L, os_, centre=(0, .015), nb=3, ec=.011, gros=.62, n=15, m=10, plat=.72, miroir=False, frise=.004):
     """Chaque meche devient plusieurs boucles effilees, cannelees, posees les unes sur les autres."""
-    RB = np.random.default_rng(5); V = []; F = []
+    RB = np.random.default_rng(5); V = []; F = []; K = []
     for k, (pts, rs) in enumerate(L):
         for j in range(nb):
             f = (j - (nb - 1) / 2); Q = lisser(pts, n); r = np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(rs)), rs) * gros * RB.uniform(.85, 1.15); t = np.linspace(0, 1, n)
             O = Q - np.stack([np.full(n, centre[0]), np.full(n, centre[1]), Q[:, 2]], 1); O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; O = O - (O * T).sum(1, keepdims=True) * T; O /= np.linalg.norm(O, axis=1, keepdims=True) + 1e-9; W = np.cross(T, O)
             Q = Q + W * (f * ec * (1 - .25 * t) + RB.uniform(-.003, .003) + frise * np.sin(t * RB.uniform(5, 9) + RB.uniform(0, 6)) * t)[:, None] + O * ((.004 if j % 2 else -.001) + RB.uniform(-.002, .003) + frise * .8 * np.sin(t * RB.uniform(4, 8) + RB.uniform(0, 6)) * t)[:, None]
-            Q = Q + T * (RB.uniform(-.010, .014) * t ** 2)[:, None]; r = r * np.minimum(1, (1 - t) * 4.2 + .04) * np.minimum(1, .55 + t * 2.5); ph = RB.uniform(0, 6); tw = RB.uniform(-2.2, 2.2); b = len(V)
+            Q = Q + T * (RB.uniform(-.010, .014) * t ** 2)[:, None]; r = r * np.minimum(1, (1 - t) * 4.2 + .04) * np.minimum(1, .55 + t * 2.5); ph = RB.uniform(0, 6); tw = RB.uniform(-2.2, 2.2); b = len(V); K += [RB.uniform(.66, 1.34)] * (n * m); Q = Q + O * (.016 * RB.uniform(.2, 1.) * t ** 3)[:, None] + W * (RB.uniform(-.012, .012) * t ** 2)[:, None]
             for i in range(n):
                 for q in range(m): an = 2 * math.pi * q / m; rr = r[i] * (.84 + .24 * abs(math.sin(an * 1.5 + ph + tw * t[i])) ** .8); V.append(Q[i] + W[i] * math.cos(an) * rr + O[i] * math.sin(an) * rr * plat)
             for i in range(n - 1):
                 for q in range(m): F.append((b + i * m + q, b + i * m + (q + 1) % m, b + (i + 1) * m + (q + 1) % m, b + (i + 1) * m + q))
             F += [tuple(b + q for q in range(m - 1, -1, -1)), tuple(b + (n - 1) * m + q for q in range(m))]
-    V = np.array(V); F = [tuple(f_)[::-1] for f_ in F]; ajouter(nom, V, F, poil, "poil", os_)
-    if miroir: ajouter(nom + "_m", V * [-1, 1, 1], [tuple(f_)[::-1] for f_ in F], poil, "poil", [o.replace("_g", "_d") if o.endswith("_g") else o for o in os_])
+    V = np.array(V); F = [tuple(f_)[::-1] for f_ in F]; K = np.array(K)[:, None]; pk = lambda V_: poil(V_) * K; ajouter(nom, V, F, pk, "poil", os_)
+    if miroir: ajouter(nom + "_m", V * [-1, 1, 1], [tuple(f_)[::-1] for f_ in F], pk, "poil", [o.replace("_g", "_d") if o.endswith("_g") else o for o in os_])
 def mince(L, k): return [(a, [x * k for x in r]) for a, r in L]
-boucles("alt_barbe_meches", MB2, ["machoire", "barbe1", "barbe2", "tete"], nb=3)
-piece("alt_barbe_meches", lambda p: sx(union(p, mince(MB2, .74), .0016, can=6, prof=.26), -ell(p, (0, -.114, 1.5810), (.028, .024, .0130)), .004), (-.14, -.17, 1.33), (.14, .04, 1.70), .0032, poil, "poil", ["machoire", "barbe1", "barbe2", "tete"])
+boucles("alt_barbe_meches", MB2, ["machoire", "barbe1", "barbe2", "tete"], nb=3, ec=.0125, gros=.70, frise=.0055)
+piece("alt_barbe_meches", lambda p: sx(union(p, mince(MB2, .58), .0016, can=6, prof=.26), -ell(p, (0, -.114, 1.5810), (.028, .024, .0130)), .004), (-.14, -.17, 1.33), (.14, .04, 1.70), .0032, poil, "poil", ["machoire", "barbe1", "barbe2", "tete"])
 MM_ = [([(.002, -.128, 1.600), (.026, -.136, 1.600), (.056, -.122, 1.588), (.086, -.100, 1.588), (.106, -.084, 1.606), (.108, -.082, 1.628)], [.0080, .0135, .0140, .0100, .0062, .0012]), ([(.004, -.128, 1.596), (.030, -.130, 1.588), (.062, -.112, 1.572), (.092, -.092, 1.574), (.104, -.084, 1.588)], [.0075, .0125, .0110, .0070, .0012]), ([(.006, -.126, 1.592), (.028, -.124, 1.578), (.054, -.108, 1.558), (.064, -.102, 1.540)], [.0070, .0105, .0080, .0012])]
 def f_mous2(p): return union(p, MM_, .0016, can=5, prof=.24)
 boucles("alt_moustache_meches", MM_, ["tete", "coin_g"], nb=2, ec=.006, gros=.66, n=13, m=8, miroir=True, frise=.0016)
