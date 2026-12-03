@@ -6,7 +6,7 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 bpy.ops.wm.read_factory_settings(use_empty=True)
-R = random.Random(7); PAS_FIN = .42
+R = random.Random(7); PAS_FIN = .42; MARCHE = "--marche" in sys.argv  # modele simple : collisions et ombres
 SORTIE = sys.argv[sys.argv.index("--") + 1]
 BOIS = (.30, .142, .055); CLAIR = (.50, .285, .105); SOMBRE = (.105, .047, .024); NOIR = (.02, .014, .012)
 VERT = (.012, .135, .135); ROUGE = (.27, .032, .022); OR = (.46, .185, .022); FER = (.022, .022, .025); CORDE = (.40, .26, .115)
@@ -57,7 +57,7 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
     if long[-1] > .7 and max(w) > .02: # main d'homme : largeur, vrille et ligne jamais parfaites
         q_ = np.linspace(0, 1, n) * long[-1]; ph = hz * 40; gr_ = 1. if c >= .05 else 0.; w = w * (1 + (.035 + .055 * gr_) * np.sin(q_ * 1.9 + ph) + (.022 + .03 * gr_) * np.sin(q_ * 4.7 + ph * 2)); e = e * (1 + .075 * gr_ * np.sin(q_ * 2.6 + ph * 1.3)); an_ = (.016 * np.sin(q_ * 1.1 + ph * 3) + R.uniform(-.010, .010))[:, None] * (1 if max(w) < .35 else .4); S, N = S * np.cos(an_) + N * np.sin(an_), N * np.cos(an_) - S * np.sin(an_)
         if n > 2: P = P + S * ((.006 + .020 * gr_) * np.sin(q_ * 2.3 + ph) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None] + N * ((.005 + .014 * gr_) * np.sin(q_ * 1.7 + ph * 1.7) * np.sin(math.pi * np.linspace(0, 1, n)))[:, None]
-    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35 and L.nom != "roue"
+    bandes = [R.randrange(8) for _ in range(4)]; u0_ = R.random() * 2.8; wm, em = float(np.mean(w)), float(np.mean(e)); fin = mat in ("bois", "peint") and wm > .055 and em > .028 and long[-1] > .35 and L.nom != "roue" and not MARCHE
     # entailles : sur chacune des 4 aretes, (position, demi-longueur, profondeur) ; fentes : sur dessus et dessous
     eclats = [[] for _ in range(4)]; fentes = [[] for _ in range(4)]; mn = min(wm, em)
     if fin:
@@ -76,7 +76,7 @@ def planche(L, P, cote, w, e, col, mat="bois", c=.025, pas=.8, reech=True, jeu=.
         return m_
     def facette(k_, l): # coups d'herminette : creux doux, longueurs inegales
         return .0042 * abs(math.sin(l * 7.3 + gf_[k_] + 1.3 * math.sin(l * 2.1 + gf_[k_] * 2))) + .0030 * math.sin(l * 3.1 + gf_[k_] * 3) if fin else 0.
-    M = 28; ND = 7; godron = mat == "or" and long[-1] > .7 and max(wm, em) < .11
+    M = 28; ND = 7; godron = not MARCHE and mat == "or" and long[-1] > .7 and max(wm, em) < .11
     def section(a, b, l, vif):
         """Points dans l'ordre horaire : dessus, droite, dessous, gauche ; 7 par face."""
         cc0 = min(c, a * .45, b * .45); ec = [prof(eclats[k_], l, .8) if vif else 0. for k_ in range(4)]  # aretes : 0 haut-droite, 1 bas-droite, 2 bas-gauche, 3 haut-gauche
@@ -177,7 +177,7 @@ def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     else: P = ecarter(P, min(pas * .15, .085) if r < .2 else pas)
     T = nz(np.gradient(P, axis=0)); ref = np.array([0, 0, 1.]) if abs(T[0][2]) < .9 else np.array([1., 0, 0]); V = []; C = []; UV = []; F = []
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
-    tors = mat == "corde" and r >= .026 and fin_c
+    tors = mat == "corde" and r >= .026 and fin_c and not MARCHE
     if tors:
         lq = np.arange(0, l[-1], max(.022, r * .62) if len(P) > 4 and l[-1] < 40 and not droit_c else max(.05, r * 1.05)); P = np.stack([np.interp(lq, l, P[:, k]) for k in range(3)], 1); T = nz(np.gradient(P, axis=0)); l = lq; n = 12
     Xp = None
@@ -198,16 +198,16 @@ def poulie(L, c, t=.2):
 # ------------------------------------------------------------------ forme de coque
 ZK = -3.2; BM = 5.6; UQ = .345
 sec = courbe([0, .06, .16, .30, .45, .58, .72, .86, 1], [.05, .30, .60, .84, .965, 1, .985, .945, .915])
-def zs(u): u = np.asarray(u, float); return 3.95 + np.where(u > .48, 2.15 * np.abs((u - .48) / .52) ** 2.1, 2.5 * np.abs((.48 - u) / .48) ** 2)
-def zq(u): return 6.75 + 1.1 * np.clip((UQ - np.asarray(u, float)) / UQ, 0, 1) ** 1.7
-def ys(t): return -15.6 - 2.1 * np.clip(t, 0, 2) ** 1.1
+def zs(u): u = np.asarray(u, float); return 3.95 + np.where(u > .48, 2.75 * np.abs((u - .48) / .52) ** 2.1, 2.5 * np.abs((.48 - u) / .48) ** 2)
+def zq(u): return 6.75 + 2.0 * np.clip((UQ - np.asarray(u, float)) / UQ, 0, 1) ** 1.9
+def ys(t): return -15.4 - 2.5 * np.clip(t, 0, 2) ** 1.15
 def yb(t): tt = np.clip(t, 0, 1.1); return 12.4 + 4.9 * tt ** .85 - .6 * st(.8, 1.1, tt)
 def coque(u, t):
     """Point tribord (x>0) : u 0 poupe .. 1 proue ; t 0 quille .. 1 lisse .. 2 haut du chateau."""
     u = np.asarray(u, float); t = np.asarray(t, float); u, t = np.broadcast_arrays(u, t); tb = np.clip(t, 0, 1)
     y = ys(t) + (yb(t) - ys(t)) * u
     z = np.where(t <= 1, ZK + (zs(u) - ZK) * tb, zs(u) + (zq(u) - zs(u)) * (t - 1))
-    s = np.where(t <= 1, sec(tb), .915 - .13 * np.clip(t - 1, 0, 1) ** 1.2)
+    s = np.where(t <= 1, sec(tb), .915 - .19 * np.clip(t - 1, 0, 1) ** 1.2)
     n = 1.75 + 1.5 * tb; av = 1 - np.clip((u - .5) / .5, 0, 1) ** n
     av = av * (1 - .0) ; k = .10 + .68 * st(.1, .75, tb); ar = 1 - (1 - k) * np.clip((.46 - u) / .46, 0, 1) ** 2.0
     return np.stack([np.maximum(.16, BM * s * av * ar), y, z], -1)
@@ -638,7 +638,7 @@ def mat_(nom, y, z0, z1, r, vergues):
         voile(nom, k, y + r + .55, z - .34, zb_, l * (.90 if k == 0 else .88), l * (.96 if k == 0 else 1.06))
         for x in np.linspace(-.42, .42, 13): an = np.linspace(0, 2 * math.pi, 12); corde(VG, np.stack([np.full(12, x * l) + .03 * an / 6, yv + .36 * np.cos(an), z - .10 + .42 * np.sin(an)], 1), .045, n=5, pas=1.5)
 def voile(nom, k, y, z1, z0, w1, w0):
-    VO = lot("voiles_" + nom); VO.pivot = (0, MATS[nom][0], 0); d0 = len(VO.v); nx, nv = 85, 57; V = []; C = []; UV = []; F = []; g = (1.7 if nom == 'misaine' else 2.5) if k == 0 else 1.6; H = z1 - z0; hz = R.random()
+    VO = lot("voiles_" + nom); VO.pivot = (0, MATS[nom][0], 0); d0 = len(VO.v); nx, nv = 85, 57; V = []; C = []; UV = []; F = []; g = (2.5 if nom == 'misaine' else 3.4) if k == 0 else 2.4; H = z1 - z0; hz = R.random()
     for j in range(nv):
         v = j / (nv - 1)
         for i in range(nx):
@@ -655,7 +655,7 @@ def voile(nom, k, y, z1, z0, w1, w0):
     def Sf(u_, v_): # point de la toile
         x_, y_ = np.clip(u_, 0, 1) * (nx - 1), np.clip(v_, 0, 1) * (nv - 1); i_, j_ = int(min(x_, nx - 2)), int(min(y_, nv - 2)); a_, b_ = x_ - i_, y_ - j_; return (VG_[j_, i_] * (1 - a_) + VG_[j_, i_ + 1] * a_) * (1 - b_) + (VG_[j_ + 1, i_] * (1 - a_) + VG_[j_ + 1, i_ + 1] * a_) * b_
     # trous : toile arrachee, bords en lambeaux
-    trous_ = [(R.uniform(.12, .88), R.uniform(.22, .85), R.uniform(.018, .042), R.uniform(0, 6)) for _ in range(3)]
+    trous_ = [(R.uniform(.12, .88), R.uniform(.22, .85), R.uniform(.018, .042), R.uniform(0, 6)) for _ in range(0)]
     def perce(u_, v_):
         for a_, b_, r_, f_ in trous_:
             d_ = math.hypot((u_ - a_) * w1, (v_ - b_) * H) / (r_ * w1); q_ = math.atan2(v_ - b_, u_ - a_)
@@ -682,13 +682,13 @@ def voile(nom, k, y, z1, z0, w1, w0):
             for b_ in range(8): Fr.append((a_ * 8 + b_, a_ * 8 + (b_ + 1) % 8, (a_ + 1) * 8 + (b_ + 1) % 8, (a_ + 1) * 8 + b_))
         Fr += [tuple(range(7, -1, -1)), tuple((len(pts) - 1) * 8 + b_ for b_ in range(8))]; VO.piece(Vr, Fr, Cr, Ur, mv_, hz)
     ta = np.linspace(0, 1, 40)
-    for c_ in range(1, 9): ruban([(c_ / 9, t_) for t_ in ta], .10, .060, .82)
+    for c_ in range(1, 9): ruban([(c_ / 9, t_) for t_ in ta], .13, .075, .84)
     for c_ in (0.010, .990): ruban([(c_, t_) for t_ in ta], .22, .070, .74)
     for v_ in (.012, .985): ruban([(t_, v_) for t_ in np.linspace(0, 1, 60)], .24, .080, .74)
     for v_ in ((.28, .44) if k == 0 else (.28,)): ruban([(t_, v_) for t_ in np.linspace(0, 1, 60)], .18, .060, .80) # bandes de ris
     for cx_ in (0, 1): # renforts de coin : triangles etages
         for e_ in (.06, .12, .18): ruban([(abs(cx_ - t_ * e_), 1 - (1 - t_) * e_ * 1.4) for t_ in np.linspace(0.02, 1, 12)], .14, .064, .74)
-    for _ in range(5 if k == 0 else 3): # pieces cousues : carre de toile epais, bord roule, gros points
+    for _ in range(1 if k == 0 else 0): # pieces cousues : carre de toile epais, bord roule, gros points
         pu, pv, la, ha, an = R.uniform(.12, .86), R.uniform(.15, .82), R.uniform(.030, .055), R.uniform(.045, .085), R.uniform(-.25, .25); te = R.uniform(.62, 1.05); ng = 7; Vr = []; Cr = []; Ur = []; Fr = []
         uvp = lambda x_, y_: (pu + (x_ * math.cos(an) - y_ * math.sin(an)) * la, pv + (x_ * math.sin(an) + y_ * math.cos(an)) * ha)
         for c2 in (1, -1):
