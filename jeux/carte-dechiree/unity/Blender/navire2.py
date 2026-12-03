@@ -174,7 +174,7 @@ def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     if mou and len(P) == 2:
         t = np.linspace(0, 1, 13)[:, None]; P = P[0] * (1 - t) + P[1] * t; P[:, 2] -= mou * 4 * t[:, 0] * (1 - t[:, 0])
     elif len(P) == 2: P = ecarter(P, pas * 3)
-    else: P = ecarter(P, min(pas * .15, .085) if r < .2 else pas)
+    else: P = ecarter(P, min(pas * .15, .085, .03 if mat == 'fer' and len(P) < 40 and not MARCHE else 1) if r < .2 else pas)
     T = nz(np.gradient(P, axis=0)); ref = np.array([0, 0, 1.]) if abs(T[0][2]) < .9 else np.array([1., 0, 0]); V = []; C = []; UV = []; F = []
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
     tors = mat == "corde" and r >= .026 and fin_c and not MARCHE
@@ -302,6 +302,21 @@ def vaigrage(zs_, y0, y1, haut, mat_col, retrait):
 ZCV, ZPV = -.30, 2.6
 doublure(0, 1, lambda t: .985, 26); doublure(1, 1.97, lambda t: float(uq_fin(t)) - .004, 12)
 vaigrage(np.linspace(ZCV + .02, ZPV - .20, 6), -11.0, 9.8, 0, BOIS, .262); vaigrage(np.linspace(ZPV + .05, 5.95 - .25, 7), -16.4, -7.3, 0, BOIS, .245)
+def vaigrage_proue(z0, rangs, nj):
+    """Planches et membrures a l'interieur du pavois avant, le long de la tonture."""
+    if MARCHE: return
+    def pt(u, f, ret, s):
+        z = z0 + (float(zs(u)) - .06 - z0) * f; t = min(1., (z - ZK) / (float(zs(u)) - ZK)); p = coque(u, t); n_ = normale(u, t); n_ = n_ if n_[0] > 0 else -n_
+        q = p - n_ * np.array([1, 1, 0]) / max(.3, np.linalg.norm(n_[:2])) * ret; return np.array([s * max(.03, q[0]), q[1], z])
+    for s in (-1, 1):
+        for j in range(rangs):
+            u = .775 + .01 * (j % 2)
+            while u < .955:
+                f = min(.965, u + R.uniform(.06, .11)); f = .965 if .965 - f < .03 else f; U = np.linspace(u, f - .0006, max(3, int((f - u) / .012)))
+                a = np.array([pt(v, j / rangs, .165, s) for v in U]); b = np.array([pt(v, (j + 1) / rangs, .165, s) for v in U])
+                planche(K, (a + b) / 2, nz(b - a), np.linalg.norm(b - a, axis=1) - .020, .09, BOIS, c=.014, pas=.5, jeu=.15); u = f
+        for u in np.linspace(.79, .93, nj): planche(K, np.array([pt(u, f, .28, s) for f in np.linspace(0, .97, 7)]), nz(pt(u + .004, .5, .28, s) - pt(u - .004, .5, .28, s)), .24, .20, SOMBRE, c=.05, pas=.5)
+vaigrage_proue(4.47, 4, 4)
 # etrave et quille
 P = np.array([[0, float(yb(t)) + .06, float(ZK + (zs(1.) - ZK) * t)] for t in np.linspace(0, 1, 20)])
 planche(K, P, [1, 0, 0], .55, .75, SOMBRE, c=.07, pas=.5)
@@ -420,13 +435,14 @@ def escalier(x, y0, z0, y1, z1, l, n, rampe_=True):
         planche(D, [[x + s * (l / 2 + .05), y0 - (y1 - y0) * .05, z0 + .05], [x + s * (l / 2 + .05), y1, z1 - .05]], [0, 0, 1], .52, .22, SOMBRE, c=.06, pas=.6)
         if not rampe_: continue
         a = np.array([x + s * (l / 2 + .05), y0, z0]); b = np.array([x + s * (l / 2 + .05), y1, z1]); t = np.linspace(0, 1, 16)[:, None]; P = a + (b - a) * t + [0, 0, 1.0]; P[:, 2] += -.14 * np.sin(math.pi * t[:, 0]); planche(D, P, [1, 0, 0], .32, .26, SOMBRE, c=.08, pas=.3)
-        for f in np.linspace(.04, .96, 5 if n > 7 else 3): balustre(a + (b - a) * f + [0, 0, .27], .62 - .12 * math.sin(math.pi * f), ep=.85)
+        for f in np.linspace(.04, .96, 5 if n > 7 else 3): balustre(a + (b - a) * f + [0, 0, .27], .62 - .12 * math.sin(math.pi * f), ep=.85, pied=False)
         tour(D, [b[0], b[1] + (y0 - y1) * .02, b[2] - .1], [(.20, 0), (.20, .3), (.15, .37), (.14, .88), (.22, 1.05), (.25, 1.22), (.20, 1.38), (.04, 1.48)], BOIS)
         tour(D, a + [0, 0, 0], [(.23, 0), (.23, .25), (.18, .31), (.15, .7), (.21, .9), (.17, 1.0), (.28, 1.15), (.22, 1.38), (.04, 1.48)], BOIS)
-def balustre(b, h, L=None, ep=1.):
+def balustre(b, h, L=None, ep=1., pied=True):
     if h < .20: return
     ep = ep * min(1, .55 + h * .75)
     q = [(.10, 0), (.10, .06), (.06, .10), (.075, .16), (.115, .30), (.115, .38), (.07, .56), (.05, .68), (.085, .74), (.085, .80), (.055, .86), (.10, .92), (.10, 1)]
+    if not pied: q[:2] = [(.045, 0), (.05, .06)]
     tour(L or D, b, [(r * 1.50 * ep, z * h) for r, z in q], CLAIR, n=10)
 escalier(0, 2.55, ZC, 5.15, ZP, 1.7, 9, False)
 for s in (-1, 1): escalier(s * 3.15, -2.4, ZP, -6.7, ZD, 1.5, 11)
@@ -587,13 +603,13 @@ for s in (-1, 1):
         w_, u_, t_ = demi(y, 3.6); zr = float(zs(u_)); cabillot(D, (s * (w_ - .36), y, zr - .10)); pendante(D, (s * (w_ - .44), y, zr - .16), (0, 1, 0), h=.60, n=5)
     P, N = ligne(1., uq_fin(1.) + .02, .95, 13, -.04, s, .10) # ferrures de la lisse
     for q_, n_ in zip(P, N):
-        d_ = nz(n_ * [1, 1, 0]); planche(D, [q_ - d_ * .375 + [0, 0, .165], q_ + d_ * .375 + [0, 0, .165]], np.cross(d_, [0, 0, 1]), .17, .045, FER, mat="fer", c=.008, reech=False)
-        for e_ in (-.375, .375): planche(D, [q_ + d_ * e_ + [0, 0, .185], q_ + d_ * e_ + [0, 0, -.17]], np.cross(d_, [0, 0, 1]), .17, .045, FER, mat="fer", c=.008, reech=False)
-        for e_ in (-.17, .17): tour(D, q_ + d_ * e_ + [0, 0, .183], [(.038, 0), (.030, .018), (.008, .028)], FER, "fer", 6)
+        d_ = nz(n_ * [1, 1, 0]); planche(D, [q_ - d_ * .375 + [0, 0, .148], q_ + d_ * .375 + [0, 0, .148]], np.cross(d_, [0, 0, 1]), .17, .045, FER, mat="fer", c=.008, reech=False)
+        for e_ in (-.375, .375): planche(D, [q_ + d_ * e_ + [0, 0, .168], q_ + d_ * e_ + [0, 0, -.17]], np.cross(d_, [0, 0, 1]), .17, .045, FER, mat="fer", c=.008, reech=False)
+        for e_ in (-.17, .17): tour(D, q_ + d_ * e_ + [0, 0, .166], [(.038, 0), (.030, .018), (.008, .028)], FER, "fer", 6)
 for y in SABORDS: # bragues, palans et ferrures des affuts
     for s in (-1, 1):
         w = demi(y, ZP + .9)[0]; x0 = s * (w - 1.55); xm = s * (w - .30)
-        for dy in (-.82, .82): tour(A, (xm - s * .06, y + dy, ZP + .80), [(.03, 0), (.05, .02), (.05, .05), (.03, .07)], FER, "fer", 8, (s, 0, 0)); an = np.linspace(0, 2 * math.pi, 13); corde(A, np.stack([xm - s * .06 + 0 * an, y + dy + .085 * np.sin(an), ZP + .74 + .085 * np.cos(an)], 1), .020, FER, 5, 1, mat="fer")
+        for dy in (-.82, .82): tour(A, (xm - s * .06, y + dy, ZP + .80), [(.03, 0), (.05, .02), (.05, .05), (.03, .07)], FER, "fer", 8, (s, 0, 0)); an = np.linspace(0, 2 * math.pi, 25); corde(A, np.stack([xm - s * .06 + 0 * an, y + dy + .085 * np.sin(an), ZP + .74 + .085 * np.cos(an)], 1), .022, FER, 8, 1, mat="fer")
         t = np.linspace(-1, 1, 25); corde(A, np.stack([xm - s * .08 + (x0 - s * .80 - xm) * (1 - np.abs(t) ** 2.2), y + t * .82 + .12 * np.sin(t * 3), ZP + .70 - .36 * np.sin(math.pi * (np.abs(t) * .9)) * (np.abs(t) > .25) * .9 + .02], 1), .038, n=6, pas=1.2)
         for dy in (-.33, .33):
             for fx in (-.45, .25): bloc(A, (x0 + s * fx, y + dy, ZP + .47 + fx * .08), (.10, .19, .44), FER, mat="fer", cc=.012)
@@ -764,7 +780,11 @@ def voile(nom, k, y, z1, z0, w1, w0):
 for n_, d_ in MATS.items(): mat_(n_, *d_)
 # beaupre, etais, focs
 bp0, bp1 = np.array([0, 12.2, 4.9]), np.array([0, 25.5, 9.4]); dd = bp1 - bp0; Lb = np.linalg.norm(dd)
-tour(G, bp0, [(.46, 0), (.44, Lb * .45), (.30, Lb * .75), (.17, Lb), (.05, Lb + .05)], BOIS, n=18, axe=dd)
+tour(G, bp0, [(.02, -.03), (.30, -.02), (.42, .03), (.46, .14), (.44, Lb * .45), (.30, Lb * .75), (.17, Lb), (.05, Lb + .05)], BOIS, n=18, axe=dd)
+if not MARCHE: # cerclage du pied et rousture
+    tour(G, bp0 + dd * .02, [(.44, 0), (.50, .03), (.50, .20), (.44, .24)], FER, "fer", 24, dd)
+    ax_ = nz(dd); X_ = np.array([1., 0, 0]); Y_ = np.cross(ax_, X_)
+    for f0_ in (.20, .27): q_ = np.linspace(0, 2 * math.pi * 6, 6 * 24); corde(G, bp0 + dd * f0_ + ax_ * (q_ / (2 * math.pi) * .085)[:, None] + (X_ * np.cos(q_)[:, None] + Y_ * np.sin(q_)[:, None]) * .485, .042, n=7, pas=3)
 for f in (.34, .42, .62, .80): tour(G, bp0 + dd * f, [(.42 - .25 * max(0, f - .4), 0), (.50 - .25 * max(0, f - .4), .04), (.50 - .25 * max(0, f - .4), .26), (.42 - .25 * max(0, f - .4), .30)], OR if f > .5 else FER, "or" if f > .5 else "fer", 16, dd)
 ym, zm = MATS["misaine"][0], MATS["misaine"][2]
 etais = [(bp1 * .98 + bp0 * .02, [0, ym, zm - .6]), (bp0 + dd * .68, [0, ym + .3, 15.9])]
