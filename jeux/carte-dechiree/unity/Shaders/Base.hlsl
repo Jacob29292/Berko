@@ -4,7 +4,7 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 float _Toon; // 0 = rendu normal, 1 = toon
-float Cel(float x){ return lerp(x,smoothstep(.16,.20,x)*.42+smoothstep(.50,.54,x)*.58,_Toon); }
+float Cel(float x){ return lerp(x,smoothstep(.16,.20,x)*.42+smoothstep(.48,.56,x)*.58,_Toon*.62); }
 float CelR(float x){ return lerp(x,smoothstep(.45,.55,x)*.75,_Toon); }
 TEXTURE2D(_MasqueIle);SAMPLER(sampler_MasqueIle);
 float4 Masque(float2 xz){ return SAMPLE_TEXTURE2D_LOD(_MasqueIle,sampler_MasqueIle,xz/800+.5,0); }
@@ -20,8 +20,8 @@ float Pinceau(float2 p,float ech,float sens){ p*=ech; float2 i=floor(p); float b
   float soie=Vag(float2(q.y*16+o.x*7,q.x*1.1+o.y*5)); float m=smoothstep(1.0,.80,abs(q.x)*(.95+.28*soie))*smoothstep(.40,.30,abs(q.y)+.06*soie); float pr=Alea(o+91); if(m*(.2+pr)>.1&&pr>best){ best=pr; val=lerp(val,Alea(o+71),m); } }
  return val; }
 float3 Herbe(float2 p){ float g=Fbm(p*.022),m=Fbm(p*.10+9); float v=g*.6+m*.4; float t=Touche(p,float2(.45,.75));
-   float3 c=lerp(float3(.05,.155,.06),float3(.12,.275,.045),smoothstep(.40,.50,v)); c=lerp(c,float3(.235,.375,.06),smoothstep(.52,.60,v));
-   c=lerp(c,float3(.40,.36,.10),smoothstep(.56,.68,Fbm(p*.035+51))*.65); float pi=lerp(Pinceau(p,.85,.6+m*3),.5,_Toon*.65); c=lerp(c,c*float3(1.28,1.14,.72),smoothstep(.62,.9,pi)*.75); c=lerp(c,c*float3(.62,.78,.80),smoothstep(.38,.1,pi)*.75); return c*lerp(.93,1.07,t); }
+   float3 c=lerp(float3(.040,.112,.040),float3(.092,.190,.036),smoothstep(.36,.52,v)); c=lerp(c,float3(.165,.255,.050),smoothstep(.48,.64,v));
+   c=lerp(c,float3(.30,.265,.095),smoothstep(.54,.70,Fbm(p*.035+51))*.60); float pi=lerp(Pinceau(p,.85,.6+m*3),.5,_Toon*.25); c=lerp(c,c*float3(1.28,1.14,.72),smoothstep(.62,.9,pi)*.75); c=lerp(c,c*float3(.62,.78,.80),smoothstep(.38,.1,pi)*.75); return c*lerp(.93,1.07,t); }
 float3 Lampes(float3 c,float3 n,float3 w,float4 ecran){ float3 r=0;
  #if defined(_ADDITIONAL_LIGHTS)
  InputData inputData=(InputData)0; inputData.positionWS=w; inputData.normalizedScreenSpaceUV=GetNormalizedScreenSpaceUV(ecran); uint nb=GetAdditionalLightsCount();
