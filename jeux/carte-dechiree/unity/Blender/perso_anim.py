@@ -54,7 +54,7 @@ def resoudre(P):
         if n.startswith("sourcil"): poser(n); M[n] = M[n].copy(); M[n][:3, 3] += M["tete"][:3, :3] @ np.linalg.inv(REST["tete"][:3, :3]) @ np.array([0, 0, P.sourc * .011]); continue
         poser(n, P.r.get(n))
     return M
-DH = nz(QUE["main_g"] - TET["main_g"]); LH = np.array([.62, -.10, .52]); LH = nz(LH - LH @ DH * DH); PH = np.cross(DH, LH); PH = PH if PH[1] < 0 else -PH
+DH = nz(QUE["majeur1_g"] * 0 + TET["majeur1_g"] - TET["main_g"]); DH = nz(QUE["main_g"] - TET["main_g"]); LH = np.array([.62, -.10, .52]); LH = nz(LH - LH @ DH * DH); PH = np.cross(DH, LH); PH = PH if PH[1] < 0 else -PH
 # signe de la flexion : les doigts plient vers la paume (-LH)
 def _test(sig): v = axe(math.radians(40) * sig, PH) @ DH; return v @ LH
 SIG = 1 if _test(1) < _test(-1) else -1
@@ -105,7 +105,7 @@ def pied(c, x=0, y=0, z=0, tang=0, lac=0):
     b = (PG if c == "g" else PD) + np.array([x, y, z]); s = 1 if c == "g" else -1; R = rot(0, 0, s * lac) @ rot(tang)
     return b, R
 def sang(P, plis=.0): # posture de base : lourde, epaules tombees, tete en avant
-    P.add("dos", 3); P.add("torse", 6); P.add("cou", 4); P.add("tete", -9); return P
+    P.add("dos", 5); P.add("torse", 8); P.add("cou", 5); P.add("tete", -15); return P
 def brasl(P, c, av=0, ec=0, pl=22, t=0): # bras libres : avance, ecart, pli du coude
     s = 1 if c == "g" else -1; P.add("clav_" + c, 0, 0, 0); base = -s * (43 - ec); P.r["bras_" + c] = rot(-av) @ rot(0, -base * -1 if False else 0) @ rot(0, s * (44 - ec), 0); P.r["avant_" + c] = None; P.plib = getattr(P, "plib", {}); P.plib[c] = (av, ec, pl); return P
 def bras(P, c, av=0, ec=12, pl=25, tor=0):

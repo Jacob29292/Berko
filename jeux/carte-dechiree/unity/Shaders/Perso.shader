@@ -23,11 +23,11 @@ Shader "Ile/Perso" { Properties { _Dummy("x",Float)=0 }
   float3 Relief(float3 n,float3 w,float h){ float3 dx=ddx(w),dy=ddy(w); float3 r1=cross(dy,n),r2=cross(n,dx); float de=dot(dx,r1); float3 g=sign(de)*(ddx(h)*r1+ddy(h)*r2); return normalize(abs(de)*n-g); }
   half4 frag(V i,FRONT_FACE_TYPE ff:FRONT_FACE_SEMANTIC):SV_Target{ float3 n=normalize(i.n); if(!IS_FRONT_VFACE(ff,true,false))n=-n; float3 c=i.c.rgb; float cu=i.c.a,ao=saturate(i.b.x),m=i.b.y; float2 u=i.a; float3 v=normalize(GetWorldSpaceViewDir(i.w)); float pres=1-smoothstep(3,14,distance(i.w,_WorldSpaceCameraPos)); float rug=.7,metal=0,sss=0;
    float bord=smoothstep(.56,.80,cu),creux=smoothstep(.46,.28,cu); float pin=lerp(Pinceau(u,26,.9),.5,_Toon*.8); float q=lerp(Vag(u*34),.5,_Toon*.8);
-   if(m<.05){ c*=lerp(.86,1.12,smoothstep(.3,.7,pin*.6+q*.4)); c=lerp(c,c*float3(1.18,.66,.55),saturate(creux*.6+smoothstep(.9,.45,ao)*.55)); c=lerp(c,c*float3(1.16,1.10,1.0),bord*.5); n=Relief(n,i.w,(Vag(u*190)*.0005+Vag(u*70)*.0004)*pres); rug=.50; sss=1; }
-   else if(m<.15){ float tr=Vag(u*float2(330,60))*.5+Vag(u*float2(60,330))*.5; c*=lerp(.80,1.18,smoothstep(.25,.75,pin*.7+q*.3)); c*=lerp(1,.86+.28*tr,pres); c=lerp(c,c*1.75+.012,bord*smoothstep(.3,.6,q)*.75); c=lerp(c,c*float3(.42,.40,.50),creux*.7); n=Relief(n,i.w,tr*.0007*pres); rug=.88; }
+   if(m<.05){ c*=lerp(.86,1.12,smoothstep(.3,.7,pin*.6+q*.4)); c=lerp(c,c*float3(1.18,.66,.55),saturate(creux*.6+smoothstep(.9,.45,ao)*.55)); c=lerp(c,c*float3(1.16,1.10,1.0),bord*.5); float po=Vag(u*260); n=Relief(n,i.w,(po*.0006+Vag(u*90)*.0005)*pres); c*=lerp(1,.90+.2*po,pres*.5); rug=.46; sss=1; }
+   else if(m<.15){ float tr=Vag(u*float2(330,60))*.5+Vag(u*float2(60,330))*.5; c*=lerp(.80,1.18,smoothstep(.25,.75,pin*.7+q*.3)); c*=lerp(1,.86+.28*tr,pres); c=lerp(c,c*2.0+.016,bord*.85); c=lerp(c,c*float3(.36,.33,.46),creux*.85); n=Relief(n,i.w,tr*.0007*pres); rug=.88; }
    else if(m<.25){ c*=lerp(.72,1.25,smoothstep(.25,.75,pin*.6+q*.4)); c=lerp(c,c*2.1+float3(.03,.018,.008),bord*smoothstep(.25,.6,q)*.8); c=lerp(c,c*.4,creux*.7); n=Relief(n,i.w,(Vag(u*120)*.0009+Vag(u*40)*.0010)*pres); rug=lerp(.52,.72,q); }
    else if(m<.35){ c=lerp(c*.45,c,smoothstep(.2,.6,q*.6+ao*.4)); c=lerp(c,float3(.85,.52,.14),bord*.6); n=Relief(n,i.w,Vag(u*90)*.0008*pres); rug=.34; metal=.9; }
-   else if(m<.45){ float f=Vag(u*float2(170,26)); c*=lerp(.55,1.45,f); c=lerp(c,c*1.7,bord*.5); c=lerp(c,c*.45,creux*.6); n=Relief(n,i.w,f*.0012*pres); rug=.62; }
+   else if(m<.45){ float f=Vag(u*float2(170,26)); c*=lerp(.55,1.45,f); c=lerp(c,c*2.3+float3(.02,.006,0),bord*.8); c=lerp(c,c*float3(.28,.22,.25),creux*.9); n=Relief(n,i.w,f*.0012*pres); rug=.62; }
    else if(m<.55){ rug=.10; }
    else { c*=.85+.3*Vag(u*float2(50,160)); rug=.75; }
    float cr=smoothstep(.25,1.0,ao); c*=lerp(m<.05?float3(.62,.40,.36):float3(.36,.30,.34),1,cr); float oc=lerp(.45,1,cr);
