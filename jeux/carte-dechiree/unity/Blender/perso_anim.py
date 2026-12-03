@@ -20,6 +20,12 @@ def cle(t, K):
     for (a, u), (b, v) in zip(K[:-1], K[1:]):
         if t <= b: s = st(a, b, t); return np.asarray(u, float) * (1 - s) + np.asarray(v, float) * s
     return np.asarray(K[-1][1], float)
+def cleo(t, K, o=.14):
+    """Comme cle, avec elan avant et depassement apres (poses qui claquent)."""
+    if t <= K[0][0]: return np.asarray(K[0][1], float)
+    for (a, u), (b, v) in zip(K[:-1], K[1:]):
+        if t <= b: x = (t - a) / (b - a); s = x * x * (3 - 2 * x) - o * math.sin(math.pi * x) * math.sin(TAU * x) * 1.25; return np.asarray(u, float) * (1 - s) + np.asarray(v, float) * s
+    return np.asarray(K[-1][1], float)
 # avant = -Y ; x>0 : gauche du personnage. Rotations du corps dans le repere du monde, appliquees autour de la tete de l'os.
 class Pose:
     def __init__(s): s.r = {}; s.bas = np.zeros(3); s.pieds = {}; s.mains = {}; s.doigts = {"g": .25, "d": .25}; s.paup = 0.; s.sourc = 0.; s.genou = {"g": 12, "d": 12}; s.coude = {}
@@ -121,7 +127,7 @@ def repos(u, t):
 def foulee(v, duree, pose, leve, lev_t, larg, bob, penche, roul, bal, plib, vol=0., poing=.45, croise=0.):
     long = v * duree
     def f(u, t):
-        P = sang(Pose()); a = TAU * u
+        P = sang(Pose()); a = TAU * (u + .022 * math.sin(2 * TAU * u + .6))
         for c, ph in (("g", 0.), ("d", .5)):
             w = (u + ph) % 1.; s = 1 if c == "g" else -1
             if w < pose: k = w / pose; y = -long * pose / 2 + long * pose * k; z = 0; tg = -18 * (1 - st(0, .22, k)) * 1 + 34 * st(.62, 1, k); z = .055 * st(.62, 1, k)
@@ -130,8 +136,8 @@ def foulee(v, duree, pose, leve, lev_t, larg, bob, penche, roul, bal, plib, vol=
             P.pieds[c] = (np.array([(PG if c == "g" else PD)[0] * (1 - larg) , (PG if c == "g" else PD)[1] + y - .01, PG[2] + z]), rot(0, 0, s * 9) @ rot(tg))
             P.r["orteil_" + c] = rot(-30 * max(0, min(1, (tg - 10) / 24)) * (1 if w < pose else 0)); P.genou[c] = 10
         P.bas = np.array([roul[0] * math.sin(a - .35), -.01 * math.sin(2 * a), -bob[0] + bob[1] * math.cos(2 * a + bob[2])]); P.add("bassin", penche * .35, roul[1] * math.sin(a + .2), roul[2] * math.cos(a)); P.add("dos", penche * .35 + 1.5 * math.cos(2 * a), -roul[1] * .55 * math.sin(a), -roul[2] * .7 * math.cos(a - .25)); P.add("torse", penche * .45 + 2.0 * math.cos(2 * a - .5), -roul[1] * .65 * math.sin(a - .3), -roul[2] * 1.1 * math.cos(a - .4)); P.add("cou", -penche * .35 - 1.5 * math.cos(2 * a - .9), 0, roul[2] * .3 * math.cos(a - .5)); P.add("tete", -penche * .55 - 2.4 * math.cos(2 * a - 1.2), roul[1] * .5 * math.sin(a - .6), roul[2] * .6 * math.cos(a - .6))
-        for c, s in (("g", 1), ("d", -1)): k = -s * math.cos(a - .18); bras(P, c, bal[0] + bal[1] * k, 14 + croise * k, plib[0] + plib[1] * max(0, -s * math.cos(a - .55)) + plib[2] * -s * math.cos(a - .55)); P.add("clav_" + c, 0, 0, -s * 5 * math.cos(a - .3) * s * 1.)
-        P.doigts = {"g": poing, "d": poing}; P.paup = math.exp(-((u - .7) / .05) ** 2) * .0; P.sourc = -.25; return P
+        for c, s in (("g", 1), ("d", -1)): k = -s * math.cos(a - .18); bras(P, c, bal[0] + bal[1] * k, 14 + croise * k, plib[0] + plib[1] * max(0, -s * math.cos(a - .55)) + plib[2] * -s * math.cos(a - .55)); P.add("clav_" + c, 0, -s * 4 * abs(math.cos(a)), -s * 8 * math.cos(a - .3) * s); P.r["main_" + c] = rot(x=bal[1] * .75 * s * math.sin(a - .45)) @ rot(y=s * 8); P.doigts[c] = poing + .12 * math.sin(a * 2 + (0 if s > 0 else 1.2))
+        P.paup = math.exp(-((u - .7) / .05) ** 2) * .0; P.sourc = -.25; return P
     return f
 # ---------------------------------------------------------------- saut : anticipation, envol, reception ecrasee
 def accroupi(P, k, av=0):
@@ -157,7 +163,7 @@ def barre(inc):
 def cordes(u, t):
     P = sang(Pose()); a = TAU * u; tir = math.sin(a); P.bas = np.array([.02 * math.sin(a), .05 + .05 * math.cos(a), -.11 - .05 * abs(math.cos(a))]); P.add("bassin", -4 - 5 * math.cos(a), 0, 8 * math.sin(a)); P.add("dos", -6 - 6 * math.cos(a - .3), 0, 6 * math.sin(a - .3)); P.add("torse", -4 - 8 * math.cos(a - .5), 0, 10 * math.sin(a - .5)); P.add("cou", 6, 0, -6 * math.sin(a - .6)); P.add("tete", 2 + 6 * math.cos(a - .8), 0, -10 * math.sin(a - .7)); P.pieds["g"] = pied("g", .05, -.22, 0, 0, 10); P.pieds["d"] = pied("d", -.06, .20, 0, 0, 34); P.genou = {"g": 12, "d": 26}
     for c, s, ph in (("g", 1, 0.), ("d", -1, math.pi)):
-        w = ((a + ph) % TAU) / TAU; k = st(0, .55, w) if w < .55 else 1 - st(.55, 1, w); haut = 0 if w < .55 else math.sin(math.pi * (w - .55) / .45); p = np.array([s * .035 + .0, -.60 + .40 * k, 1.42 - .34 * k + .10 * haut]); d = nz(np.array([-s * .25, -.75, .55])); P.mains[c] = (p, (d, nz(np.array([s * .8, -.1, .5])))); P.coude[c] = (s * .9, .5, -.35); P.doigts[c] = .95 if w < .60 else .95 - .6 * math.sin(math.pi * min(1, (w - .6) / .4))
+        w = ((a + ph) % TAU) / TAU; k = (st(0, .42, w) if w < .55 else 1 - st(.55, 1, w)) + .05 * math.sin(math.pi * min(1, w / .55)) ** 3; haut = 0 if w < .55 else math.sin(math.pi * (w - .55) / .45); p = np.array([s * .035 + .0, -.60 + .40 * k, 1.42 - .34 * k + .10 * haut]); d = nz(np.array([-s * .25, -.75, .55])); P.mains[c] = (p, (d, nz(np.array([s * .8, -.1, .5])))); P.coude[c] = (s * .9, .5, -.35); P.doigts[c] = .95 if w < .60 else .95 - .6 * math.sin(math.pi * min(1, (w - .6) / .4))
     P.paup = .25; P.sourc = -.9; return P
 # ---------------------------------------------------------------- cabestan : pousser de tout son poids
 def cabestan(u, t):
@@ -168,7 +174,7 @@ def cabestan(u, t):
 def canon(u, t): # attente derriere la piece
     P = sang(Pose()); a = TAU * u; br = math.sin(a); P.bas = np.array([.0, .02, -.20 + .006 * br]); P.add("bassin", 14, 0, -10); P.add("dos", 12, 0, -6); P.add("torse", 10 - br, 0, -6); P.add("cou", -14, 0, 10); P.add("tete", -20 + br, 4, 14); P.pieds["g"] = pied("g", .06, -.24, 0, 0, 10); P.pieds["d"] = pied("d", -.07, .18, 0, 0, 36); P.genou = {"g": 16, "d": 30}; P.mains["g"] = (np.array([.10, -.56, .88]), (nz(np.array([-.2, -1, -.05])), nz(np.array([.25, -.1, 1])))); P.doigts = {"g": .15, "d": .85}; P.mains["d"] = (np.array([-.30, -.30 + .01 * br, 1.02]), (nz(np.array([.2, -.8, .4])), nz(np.array([-.8, -.2, .4])))); P.paup = .3; P.sourc = -.7; return P
 def feu(u, t):
-    P = canon(0, 0); k = float(cle(u, [(0, 0), (.10, .25), (.16, 1), (.30, .85), (.62, .1), (1, 0)])); P.bas += np.array([0, .10 * k, .07 * k]); P.add("bassin", -16 * k); P.add("dos", -18 * k, 0, 8 * k); P.add("torse", -16 * k, 0, 10 * k); P.add("tete", 16 * k, -10 * k, 24 * k); p = P.mains["d"][0] * (1 - k) + np.array([-.16, .02, 1.56]) * k; P.mains["d"] = (p, (nz(np.array([.25, -.1, 1.]) * k + P.mains["d"][1][0] * (1 - k)), nz(np.array([-1, -.1, .1])))); P.coude["d"] = (-1, .1, -.1 + .4 * k); P.mains["g"] = (P.mains["g"][0] + np.array([.10, .22, .18]) * k, P.mains["g"][1]); P.doigts = {"g": .05, "d": .85 - .8 * k}; P.paup = k * 1.; P.sourc = -k; return P
+    P = canon(0, 0); k = float(cleo(u, [(0, 0), (.09, -.22), (.16, 1.12), (.30, .92), (.62, .05), (.78, -.06), (1, 0)], .05)); P.bas += np.array([0, .10 * k, .07 * k]); P.add("bassin", -16 * k); P.add("dos", -18 * k, 0, 8 * k); P.add("torse", -16 * k, 0, 10 * k); P.add("tete", 16 * k, -10 * k, 24 * k); p = P.mains["d"][0] * (1 - k) + np.array([-.16, .02, 1.56]) * k; P.mains["d"] = (p, (nz(np.array([.25, -.1, 1.]) * k + P.mains["d"][1][0] * (1 - k)), nz(np.array([-1, -.1, .1])))); P.coude["d"] = (-1, .1, -.1 + .4 * k); P.mains["g"] = (P.mains["g"][0] + np.array([.10, .22, .18]) * k, P.mains["g"][1]); P.doigts = {"g": .05, "d": .85 - .8 * k}; P.paup = k * 1.; P.sourc = -k; return P
 # ---------------------------------------------------------------- grimper aux echelons
 def grimper(u, t):
     P = Pose(); a = TAU * u; P.bas = np.array([.035 * math.sin(a), .02, -.02 + .02 * math.cos(2 * a)]); P.add("bassin", 4, 7 * math.sin(a), 0); P.add("dos", 2, -7 * math.sin(a - .3), 0); P.add("torse", -2, -7 * math.sin(a - .5), 6 * math.sin(a)); P.add("cou", -12); P.add("tete", -22, 6 * math.sin(a), 8 * math.sin(a))
@@ -184,10 +190,23 @@ def nage(u, t):
 # ---------------------------------------------------------------- salut : geste pour l'equipage
 def salut(u, t):
     P = repos(.0, 0); k = float(cle(u, [(0, 0), (.12, -.12), (.26, 1.08), (.34, 1), (.78, 1), (.92, -.05), (1, 0)])); w = math.sin(u * TAU * 3.2) * st(.28, .36, u) * (1 - st(.70, .80, u)); P.r["bras_d"] = None; del P.r["bras_d"]; del P.r["avant_d"]; P.add("bassin", 0, -4 * k, -6 * k); P.add("dos", -2 * k, -5 * k, 0); P.add("torse", -5 * k, -7 * k, -6 * k); P.add("tete", -4 * k, 7 * k, 8 * k); P.bas += np.array([.03 * k, 0, 0]); p0 = np.array([-.40, -.10, .90]); p1 = np.array([-.46 - .10 * w, -.16, 1.82]); kk = max(0, min(1.05, k)); P.mains["d"] = (p0 * (1 - kk) + p1 * kk, (nz(np.array([-.1 - .5 * w, -.05, 1 * kk - .6 * (1 - kk)])), nz(np.array([-.1, 1. * kk, .4 * (1 - kk)])))); P.coude["d"] = (-1, .2, -.4); P.doigts = {"g": .35, "d": .35 - .32 * kk}; P.sourc = k; P.paup = .25 * k; return P
+# ---------------------------------------------------------------- elan, arret, gestes au repos : poses cles
+def elan(u, t): # anticipation du saut : ecrasement puis detente
+    P = sang(Pose()); k = float(cleo(u, [(0, 0), (.45, 1), (.60, .95), (1, -.35)])); accroupi(P, max(k, 0) * .85); P.bas[2] += max(-k, 0) * .10; P.pieds["g"] = pied("g", .03, -.06, max(-k, 0) * .10, max(-k, 0) * 70, 12); P.pieds["d"] = pied("d", -.03, .06, max(-k, 0) * .10, max(-k, 0) * 70, 14)
+    for c, s in (("g", 1), ("d", -1)): bras(P, c, -38 * max(k, 0) + 120 * max(-k, 0), 16 + 20 * max(-k, 0), 22 + 18 * max(k, 0))
+    P.doigts = {"g": .7, "d": .7}; P.sourc = -k; P.paup = .2 * max(k, 0); return P
+def arret(u, t): # freinage : talons plantes, buste en arriere, puis retour
+    P = sang(Pose()); k = float(cleo(u, [(0, .55), (.22, 1), (.45, .8), (.75, -.18), (1, 0)])); q = float(cle(u, [(0, 0), (.25, 1), (.7, .4), (1, 0)])); P.bas = np.array([0, .10 * k, -.05 - .10 * max(k, 0)]); P.add("bassin", -12 * k, 0, 10 * k); P.add("dos", -10 * k, 0, 6 * k); P.add("torse", -8 * k + 10 * q, 0, 8 * k); P.add("cou", 8 * k); P.add("tete", 12 * k - 6 * q, 0, -14 * k); P.pieds["g"] = pied("g", .05, -.30 * max(k, 0) - .02, 0, -16 * max(k, 0), 16); P.pieds["d"] = pied("d", -.05, .12 * max(k, 0) + .02, 0, 14 * max(k, 0), 34); P.genou = {"g": 10, "d": 26}
+    for c, s in (("g", 1), ("d", -1)): bras(P, c, 34 * k + 6, 16 + 44 * max(k, 0), 26 + 20 * max(k, 0)); P.r["main_" + c] = rot(x=-30 * k)
+    P.doigts = {"g": .10 + .2 * (1 - q), "d": .10 + .2 * (1 - q)}; P.sourc = .6 * k; return P
+def repos_barbe(u, t): # se lisse la barbe en reflechissant
+    P = repos(.0, 0); k = float(cleo(u, [(0, 0), (.14, 1), (.80, 1), (.94, 0), (1, 0)], .10)); v = st(.16, .22, u) * (1 - st(.72, .80, u)); l = (math.sin(TAU * (u * 5.2)) * .5 + .5) * v; P.add("bassin", 0, 3 * k, 5 * k); P.bas += np.array([-.028 * k, 0, -.008 * k]); P.add("dos", 2 * k, 3 * k, 0); P.add("torse", -2 * k, 3 * k, 4 * k); rg = float(cle(u, [(0, 0), (.25, 10), (.5, 14), (.62, -12), (.78, -10), (1, 0)])); P.add("tete", -6 * k + 3 * l, -5 * k, rg); p0 = np.array([-.40, -.10, .90]); p1 = np.array([-.085, -.205, 1.425 - .10 * l]); P.mains["d"] = (p0 * (1 - k) + p1 * k + np.array([-.06, -.16, 0]) * math.sin(math.pi * min(1, max(0, k))) * .8, (nz(np.array([.55 * k + .1, .30 * k - .1, .70 * k - .9 * (1 - k)])), nz(np.array([-.5, -.75 * k - .1, .3])))); P.coude["d"] = (-.7, -.1, -.8); P.mains["g"] = (np.array([.40, -.10, .90]) * (1 - k) + np.array([.235, -.01, 1.015]) * k, (nz(np.array([-.5 * k + .1, .6 * k - .1, -.5])), nz(np.array([.7, .1, .6])))); P.coude["g"] = (1, .25, .0); P.doigts = {"g": .35 + .25 * k, "d": .35 + .20 * k + .12 * l}; P.paup = .22 * k + max(math.exp(-((u - c) / .012) ** 2) for c in (.2, .56, .82)); P.sourc = float(cle(u, [(0, 0), (.3, -.5), (.58, .8), (.8, .5), (1, 0)])); return P
+def repos_horizon(u, t): # main en visiere, scrute la mer
+    P = repos(.0, 0); k = float(cleo(u, [(0, 0), (.10, -.10), (.22, 1.04), (.28, 1), (.82, 1), (.95, 0), (1, 0)], .10)); kk = max(0, k); rg = float(cle(u, [(0, 0), (.28, -30), (.45, -32), (.60, 26), (.76, 28), (.92, 0), (1, 0)])); P.bas += np.array([.02 * rg / 30, -.03 * kk, .012 * kk]); P.add("bassin", 4 * kk, -3 * rg / 30, rg * .18); P.add("dos", 4 * kk, 0, rg * .16); P.add("torse", 3 * kk, -2 * rg / 30, rg * .20); P.add("cou", 4 * kk, 0, rg * .18); P.add("tete", -4 * kk, 3 * rg / 30, rg * .28); a = math.radians(rg * .85); q = np.array([-.125, -.175, 1.672 + .006 * math.sin(u * 40)]); q = np.array([q[0] * math.cos(a) - q[1] * math.sin(a), q[0] * math.sin(a) + q[1] * math.cos(a), q[2]]) + np.array([0, -.05 * kk, 0]); P.mains["d"] = (np.array([-.40, -.10, .90]) * (1 - kk) + q * kk + np.array([-.10, -.10, 0]) * math.sin(math.pi * min(1, kk)) * .6, (nz(np.array([.85 * kk + .05, -.35, .15 * kk - .9 * (1 - kk)])), nz(np.array([-.25, -.15, .95 * kk + .1])))); P.coude["d"] = (-1, .05, -.25 + .3 * kk); P.mains["g"] = (np.array([.40, -.10, .90]) * (1 - kk) + np.array([.235, -.01, 1.015]) * kk, (nz(np.array([-.5 * kk + .1, .6 * kk - .1, -.5])), nz(np.array([.7, .1, .6])))); P.coude["g"] = (1, .25, 0); P.doigts = {"g": .35 + .25 * kk, "d": .35 - .28 * kk}; P.paup = .38 * kk + max(math.exp(-((u - c) / .012) ** 2) for c in (.5, .8)); P.sourc = -.7 * kk; return P
 VIDE = lambda: None
 F_MARCHE = clip("marche", .80, foulee(1.7, .80, .56, .085, 14, .12, (.078, .020, .5), 7, (.024, 5.0, 8), (2, 27), (24, 10, 10)), vit=1.7)
 clip("course", .54, foulee(5.0, .54, .28, .20, 40, .35, (.105, .048, 1.9), 19, (.018, 6.0, 14), (6, 48), (78, 14, 12), poing=.75, croise=8), vit=5.0)
-clip("repos", 8.0, repos, vent=(0, .25, 0)); clip("saut", .8, saut, vent=(0, .2, 7.)); clip("reception", .70, reception, False)
+clip("elan", .30, elan, False); clip("arret", .62, arret, False); clip("repos_barbe", 5.2, repos_barbe, False, vent=(0, .25, 0)); clip("repos_horizon", 5.6, repos_horizon, False, vent=(0, .5, 0)); clip("repos", 8.0, repos, vent=(0, .25, 0)); clip("saut", .8, saut, vent=(0, .2, 7.)); clip("reception", .70, reception, False)
 for n, e in (("barre", 0.), ("barre_g", 1.), ("barre_d", -1.)): clip(n, 3.0, barre(e), vent=(0, .5, 0))
 clip("cordes", 1.5, cordes); clip("cabestan", 1.5, cabestan, vit=.6); clip("canon", 3.0, canon); clip("feu", 1.3, feu, False); clip("grimper", 1.1, grimper); clip("nage", 1.6, nage); clip("salut", 2.6, salut, False)
 # recul lateral et marche arriere : memes foulees, sens change
