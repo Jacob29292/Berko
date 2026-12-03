@@ -308,14 +308,14 @@ def basque():
     for j in range(nz):
         t = j / (nz - 1)
         for i in range(nt):
-            u = i / (nt - 1); d_ = 58 + 62 * t ** .8; a = math.radians(d_ + (360 - 2 * d_) * u); a += math.copysign(.20 * t ** 1.2 * max(0, 1 - abs(u - .5) * 3.2), u - .5); z = .985 - .47 * t * (1 - .10 * math.cos(a) * 0); rx = .156 + .038 * t ** 1.15; ry = .124 + .062 * t ** 1.1; pl = (.016 * math.sin(a * 9 + 1.3) + .010 * math.sin(a * 17)) * t ** 1.1; x = math.sin(a) * (rx + pl); y = .012 - math.cos(a) * (ry + pl); fe = abs(u - .5) * (nt - 1); y += .012 * t * math.exp(-(fe / 5) ** 2)
+            u = i / (nt - 1); d_ = 58 + 62 * t ** .8; a = math.radians(d_ + (360 - 2 * d_) * u); a += math.copysign(.20 * t ** 1.2 * max(0, 1 - abs(u - .5) * 3.2), u - .5); z = .985 - .47 * t * (1 - .10 * math.cos(a) * 0); rx = .156 + .038 * t ** 1.15; ry = .124 + .062 * t ** 1.1; sg = math.sin(a * 9 + 1.3); pl = (.021 * math.copysign(abs(sg) ** .72, sg) + .009 * math.sin(a * 17)) * t ** 1.0; x = math.sin(a) * (rx + pl); y = .012 - math.cos(a) * (ry + pl); fe = abs(u - .5) * (nt - 1); y += .012 * t * math.exp(-(fe / 5) ** 2)
             z += (-.026 * max(0, math.sin(a * 5.3 + 2)) ** 3 + .020 * max(0, math.sin(a * 11.7 + .5)) ** 5 + .010 * math.sin(a * 31)) * t ** 6; V.append((x, y, z))
     for j in range(nz - 1):
         for i in range(nt - 1):
             if i == (nt - 1) // 2 and j > 1: continue
             a = j * nt + i; F.append((a, a + nt, a + nt + 1, a + 1))
     return np.array(V), F, nt, nz
-VB, FB, NB, NZ = basque(); V, F = epaissir(VB, FB, .011); m = len(VB)
+VB, FB, NB, NZ = basque(); V, F = epaissir(VB, FB, .015); m = len(VB)
 def cbas(V): c = cmant(V); c[m:] = np.array(DOUBLURE) * (.6 + .5 * val3(V[m:], 24))[:, None]; b = np.clip((.60 - V[:, 2]) / .06, 0, 1)[:, None] * .55; return c * (1 - b) + np.array((.10, .075, .05)) * b
 TAILS = ["bassin"] + [n + k for n in ("pan1_", "pan2_", "flanc1_", "flanc2_") for k in "gd"]
 N0 = np.cross(V[F[0][1]] - V[F[0][0]], V[F[0][2]] - V[F[0][0]]); dehors = N0 @ (V[F[0][0]] * [1, 1, 0]) > 0
@@ -325,6 +325,8 @@ if not dehors:
 ajouter("basques", V, F, cbas, "tissu", TAILS)
 G = VB.reshape(NZ, NB, 3)
 for i in (0, NB - 1): V, F = tube(G[:, i], .0078, 8); ajouter("galon_basque", V, F, OR, "metal", TAILS)
+V, F = tube(G[-1], .0092, 8); ajouter("basques", V, F, lambda V: np.array(MANTEAU) * .62 * (.9 + .2 * val3(V, 12))[:, None], "tissu", TAILS)
+for i_ in (NB // 2 - 1, NB // 2 + 2, NB // 4, 3 * NB // 4): V, F = tube(G[1:, i_], .0052, 6); ajouter("basques", V, F, lambda V: np.array(MANTEAU) * .80 * (.9 + .2 * val3(V, 12))[:, None], "tissu", TAILS)
 # galons du devant, boutons, col releve, epaulettes
 for s in (1, -1):
     P = []
@@ -464,9 +466,11 @@ piece("alt_gant", f_gant, (.38, -.12, .90), (.62, .12, 1.16), .0036, lambda V: n
 def reech(P, pas):
     P = np.array(P, float); d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); n = max(2, int(d[-1] / pas)); q = np.linspace(0, d[-1], n); return np.stack([np.interp(q, d, P[:, k]) for k in range(3)], 1)
 FIL = (.46, .30, .11)
-def couture(nom, f, P, os_, pas=.0105, l=.0036, r=.0016, col=FIL, mat="cuir", sens=0, bourrelet=0., miroir=False):
+def couture(nom, f, P, os_, pas=.0105, l=.0036, r=.0016, col=FIL, mat="cuir", sens=0, bourrelet=0., miroir=False, NORM=None):
     """Points de fil en relief, un par un, le long d'un trait ramene sur la surface."""
-    Q, N = poser(f, reech(P, pas), hors=r * .35); T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; W = np.cross(N, T); V = []; F = []
+    if f is None: Q = reech(P, pas); N = np.array(NORM)[None].repeat(len(Q), 0) if NORM is not None else (Q - np.array([0, .02, 0])) * [1, 1, 0]; N = N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9)
+    else: Q, N = poser(f, reech(P, pas), hors=r * .35)
+    T = np.gradient(Q, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True) + 1e-9; W = np.cross(N, T); V = []; F = []
     for q, n_, t_, w_ in zip(Q, N, T, W):
         a = t_ * math.cos(sens) + w_ * math.sin(sens); c = np.cross(n_, a); b = len(V)
         for x, k in ((-1., .35), (-.55, .95), (.55, .95), (1., .35)):
@@ -489,6 +493,11 @@ def clou(nom, f, P, os_, r=.0065, h=.5, col=OR, mat="metal", n=7):
         for i in range(len(pr) - 1):
             for j in range(n): F.append((b + i * n + j, b + i * n + (j + 1) % n, b + (i + 1) * n + (j + 1) % n, b + (i + 1) * n + j))
     ajouter(nom, np.array(V), F, col, mat, os_)
+# basques : double rang de points a l'ourlet, rabats de poche arriere avec boutons
+for j_, e_ in ((NZ - 3, .0105), (NZ - 5, .0105)): Pb = G[j_] + (G[j_] - np.array([0, .012, 0])) * [1, 1, 0] / np.linalg.norm((G[j_] - np.array([0, .012, 0])) * [1, 1, 0], axis=1, keepdims=True) * e_; couture("basques", None, Pb, TAILS, pas=.0125, l=.0042, r=.0019)
+# chapeau : points au bord des ailes, deux coutures de calotte
+BC = VC.reshape(NT, NR, 3); couture("bord_chapeau", None, np.vstack([BC[:, -3], BC[:1, -3]]) + [0, 0, .0062], ["chapeau"], pas=.0115, l=.0042, r=.0019, col=(.30, .20, .10), NORM=(0, 0, 1.))
+for a_ in (0., math.pi / 2): couture("calotte", f_crown, [(math.cos(a_) * x, math.sin(a_) * x + .014, 1.86) for x in np.linspace(-.085, .085, 22)], ["chapeau"], col=(.20, .13, .07), r=.0018)
 # manteau
 for sx_ in (1, -1):
     ZS = np.linspace(1.44, .985, 40); XO = ouv(np.stack([0 * ZS, 0 * ZS, ZS], 1))
