@@ -186,9 +186,9 @@ def bordage(t0, t1, col, u0, u1, e=.15, dehors=0., couleur=None):
             bords.append(u)
         bords.append(u1)
         for a, b in [q for x_, y_ in zip(bords[:-1], bords[1:]) for q in decouper(x_, y_, coupes(tm, .13))]:
-            n = max(4, int((b - a) * 34 / .75)); uu = np.linspace(a + .0006, b - .0006, n); p0 = coque(uu, t0); p1 = coque(uu, t1); P = (p0 + p1) / 2; W = np.linalg.norm(p1 - p0, axis=1) - .012; S = nz(p1 - p0)
-            N = normale(uu, np.full(n, tm)); N = np.where(N[:, :1] < 0, -N, N); P = P + N * (dehors + R.uniform(-.012, .016)); P[:, 0] *= s; S[:, 0] *= s
-            planche(K, P, S, W, e, col, reech=False, c=.022, jeu=.16 if col in (BOIS, SOMBRE) else .10, mat="peint" if col in (VERT, ROUGE) else "bois")
+            n = max(4, int((b - a) * 34 / .75)); uu = np.linspace(a + .0006, b - .0006, n); p0 = coque(uu, t0); p1 = coque(uu, t1); P = (p0 + p1) / 2; W = np.linalg.norm(p1 - p0, axis=1) - .026; S = nz(p1 - p0)
+            N = normale(uu, np.full(n, tm)); N = np.where(N[:, :1] < 0, -N, N); P = P + N * (dehors + R.uniform(-.020, .026)); P[:, 0] *= s; S[:, 0] *= s
+            planche(K, P, S, W, e, col, reech=False, c=.034, jeu=.26 if col in (BOIS, SOMBRE) else .17, mat="peint" if col in (VERT, ROUGE) else "bois")
 tt = np.linspace(0, 1, 25)
 for i in range(24):
     tm = (tt[i] + tt[i + 1]) / 2
@@ -202,7 +202,7 @@ for i in range(24):
 for i, (a, b) in enumerate(zip(np.linspace(1, 2, 8)[:-1], np.linspace(1, 2, 8)[1:])):
     bordage(a, b, VERT if 1 <= i <= 4 else BOIS, 0, float(uq_fin((a + b) / 2)))
 # preceintes : grosses pieces courbes
-for t, w, e, col in ((.445, .34, .30, SOMBRE), (.665, .40, .36, SOMBRE), (.70, .10, .40, OR), (.885, .28, .28, SOMBRE), (.905, .07, .31, OR)):
+for t, w, e, col in ((.445, .38, .40, SOMBRE), (.665, .46, .50, SOMBRE), (.702, .13, .54, OR), (.885, .34, .38, SOMBRE), (.908, .10, .42, OR)):
     for s in (-1, 1):
       for ua, ub_ in decouper(0, .997, coupes(t, w / 2)):
         P, N = ligne(t, ua, ub_, 60, .06 + max(0, e / 2 - .16), s); planche(K, P, np.cross(np.gradient(P, axis=0), N), w, e, col, mat="or" if col == OR else "bois", c=.05, pas=.6)
@@ -435,7 +435,7 @@ bloc(A, (0, yb0, ZD + .10), (1.5, 1.3, .20), SOMBRE, cc=.06); bloc(A, (0, yb0, Z
 tour(A, (0, yb0 - .6, zb), [(.06, 0), (.06, 1.2)], FER, "fer", 10, (0, 1, 0)); bloc(A, (0, yb0, ZD + .62), (.5, .8, .6), BOIS, cc=.05)
 # habitacle avec boussole
 hx, hy = -1.25, -10.0
-tour(A, (hx, hy, ZD), [(.40, 0), (.40, .10), (.28, .18), (.22, .5), (.25, .7), (.42, .82), (.44, .92), (.38, .96)], SOMBRE, n=16); tour(A, (hx, hy, ZD + .94), [(.36, 0), (.36, .05), (.30, .06), (.30, .03)], OR, "or", 20); tour(A, (hx, hy, ZD + .96), [(.30, 0), (.30, .01)], (.85, .78, .60), "toile", 20)
+tour(A, (hx, hy, ZD), [(.40, 0), (.40, .10), (.28, .18), (.22, .5), (.25, .7), (.42, .82), (.44, .92), (.38, .96)], SOMBRE, n=16); tour(A, (hx, hy, ZD + .94), [(.36, 0), (.36, .05), (.30, .06), (.30, .03)], OR, "or", 20); tour(A, (hx, hy, ZD + .968), [(.30, 0), (.30, .012)], (.85, .78, .60), "toile", 20)
 AI = lot("aiguille"); AI.pivot = (hx, hy, ZD + .985)
 for k in range(4):
     q = k * math.pi / 2; d = np.array([math.sin(q), math.cos(q), 0]); e = np.array([d[1], -d[0], 0]); AI.piece([d * .26, e * .05, -e * .05], [(0, 1, 2)], [(*(ROUGE if k == 0 else NOIR), 0)] * 3, [(0, 0)] * 3, "toile")
@@ -575,13 +575,16 @@ def mat_(nom, y, z0, z1, r, vergues):
         voile(nom, k, y + r + .55, z - .34, zb_, l * (.90 if k == 0 else .88), l * (.96 if k == 0 else 1.06))
         for x in np.linspace(-.42, .42, 13): an = np.linspace(0, 2 * math.pi, 12); corde(VG, np.stack([np.full(12, x * l) + .03 * an / 6, yv + .28 * np.cos(an), z - .10 + .34 * np.sin(an)], 1), .035, n=5, pas=1.5)
 def voile(nom, k, y, z1, z0, w1, w0):
-    VO = lot("voiles_" + nom); VO.pivot = (0, MATS[nom][0], 0); d0 = len(VO.v); nx, nv = 49, 33; V = []; C = []; UV = []; F = []; g = (1.7 if nom == 'misaine' else 2.5) if k == 0 else 1.6; H = z1 - z0; hz = R.random()
+    VO = lot("voiles_" + nom); VO.pivot = (0, MATS[nom][0], 0); d0 = len(VO.v); nx, nv = 85, 57; V = []; C = []; UV = []; F = []; g = (1.7 if nom == 'misaine' else 2.5) if k == 0 else 1.6; H = z1 - z0; hz = R.random()
     for j in range(nv):
         v = j / (nv - 1)
         for i in range(nx):
             u = i / (nx - 1); q = abs(u * 2 - 1); w = w1 + (w0 - w1) * v ** 1.2 - .5 * math.sin(math.pi * v); x = (u - .5) * w
             pli = .05 * math.sin(u * math.pi * 26 + 2 * math.sin(v * 5)) * (1 - v) ** .6 + .07 * math.sin(u * 37 + v * 9) * v * (.3 + q)
             b = g * (1 - q ** 2.6) ** .9 * (math.sin(math.pi * min(1, v * .93 + .02) ** .80) * .92 + .10 * v) + pli
+            # gros plis de traction : eventail depuis les coins du bas, froncis sous la vergue, poches entre les laizes
+            for cx_ in (0., 1.): dx_ = abs(u - cx_) * 1.0; dv_ = 1.02 - v; an_ = math.atan2(dx_ * w, dv_ * H + .01); rr_ = math.hypot(dx_, dv_); pli += .13 * math.sin(an_ * 13 + cx_ * 2) * math.exp(-(rr_ / .50) ** 2) * min(1, rr_ * 7) * min(1, q < 1 and (1 - q) * 14)
+            pli += .10 * abs(math.sin(u * math.pi * 12)) ** .7 * (1 - v) ** 1.6 * (1 - q ** 8) + .06 * abs(math.sin(u * math.pi * 9)) * math.sin(math.pi * v) * (1 - q ** 6); b += pli * 1.0 - (.05 * math.sin(u * math.pi * 26 + 2 * math.sin(v * 5)) * (1 - v) ** .6 + .07 * math.sin(u * 37 + v * 9) * v * (.3 + q)) * .5
             z = z1 - H * v + (.95 * (1 - q ** 2) * v ** 4 if True else 0) - .12 * math.sin(u * math.pi * 12) ** 2 * (1 - v) ** 8
             if j == nv - 1: z += R.uniform(-.06, .10)
             V.append((x, y + b, z)); C.append((.80, .70, .50, 1. if j == 0 or j == nv - 1 or i in (0, nx - 1) else 0.)); UV.append((u, 1 - v))
@@ -589,8 +592,8 @@ def voile(nom, k, y, z1, z0, w1, w0):
         for i in range(nx - 1): a = j * nx + i; F.append((a, a + 1, a + nx + 1, a + nx))
     VO.piece(V, F, C, UV, ("voile_grande" if k == 0 else "voile_petite") + "_" + nom)
     V = np.array(V).reshape(nv, nx, 3); corde(VO, V[:, 0], .05, n=6, pas=3, mat="corde_voile"); corde(VO, V[:, -1], .05, n=6, pas=3, mat="corde_voile"); corde(VO, V[-1], .05, n=6, pas=3, mat="corde_voile")
-    for v in (9, 14) if k == 0 else (9,): # garcettes
-        for i in range(3, nx - 2, 3): p = V[v, i]; corde(VO, [p + [0, .03, .02], p + [0, .10, -.18], p + [R.uniform(-.05, .05), .08, -.50]], .022, n=5, pas=2, mat="corde_voile")
+    for v in (16, 25) if k == 0 else (16,): # garcettes
+        for i in range(5, nx - 3, 5): p = V[v, i]; corde(VO, [p + [0, .03, .02], p + [0, .10, -.18], p + [R.uniform(-.05, .05), .08, -.50]], .022, n=5, pas=2, mat="corde_voile")
     VO.pli += [(z1 - q[2], q[1] - y) for q in VO.v[d0:]]
 for n_, d_ in MATS.items(): mat_(n_, *d_)
 # beaupre, etais, focs
