@@ -818,7 +818,7 @@ try:
                 ids[vi] = len(V); V.append(co[vi]); k = ca[li if me.color_attributes[0].domain == "CORNER" else vi].color[:3] if ca else (.85, .84, .80); C.append((*(k if p.material_index in mi else OR), 0))
             f.append(ids[vi])
         F.append(f)
-    V = np.array(V); print("GOELAND", len(V), V.min(0), V.max(0), np.array(C)[:, :3].mean(0)); piv = np.array([0, V[:, 1].max(), V[:, 2].max()]); e = 1.15; V = (V - piv) * e; V[:, 0] *= 1.12; V = V + [0, 19.6, 5.35]
+    V = np.array(V); print("GOELAND", len(V), V.min(0), V.max(0), np.array(C)[:, :3].mean(0)); piv = np.array([0, V[:, 1].max(), V[:, 2].max()]); e = 1.48; V = (V - piv) * e; V[:, 0] *= 1.08; V = V + [0, 20.1, 5.75]
     # sculpture adoucie : volumes fondus, plumes arrondies, teintes reprises au plus proche
     from mathutils.kdtree import KDTree
     kd = KDTree(len(V)); [kd.insert(Vector(q_), i_) for i_, q_ in enumerate(V) if max(C[i_][:3]) > .12 and (max(C[i_][:3]) - min(C[i_][:3])) / max(C[i_][:3]) <= .28]; kd.balance()
