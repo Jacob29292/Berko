@@ -177,7 +177,7 @@ def corde(L, P, r=.045, col=CORDE, n=7, pas=1.2, mou=0, mat="corde"):
     else: P = ecarter(P, min(pas * .15, .085, .03 if mat == 'fer' and len(P) < 40 and not MARCHE else 1) if r < .2 else pas)
     T = nz(np.gradient(P, axis=0)); ref = np.array([0, 0, 1.]) if abs(T[0][2]) < .9 else np.array([1., 0, 0]); V = []; C = []; UV = []; F = []
     l = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); hz = R.random()
-    tors = mat == "corde" and r >= .026 and fin_c and not MARCHE
+    ecoute = mat == "corde_voile" and droit_c and r >= .03; tors = (mat == "corde" or ecoute) and r >= .026 and (fin_c or ecoute) and not MARCHE
     if tors:
         lq = np.arange(0, l[-1], max(.022, r * .62) if len(P) > 4 and l[-1] < 40 and not droit_c else max(.05, r * 1.05)); P = np.stack([np.interp(lq, l, P[:, k]) for k in range(3)], 1); T = nz(np.gradient(P, axis=0)); l = lq; n = 12
     Xp = None
@@ -679,7 +679,7 @@ def lisse(y):
     u = .1
     for _ in range(20): u = (y - float(ys(2.))) / float(yb(2.) - ys(2.))
     return float(coque(u, 2.)[0]) - .03, float(zq(u)) + (.84 if y < -7.6 else .22)
-BRAS = {"misaine": 0.6, "grand": -10.6, "artimon": -17.0}
+BRAS = {"misaine": 0.6, "grand": -7.7, "artimon": -17.0}
 MATS = {"misaine": (9.9, ZF, 25.0, .44, [(14.4, 12.4, 8.1), (21.0, 9.4, 15.0)]), "grand": (.6, ZP, 28.5, .50, [(15.4, 14.6, 8.4), (23.6, 10.8, 16.1)]), "artimon": (-14.2, ZD, 24.0, .38, [(15.2, 10.0, 9.6), (20.6, 7.6, 15.8)])}
 def mat_(nom, y, z0, z1, r, vergues):
     tour(G, (0, y, z0 - 2), [(r * 1.12, 0), (r * 1.1, (z1 - z0) * .30), (r * .86, (z1 - z0) * .58 + 2)], BOIS, n=18); zt = z0 + (z1 - z0) * .58; zn = zt
@@ -817,7 +817,7 @@ def foc(a_, b_, recul, zbas, g, pt_):
         for i in range(n): q = j * (n + 1) + i; F.append((q, q + 1, q + n + 2, q + n + 1))
     VO.piece(V, F, C, UV, "voile_foc")
     for q in VO.v[d0:]: f_ = np.clip((q[2] - pt[2]) / (tp[2] - pt[2]), 0, 1); l_ = pt + (tp - pt) * f_; VO.pli.append((0., q[1] - l_[1]))
-    d1 = len(VO.v); [corde(VO, [ec, [s * lisse(pt_)[0], pt_, lisse(pt_)[1]]], .035, mat="corde_voile") for s in (-1, 1)]; [VO.pli.append((0., (q[1] - pt[1] - (tp - pt)[1] * float(np.clip((q[2] - pt[2]) / (tp[2] - pt[2]), 0, 1))) * float(np.clip((q[2] - lisse(pt_)[1]) / (ec[2] - lisse(pt_)[1]), 0, 1)))) for q in VO.v[d1:]]; [tour(G, (s * lisse(pt_)[0], pt_, lisse(pt_)[1] - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8) for s in (-1, 1)]
+    d1 = len(VO.v); [corde(VO, [ec, [s * lisse(pt_)[0], pt_, lisse(pt_)[1]]], .030, mat="corde_voile") for s in (-1, 1)]; [VO.pli.append((0., (q[1] - pt[1] - (tp - pt)[1] * float(np.clip((q[2] - pt[2]) / (tp[2] - pt[2]), 0, 1))) * float(np.clip((q[2] - lisse(pt_)[1]) / (ec[2] - lisse(pt_)[1]), 0, 1)))) for q in VO.v[d1:]]; [tour(G, (s * lisse(pt_)[0], pt_, lisse(pt_)[1] - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8) for s in (-1, 1)]
 foc(*etais[0], 8.6, 9.2, 1.5, 10.0); foc(*etais[1], 5.4, 8.0, 1.1, 11.2)
 while len(VO.pli) < len(VO.v): VO.pli.append((0., 0.))
 # haubans a enflechures
