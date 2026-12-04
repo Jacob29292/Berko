@@ -1,0 +1,19 @@
+{
+  "chevauchements": {},
+  "porte_libre_deg": 90,
+  "passage": [],
+  "fuites": 0,
+  "triangles_decor": 19421,
+  "triangles_dehors": 52913,
+  "triangles_dedans": 9347,
+  "maison_longue": {
+    "triangles_avant": 108941,
+    "triangles": 52913,
+    "lod1": 22971,
+    "lod1_ecart_p95": 0.023,
+    "lod1_ecart_max": 0.144,
+    "materiaux": 27,
+    "atlas_px": 2048,
+    "collision_triangles": 530
+  }
+}

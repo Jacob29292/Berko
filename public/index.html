@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Navigx</title>
+  <link rel="icon" type="image/png" href="images/favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="entete">
+    <button class="logo" id="logo" type="button" title="Accueil">
+      <img src="images/navigx-logo.png" alt="Navigx" width="141" height="40">
+    </button>
+    <ol class="etapes" id="etapes" aria-label="Étapes"></ol>
+  </header>
+
+  <!-- Accueil : nouveau jeu ou reprendre -->
+  <main class="accueil" id="accueil">
+    <div class="accueil-carte">
+      <img class="accueil-badge" src="images/navigx-badge.png" alt="" width="72" height="72">
+      <h1 id="t-titre">Planifie ton jeu avec Navigx</h1>
+      <p id="t-sous-titre">Raconte ton idée, même floue. Navigx t'aide à en faire un vrai plan : le concept, ce qui est fun, les moments forts, la liste de contenu et les étapes pour le construire.</p>
+      <button class="bouton-principal" id="nouveau" type="button">Commencer un nouveau jeu</button>
+      <p class="erreur" id="erreur-accueil" hidden></p>
+      <section id="anciennes" hidden>
+        <h2 id="t-reprendre">Reprendre un jeu</h2>
+        <ul class="liste-parties" id="liste-parties"></ul>
+      </section>
+    </div>
+  </main>
+
+  <!-- La partie en cours -->
+  <main class="atelier" id="atelier" hidden>
+    <div class="onglets" role="tablist">
+      <button type="button" role="tab" class="onglet actif" data-vue="jasette" id="t-onglet-jasette">Jasette</button>
+      <button type="button" role="tab" class="onglet" data-vue="fiche" id="t-onglet-fiche">Ma fiche</button>
+    </div>
+
+    <section class="jasette" id="jasette" aria-live="polite">
+      <div class="modes" role="tablist">
+        <button type="button" class="mode actif" data-mode="plan" id="t-mode-plan">Planifier</button>
+        <button type="button" class="mode" data-mode="construction" id="t-mode-construction">Construire</button>
+      </div>
+
+      <!-- Mode « Planifier » : la jasette -->
+      <div class="vue-plan" id="vue-plan">
+      <div class="fil" id="fil"></div>
+      <div class="choix" id="choix"></div>
+      <form class="saisie" id="saisie">
+        <textarea id="texte" rows="2" maxlength="4000" placeholder="Écris ta réponse…"></textarea>
+        <button class="bouton-principal" id="envoyer" type="submit">Envoyer</button>
+      </form>
+      <p class="erreur" id="erreur" hidden></p>
+      </div>
+
+      <!-- Mode « Construire » : Navigx bâtit le jeu dans Unity -->
+      <div class="vue-construction" id="vue-construction" hidden>
+        <div class="chantier-vide" id="chantier-vide">
+          <p id="t-chantier-explication">Navigx construit ton jeu dans Godot (ou Unity), une étape du plan à la fois.</p>
+          <div class="liste-etapes" id="liste-etapes"></div>
+        </div>
+        <div class="chantier" id="chantier" hidden>
+          <div class="chantier-barre">
+            <span class="statut" id="chantier-statut"></span>
+            <span class="depense" id="chantier-depense"></span>
+            <button type="button" class="bouton-secondaire" id="chantier-arreter" hidden>Arrêter</button>
+            <button type="button" class="bouton-principal petit" id="chantier-continuer" hidden>Continuer (+5 $)</button>
+            <button type="button" class="bouton-secondaire" id="chantier-revenir">Revenir en arrière</button>
+            <span class="etat-web" id="etat-web"></span>
+            <button type="button" class="bouton-secondaire" id="web-fabriquer" hidden>Refaire la version web</button>
+            <button type="button" class="bouton-principal petit" id="web-jouer" hidden>▶ Jouer</button>
+          </div>
+          <div class="liste-sauvegardes" id="liste-sauvegardes" hidden></div>
+          <div class="fil" id="fil-chantier"></div>
+          <form class="saisie" id="saisie-chantier">
+            <div class="jointe" id="jointe" hidden><img id="jointe-img" alt=""><button type="button" id="jointe-retirer" aria-label="Retirer">✕</button></div>
+            <textarea id="texte-chantier" rows="2" maxlength="4000" placeholder="Dis à Navigx ce que tu as vu en jouant…"></textarea>
+            <button type="button" class="bouton-secondaire" id="joindre-chantier" title="Joindre une capture et dessiner dessus">🖍️</button>
+            <input type="file" id="fichier-capture" accept="image/png,image/jpeg" hidden>
+            <button class="bouton-principal" id="envoyer-chantier" type="submit">Envoyer</button>
+          </form>
+          <div class="annoter" id="annoter" hidden>
+            <div class="annoter-boite">
+              <p id="annoter-aide">Dessine sur l'image pour montrer ce qui cloche (une flèche, un cercle), puis écris ton message.</p>
+              <canvas id="annoter-toile"></canvas>
+              <div class="annoter-boutons">
+                <button type="button" class="bouton-secondaire" id="annoter-effacer">Effacer mes traits</button>
+                <button type="button" class="bouton-secondaire" id="annoter-annuler">Annuler</button>
+                <button type="button" class="bouton-principal petit" id="annoter-garder">Joindre au message</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="erreur" id="erreur-chantier" hidden></p>
+      </div>
+    </section>
+
+    <aside class="fiche" id="fiche">
+      <div class="fiche-entete">
+        <h2 id="fiche-titre">Mon jeu</h2>
+        <div class="telecharger">
+          <a class="bouton-secondaire" id="dl-md" download>Plan (.md)</a>
+          <a class="bouton-secondaire" id="dl-json" download>Fichier Navigx (.json)</a>
+        </div>
+      </div>
+      <div id="fiche-contenu"></div>
+      <p class="cout" id="cout"></p>
+    </aside>
+  </main>
+
+  <!-- Le jeu, en version web, par-dessus la page -->
+  <div class="ecran-jeu" id="ecran-jeu" hidden>
+    <div class="ecran-jeu-barre">
+      <span id="t-jeu-aide">Clique dans le jeu pour jouer. Échap libère la souris.</span>
+      <button type="button" class="bouton-secondaire" id="jeu-plein-ecran">Plein écran</button>
+      <button type="button" class="bouton-principal petit" id="jeu-fermer">Fermer le jeu</button>
+    </div>
+    <iframe id="cadre-jeu" title="Le jeu" allow="fullscreen; autoplay; gamepad" allowfullscreen></iframe>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

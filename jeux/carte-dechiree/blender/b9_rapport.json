@@ -1,0 +1,71 @@
+{
+  "cuissons_vides": [],
+  "faces_noires": {},
+  "faces_reprises": {},
+  "phare_chevauchements": {},
+  "chapelle_chevauchements": {},
+  "port_chevauchements": {},
+  "phare_porte": {},
+  "dalle": {},
+  "passage_phare_montee": [],
+  "passage_phare_galerie": [],
+  "passage_phare_pupitre": [],
+  "passage_nef": [],
+  "passage_descente": [],
+  "passage_salle": [],
+  "passage_clocher": [],
+  "temoins": {
+    "corps dans le mur de la nef": 9,
+    "corps dans un pilier": 2,
+    "corps dans le pupitre": 9,
+    "dalle fermée barre la descente": 35
+  },
+  "crypte_fuites": 0,
+  "mesures": {
+    "crypte_plafond": 3.28,
+    "escalier_largeur": 1.98,
+    "escalier_tete_a_la_tremie": 2.38,
+    "phare_tete_sous_plancher": 2.34
+  },
+  "phare_complet": {
+    "triangles_avant": 48093,
+    "triangles": 37942,
+    "lod1": 14192,
+    "lod1_ecart_p95": 0.0,
+    "lod1_ecart_max": 0.0,
+    "materiaux": 12,
+    "atlas_px": 3072,
+    "collision_triangles": 10459
+  },
+  "chapelle_complete": {
+    "triangles_avant": 75665,
+    "triangles": 73102,
+    "lod1": 36551,
+    "lod1_ecart_p95": 0.01,
+    "lod1_ecart_max": 0.035,
+    "materiaux": 8,
+    "atlas_px": 4096,
+    "collision_triangles": 4104
+  },
+  "fuites_export_phare": 11,
+  "port_complet": {
+    "triangles_avant": 31410,
+    "triangles": 30638,
+    "lod1": 20427,
+    "lod1_ecart_p95": 0.007,
+    "lod1_ecart_max": 0.022,
+    "materiaux": 11,
+    "atlas_px": 3072,
+    "collision_triangles": 368
+  },
+  "passage_port_embarquement": [],
+  "passage_port_chaussee": [],
+  "passage_port_ponton": [],
+  "passage_collision_phare_montee": [],
+  "passage_collision_phare_galerie": [],
+  "passage_collision_phare_pupitre": [],
+  "passage_collision_nef": [],
+  "passage_collision_descente": [],
+  "passage_collision_salle": [],
+  "passage_collision_clocher": []
+}

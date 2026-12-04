@@ -1,0 +1,20 @@
+{
+  "source": "Mesures d'espace de kit-modulaire.md et iles-plans.md (à changer en même temps que les documents). Vérifiées contre regle-espace.json par tests/carte-dechiree-espace.test.ts.",
+  "architecture": {
+    "porte_largeur_m": 1.8,
+    "porte_hauteur_m": 3.0,
+    "plafond_m": 4.0,
+    "couloir_largeur_m": 3.0,
+    "escalier_largeur_m": 2.0,
+    "passage_entre_meubles_m": 2.0,
+    "piece_petit_cote_m": 8.0
+  },
+  "exterieur": {
+    "chemin_largeur_m": 4.0,
+    "quai_largeur_m": 4.5,
+    "place_petit_cote_m": 25.0,
+    "passe_largeur_m": 30.0,
+    "ponton_largeur_m": 4.5,
+    "ponton_longueur_m": 36.0
+  }
+}

@@ -1,0 +1,18 @@
+using UnityEngine; using UnityEngine.Rendering;
+// Camera unique : premiere personne, troisieme personne a bras souple, barre et canon. Le tangage du pont est amorti.
+[DefaultExecutionOrder(110)] public class Cam : MonoBehaviour {
+ public Marcheur m; public Navire nav; public float zoom=3.1f; float dist=3,fov=70; Vector3 piv,vp; bool avantTrois,avantBord; Quaternion lisse=Quaternion.identity; public float Dist=>dist;
+ void LateUpdate(){ if(!m||!m.cam)return; if(m.libre>0){ m.libre--; return; } float dt=Mathf.Min(Time.deltaTime,.05f); var ct=m.cam.transform; bool bord=nav&&nav.aBord,trois=m.perso&&m.perso.trois; var rq=Quaternion.Euler(m.tangage,m.lacet,0);
+  var pont=bord?Quaternion.Slerp(Quaternion.Euler(0,nav.cap,0),nav.transform.rotation,1-Reglages.Stable):Quaternion.identity; Vector3 M(Vector3 l)=>bord?nav.transform.TransformPoint(l):l; var loc=bord?nav.fantome.InverseTransformPoint(m.transform.position):m.transform.position; var tr=nav&&nav.Secousse>0?Random.insideUnitSphere*nav.Secousse*.09f:Vector3.zero;
+  float vit=new Vector2(m.Elan.x,m.Elan.z).magnitude; float butFov=Reglages.Champ+Mathf.Clamp01((vit-3.2f)/2.4f)*7; var peau=m.perso?m.perso.peau:null;
+  if(bord&&nav.Servi){ nav.CameraCanon(out var p,out var r); ct.position=M(p)+tr; ct.rotation=nav.transform.rotation*r; Fov(Reglages.Champ-12,dt); if(peau)peau.shadowCastingMode=ShadowCastingMode.ShadowsOnly; avantTrois=false; return; }
+  if(!trois){ ct.position=M(loc+Vector3.up*m.oeil)+tr; ct.rotation=pont*rq*Quaternion.Euler(0,0,m.roulis); Fov(butFov,dt); avantTrois=false; return; }
+  if(Input.mouseScrollDelta.y!=0&&!m.menu)zoom=Mathf.Clamp(zoom-Input.mouseScrollDelta.y*.35f,1.5f,8); bool barre=bord&&nav.pilote; var but=loc+Vector3.up*(m.Nage?1.25f:m.Accroupi?1.15f:1.55f); if(m.perso.fixe)but=(bord?m.perso.locFixe:m.transform.position)+Vector3.up*(barre?2.0f:1.55f);
+  if(!avantTrois||avantBord!=bord||Vector3.Distance(piv,but)>6){ piv=but; vp=Vector3.zero; dist=zoom; } else { var n=Vector3.SmoothDamp(piv,but,ref vp,.07f,90,dt); n.y=Mathf.Lerp(piv.y,but.y,1-Mathf.Exp(-dt*9)); piv=n; } avantTrois=true; avantBord=bord;
+  float voulu=zoom*(barre?1.75f:bord&&nav.Grimpe?1.25f:1)+Mathf.Clamp01(vit/5.6f)*.35f; float ep=barre?0:Mathf.Lerp(.15f,.42f,Mathf.InverseLerp(1.2f,3,dist)); var o=piv+rq*new Vector3(ep,0,0)*1; var dir=rq*Vector3.back; var Pw=bord?nav.fantome.TransformPoint(piv):piv; var Ow=bord?nav.fantome.TransformPoint(o):o;
+  int mask=~(1<<2); float lim=voulu; if(Physics.SphereCast(Pw,.14f,(Ow-Pw).normalized,out var hh,Mathf.Max(.01f,(Ow-Pw).magnitude),mask,QueryTriggerInteraction.Ignore)&&ep>0)Ow=Pw+(Ow-Pw).normalized*Mathf.Max(0,hh.distance-.02f); var moi=m.GetComponent<CharacterController>(); bool en=moi.enabled; moi.enabled=false; if(Physics.SphereCast(Ow,.18f,dir,out var h,voulu,mask,QueryTriggerInteraction.Ignore))lim=Mathf.Max(.45f,h.distance-.06f); moi.enabled=en;
+  dist=lim<dist?Mathf.Lerp(dist,lim,1-Mathf.Exp(-dt*28)):Mathf.Lerp(dist,lim,1-Mathf.Exp(-dt*3.2f)); var P=Ow+dir*dist; if(bord)P=nav.fantome.InverseTransformPoint(P); ct.position=M(P)+tr; ct.rotation=pont*rq; if(!bord&&nav){ float e=nav.Eau(ct.position.x,ct.position.z)+.25f; if(!m.Nage&&ct.position.y<e)ct.position=new Vector3(ct.position.x,e,ct.position.z); }
+  if(peau)peau.shadowCastingMode=dist<.95f?ShadowCastingMode.ShadowsOnly:ShadowCastingMode.On; Fov(butFov-4,dt); }
+ void Update(){ if(!m||!m.cam)return; var p=m.cam.transform.position; float e=nav?nav.Eau(p.x,p.z):0; bool dedans=nav&&nav.aBord; float b=!dedans&&p.y<e-.02f?1:0; Shader.SetGlobalFloat("_SousEau",b); AudioListener.volume=Reglages.Volume*(b>.5f?.45f:1); }
+ void Fov(float v,float dt){ fov=Mathf.Lerp(fov,v,1-Mathf.Exp(-dt*8)); m.cam.fieldOfView=fov; }
+}

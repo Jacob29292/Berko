@@ -1,0 +1,6 @@
+{
+  "note": "Place des yeux peints du gardien v2 dans le repère de l'os Head (mesurée avec outils/yeux_gardien.gd --reperes : repères verts posés sur les pupilles d'une vue de face).",
+  "oeil0": {"head": [-0.038, 0.185, 0.30]},
+  "oeil1": {"head": [0.081, 0.185, 0.30]},
+  "rayon": 0.022
+}
