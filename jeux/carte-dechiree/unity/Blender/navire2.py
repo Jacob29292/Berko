@@ -817,8 +817,11 @@ def foc(a_, b_, recul, zbas, g, pt_):
         for i in range(n): q = j * (n + 1) + i; F.append((q, q + 1, q + n + 2, q + n + 1))
     VO.piece(V, F, C, UV, "voile_foc")
     for q in VO.v[d0:]: f_ = np.clip((q[2] - pt[2]) / (tp[2] - pt[2]), 0, 1); l_ = pt + (tp - pt) * f_; VO.pli.append((0., q[1] - l_[1]))
-    d1 = len(VO.v); [corde(VO, [ec, [s * lisse(pt_)[0], pt_, lisse(pt_)[1]]], .030, mat="corde_voile") for s in (-1, 1)]; [VO.pli.append((0., (q[1] - pt[1] - (tp - pt)[1] * float(np.clip((q[2] - pt[2]) / (tp[2] - pt[2]), 0, 1))) * float(np.clip((q[2] - lisse(pt_)[1]) / (ec[2] - lisse(pt_)[1]), 0, 1)))) for q in VO.v[d1:]]; [tour(G, (s * lisse(pt_)[0], pt_, lisse(pt_)[1] - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8) for s in (-1, 1)]
-foc(*etais[0], 8.6, 9.2, 1.5, 10.0); foc(*etais[1], 5.4, 8.0, 1.1, 11.2)
+    for s in (-1, 1): # ecoutes : vers l'arriere, sur la lisse du pont principal ; chaque anneau de corde suit la voile d'un bloc
+        d1 = len(VO.v); ra = np.array([s * lisse(pt_)[0], pt_, lisse(pt_)[1]]); corde(VO, [ec, ra], .026, mat="corde_voile")
+        for q in VO.v[d1:]: f_ = float(np.clip((q[2] - ra[2]) / (ec[2] - ra[2]), 0, 1)); c_ = ra + (ec - ra) * f_; VO.pli.append((0., (c_[1] - pt[1] - (tp - pt)[1] * float(np.clip((c_[2] - pt[2]) / (tp[2] - pt[2]), 0, 1))) * f_))
+        tour(G, (ra[0], pt_, ra[2] - .04), [(.10, 0), (.07, .08), (.05, .14), (.10, .26), (.03, .31)], SOMBRE, n=8)
+foc(*etais[0], 8.6, 9.2, 1.5, 4.5); foc(*etais[1], 5.4, 8.0, 1.1, 6.2)
 while len(VO.pli) < len(VO.v): VO.pli.append((0., 0.))
 # haubans a enflechures
 for nom, (y, z0, z1, r, _) in MATS.items():
