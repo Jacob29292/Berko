@@ -809,13 +809,15 @@ for s in (-1, 1): planche(D, [[s * .68, 12.6, ZF - .1], [s * .68, 12.6, 6.1]], [
 planche(D, [[-1.2, 12.5, 5.75], [1.2, 12.5, 5.75]], [0, 1, 0], .34, .34, SOMBRE, c=.06)
 def foc(a_, b_, recul, zbas, g, pt_):
     d0 = len(VO.v)
-    a_ = np.array(a_, float); b_ = np.array(b_, float); n = 24; V = []; C = []; UV = []; F = []; pt = a_ + (b_ - a_) * .10; tp = a_ + (b_ - a_) * .86; ec = np.array([.0, pt[1] - recul, zbas])
+    a_ = np.array(a_, float); b_ = np.array(b_, float); n = 24 if MARCHE else 72; V = []; C = []; UV = []; F = []; pt = a_ + (b_ - a_) * .10; tp = a_ + (b_ - a_) * .86; ec = np.array([.0, pt[1] - recul, zbas])
     for j in range(n + 1):
         v = j / n; l = tp + (pt - tp) * v; m = tp + (ec - tp) * v; m[2] += .0
-        for i in range(n + 1): u = i / n; p = l + (m - l) * u; b = g * math.sin(math.pi * u) ** .9 * v ** .8 * (1 - .35 * v); p = p + [b + .0, 0, .5 * math.sin(math.pi * u) * v ** 6]; V.append(p); C.append((.80, .70, .50, 1. if i in (0, n) or j == n else 0.)); UV.append((u, 1 - v))
+        for i in range(n + 1): u = i / n; p = l + (m - l) * u; b = 1.25 * g * math.sin(math.pi * u) ** .9 * v ** .8 * (1 - .35 * v); la_ = u * 7; cs_ = abs(la_ - round(la_)); rr_ = math.hypot(1 - u, 1 - v); an_ = math.atan2(1 - u, 1.02 - v); bord_ = min(1, u * 9, (1 - u) * 9, v * 9, (1 - v) * 9); b += (.085 * (1 - (2 * cs_) ** 2) * math.sin(math.pi * u) ** .5 * v - .030 * math.exp(-(cs_ / .035) ** 2) + .11 * math.sin(an_ * 15) * math.exp(-(rr_ / .45) ** 2) * min(1, rr_ * 6) + .05 * math.sin(v * 31 + u * 4) * (1 - u) ** 2 * u * 4) * bord_ * (0 if MARCHE else 1); p = p + [b + .0, 0, .5 * math.sin(math.pi * u) * v ** 6]; V.append(p); C.append((.80, .70, .50, 1. if i in (0, n) or j == n else 0.)); UV.append((u, 1 - v))
     for j in range(n):
         for i in range(n): q = j * (n + 1) + i; F.append((q, q + 1, q + n + 2, q + n + 1))
-    VO.piece(V, F, C, UV, "voile_foc")
+    VO.piece(V, F, C, UV, "voile_foc"); Vn = np.array(V).reshape(n + 1, n + 1, 3)
+    if not MARCHE: # ralingues cousues sur les trois bords
+        for bd_ in (Vn[:, 0], Vn[:, -1], Vn[-1]): corde(VO, bd_[::3], .045, n=6, pas=3, mat="corde_voile")
     for q in VO.v[d0:]: f_ = np.clip((q[2] - pt[2]) / (tp[2] - pt[2]), 0, 1); l_ = pt + (tp - pt) * f_; VO.pli.append((0., q[1] - l_[1]))
     for s in (-1, 1): # ecoutes : vers l'arriere, sur la lisse du pont principal ; chaque anneau de corde suit la voile d'un bloc
         d1 = len(VO.v); ra = np.array([s * lisse(pt_)[0], pt_, lisse(pt_)[1]]); corde(VO, [ec, ra], .026, mat="corde_voile")
